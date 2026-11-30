@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern unsigned int DAT_0213e6d0[];
+extern unsigned int DAT_overlay_12__0213e6d0[];
 extern void *FUN_overlay_12__02131d80(void *, void *, int);
 extern int *FUN_overlay_12__0212cbf0(unsigned *);
 extern char *FUN_020a0ce8(void);
@@ -9,7 +9,7 @@ void *FUN_overlay_12__02130e84(unsigned char *self, void *parent) {
     char *mgr;
     int *table, i;
     FUN_overlay_12__02131d80(self, parent, 0);
-    *(void **)self = DAT_0213e6d0;
+    *(void **)self = DAT_overlay_12__0213e6d0;
     *(int *)(self + 64) = 0;
     *(int *)(self + 68) = 0;
     *(int *)(self + 72) = 0;

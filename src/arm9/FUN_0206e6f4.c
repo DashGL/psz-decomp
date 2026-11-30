@@ -7,5 +7,6 @@
  * Unlink secondary membership; no previous delegates indexed manager removal.
  * Evidence: scratch/coverage-root/batch12/0206e6f4.txt.
  */
+extern void * DAT_02108c84;
 extern void FUN_02034504(void *,void *,int);
-void FUN_0206e6f4(unsigned char *self){unsigned char *prev=*(unsigned char **)(self+16);if(prev)*(void **)(prev+12)=*(void **)(self+12);else {void *manager=*(void **)0x02108c84;if(manager)FUN_02034504(manager,self,*(int *)(self+0xc8));}if(*(void **)(self+12))*(void **)(*(unsigned char **)(self+12)+16)=*(void **)(self+16);}
+void FUN_0206e6f4(unsigned char *self){unsigned char *prev=*(unsigned char **)(self+16);if(prev)*(void **)(prev+12)=*(void **)(self+12);else {void *manager=DAT_02108c84;if(manager)FUN_02034504(manager,self,*(int *)(self+0xc8));}if(*(void **)(self+12))*(void **)(*(unsigned char **)(self+12)+16)=*(void **)(self+16);}

@@ -7,6 +7,8 @@
  * Release global display object and update task callback address.
  * Field identities remain provisional.
  */
+extern void ** DAT_overlay_15__0213e7dc[];
+extern void FUN_overlay_15__02126908(void);
 extern void FUN_overlay_15__02135820(void *);
 extern void FUN_overlay_15__0213743c(void *,void *);
-void FUN_overlay_15__02125a10(void) {void ***g=(void ***)0x0213e7dc;FUN_overlay_15__02135820((*g)[69]);FUN_overlay_15__0213743c((*g)[70],(void *)0x02126909);}
+void FUN_overlay_15__02125a10(void) {void ***g=DAT_overlay_15__0213e7dc;FUN_overlay_15__02135820((*g)[69]);FUN_overlay_15__0213743c((*g)[70],(void *)((unsigned int)FUN_overlay_15__02126908));}

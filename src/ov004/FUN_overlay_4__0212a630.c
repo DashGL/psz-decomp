@@ -20,10 +20,10 @@ typedef struct Panel4 {
 } Panel4;
 
 extern "C" {
-extern const FourPairs DAT_0212e30c;
-extern const EightPairs DAT_0212e32c;
-extern const TwelvePairs DAT_0212e36c;
-extern const U16x4 DAT_0212e2d4;
+extern const FourPairs DAT_overlay_4__0212e30c;
+extern const EightPairs DAT_overlay_4__0212e32c;
+extern const TwelvePairs DAT_overlay_4__0212e36c;
+extern const U16x4 DAT_overlay_4__0212e2d4;
 extern void *DAT_02108c64;
 
 int FUN_0208546c(void);
@@ -77,10 +77,10 @@ extern "C" void FUN_overlay_4__0212a630(Panel4 *self, int slot) {
     bottom[2].x = (self->baseX + 7) << 12;
     bottom[2].y = (self->baseY + 13) << 12;
 
-    one = DAT_0212e30c;
-    two = DAT_0212e32c;
-    three = DAT_0212e36c;
-    icons = DAT_0212e2d4;
+    one = DAT_overlay_4__0212e30c;
+    two = DAT_overlay_4__0212e32c;
+    three = DAT_overlay_4__0212e36c;
+    icons = DAT_overlay_4__0212e2d4;
 
     local = FUN_0208546c();
     peer = FUN_020856f4(local);

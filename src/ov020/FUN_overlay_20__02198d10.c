@@ -6,7 +6,7 @@ typedef struct { int v; } Fx;
 #define H(p, o) (*(unsigned short *)((char *)(p) + (o)))
 #define V(p, o) (*(Vec3 *)((char *)(p) + (o)))
 
-extern int DAT_0219f944, DAT_020fc988;
+extern int DAT_overlay_20__0219f944, DAT_020fc988;
 extern void FUN_020bc5e8(int *, const int *);
 extern int FUN_0205c86c(const Vec3 *);
 extern void FUN_02036368(Vec3 *);
@@ -24,7 +24,7 @@ void FUN_overlay_20__02198d10(unsigned char *actor) {
     int forward;
     void *state;
 
-    FUN_020bc5e8(&I(P(actor, 0xd4), 0x64), &DAT_0219f944);
+    FUN_020bc5e8(&I(P(actor, 0xd4), 0x64), &DAT_overlay_20__0219f944);
     state = P(actor, 0xd4);
     if ((!((I(state, 0) & 1) == 0) != 0) && (!(FUN_0205c86c(&V(state, 0xc)) <= DAT_020fc988) != 0)) {
         current = H(actor, 0x44);

@@ -15,9 +15,9 @@ typedef struct {
     int fastTurn;
 } Self;
 
-extern unsigned DAT_0219c8d0;
-extern int DAT_0219c398[];
-extern int DAT_0219c3a0;
+extern unsigned DAT_overlay_27__0219c8d0;
+extern int DAT_overlay_27__0219c398[];
+extern int DAT_overlay_27__0219c3a0;
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(Actor *);
 extern void FUN_02092654(Vec3 *, int *);
@@ -38,15 +38,15 @@ void FUN_overlay_27__021993b8(Self *self) {
     unsigned short yaw;
     unsigned short target;
 
-    if (!(DAT_0219c8d0 & 1)) {
-        DAT_0219c398[0] = 0x7800;
-        DAT_0219c8d0 |= 1;
+    if (!(DAT_overlay_27__0219c8d0 & 1)) {
+        DAT_overlay_27__0219c398[0] = 0x7800;
+        DAT_overlay_27__0219c8d0 |= 1;
     }
     idx = (self->targetYaw >> 4) * 2;
     probe.x = DAT_020ed83c[idx];
     probe.y = 0;
     probe.z = DAT_020ed83c[idx + 1];
-    FUN_02092654(&probe, &DAT_0219c3a0 - 2);
+    FUN_02092654(&probe, &DAT_overlay_27__0219c3a0 - 2);
     probe.x += pos->x;
     probe.y += pos->y;
     probe.z += pos->z;
@@ -85,7 +85,7 @@ void FUN_overlay_27__021993b8(Self *self) {
     velocity.x = DAT_020ed83c[idx];
     velocity.y = 0;
     velocity.z = DAT_020ed83c[idx + 1];
-    FUN_020bc5cc(&speed, &DAT_0219c3a0, &delta);
+    FUN_020bc5cc(&speed, &DAT_overlay_27__0219c3a0, &delta);
     FUN_02092654(&velocity, &speed);
     {
         Vec3 *p = &actor->pos;
@@ -99,7 +99,7 @@ void FUN_overlay_27__021993b8(Self *self) {
     FUN_02036384(actor, &next);
     self->timer += delta;
     {
-        int done = !(self->timer < DAT_0219c398[1]);
+        int done = !(self->timer < DAT_overlay_27__0219c398[1]);
         if (done != 0) {
             FUN_02037924(self->state);
         }

@@ -7,5 +7,6 @@
  * Reset the active manager child and refresh a pending background resource.
  * Field identities remain provisional.
  */
+extern unsigned char * DAT_02108c84;
 extern void FUN_0207944c(void *);extern void FUN_overlay_18__02122f5c(void *,int);
-void FUN_overlay_18__02122d88(unsigned char *self){unsigned char *manager=*(unsigned char **)0x02108c84;if(manager){void *child=((void **)(manager+64))[*(int *)(manager+100)];if(child)FUN_0207944c(child);}if(*(int *)(self+52)){FUN_overlay_18__02122f5c(self,0);*(int *)(self+52)=0;}}
+void FUN_overlay_18__02122d88(unsigned char *self){unsigned char *manager=DAT_02108c84;if(manager){void *child=((void **)(manager+64))[*(int *)(manager+100)];if(child)FUN_0207944c(child);}if(*(int *)(self+52)){FUN_overlay_18__02122f5c(self,0);*(int *)(self+52)=0;}}

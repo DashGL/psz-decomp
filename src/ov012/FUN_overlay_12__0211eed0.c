@@ -7,9 +7,10 @@
  * Configure embedded display from template then acquire two resources.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__02137ba4[];
 typedef struct {int a[8];} T;
 extern void FUN_020c35ac(void *,int);
 extern void FUN_020c35d4(void *,void *);
 extern void FUN_020c38f0(void *,int);
 extern void FUN_overlay_12__0211f100(void *);
-void FUN_overlay_12__0211eed0(char *p) {T t;FUN_020c35ac(p+28,1);t=*(T *)0x02137ba4;FUN_020c35d4(p+28,&t);FUN_020c38f0(p+28,0);FUN_overlay_12__0211f100(p);}
+void FUN_overlay_12__0211eed0(char *p) {T t;FUN_020c35ac(p+28,1);t=*(T *)((unsigned int)DAT_overlay_12__02137ba4);FUN_020c35d4(p+28,&t);FUN_020c38f0(p+28,0);FUN_overlay_12__0211f100(p);}

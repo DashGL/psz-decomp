@@ -6,5 +6,16 @@
 /* USA ROM reconstruction, 2026-11-05. Complete lifecycle/cleanup logic.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch502.md.
  */
+extern struct { int f[256]; } DAT_overlay_22__021a10b4;
+extern unsigned char DAT_overlay_22__021a106c[];
+extern unsigned char DAT_overlay_22__021a1074[];
+extern unsigned char DAT_overlay_22__021a107c[];
+extern unsigned char DAT_overlay_22__021a1084[];
+extern unsigned char DAT_overlay_22__021a108c[];
+extern unsigned char DAT_overlay_22__021a1094[];
+extern unsigned char DAT_overlay_22__021a109c[];
+extern unsigned char DAT_overlay_22__021a10a4[];
+extern unsigned char DAT_overlay_22__021a10ac[];
+extern unsigned char DAT_020ebb98[];
 typedef struct {int x,y;} Pair;extern void FUN_overlay_22__02199f90(void *,int,int);
-void FUN_overlay_22__021a0ec0(void) { volatile Pair local;int first,second;int *out=(int *)0x021a10b4;FUN_overlay_22__02199f90((void *)0x021a106c,-40960,-40960);FUN_overlay_22__02199f90((void *)0x021a1074,0,-40960);FUN_overlay_22__02199f90((void *)0x021a107c,40960,-40960);FUN_overlay_22__02199f90((void *)0x021a1084,-40960,0);FUN_overlay_22__02199f90((void *)0x021a108c,0,0);FUN_overlay_22__02199f90((void *)0x021a1094,40960,0);FUN_overlay_22__02199f90((void *)0x021a109c,-40960,40960);FUN_overlay_22__02199f90((void *)0x021a10a4,0,40960);FUN_overlay_22__02199f90((void *)0x021a10ac,40960,40960);first=((int *)0x020ebb98)[0];second=((int *)0x020ebb98)[1];local.x=first;out[0]=first;out[1]=second;out[2]=first;out[3]=second;out[4]=first;out[5]=second;out[8]=first;out[9]=second;out[10]=first;out[11]=second;out[14]=first;out[15]=second;out[20]=first;local.y=second;out[21]=second; }
+void FUN_overlay_22__021a0ec0(void) { volatile Pair local;int first,second;FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a106c,-40960,-40960);FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a1074,0,-40960);FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a107c,40960,-40960);FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a1084,-40960,0);FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a108c,0,0);FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a1094,40960,0);FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a109c,-40960,40960);FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a10a4,0,40960);FUN_overlay_22__02199f90((void *)DAT_overlay_22__021a10ac,40960,40960);first=((int *)DAT_020ebb98)[0];second=((int *)DAT_020ebb98)[1];local.x=first;DAT_overlay_22__021a10b4.f[0]=first;DAT_overlay_22__021a10b4.f[1]=second;DAT_overlay_22__021a10b4.f[2]=first;DAT_overlay_22__021a10b4.f[3]=second;DAT_overlay_22__021a10b4.f[4]=first;DAT_overlay_22__021a10b4.f[5]=second;DAT_overlay_22__021a10b4.f[8]=first;DAT_overlay_22__021a10b4.f[9]=second;DAT_overlay_22__021a10b4.f[10]=first;DAT_overlay_22__021a10b4.f[11]=second;DAT_overlay_22__021a10b4.f[14]=first;DAT_overlay_22__021a10b4.f[15]=second;DAT_overlay_22__021a10b4.f[20]=first;local.y=second;DAT_overlay_22__021a10b4.f[21]=second; }

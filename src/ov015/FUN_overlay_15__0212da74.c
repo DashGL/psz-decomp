@@ -4,7 +4,7 @@ extern void FUN_020656b8(void *, int, unsigned int);
 #pragma thumb on
 extern int FUN_overlay_15__02137084(const void *, int);
 extern void FUN_overlay_15__02136208(void *, int, int, int, int, const unsigned short *, int);
-extern char *DAT_0213e86c[];
+extern char *DAT_overlay_15__0213e86c[];
 
 void FUN_overlay_15__0212da74(const unsigned char *source, int row)
 {
@@ -22,7 +22,7 @@ void FUN_overlay_15__0212da74(const unsigned char *source, int row)
     y = row * 29 + 2;
     if (length <= 16)
         y += 5;
-    FUN_overlay_15__02136208(*(void **)(DAT_0213e86c[2] + 20), 72, y, 2, 8, text, 1);
+    FUN_overlay_15__02136208(*(void **)(DAT_overlay_15__0213e86c[2] + 20), 72, y, 2, 8, text, 1);
     if (length > 16) {
         FUN_020656b8(text, 0, 34);
         length -= 16;
@@ -33,6 +33,6 @@ void FUN_overlay_15__0212da74(const unsigned char *source, int row)
                 text[i] = source[i + 16];
         }
         y += 12;
-        FUN_overlay_15__02136208(*(void **)(DAT_0213e86c[2] + 20), 72, y, 2, 8, text, 1);
+        FUN_overlay_15__02136208(*(void **)(DAT_overlay_15__0213e86c[2] + 20), 72, y, 2, 8, text, 1);
     }
 }

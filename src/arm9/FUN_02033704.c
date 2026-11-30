@@ -7,4 +7,5 @@
  * Test optional global object word +30 is below ten.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b8/02033704.txt.
  */
-int FUN_02033704(void) { unsigned int *object=*(unsigned int **)0x02108c58; if(object) { if(object[12]<10) return 1; return 0; } return 0; }
+extern unsigned int * DAT_02108c58;
+int FUN_02033704(void) { unsigned int *object=DAT_02108c58; if(object) { if(object[12]<10) return 1; return 0; } return 0; }

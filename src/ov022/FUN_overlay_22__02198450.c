@@ -3,8 +3,8 @@ typedef struct {int x,y,z;} Vec3;
 typedef struct {int mode,timer,delay,handle,field10,field14;} Slot;
 #define I(p,o) (*(int *)((char *)(p)+(o)))
 #define B(p,o) (*(signed char *)((char *)(p)+(o)))
-extern int DAT_021a106c[][2],DAT_021a1740;
-extern Vec3 DAT_021a1040, D_021a1040;
+extern int DAT_overlay_22__021a106c[][2],DAT_overlay_22__021a1740;
+extern Vec3 DAT_overlay_22__021a1040, D_overlay_22__021a1040;
 extern int FUN_overlay_22__0219ae68(void *,int,int,Vec3 *);
 extern void FUN_overlay_22__0219addc(void *,int);
 extern void FUN_overlay_22__0219aed8(void *,int,Vec3 *);
@@ -26,7 +26,7 @@ void FUN_overlay_22__02198450(void *self)
     else slot->timer++;
    }
    if(slot->delay==0){
-    position.x=DAT_021a106c[index][0];position.y=0;position.z=DAT_021a106c[index][1];
+    position.x=DAT_overlay_22__021a106c[index][0];position.y=0;position.z=DAT_overlay_22__021a106c[index][1];
     switch(slot->mode){
     case 0: break;
     case 1:case 3:
@@ -39,9 +39,9 @@ void FUN_overlay_22__02198450(void *self)
       slot->handle=FUN_overlay_22__0219ae68(self,resource,1,&position);
       FUN_overlay_22__0219addc(self,23);break;
      case 90:
-      if(!(DAT_021a1740&1)){D_021a1040.x=4096;D_021a1040.y=61;D_021a1040.z=4096;DAT_021a1740|=1;}
+      if(!(DAT_overlay_22__021a1740&1)){D_overlay_22__021a1040.x=4096;D_overlay_22__021a1040.y=61;D_overlay_22__021a1040.z=4096;DAT_overlay_22__021a1740|=1;}
       resource=FUN_overlay_22__0219ae68(self,25,0,&position);
-      FUN_overlay_22__0219aed8(self,resource,&DAT_021a1040);break;
+      FUN_overlay_22__0219aed8(self,resource,&DAT_overlay_22__021a1040);break;
      case 150:
       FUN_overlay_22__0219aea0(self,&slot->handle);FUN_overlay_22__02197fd0(slot);break;
      }

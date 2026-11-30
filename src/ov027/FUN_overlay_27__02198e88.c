@@ -8,7 +8,7 @@ typedef struct { short x, y; } Pt2;
 enum { E0 = 0, E1 = 1, E_INT = 0x10000 };
 #define T(c) ((c) ? E1 : E0)
 
-extern int DAT_0219c360[], DAT_0219c8c8[], DAT_0219c364, DAT_0219c370, DAT_020ed09c, DAT_020ed0a0, DAT_020fc988;
+extern int DAT_overlay_27__0219c360[], DAT_overlay_27__0219c8c8[], DAT_overlay_27__0219c364, DAT_overlay_27__0219c370, DAT_020ed09c, DAT_020ed0a0, DAT_020fc988;
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(void *), FUN_020866b4(int, Vec *), FUN_02072650(void *, int, int, int), FUN_02074e9c(void *, int, int, int);
 extern int FUN_02034b8c(const Vec *, int), FUN_overlay_27__021997a8(void *);
@@ -37,11 +37,11 @@ void FUN_overlay_27__02198e88(void *self) {
 
     switch (I(self, 0xc)) {
     case 0: {
-        if (T(I(self, 0x14) >= DAT_0219c360[6])) {
+        if (T(I(self, 0x14) >= DAT_overlay_27__0219c360[6])) {
             FUN_overlay_27__0219982c(owner);
-            I(self, 0x20) = DAT_0219c360[5];
+            I(self, 0x20) = DAT_overlay_27__0219c360[5];
             I(self, 0xc) = 1;
-        } else if (I(self, 0x18) == DAT_020ed09c && T(I(self, 0x14) >= DAT_0219c360[0])) {
+        } else if (I(self, 0x18) == DAT_020ed09c && T(I(self, 0x14) >= DAT_overlay_27__0219c360[0])) {
             I(self, 0x1c) = FUN_02072650(owner, 0, 0, 0);
             I(self, 0x18) = FUN_02074e9c(owner, 1, 1, 1);
         }
@@ -103,9 +103,9 @@ void FUN_overlay_27__02198e88(void *self) {
             }
             H(owner, 0x44) = oldyaw;
         }
-        if (!(DAT_0219c8c8[1] & 1)) {
-            DAT_0219c360[1] = 8192;
-            DAT_0219c8c8[1] |= 1;
+        if (!(DAT_overlay_27__0219c8c8[1] & 1)) {
+            DAT_overlay_27__0219c360[1] = 8192;
+            DAT_overlay_27__0219c8c8[1] |= 1;
         }
         owner_pos = &V(owner, 0x38);
         oldyaw = H(owner, 0x44);
@@ -113,21 +113,21 @@ void FUN_overlay_27__02198e88(void *self) {
         front.x = DAT_020ed83c[index];
         front.y = 0;
         front.z = DAT_020ed83c[index + 1];
-        FUN_02092654(&front, &DAT_0219c364);
+        FUN_02092654(&front, &DAT_overlay_27__0219c364);
         FUN_02036848(&front, owner_pos);
 
         index = ((int)(unsigned short)(oldyaw - 0x2000U) >> 4) * 2;
         left.x = DAT_020ed83c[index];
         left.y = 0;
         left.z = DAT_020ed83c[index + 1];
-        FUN_02092654(&left, &DAT_0219c364);
+        FUN_02092654(&left, &DAT_overlay_27__0219c364);
         FUN_02036848(&left, owner_pos);
 
         index = ((int)(unsigned short)(oldyaw + 0x2000U) >> 4) * 2;
         right.x = DAT_020ed83c[index];
         right.y = 0;
         right.z = DAT_020ed83c[index + 1];
-        FUN_02092654(&right, &DAT_0219c364);
+        FUN_02092654(&right, &DAT_overlay_27__0219c364);
         FUN_02036848(&right, owner_pos);
 
         avoided = 0;
@@ -147,7 +147,7 @@ void FUN_overlay_27__02198e88(void *self) {
         }
         if (I(self, 0x24)) {
             if (FUN_overlay_27__021997a8(owner)) {
-                FUN_020bc5e8(&I(self, 0x20), &DAT_0219c370);
+                FUN_020bc5e8(&I(self, 0x20), &DAT_overlay_27__0219c370);
             } else {
                 FUN_overlay_27__021997bc(owner);
                 FUN_02037924(manager);
@@ -181,12 +181,12 @@ void FUN_overlay_27__02198e88(void *self) {
 
     effect = FUN_02075040(owner, I(self, 0x18));
     if (effect) {
-        if (!(DAT_0219c8c8[0] & 1)) {
-            DAT_0219c360[2] = 5120;
-            DAT_0219c8c8[0] |= 1;
+        if (!(DAT_overlay_27__0219c8c8[0] & 1)) {
+            DAT_overlay_27__0219c360[2] = 5120;
+            DAT_overlay_27__0219c8c8[0] |= 1;
         }
         position = V(owner, 0x38);
-        position.y = DAT_0219c360[2];
+        position.y = DAT_overlay_27__0219c360[2];
         V(effect, 0x5c) = position;
         H(effect, 0x6a) = H(owner, 0x44);
         FUN_0204bf88(effect);

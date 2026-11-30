@@ -9,10 +9,10 @@ extern void FUN_overlay_11__02121200(void *);
 extern int FUN_020c2e38(void);
 extern int FUN_020c2e14(int);
 extern void *FUN_overlay_11__0211ff28(unsigned);
-extern char DAT_02156b38[];
+extern char DAT_overlay_11__02156b38[];
 
 void FUN_overlay_11__021227d8(char *self) {
-    void *appearance = DAT_02156b38;
+    void *appearance = DAT_overlay_11__02156b38;
     void *animation;
     int category, frame;
     switch (*(unsigned *)(self + 8)) {

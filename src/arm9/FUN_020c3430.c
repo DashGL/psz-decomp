@@ -8,5 +8,6 @@
  * Evidence: scratch/coverage-root/batch4/020c3430.txt.
  * Object identities remain provisional; return contracts follow register flow.
  */
+extern unsigned char DAT_0211c90c[];
 extern unsigned int FUN_02013024(void *,unsigned int);
-unsigned int FUN_020c3430(unsigned int a) { return FUN_02013024((void *)0x0211c90c,a); }
+unsigned int FUN_020c3430(unsigned int a) { return FUN_02013024((void *)((unsigned int)DAT_0211c90c),a); }

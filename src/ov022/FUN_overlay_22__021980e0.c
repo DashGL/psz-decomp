@@ -10,14 +10,14 @@ public:
     int state;
 };
 extern "C" {
-extern void *DAT_021a1064[];
-extern Entry DAT_021a10bc[];
+extern void *DAT_overlay_22__021a1064[];
+extern Entry DAT_overlay_22__021a10bc[];
 extern void *FUN_overlay_22__0219a048(void *);
 extern void FUN_020ba8ac(void *);
 }
 extern "C" void *FUN_overlay_22__021980e0(Obj *self) {
-    self->vtbl = DAT_021a1064;
-    Action fn = DAT_021a10bc[self->state].exit;
+    self->vtbl = DAT_overlay_22__021a1064;
+    Action fn = DAT_overlay_22__021a10bc[self->state].exit;
     if (fn) {
         (self->*fn)();
     }

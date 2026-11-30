@@ -7,5 +7,6 @@
  * Invoke input-free operation only when module object exists and state +40 equals one.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned int * DAT_overlay_12__0213f2c0;
 extern void FUN_overlay_12__02129d84(void);
-void FUN_overlay_12__0212a788(void) { unsigned int *object=*(unsigned int **)0x0213f2c0; if(object && object[16]==1) FUN_overlay_12__02129d84(); }
+void FUN_overlay_12__0212a788(void) { unsigned int *object=DAT_overlay_12__0213f2c0; if(object && object[16]==1) FUN_overlay_12__02129d84(); }

@@ -7,7 +7,9 @@
  * Validate pair through three-argument helper, then remove for mode0/1 or insert for mode2. Others fail.
  * Evidence: scratch/coverage-root/batch11/020c09bc.txt.
  */
+extern unsigned char DAT_0211b404[];
+extern unsigned char DAT_0211c444[];
 extern int FUN_020dd3fc(void *,unsigned int,unsigned int);
 extern int FUN_020c0a7c(unsigned int,unsigned int,void *,int);
 extern int FUN_020c0abc(unsigned int,unsigned int,void *,int);
-int FUN_020c09bc(int mode,unsigned int a,unsigned int b){if(FUN_020dd3fc((void *)0x0211b404,a,b)==1){switch(mode){case 0:case 1:FUN_020c0a7c(a,b,(void *)0x0211c444,64);return 1;case 2:FUN_020c0abc(a,b,(void *)0x0211c444,64);return 1;}}return 0;}
+int FUN_020c09bc(int mode,unsigned int a,unsigned int b){if(FUN_020dd3fc((void *)((unsigned int)DAT_0211b404),a,b)==1){switch(mode){case 0:case 1:FUN_020c0a7c(a,b,(void *)((unsigned int)DAT_0211c444),64);return 1;case 2:FUN_020c0abc(a,b,(void *)((unsigned int)DAT_0211c444),64);return 1;}}return 0;}

@@ -6,5 +6,13 @@
  * Load four display resources and configure background priorities for the selected screen.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_15__0213b230[];
+extern void FUN_0205ec10(void);
+extern unsigned char DAT_overlay_15__0213b244[];
+extern void FUN_0205f29c(void);
+extern unsigned char DAT_overlay_15__0213b25c[];
+extern void FUN_0205eb64(void);
+extern unsigned char DAT_overlay_15__0213b274[];
+extern void FUN_0205ef9c(void);
 typedef void (*Copy)(void *,unsigned int,unsigned int);extern void FUN_overlay_15__021252f8(void *,Copy);
-unsigned int FUN_overlay_15__0212c0bc(void){volatile unsigned short *sub=(volatile unsigned short *)0x04001008,*main=(volatile unsigned short *)0x04000008;unsigned int value;FUN_overlay_15__021252f8((void *)0x0213b230,(Copy)0x0205ec10);FUN_overlay_15__021252f8((void *)0x0213b244,(Copy)0x0205f29c);FUN_overlay_15__021252f8((void *)0x0213b25c,(Copy)0x0205eb64);FUN_overlay_15__021252f8((void *)0x0213b274,(Copy)0x0205ef9c);sub[0]=(sub[0]&~3)|3;sub[1]=(sub[1]&~3)|3;main[0]=(main[0]&~3)|2;main[1]=(main[1]&~3)|3;value=(main[2]&~3)|3;main[2]=value;return value;}
+unsigned int FUN_overlay_15__0212c0bc(void){volatile unsigned short *sub=(volatile unsigned short *)0x04001008,*main=(volatile unsigned short *)0x04000008;unsigned int value;FUN_overlay_15__021252f8((void *)((unsigned int)DAT_overlay_15__0213b230),(Copy)((unsigned int)FUN_0205ec10));FUN_overlay_15__021252f8((void *)((unsigned int)DAT_overlay_15__0213b244),(Copy)((unsigned int)FUN_0205f29c));FUN_overlay_15__021252f8((void *)((unsigned int)DAT_overlay_15__0213b25c),(Copy)((unsigned int)FUN_0205eb64));FUN_overlay_15__021252f8((void *)((unsigned int)DAT_overlay_15__0213b274),(Copy)((unsigned int)FUN_0205ef9c));sub[0]=(sub[0]&~3)|3;sub[1]=(sub[1]&~3)|3;main[0]=(main[0]&~3)|2;main[1]=(main[1]&~3)|3;value=(main[2]&~3)|3;main[2]=value;return value;}

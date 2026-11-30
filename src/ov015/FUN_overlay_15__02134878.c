@@ -6,8 +6,9 @@
  * Assert active SDK state and request asynchronous shutdown with failure state transition.
  * Field identities remain provisional.
  */
-extern int *data_0213e8e0[];
+extern void FUN_overlay_15__021342a8(void);
+extern int *DAT_overlay_15__0213e8e0[];
 extern void FUN_02068728(void);
 extern void FUN_overlay_15__02133d2c(int);
 extern int FUN_02053dbc(void *);
-int FUN_overlay_15__02134878(void) {if(data_0213e8e0[1][16]!=1)FUN_02068728();FUN_overlay_15__02133d2c(3);if(FUN_02053dbc((void *)0x021342a9)!=2){FUN_overlay_15__02133d2c(9);return 0;}return 1;}
+int FUN_overlay_15__02134878(void) {if(DAT_overlay_15__0213e8e0[1][16]!=1)FUN_02068728();FUN_overlay_15__02133d2c(3);if(FUN_02053dbc((void *)((unsigned int)FUN_overlay_15__021342a8))!=2){FUN_overlay_15__02133d2c(9);return 0;}return 1;}

@@ -7,4 +7,5 @@
  * Return singleton storage address.
  * Field identities remain provisional.
  */
-void *FUN_overlay_16__0212030c(void) {return (void *)0x212e018;}
+extern unsigned char DAT_overlay_16__0212e018[];
+void *FUN_overlay_16__0212030c(void) {return (void *)((unsigned int)DAT_overlay_16__0212e018);}

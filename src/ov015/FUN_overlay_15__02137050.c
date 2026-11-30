@@ -7,6 +7,7 @@
  * Unlink task and return it to pool chosen by address boundary.
  * Field identities remain provisional.
  */
+extern unsigned char * DAT_overlay_15__0213e92c;
 extern void FUN_overlay_15__02136d24(void *);
 extern void FUN_overlay_15__02135b98(void *,void *);
-void FUN_overlay_15__02137050(void *task) {unsigned char *base;int index=0;FUN_overlay_15__02136d24(task);base=*(unsigned char **)0x0213e92c;if((unsigned int)task>=(unsigned int)(base+416))index=1;FUN_overlay_15__02135b98(*(void **)(base+index*416+412),task);}
+void FUN_overlay_15__02137050(void *task) {unsigned char *base;int index=0;FUN_overlay_15__02136d24(task);base=DAT_overlay_15__0213e92c;if((unsigned int)task>=(unsigned int)(base+416))index=1;FUN_overlay_15__02135b98(*(void **)(base+index*416+412),task);}

@@ -7,6 +7,7 @@
  * Install cleanup table, unregister children, send mode three and clean base.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_22__021a1604[];
 extern void FUN_overlay_22__0219f58c(void *),FUN_02035518(void *);
 extern int FUN_overlay_22__0219f030(int);
-void *FUN_overlay_22__0219ef40(unsigned int *p) { p[0]=0x021a1604; FUN_overlay_22__0219f58c(p); FUN_overlay_22__0219f030(3); FUN_02035518(p); return p; }
+void *FUN_overlay_22__0219ef40(unsigned int *p) { p[0]=((unsigned int)DAT_overlay_22__021a1604); FUN_overlay_22__0219f58c(p); FUN_overlay_22__0219f030(3); FUN_02035518(p); return p; }

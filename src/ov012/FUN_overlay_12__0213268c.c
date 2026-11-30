@@ -6,9 +6,10 @@
  * Release shared view state, clear active receiver, destroy and free receiver.
  * Field identities remain provisional.
  */
-extern void * D_0213f2dc;
+extern unsigned char DAT_overlay_12__0213e898[];
+extern void * DAT_overlay_12__0213f2dc;
 extern void FUN_overlay_12__02132f94(void *);
 extern void FUN_overlay_12__02133ac4(int);
 extern void FUN_overlay_12__02131dd4(void *);
 extern void FUN_020ba940(void *);
-unsigned int *FUN_overlay_12__0213268c(unsigned int *p) {*p=0x0213e898;FUN_overlay_12__02132f94(p);FUN_overlay_12__02133ac4(1);if(D_0213f2dc==p)D_0213f2dc=0;FUN_overlay_12__02131dd4(p);FUN_020ba940(p);return p;}
+unsigned int *FUN_overlay_12__0213268c(unsigned int *p) {*p=((unsigned int)DAT_overlay_12__0213e898);FUN_overlay_12__02132f94(p);FUN_overlay_12__02133ac4(1);if(DAT_overlay_12__0213f2dc==p)DAT_overlay_12__0213f2dc=0;FUN_overlay_12__02131dd4(p);FUN_020ba940(p);return p;}

@@ -7,5 +7,6 @@
  * Signal resident subsystem when global state and pair of halfword masks agree.
  * Field identities remain provisional.
  */
+extern unsigned short * DAT_overlay_15__0213e8dc;
 extern void FUN_020641b0(void);
-void FUN_overlay_15__02133990(void) {unsigned short *p=*(unsigned short **)0x0213e8dc;if(p[0]==4 && p[1]==p[6])FUN_020641b0();}
+void FUN_overlay_15__02133990(void) {unsigned short *p=DAT_overlay_15__0213e8dc;if(p[0]==4 && p[1]==p[6])FUN_020641b0();}

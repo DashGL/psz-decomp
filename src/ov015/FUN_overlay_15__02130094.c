@@ -8,35 +8,35 @@ struct State94 {
     unsigned char c;
     void *owner;
 };
-extern struct State94 data_0213e894;
-extern const signed char data_0213a592[][4][4];
-extern const unsigned short data_0213a5f2[][4][4];
-extern const unsigned short data_0213a5f4[][4][4];
-extern const unsigned short data_0213a5f6[][4][4];
-extern const unsigned short data_0213a5f8[][4][4];
+extern struct State94 DAT_overlay_15__0213e894;
+extern const signed char DAT_overlay_15__0213a592[][4][4];
+extern const unsigned short DAT_overlay_15__0213a5f2[][4][4];
+extern const unsigned short DAT_overlay_15__0213a5f4[][4][4];
+extern const unsigned short DAT_overlay_15__0213a5f6[][4][4];
+extern const unsigned short DAT_overlay_15__0213a5f8[][4][4];
 extern int FUN_overlay_15__02127e5c(int);
 extern void FUN_overlay_15__02132190(int);
 extern void FUN_overlay_15__021254e0(int, int, int, int);
 
 void FUN_overlay_15__02130094(int dir)
 {
-    int b = data_0213e894.b;
-    int next = data_0213a592[FUN_overlay_15__02127e5c(1)][b][dir];
+    int b = DAT_overlay_15__0213e894.b;
+    int next = DAT_overlay_15__0213a592[FUN_overlay_15__02127e5c(1)][b][dir];
 
     if (next != -1) {
         if (next == 0) {
-            data_0213e894.a = (signed char)b;
+            DAT_overlay_15__0213e894.a = (signed char)b;
         }
         if (next == -2) {
-            data_0213e894.b = data_0213e894.a;
+            DAT_overlay_15__0213e894.b = DAT_overlay_15__0213e894.a;
         } else {
-            data_0213e894.b = (signed char)next;
+            DAT_overlay_15__0213e894.b = (signed char)next;
         }
         FUN_overlay_15__02132190(8);
         FUN_overlay_15__021254e0(
-            data_0213a5f2[FUN_overlay_15__02127e5c(1)][data_0213e894.b][0],
-            data_0213a5f6[FUN_overlay_15__02127e5c(1)][data_0213e894.b][0],
-            data_0213a5f4[FUN_overlay_15__02127e5c(1)][data_0213e894.b][0],
-            data_0213a5f8[FUN_overlay_15__02127e5c(1)][data_0213e894.b][0]);
+            DAT_overlay_15__0213a5f2[FUN_overlay_15__02127e5c(1)][DAT_overlay_15__0213e894.b][0],
+            DAT_overlay_15__0213a5f6[FUN_overlay_15__02127e5c(1)][DAT_overlay_15__0213e894.b][0],
+            DAT_overlay_15__0213a5f4[FUN_overlay_15__02127e5c(1)][DAT_overlay_15__0213e894.b][0],
+            DAT_overlay_15__0213a5f8[FUN_overlay_15__02127e5c(1)][DAT_overlay_15__0213e894.b][0]);
     }
 }

@@ -1,14 +1,14 @@
 // Verified 2026-11-12: pinned 2.0/sp2p3, full extent 0x12c, exact bytes and relocation targets.
 // check: 2.0/sp2p3 exact_bytes=0 bad_relocs=0
 // Global member widths and offsets follow the ROM accesses at its literal-pool base.
-extern struct { unsigned char * field_0; } DAT_0213e860;
+extern struct { unsigned char * field_0; } DAT_overlay_15__0213e860;
 // flags: -O4,s
 // Process name-editor keypad actions (backspace, cancel, validate, character append) and update display.
 extern int FUN_overlay_15__02125a3c(void),FUN_overlay_15__0212be9c(void);
 extern void FUN_overlay_15__02132190(int),FUN_overlay_15__02125a4c(int),FUN_overlay_15__02125a60(int);
 extern void FUN_overlay_15__0212bb94(void),FUN_overlay_15__0212bd0c(void),FUN_overlay_15__0212bda0(void);
 extern void FUN_overlay_15__02127de4(void (*)(void));
-#define OWNER (DAT_0213e860.field_0)
+#define OWNER (DAT_overlay_15__0213e860.field_0)
 void FUN_overlay_15__0212ba64(void)
 {
     int key=FUN_overlay_15__02125a3c();

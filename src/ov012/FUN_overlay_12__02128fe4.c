@@ -3,6 +3,7 @@
 // check: vers=2.0/sp2p3 target=0x138 candidate=0x138 words=0 exact_bytes=0 bad_relocs=0
 // USA overlay012 menu owner state machine, full312 bytes through resource literal.
 // Concrete child classes213df40/e060: update8528/293d8, draw28d08, delete284d8/29390.
+extern unsigned char DAT_overlay_12__0213e038[];
 typedef struct Child Child;typedef struct Table{int (*update)(Child *);void (*draw)(Child *,void *);void *unused;Child *(*destroy)(Child *);} Table;struct Child{Table *table;};
 extern int FUN_020c2e38(void),FUN_overlay_12__02128f5c(void *),FUN_020bbf6c(unsigned);
 extern void FUN_overlay_12__0212828c(void *,void *,int,int),FUN_020c2d94(int,int,int),FUN_020c193c(unsigned,unsigned,unsigned,unsigned,int);
@@ -28,7 +29,7 @@ int FUN_overlay_12__02128fe4(char *self){
   FUN_020c2d94(0,1,0);
   if(*(unsigned *)(self+8)==1){
    child=*(Child **)(self+24);if(child){if(child)child->table->destroy(child);*(Child **)(self+24)=0;}
-   FUN_overlay_12__02120d58(FUN_overlay_12__0212144c(),(void *)0x0213e038);
+   FUN_overlay_12__02120d58(FUN_overlay_12__0212144c(),(void *)((unsigned int)DAT_overlay_12__0213e038));
    FUN_overlay_12__02128e38(self+28);FUN_overlay_12__021281a4(self+48,self+28);
    *(unsigned *)(self+8)=*(unsigned *)(self+4);*(unsigned *)(self+4)=0;
   }else if(*(unsigned *)(self+8)==0){

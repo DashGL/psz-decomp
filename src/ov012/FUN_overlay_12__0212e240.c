@@ -7,7 +7,8 @@
  * Restore receiver table, deactivate global display, clean base and release storage.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213e300[];
 extern void FUN_overlay_12__0212c9a0(void);
 extern void *FUN_overlay_12__02131dd4(void *);
 extern void FUN_020ba940(void *);
-void *FUN_overlay_12__0212e240(unsigned int *p) {p[0]=0x0213e300;FUN_overlay_12__0212c9a0();FUN_overlay_12__02131dd4(p);FUN_020ba940(p);return p;}
+void *FUN_overlay_12__0212e240(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_12__0213e300);FUN_overlay_12__0212c9a0();FUN_overlay_12__02131dd4(p);FUN_020ba940(p);return p;}

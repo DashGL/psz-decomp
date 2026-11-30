@@ -18,8 +18,8 @@ struct ScrollBar {
     unsigned char b1c;
     unsigned char b1d;
 };
-extern struct ScrollBar *data_0213e8bc;
-extern const unsigned char data_0213a654[];
+extern struct ScrollBar *DAT_overlay_15__0213e8bc;
+extern const unsigned char DAT_overlay_15__0213a654[];
 extern void *FUN_overlay_15__021366c4(unsigned int, int);
 extern void FUN_overlay_15__0213638c(int, int, void *);
 extern void *FUN_overlay_15__02135b14(int, int, int);
@@ -30,13 +30,13 @@ extern void FUN_overlay_15__021311dc(void);
 
 void FUN_overlay_15__021310f0(int a, int b, int x, int y, int dy)
 {
-    data_0213e8bc = FUN_overlay_15__021366c4(32, 4);
-    data_0213e8bc->b1b = (unsigned char)a;
-    data_0213e8bc->b19 = (unsigned char)b;
-    data_0213e8bc->b1a = (unsigned char)dy;
-    FUN_overlay_15__0213638c(x, y, &data_0213e8bc->u10);
-    data_0213e8bc->spr = FUN_overlay_15__02135b14(0, data_0213a654[a], 1);
-    FUN_overlay_15__0213596c(data_0213e8bc->spr, -1, x, y + dy);
-    FUN_overlay_15__02135a10(data_0213e8bc->spr, -1, 1);
-    data_0213e8bc->task = FUN_overlay_15__021373d8(0, FUN_overlay_15__021311dc, 0, 0x80);
+    DAT_overlay_15__0213e8bc = FUN_overlay_15__021366c4(32, 4);
+    DAT_overlay_15__0213e8bc->b1b = (unsigned char)a;
+    DAT_overlay_15__0213e8bc->b19 = (unsigned char)b;
+    DAT_overlay_15__0213e8bc->b1a = (unsigned char)dy;
+    FUN_overlay_15__0213638c(x, y, &DAT_overlay_15__0213e8bc->u10);
+    DAT_overlay_15__0213e8bc->spr = FUN_overlay_15__02135b14(0, DAT_overlay_15__0213a654[a], 1);
+    FUN_overlay_15__0213596c(DAT_overlay_15__0213e8bc->spr, -1, x, y + dy);
+    FUN_overlay_15__02135a10(DAT_overlay_15__0213e8bc->spr, -1, 1);
+    DAT_overlay_15__0213e8bc->task = FUN_overlay_15__021373d8(0, FUN_overlay_15__021311dc, 0, 0x80);
 }

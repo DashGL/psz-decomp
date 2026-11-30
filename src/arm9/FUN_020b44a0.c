@@ -8,4 +8,5 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/020b44a0.txt.
  */
-typedef struct {int x,y,z;} V;extern void FUN_02039534(void *,void *),FUN_0203666c(void *);extern unsigned int FUN_020509bc(void *,void *);extern void *FUN_02046d94(void *,int,int);void FUN_020b44a0(char *s,void *item,V *pos,int category){int desc[25];void *p;FUN_02039534(s+4,item);s[24]=category;FUN_0203666c(desc);*(V *)((char *)desc+32)=*pos;p=*(void **)0x0210e240;if(p)*(unsigned short *)desc=FUN_020509bc(p,item);else *(unsigned short *)desc=65535;*(void **)(s+20)=FUN_02046d94(desc,0,0);}
+extern void * DAT_0210e240;
+typedef struct {int x,y,z;} V;extern void FUN_02039534(void *,void *),FUN_0203666c(void *);extern unsigned int FUN_020509bc(void *,void *);extern void *FUN_02046d94(void *,int,int);void FUN_020b44a0(char *s,void *item,V *pos,int category){int desc[25];void *p;FUN_02039534(s+4,item);s[24]=category;FUN_0203666c(desc);*(V *)((char *)desc+32)=*pos;p=DAT_0210e240;if(p)*(unsigned short *)desc=FUN_020509bc(p,item);else *(unsigned short *)desc=65535;*(void **)(s+20)=FUN_02046d94(desc,0,0);}

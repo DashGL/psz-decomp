@@ -13,7 +13,7 @@ struct StateEntry {
     StateFn unk;
 };
 
-extern StateEntry DAT_021a10b4[];
+extern StateEntry DAT_overlay_22__021a10b4[];
 extern "C" void FUN_overlay_22__02197fe8(void *);
 
 struct Obj {
@@ -35,7 +35,7 @@ extern "C" void FUN_overlay_22__021981cc(Obj *self, int state, const signed char
     if (state < 0 || state >= 13) {
         return;
     }
-    StateFn fn = DAT_021a10b4[self->state].exit;
+    StateFn fn = DAT_overlay_22__021a10b4[self->state].exit;
     if (fn != 0) {
         (self->*fn)();
     }
@@ -53,7 +53,7 @@ extern "C" void FUN_overlay_22__021981cc(Obj *self, int state, const signed char
         self->params[6] = params[6];
         self->params[7] = params[7];
     }
-    StateFn fn2 = DAT_021a10b4[self->state].enter;
+    StateFn fn2 = DAT_overlay_22__021a10b4[self->state].enter;
     if (fn2 != 0) {
         (self->*fn2)();
     }

@@ -7,9 +7,10 @@
  * Release three owned resources, destroy base and free receiver.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_28__0219c32c[];
 extern void FUN_overlay_28__0219b05c(void *);
 extern void FUN_overlay_28__0219b07c(void *);
 extern void FUN_overlay_28__0219b0f0(void *);
 extern void *FUN_02035518(void *);
 extern void FUN_020ba8ac(void *);
-void *FUN_overlay_28__0219ab2c(unsigned int *p) {p[0]=0x0219c32c;FUN_overlay_28__0219b05c(p);FUN_overlay_28__0219b07c(p);FUN_overlay_28__0219b0f0(p);FUN_02035518(p);FUN_020ba8ac(p);return p;}
+void *FUN_overlay_28__0219ab2c(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_28__0219c32c);FUN_overlay_28__0219b05c(p);FUN_overlay_28__0219b07c(p);FUN_overlay_28__0219b0f0(p);FUN_02035518(p);FUN_020ba8ac(p);return p;}

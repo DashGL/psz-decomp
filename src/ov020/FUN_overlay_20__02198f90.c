@@ -6,5 +6,6 @@
 /* USA ROM reconstruction, 2026-11-05. Complete child lifecycle and record reset.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch542.md.
  */
+extern unsigned char DAT_020fc988[];
 typedef void *(*Destroy)(void *);extern void FUN_020ba8ac(void *);extern void FUN_overlay_20__021986fc(void *);
-void FUN_overlay_20__02198f90(void **self) { void *object=((void **)self[53])[1];if(object){if(object)((Destroy)(*(unsigned **)object)[1])(object);((void **)self[53])[1]=0;}((unsigned *)self[53])[2]=*(unsigned *)0x020fc988; }
+void FUN_overlay_20__02198f90(void **self) { void *object=((void **)self[53])[1];if(object){if(object)((Destroy)(*(unsigned **)object)[1])(object);((void **)self[53])[1]=0;}((unsigned *)self[53])[2]=*(unsigned *)((unsigned int)DAT_020fc988); }

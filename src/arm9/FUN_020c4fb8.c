@@ -7,6 +7,7 @@
  * If singleton exists, write a cleared16-byte buffer at offset0. No defined return on absent path.
  * Evidence: scratch/coverage-root/batch10/020c4fb8.txt.
  */
+extern unsigned char * DAT_0211ceec;
 extern void FUN_020656b8(void *,unsigned int,unsigned int);
 extern int FUN_020c4ca4(unsigned char *,unsigned int,const void *,unsigned int);
-void FUN_020c4fb8(void){if(*(unsigned char **)0x0211ceec){unsigned int buffer[4];FUN_020656b8(buffer,0,16);FUN_020c4ca4(*(unsigned char **)0x0211ceec,0,buffer,16);}}
+void FUN_020c4fb8(void){if(DAT_0211ceec){unsigned int buffer[4];FUN_020656b8(buffer,0,16);FUN_020c4ca4(DAT_0211ceec,0,buffer,16);}}

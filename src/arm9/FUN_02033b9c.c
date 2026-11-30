@@ -6,5 +6,6 @@
 /* USA ROM disassembly reconstruction, 2026-11-04, low-game batch 33.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b33/02033b9c.txt.
  */
+extern struct { char f[256]; } DAT_02108c74;
 extern void *FUN_020ba894(unsigned int); extern char *FUN_0203415c(void *,void *); extern void FUN_02033fe0(void *,void *);
-void *FUN_02033b9c(void *arg) { char *p=FUN_020ba894(476); char *g=(char *)0x02108c74; if(p) p=FUN_0203415c(p,arg); if(!p) return 0; ++*(unsigned short *)g; *(unsigned short *)(p+28)=*(unsigned short *)g; if(!*(void **)(g+16)) *(void **)(g+16)=p; else FUN_02033fe0(*(void **)(g+16),p); return p; }
+void *FUN_02033b9c(void *arg) { char *p=FUN_020ba894(476);  if(p) p=FUN_0203415c(p,arg); if(!p) return 0; ++*(unsigned short *)DAT_02108c74.f; *(unsigned short *)(p+28)=*(unsigned short *)DAT_02108c74.f; if(!*(void **)(DAT_02108c74.f+16)) *(void **)(DAT_02108c74.f+16)=p; else FUN_02033fe0(*(void **)(DAT_02108c74.f+16),p); return p; }

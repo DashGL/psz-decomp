@@ -7,5 +7,6 @@
  * Create callback object with kind one, fixed callback, supplied context and zero option.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b4/0203b3b4.txt.
  */
+extern unsigned char DAT_020703e1[];
 extern void *FUN_02050018(int,void *,void *,int);
-void *FUN_0203b3b4(void *context) { return FUN_02050018(1,(void *)0x020703e1,context,0); }
+void *FUN_0203b3b4(void *context) { return FUN_02050018(1,(void *)((unsigned int)DAT_020703e1),context,0); }

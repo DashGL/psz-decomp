@@ -7,5 +7,6 @@
  * Return singleton record size minus8 or all-ones when absent or invalid.
  * Evidence: scratch/coverage-root/batch10/020c4edc.txt.
  */
+extern unsigned char * DAT_0211ceec;
 extern int FUN_020c4e8c(unsigned char *,int,unsigned int *,unsigned int *);
-unsigned int FUN_020c4edc(int index){unsigned char *self=*(unsigned char **)0x0211ceec;if(self){unsigned int offset=0,size=0;if(FUN_020c4e8c(self,index,&offset,&size))return size-8;}return ~0u;}
+unsigned int FUN_020c4edc(int index){unsigned char *self=DAT_0211ceec;if(self){unsigned int offset=0,size=0;if(FUN_020c4e8c(self,index,&offset,&size))return size-8;}return ~0u;}

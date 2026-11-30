@@ -15,9 +15,9 @@ struct Shape36 { int align; unsigned char bytes[32]; };
 #define V(p,o) (*(Vec *)((char *)(p)+(o)))
 
 extern "C" {
-extern int DAT_021a007c[], DAT_021a0084[], DAT_021a008c[], DAT_021a1510;
-extern unsigned short DAT_021a0054[];
-extern Vec DAT_021a0070, DAT_021a0058, DAT_021a0064;
+extern int DAT_overlay_21__021a007c[], DAT_overlay_21__021a0084[], DAT_overlay_21__021a008c[], DAT_overlay_21__021a1510;
+extern unsigned short DAT_overlay_21__021a0054[];
+extern Vec DAT_overlay_21__021a0070, DAT_overlay_21__021a0058, DAT_overlay_21__021a0064;
 extern void *DAT_02108cf4, *DAT_02108d04;
 
 extern void *FUN_02036c88(void *, int), *FUN_020be450(void), *FUN_020be5ec(void *, int);
@@ -55,7 +55,7 @@ void FUN_overlay_21__0219c9c4(void *self)
             }
             H(manager, 0x4c) += delta;
         } else {
-            FUN_02040c0c(owner, I(self, 0x10), DAT_021a007c[I(self, 0x14)], 4096, 0);
+            FUN_02040c0c(owner, I(self, 0x10), DAT_overlay_21__021a007c[I(self, 0x14)], 4096, 0);
             I(self, 0xc) = 1;
             I(self, 0x18) = 0;
         }
@@ -122,7 +122,7 @@ void FUN_overlay_21__0219c9c4(void *self)
                 FUN_0200c938(&local, 12);
                 FUN_0205b960(&local, &matrix, &local);
                 FUN_020345f0(&position, &local);
-                Vec axis = DAT_021a0070;
+                Vec axis = DAT_overlay_21__021a0070;
                 Vec direction;
                 Shape36 shape;
                 int point[2];
@@ -130,8 +130,8 @@ void FUN_overlay_21__0219c9c4(void *self)
                 axis.y = 0;
                 FUN_020345f0(&direction, &axis);
                 FUN_02036368(&direction);
-                FUN_020bbfbc(&direction, DAT_021a0054[I(self, 0x14)]);
-                FUN_02036848(&position, FUN_02091cc0(&direction, &DAT_021a1510));
+                FUN_020bbfbc(&direction, DAT_overlay_21__021a0054[I(self, 0x14)]);
+                FUN_02036848(&position, FUN_02091cc0(&direction, &DAT_overlay_21__021a1510));
                 point[0] = position.x;
                 point[1] = position.z;
                 FUN_020bf680(&shape, point, 8192);
@@ -165,19 +165,19 @@ void FUN_overlay_21__0219c9c4(void *self)
             FUN_0200c938(&local, 12);
             FUN_0205b960(&local, &matrix, &local);
             FUN_020345f0(&position, &local);
-            Vec axis = DAT_021a0058;
+            Vec axis = DAT_overlay_21__021a0058;
             Vec direction;
             void *actor;
             FUN_0205b0f0(&axis, &basis, &axis);
             axis.y = 0;
             FUN_020345f0(&direction, &axis);
             FUN_02036368(&direction);
-            FUN_020bbfbc(&direction, DAT_021a0054[I(self, 0x14)]);
+            FUN_020bbfbc(&direction, DAT_overlay_21__021a0054[I(self, 0x14)]);
             actor = FUN_02039200(FUN_020352a4(DAT_02108cf4, I(self, 0x20)));
             if (actor) {
                 Vec actorPosition = V(actor, 0x9c);
                 position.y = actorPosition.y;
-                FUN_02036848(&position, FUN_02091cc0(&direction, &DAT_021a1510));
+                FUN_02036848(&position, FUN_02091cc0(&direction, &DAT_overlay_21__021a1510));
                 FUN_02037ff0(DAT_02108d04, &position);
             }
         }
@@ -187,7 +187,7 @@ void FUN_overlay_21__0219c9c4(void *self)
         switch (I(self, 0xc)) {
         case 1: {
             int handle;
-            FUN_02040c0c(owner, I(self, 0x10), DAT_021a0084[I(self, 0x14)], 4096, 0);
+            FUN_02040c0c(owner, I(self, 0x10), DAT_overlay_21__021a0084[I(self, 0x14)], 4096, 0);
             handle = I(self, 0x1c);
             if (handle != -1) {
                 FUN_020bed1c(FUN_020be450(), handle);
@@ -204,19 +204,19 @@ void FUN_overlay_21__0219c9c4(void *self)
                     FUN_0200c938(&local, 12);
                     FUN_0205b960(&local, &matrix, &local);
                     FUN_020345f0(&position, &local);
-                    Vec axis = DAT_021a0064;
+                    Vec axis = DAT_overlay_21__021a0064;
                     Vec direction;
                     void *actor;
                     FUN_0205b0f0(&axis, &basis, &axis);
                     axis.y = 0;
                     FUN_020345f0(&direction, &axis);
                     FUN_02036368(&direction);
-                    FUN_020bbfbc(&direction, DAT_021a0054[I(self, 0x14)]);
+                    FUN_020bbfbc(&direction, DAT_overlay_21__021a0054[I(self, 0x14)]);
                     actor = FUN_02039200(FUN_020352a4(DAT_02108cf4, I(self, 0x20)));
                     if (actor) {
                         Vec actorPosition = V(actor, 0x9c);
                         position.y = actorPosition.y;
-                        FUN_02036848(&position, FUN_02091cc0(&direction, &DAT_021a1510));
+                        FUN_02036848(&position, FUN_02091cc0(&direction, &DAT_overlay_21__021a1510));
                         FUN_0203e4a0(DAT_02108d04, &position);
                     }
                 }
@@ -233,7 +233,7 @@ void FUN_overlay_21__0219c9c4(void *self)
         }
         I(self, 0x18) = 0;
     } else if (I(self, 0xc) == 2 && U(self, 0x18) > 90) {
-        FUN_02040c0c(owner, I(self, 0x10), DAT_021a008c[I(self, 0x14)], 4096, 0);
+        FUN_02040c0c(owner, I(self, 0x10), DAT_overlay_21__021a008c[I(self, 0x14)], 4096, 0);
         I(self, 0xc) = 3;
         if (I(self, 0x20) == FUN_0208546c()) {
             ((void (*)(void *))P(P(DAT_02108d04, 0), 0xb8))(DAT_02108d04);

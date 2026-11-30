@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern void *DAT_0213f2fc;
+extern void *DAT_overlay_12__0213f2fc;
 extern void FUN_overlay_12__021351fc(int);
 extern void FUN_02091708(void);
 extern void FUN_overlay_12__0213785c(int *), FUN_overlay_12__02137a24(int *);
@@ -44,8 +44,8 @@ int FUN_overlay_12__021376f0(int *s) {
             case 0: selection = 0; break;
             case 1: selection = 1; break;
             }
-            if (s[7] == 1) { FUN_overlay_12__02135430(); FUN_overlay_12__02134bdc(FUN_overlay_12__02135454(), DAT_0213f2fc, selection); }
-            else { FUN_overlay_12__02135c88(); FUN_overlay_12__02135924(FUN_overlay_12__02135cac(), DAT_0213f2fc, selection); }
+            if (s[7] == 1) { FUN_overlay_12__02135430(); FUN_overlay_12__02134bdc(FUN_overlay_12__02135454(), DAT_overlay_12__0213f2fc, selection); }
+            else { FUN_overlay_12__02135c88(); FUN_overlay_12__02135924(FUN_overlay_12__02135cac(), DAT_overlay_12__0213f2fc, selection); }
             s[2] = s[3]; s[3] = 2; FUN_020c2d94(1, 1, 0);
         }
         break;

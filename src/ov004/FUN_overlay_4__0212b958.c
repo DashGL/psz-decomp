@@ -7,4 +7,5 @@
  * Update the shared quantity-control receiver when it exists.
  * Field identities remain provisional.
  */
-extern void FUN_overlay_4__0212b96c(void *);void FUN_overlay_4__0212b958(void){void *p=*(void **)0x02197f40;if(p)FUN_overlay_4__0212b96c(p);}
+extern void * DAT_overlay_4__02197f40;
+extern void FUN_overlay_4__0212b96c(void *);void FUN_overlay_4__0212b958(void){void *p=DAT_overlay_4__02197f40;if(p)FUN_overlay_4__0212b96c(p);}

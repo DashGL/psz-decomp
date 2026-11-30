@@ -15,9 +15,9 @@ typedef struct {
     int mode;
 } Obj30;
 
-extern int DAT_0219adac[];
-extern int DAT_0219adb4;
-extern int D_0219adac;
+extern int DAT_overlay_30__0219adac[];
+extern int DAT_overlay_30__0219adb4;
+extern int D_overlay_30__0219adac;
 extern const short DAT_020ed83c[];
 extern int DAT_020fc988;
 extern int FUN_02036c34(void *);
@@ -39,14 +39,14 @@ void FUN_overlay_30__02198284(Obj30 *self) {
     int index;
 
     delta = FUN_02036c34(actor);
-    speed = DAT_0219adac[3];
+    speed = DAT_overlay_30__0219adac[3];
     turn = 0x300;
-    FUN_020bc5cc(&limit, &DAT_0219adb4, &DAT_0219adb4);
+    FUN_020bc5cc(&limit, &DAT_overlay_30__0219adb4, &DAT_overlay_30__0219adb4);
     alignment = 0x1000;
     if (self->mode == 1) {
-        speed = DAT_0219adac[1];
+        speed = DAT_overlay_30__0219adac[1];
         turn = 0x500;
-        FUN_020bc5cc(&alt, &D_0219adac, &D_0219adac);
+        FUN_020bc5cc(&alt, &D_overlay_30__0219adac, &D_overlay_30__0219adac);
         limit = alt;
         alignment = 0x3000;
     }

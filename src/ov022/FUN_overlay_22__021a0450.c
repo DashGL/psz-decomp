@@ -5,7 +5,7 @@ struct Row {
     signed char b[6];
 };
 extern signed char DAT_0211a3c4[];
-extern struct Row DAT_021a0e84[];
+extern struct Row DAT_overlay_22__021a0e84[];
 
 void FUN_overlay_22__021a0450(unsigned char *self) {
     unsigned char *owner = *(unsigned char **)(self + 4);
@@ -20,7 +20,7 @@ void FUN_overlay_22__021a0450(unsigned char *self) {
             *(int *)(self + 0x60) = (*p2 << 12) / *p1;
         }
     }
-    row = &DAT_021a0e84[DAT_0211a3c4[0xd]];
+    row = &DAT_overlay_22__021a0e84[DAT_0211a3c4[0xd]];
     a = row->a;
     b = row->b;
     ratio = *(int *)(self + 0x60);

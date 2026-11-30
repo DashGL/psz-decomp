@@ -7,6 +7,7 @@
  * Copy module three-word default then clear owner flag through resident helper.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_31__0219cf28[];
 typedef struct Triple { unsigned int x,y,z; } Triple;
 extern void FUN_02037568(void *);
-void FUN_overlay_31__0219b0a0(char *p) { *(Triple *)(p+0x38)=*(Triple *)0x0219cf28; FUN_02037568(p); }
+void FUN_overlay_31__0219b0a0(char *p) { *(Triple *)(p+0x38)=*(Triple *)((unsigned int)DAT_overlay_31__0219cf28); FUN_02037568(p); }

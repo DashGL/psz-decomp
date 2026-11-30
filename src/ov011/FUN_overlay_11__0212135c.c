@@ -6,5 +6,5 @@
  * Dispatch optional input-free callback for signed selector below limit; target has no lower bound check.
  * Field identities and high-level API contracts remain provisional.
  */
-extern void (*D_02123898[])(void);
-void FUN_overlay_11__0212135c(int selector) { if(selector<4) { void (*callback)(void)=D_02123898[selector]; if(callback) callback(); } }
+extern void (*DAT_overlay_11__02123898[])(void);
+void FUN_overlay_11__0212135c(int selector) { if(selector<4) { void (*callback)(void)=DAT_overlay_11__02123898[selector]; if(callback) callback(); } }

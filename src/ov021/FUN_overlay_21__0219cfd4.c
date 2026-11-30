@@ -3,9 +3,9 @@ typedef struct { int x, y, z; } Vec;
 typedef struct { int m[12]; } Mtx43;
 typedef struct { int m[9]; } Mtx33;
 
-extern int DAT_021a1538[];
+extern int DAT_overlay_21__021a1538[];
 extern const short DAT_020ed83c[];
-extern Vec DAT_021a0094;
+extern Vec DAT_overlay_21__021a0094;
 
 extern void FUN_overlay_21__0219b25c(void *, Vec *);
 extern void FUN_02035408(Vec *, int, int, int);
@@ -77,7 +77,7 @@ void FUN_overlay_21__0219cfd4(char *self) {
             }
             idx = (FUN_overlay_21__0219b65c(parent) >> 4) << 1;
             *(Vec *)(self + 0x20) = *(Vec *)(parent + 0x60);
-            speed = DAT_021a1538[1];
+            speed = DAT_overlay_21__021a1538[1];
             FUN_02035408(&vel, fx_mul(DAT_020ed83c[idx], speed), 0, fx_mul(DAT_020ed83c[idx + 1], speed));
             *(Vec *)(self + 0x2c) = vel;
             *(int *)(self + 0x18) = FUN_02072650(child, 3, 0, 0);
@@ -94,7 +94,7 @@ void FUN_overlay_21__0219cfd4(char *self) {
                 FUN_0200c938(&nodePos, 12);
                 FUN_0205b960(&nodePos, &mtx43, &nodePos);
                 FUN_020345f0(&effPos, &nodePos);
-                fwd = DAT_021a0094;
+                fwd = DAT_overlay_21__021a0094;
                 FUN_0205b0f0(&fwd, &rotMtx, &fwd);
                 fwd.y = 0;
                 FUN_020345f0(&dirOut, &fwd);

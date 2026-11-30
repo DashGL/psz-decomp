@@ -7,5 +7,6 @@
  * Initialize receiver table then clear three state words.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213d3b4[];
 extern void *FUN_overlay_12__021209d8(void *);
-void *FUN_overlay_12__021209f8(unsigned int *p) {FUN_overlay_12__021209d8(p);p[0]=0x0213d3b4;p[1]=0;p[2]=0;p[3]=0;return p;}
+void *FUN_overlay_12__021209f8(unsigned int *p) {FUN_overlay_12__021209d8(p);p[0]=((unsigned int)DAT_overlay_12__0213d3b4);p[1]=0;p[2]=0;p[3]=0;return p;}

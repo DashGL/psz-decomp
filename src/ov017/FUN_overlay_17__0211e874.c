@@ -7,7 +7,8 @@
  * Restore table, release optional data, destroy base and free receiver.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_17__02124fa8[];
 extern void FUN_020ba8c4(void *);
 extern void *FUN_overlay_17__0211fb5c(void *);
 extern void FUN_020ba8ac(void *);
-void *FUN_overlay_17__0211e874(unsigned int *p) {p[0]=0x02124fa8;if(p[0x2be4/4]) {FUN_020ba8c4((void *)p[0x2be4/4]);p[0x2be4/4]=0;}FUN_overlay_17__0211fb5c(p);FUN_020ba8ac(p);return p;}
+void *FUN_overlay_17__0211e874(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_17__02124fa8);if(p[0x2be4/4]) {FUN_020ba8c4((void *)p[0x2be4/4]);p[0x2be4/4]=0;}FUN_overlay_17__0211fb5c(p);FUN_020ba8ac(p);return p;}

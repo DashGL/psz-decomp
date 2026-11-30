@@ -21,9 +21,9 @@ struct Guard_edf0 {
     unsigned int pad;
     unsigned int flag;
 };
-extern struct Guard_edf0 DAT_02122160;
-extern unsigned char DAT_02121a04[];
-extern unsigned char DAT_02122178[];
+extern struct Guard_edf0 DAT_overlay_14__02122160;
+extern unsigned char DAT_overlay_14__02121a04[];
+extern unsigned char DAT_overlay_14__02122178[];
 
 void *FUN_overlay_14__0211edf0(struct Self_edf0 *self, int selection) {
     void *result = 0;
@@ -34,10 +34,10 @@ void *FUN_overlay_14__0211edf0(struct Self_edf0 *self, int selection) {
         else result = 0;
     }
     if (result) return result;
-    if (!(DAT_02122160.flag & 1)) {
-        FUN_overlay_14__0211fde0(DAT_02121a04, 0, 0);
-        FUN_0200c594(DAT_02121a04, FUN_overlay_14__0211fde8, DAT_02122178);
-        DAT_02122160.flag |= 1;
+    if (!(DAT_overlay_14__02122160.flag & 1)) {
+        FUN_overlay_14__0211fde0(DAT_overlay_14__02121a04, 0, 0);
+        FUN_0200c594(DAT_overlay_14__02121a04, FUN_overlay_14__0211fde8, DAT_overlay_14__02122178);
+        DAT_overlay_14__02122160.flag |= 1;
     }
-    return DAT_02121a04;
+    return DAT_overlay_14__02121a04;
 }

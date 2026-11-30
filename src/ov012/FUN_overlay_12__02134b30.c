@@ -6,6 +6,6 @@
  * Initialize item key from bounded lookup entry, rejecting sentinel entries.
  * Field identities remain provisional.
  */
-extern char G_0213BD2C[];
+extern char DAT_overlay_12__0213bd2c[];
 extern void FUN_02045848(void *);
-int FUN_overlay_12__02134b30(unsigned char *p,int index) {if(index>=0 && index<21){int v=((int *)G_0213BD2C)[index];if(v!=-1){FUN_02045848(p);p[0]=3;p[1]=3;p[2]=v;p[3]=0;return 1;}}return 0;}
+int FUN_overlay_12__02134b30(unsigned char *p,int index) {if(index>=0 && index<21){int v=((int *)DAT_overlay_12__0213bd2c)[index];if(v!=-1){FUN_02045848(p);p[0]=3;p[1]=3;p[2]=v;p[3]=0;return 1;}}return 0;}

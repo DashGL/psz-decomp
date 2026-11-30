@@ -7,5 +7,7 @@
  * Accept global category or match valid current actor identifier.
  * Field identities remain provisional.
  */
+extern int * DAT_02108d04;
+extern unsigned char DAT_0211a51c[];
 extern int FUN_02084be8(void *);
-int FUN_overlay_20__0219a0d4(int *p) {int id;if(FUN_02084be8((void *)0x0211a51c))return 1;id=(*(int **)0x02108d04)[63];if(id!=-1)return id==p[48];return 0;}
+int FUN_overlay_20__0219a0d4(int *p) {int id;if(FUN_02084be8((void *)((unsigned int)DAT_0211a51c)))return 1;id=(DAT_02108d04)[63];if(id!=-1)return id==p[48];return 0;}

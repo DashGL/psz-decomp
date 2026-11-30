@@ -4,6 +4,9 @@
 // check: 2.0/sp2p3 target=0x1c candidate=0x1c words=0 exact_bytes=0 bad_relocs=0
 // flags: -O4,s
 extern "C" {
+extern unsigned char DAT_020fc7d8[];
+}
+extern "C" {
 extern void FUN_02040a34(void *);
 struct Obj_020b7934 {
     virtual void v0();
@@ -37,5 +40,5 @@ struct Obj_020b7934 {
     virtual void v28();
     virtual void v29();
 };
-void *FUN_020b7934(Obj_020b7934 *self) { *(unsigned int *)self=0x020fc7d8; self->v29(); FUN_02040a34(self); return self; }
+void *FUN_020b7934(Obj_020b7934 *self) { *(unsigned int *)self=((unsigned int)DAT_020fc7d8); self->v29(); FUN_02040a34(self); return self; }
 }

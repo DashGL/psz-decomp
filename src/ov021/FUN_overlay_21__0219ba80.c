@@ -7,7 +7,10 @@
  * Reset dispatch table, release two valid child handles and destroy base.
  * Field identities remain provisional.
  */
+extern int DAT_020ed0a0;
+extern int DAT_020ed09c;
+extern unsigned char DAT_overlay_21__021a1440[];
 extern void FUN_02072724(void *,int);
 extern void FUN_02075068(void *,int);
 extern void FUN_overlay_21__0219b6e4(void *);
-int *FUN_overlay_21__0219ba80(int *p) {int sentinel;void *child;p[0]=0x021a1440;sentinel=*(int *)0x020ed0a0;child=(void *)p[1];if(p[9]!=sentinel){FUN_02072724(child,p[9]);p[9]=sentinel;}sentinel=*(int *)0x020ed09c;if(p[10]!=sentinel){FUN_02075068(child,p[10]);p[10]=sentinel;}FUN_overlay_21__0219b6e4(p);return p;}
+int *FUN_overlay_21__0219ba80(int *p) {int sentinel;void *child;p[0]=((unsigned int)DAT_overlay_21__021a1440);sentinel=DAT_020ed0a0;child=(void *)p[1];if(p[9]!=sentinel){FUN_02072724(child,p[9]);p[9]=sentinel;}sentinel=DAT_020ed09c;if(p[10]!=sentinel){FUN_02075068(child,p[10]);p[10]=sentinel;}FUN_overlay_21__0219b6e4(p);return p;}

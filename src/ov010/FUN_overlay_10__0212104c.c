@@ -6,5 +6,5 @@
  * Test module global word +c for nonzero.
  * Field identities and high-level API contracts remain provisional.
  */
-extern unsigned int data_02122da4[];
-int FUN_overlay_10__0212104c(void) { return data_02122da4[3]!=0; }
+extern unsigned int DAT_overlay_10__02122da4[];
+int FUN_overlay_10__0212104c(void) { return DAT_overlay_10__02122da4[3]!=0; }

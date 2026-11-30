@@ -4,6 +4,6 @@
 //cpp
 // FUN_overlay_17__02123df4 @ 0x02123df4 (code 0x30, full extent 0x34, thumb)
 // flags: -O4,s
-extern "C" const char D_021269b8[];
+extern "C" const char DAT_overlay_17__021269b8[];
 struct O_FUN_overlay_17__02123df4 { virtual void v0(); virtual void v1(); virtual void v2(int,const char *); };
-extern "C" void FUN_overlay_17__02123df4(O_FUN_overlay_17__02123df4 *o,int value) { int *self=(int *)o; o->v2(self[17]>=16,D_021269b8);if(self[17]<16){(self+self[17])[1]=value;self[17]++;} }
+extern "C" void FUN_overlay_17__02123df4(O_FUN_overlay_17__02123df4 *o,int value) { int *self=(int *)o; o->v2(self[17]>=16,DAT_overlay_17__021269b8);if(self[17]<16){(self+self[17])[1]=value;self[17]++;} }

@@ -7,6 +7,7 @@
  * On first successful child completion set notification flag and dispatch event fourteen.
  * Field identities remain provisional.
  */
+extern void * DAT_02108c68;
 extern int FUN_overlay_12__02127bec(void *);
 extern void FUN_02033400(void *,int);
-void FUN_overlay_12__021262c8(unsigned int *p) {int ready;if(p[1])ready=FUN_overlay_12__02127bec((void *)p[1]);else ready=1;if(ready&&!p[2]) {p[2]=1;FUN_02033400(*(void **)0x02108c68,14);}}
+void FUN_overlay_12__021262c8(unsigned int *p) {int ready;if(p[1])ready=FUN_overlay_12__02127bec((void *)p[1]);else ready=1;if(ready&&!p[2]) {p[2]=1;FUN_02033400(DAT_02108c68,14);}}

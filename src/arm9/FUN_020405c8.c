@@ -7,5 +7,6 @@
  * Copy fixed triple and clear halfword +c and word +10; return receiver.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b9/020405c8.txt.
  */
+extern unsigned char DAT_020fc958[];
 typedef struct Triple { unsigned int x,y,z; } Triple;
-void *FUN_020405c8(char *self) { *(Triple *)self=*(const Triple *)0x020fc958; *(unsigned short *)(self+12)=0; *(unsigned int *)(self+16)=0; return self; }
+void *FUN_020405c8(char *self) { *(Triple *)self=*(const Triple *)((unsigned int)DAT_020fc958); *(unsigned short *)(self+12)=0; *(unsigned int *)(self+16)=0; return self; }

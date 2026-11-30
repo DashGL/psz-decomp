@@ -7,5 +7,7 @@
  * Initialize module vector and scalar defaults.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_31__0219cb40[];
+extern unsigned char DAT_overlay_31__0219cb3c[];
 extern void FUN_02035408(void *,int,int,int),FUN_02042960(void *,unsigned int);
-void FUN_overlay_31__0219c6c0(void) { FUN_02035408((void *)0x0219cb40,0,-221,0); FUN_02042960((void *)0x0219cb3c,0xf33); }
+void FUN_overlay_31__0219c6c0(void) { FUN_02035408((void *)((unsigned int)DAT_overlay_31__0219cb40),0,-221,0); FUN_02042960((void *)((unsigned int)DAT_overlay_31__0219cb3c),0xf33); }

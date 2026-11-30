@@ -19,20 +19,20 @@ struct Self_2250 {
     unsigned char pad[7];
     int dirty;
 };
-extern struct State_2250 DAT_0213ec9c;
-extern int DAT_0213eca8[];
-extern struct Entry_2250 DAT_0213ecb4[];
+extern struct State_2250 DAT_overlay_12__0213ec9c;
+extern int DAT_overlay_12__0213eca8[];
+extern struct Entry_2250 DAT_overlay_12__0213ecb4[];
 
 int FUN_overlay_12__02122250(struct Self_2250 *self) {
     int count, n;
     if ((!FUN_020bbfa8(2) || !FUN_020bbf6c(2)) && FUN_020bbf6c(1)) {
-        count = DAT_0213ec9c.count;
+        count = DAT_overlay_12__0213ec9c.count;
         if (count < 3) {
-            n = DAT_0213ec9c.total;
+            n = DAT_overlay_12__0213ec9c.total;
             if (self->sel < n) {
-                DAT_0213eca8[count] = DAT_0213ecb4[self->sel].key;
-                DAT_0213ecb4[self->sel].avail = 0;
-                DAT_0213ec9c.count = count + 1;
+                DAT_overlay_12__0213eca8[count] = DAT_overlay_12__0213ecb4[self->sel].key;
+                DAT_overlay_12__0213ecb4[self->sel].avail = 0;
+                DAT_overlay_12__0213ec9c.count = count + 1;
                 FUN_overlay_12__02122518(self, n);
                 self->dirty = 1;
                 FUN_020c193c(0, 0, 0, 0, -1);

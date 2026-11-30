@@ -3,6 +3,8 @@
 // FUN_overlay_11__021233b4 @ 0x021233b4 (thumb)
 // check: 2.0/sp2p3 target=0x13c candidate=0x13c words=0 exact_bytes=0 bad_relocs=0
 // flags: -O4,s
+extern unsigned char DAT_overlay_11__02156b38[];
+extern unsigned char DAT_overlay_11__02156b48[];
 extern int FUN_020bbf6c(unsigned),FUN_overlay_11__0211f458(void *,unsigned),FUN_overlay_11__0211f0b4(void *),FUN_overlay_11__0211ef68(void *,void *),FUN_020872c4(void *);
 extern void *FUN_overlay_11__0211ec64(void),*FUN_02086e3c(void);
 extern void FUN_020c193c(unsigned,unsigned,unsigned,unsigned,int),FUN_overlay_11__0211f568(void *),FUN_overlay_11__0211efcc(void *),FUN_020c4434(void *),FUN_020c44e4(void *,void *),FUN_overlay_11__0211ec8c(void *,unsigned);
@@ -18,7 +20,7 @@ int FUN_overlay_11__021233b4(unsigned *self,unsigned short *event){
         switch(FUN_overlay_11__0211f0b4(FUN_overlay_11__0211ec64())){
         case 1:
             FUN_020c4434(name);
-            if(FUN_overlay_11__0211ef68(FUN_overlay_11__0211ec64(),name)>0){FUN_020c44e4((void *)0x02156b38,name);FUN_020c44e4((void *)0x02156b48,name);event[0]=7;event[1]=3;self[1]=2;result=1;}
+            if(FUN_overlay_11__0211ef68(FUN_overlay_11__0211ec64(),name)>0){FUN_020c44e4((void *)((unsigned int)DAT_overlay_11__02156b38),name);FUN_020c44e4((void *)((unsigned int)DAT_overlay_11__02156b48),name);event[0]=7;event[1]=3;self[1]=2;result=1;}
             else FUN_overlay_11__0211ec8c(FUN_overlay_11__0211ec64(),0);
             break;
         case 2:event[0]=5;event[1]=1;self[1]=2;result=1;break;

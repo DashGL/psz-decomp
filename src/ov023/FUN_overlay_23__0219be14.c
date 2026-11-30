@@ -17,9 +17,9 @@ static inline int is_le(int a, int b) { return (a <= b) ? 1 : 0; }
 static inline int is_lt(int a, int b) { return (a < b) ? 1 : 0; }
 
 extern "C" {
-extern int DAT_0219dab8[];
+extern int DAT_overlay_23__0219dab8[];
 extern int DAT_020fc988;
-extern int DAT_0219dadc, DAT_0219dad8, DAT_0219dad4, DAT_0219dad0;
+extern int DAT_overlay_23__0219dadc, DAT_overlay_23__0219dad8, DAT_overlay_23__0219dad4, DAT_overlay_23__0219dad0;
 extern int FUN_02036c34(void *);
 extern int FUN_overlay_23__0219a364(void *, Vec3 *);
 extern int FUN_020865fc(Query *);
@@ -37,7 +37,7 @@ void FUN_overlay_23__0219be14(char *self) {
     Vec3 *position = (Vec3 *)(actor + 0x38);
     int state = *(int *)(self + 0xec);
     if (is_eq(state, 4)) {
-        int threshold = fx_mul(*(short *)(actor + 0x18), DAT_0219dab8[3]);
+        int threshold = fx_mul(*(short *)(actor + 0x18), DAT_overlay_23__0219dab8[3]);
         int available = 1;
         if (timers[0] > threshold) {
             Vec3 target;
@@ -45,12 +45,12 @@ void FUN_overlay_23__0219be14(char *self) {
                 int dz = *(volatile int *)&target.z - position->z;
                 int dx = target.x - position->x;
                 int dist = fx_mul(dz, dz) + fx_mul(dx, dx);
-                if (is_lt(dist, DAT_0219dab8[4])) {
-                    *(int *)(self + 0xf4) = -DAT_0219dab8[0];
-                    *(int *)(self + 0xf8) = DAT_0219dab8[10];
+                if (is_lt(dist, DAT_overlay_23__0219dab8[4])) {
+                    *(int *)(self + 0xf4) = -DAT_overlay_23__0219dab8[0];
+                    *(int *)(self + 0xf8) = DAT_overlay_23__0219dab8[10];
                 } else {
-                    *(int *)(self + 0xf4) = DAT_0219dab8[2];
-                    *(int *)(self + 0xf8) = DAT_0219dab8[1];
+                    *(int *)(self + 0xf4) = DAT_overlay_23__0219dab8[2];
+                    *(int *)(self + 0xf8) = DAT_overlay_23__0219dab8[1];
                 }
                 FUN_overlay_23__0219be08(self + 0xec, 3);
                 available = 0;
@@ -70,7 +70,7 @@ void FUN_overlay_23__0219be14(char *self) {
             if (FUN_020865fc(&first)) {
                 int cooldown1;
                 FUN_overlay_23__0219be08(self + 0xec, 5);
-                FUN_02086d60(&cooldown1, &DAT_0219dadc, &DAT_0219dad8);
+                FUN_02086d60(&cooldown1, &DAT_overlay_23__0219dadc, &DAT_overlay_23__0219dad8);
                 timers[1] = cooldown1;
                 available = 0;
             }
@@ -88,7 +88,7 @@ void FUN_overlay_23__0219be14(char *self) {
             if (FUN_020865fc(&second)) {
                 int cooldown2;
                 FUN_overlay_23__0219be08(self + 0xec, 6);
-                FUN_02086d60(&cooldown2, &DAT_0219dad4, &DAT_0219dad0);
+                FUN_02086d60(&cooldown2, &DAT_overlay_23__0219dad4, &DAT_overlay_23__0219dad0);
                 timers[2] = cooldown2;
             }
         }

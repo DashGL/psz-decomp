@@ -47,11 +47,11 @@ struct Self {
 };
 
 extern "C" {
-extern int DAT_021a11c0[];
-extern int DAT_021a11f8;
-extern int DAT_021a11fc;
+extern int DAT_overlay_21__021a11c0[];
+extern int DAT_overlay_21__021a11f8;
+extern int DAT_overlay_21__021a11fc;
 extern int DAT_020fc988;
-extern Vec3 DAT_021a1224;
+extern Vec3 DAT_overlay_21__021a1224;
 extern void FUN_02072724(void *, int);
 extern void FUN_0204b4d4(void *);
 extern void FUN_02075068(void *, int);
@@ -78,7 +78,7 @@ void FUN_overlay_21__02198a9c(Self *self) {
     if (self->state == 0) {
     } else if (self->state == 1) {
         int changed = 0;
-        int ge = !(self->dist < DAT_021a11c0[18]);
+        int ge = !(self->dist < DAT_overlay_21__021a11c0[18]);
         if (ge != 0) {
             FUN_02072724(self, self->hit_handle);
             self->hit_handle = -1;
@@ -96,9 +96,9 @@ void FUN_overlay_21__02198a9c(Self *self) {
                 self->hit_handle = -1;
                 self->state = 4;
                 self->dist = DAT_020fc988;
-                FUN_02091cc0(&tmp1, &self->vel, &DAT_021a11f8);
+                FUN_02091cc0(&tmp1, &self->vel, &DAT_overlay_21__021a11f8);
                 self->vel = tmp1;
-                self->vel.y = DAT_021a11c0[13];
+                self->vel.y = DAT_overlay_21__021a11c0[13];
                 changed = 1;
             } else if (self->mode == 0) {
                 FUN_02075068(self, self->eff_handle);
@@ -110,7 +110,7 @@ void FUN_overlay_21__02198a9c(Self *self) {
                 self->eff_handle = FUN_02074e9c(self, 5, 0, 0);
                 Effect *eff = FUN_02075040(self, self->eff_handle);
                 if (eff) {
-                    FUN_02091cc0(&tmp2, &self->vel, &DAT_021a11fc);
+                    FUN_02091cc0(&tmp2, &self->vel, &DAT_overlay_21__021a11fc);
                     FUN_02036848(&self->pos_b, &tmp2);
                     self->pos_b.y = DAT_020fc988;
                     eff->pos = self->pos_b;
@@ -146,14 +146,14 @@ void FUN_overlay_21__02198a9c(Self *self) {
         if (self->mode == 2) {
             FUN_02091cc0(&tmp5, &self->vel, &self->speed);
             FUN_02036848(&self->pos_b, &tmp5);
-            FUN_020b3b30(&self->vel, &DAT_021a1224);
+            FUN_020b3b30(&self->vel, &DAT_overlay_21__021a1224);
             Effect *eff = FUN_02075040(self, self->eff_handle);
             if (eff) {
                 eff->pos = self->pos_b;
                 self->angle += 0x2000;
                 eff->angle = self->angle;
                 FUN_0204bf88(eff);
-                int lt = !(self->pos_b.y >= DAT_021a11c0[10]);
+                int lt = !(self->pos_b.y >= DAT_overlay_21__021a11c0[10]);
                 if (lt != 0) {
                     FUN_02072724(self, self->hit_handle);
                     self->hit_handle = -1;
@@ -176,7 +176,7 @@ void FUN_overlay_21__02198a9c(Self *self) {
         }
     } else if (self->state == 4) {
         FUN_02036848(&self->pos_b, &self->vel);
-        FUN_020b3b30(&self->vel, &DAT_021a1224);
+        FUN_020b3b30(&self->vel, &DAT_overlay_21__021a1224);
         self->angle += 0x2000;
         Effect *eff = FUN_02075040(self, self->eff_handle);
         if (eff) {
@@ -185,7 +185,7 @@ void FUN_overlay_21__02198a9c(Self *self) {
             FUN_0204bf88(eff);
         }
         {
-            int lt1 = !(self->pos_b.y >= DAT_021a11c0[11]);
+            int lt1 = !(self->pos_b.y >= DAT_overlay_21__021a11c0[11]);
             if (lt1 != 0 && self->hit_handle == -1) {
                 self->pos_a = self->pos_b;
                 self->pos_a.y = 0;
@@ -194,7 +194,7 @@ void FUN_overlay_21__02198a9c(Self *self) {
             }
         }
         {
-            int lt2 = !(self->pos_b.y >= DAT_021a11c0[10]);
+            int lt2 = !(self->pos_b.y >= DAT_overlay_21__021a11c0[10]);
             if (lt2 != 0) {
                 FUN_02072724(self, self->hit_handle);
                 self->hit_handle = -1;

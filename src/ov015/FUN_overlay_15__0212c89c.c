@@ -1,11 +1,12 @@
 // Verified 2026-11-12: pinned 2.0/sp2p3, full extent 0x258, exact bytes and relocation targets.
 // FUN_overlay_15__0212c89c @ 0x0212c89c (full extent 0x258, thumb)
 // check: 2.0/sp2p3 target=0x258 candidate=0x258 words=0 exact_bytes=0 bad_relocs=0
-extern const unsigned char D_0213a390[];
-extern const unsigned short D_0213a3a2[];
-extern const unsigned short D_0213a3a0[];
-extern int D_0213e868;
-extern void ** D_0213e818;
+extern const char DAT_overlay_15__0213b2b8[];
+extern const unsigned char DAT_overlay_15__0213a390[];
+extern const unsigned short DAT_overlay_15__0213a3a2[];
+extern const unsigned short DAT_overlay_15__0213a3a0[];
+extern int DAT_overlay_15__0213e868;
+extern void ** DAT_overlay_15__0213e818;
 #pragma thumb off
 extern int FUN_020662b4(char *, unsigned int, const char *, ...);
 #pragma thumb on
@@ -26,7 +27,7 @@ void FUN_overlay_15__0212c89c(void)
     int err, msg_id, y, x;
     void *canvas, *msg;
     FUN_overlay_15__02127e24(0, &kind);
-    err = D_0213e868;
+    err = DAT_overlay_15__0213e868;
     if (err >= -20099) msg_id = 0;
     else if (err >= -20100) msg_id = 2;
     else if (err >= -20101) msg_id = 19;
@@ -62,12 +63,12 @@ void FUN_overlay_15__0212c89c(void)
     else if (err >= -52999) msg_id = 0;
     else if (err >= -53299) msg_id = 2;
     else msg_id = 0;
-    canvas = FUN_overlay_15__02135f98(0, D_0213a390[FUN_overlay_15__02127e40()]);
-    msg = FUN_overlay_15__02127f30(D_0213e818, msg_id);
-    FUN_020662b4(buf, 8, (const char *)0x0213b2b8, -(D_0213e868));
+    canvas = FUN_overlay_15__02135f98(0, DAT_overlay_15__0213a390[FUN_overlay_15__02127e40()]);
+    msg = FUN_overlay_15__02127f30(DAT_overlay_15__0213e818, msg_id);
+    FUN_020662b4(buf, 8, DAT_overlay_15__0213b2b8, -(DAT_overlay_15__0213e868));
     FUN_overlay_15__0213709c(wbuf, buf, 8);
-    y = D_0213a3a2[FUN_overlay_15__02127e40() * 2];
-    x = D_0213a3a0[FUN_overlay_15__02127e40() * 2];
+    y = DAT_overlay_15__0213a3a2[FUN_overlay_15__02127e40() * 2];
+    x = DAT_overlay_15__0213a3a0[FUN_overlay_15__02127e40() * 2];
     FUN_overlay_15__02136208(canvas, x, y, 2, 10, wbuf, 0);
     FUN_overlay_15__0213627c(canvas, 13, 60, 230, 94, 2, FUN_overlay_15__02125430(), msg);
     FUN_overlay_15__02136368(canvas);

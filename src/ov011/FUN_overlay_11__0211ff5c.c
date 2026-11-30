@@ -7,5 +7,6 @@
  * Restore receiver table and release extended owned buffer, clearing its slot.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_11__021245b0[];
 extern void FUN_020ba8c4(void *);
-void *FUN_overlay_11__0211ff5c(unsigned int *p) {p[0]=0x021245b0;if(p[2809]){FUN_020ba8c4((void *)p[2809]);p[2809]=0;}return p;}
+void *FUN_overlay_11__0211ff5c(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_11__021245b0);if(p[2809]){FUN_020ba8c4((void *)p[2809]);p[2809]=0;}return p;}

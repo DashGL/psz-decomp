@@ -5,8 +5,8 @@ typedef struct { int x, y, z; } Vec;
 #define V(p, o) (*(Vec *)((char *)(p) + (o)))
 #define H(p, o) (*(unsigned short *)((char *)(p) + (o)))
 
-extern int DAT_0219be74;
-extern Vec DAT_0219be88;
+extern int DAT_overlay_29__0219be74;
+extern Vec DAT_overlay_29__0219be88;
 extern int FUN_020370b8(void *, void *, Vec *);
 extern int FUN_0205c7ac(const Vec *, const Vec *);
 extern void FUN_02035408(Vec *, int, int, int);
@@ -49,7 +49,7 @@ void FUN_overlay_29__0219a740(void *self) {
         return;
     }
 
-    speed = DAT_0219be74;
+    speed = DAT_overlay_29__0219be74;
     turn = (unsigned short)(10 * (150 - I(state, 0)));
     if (found == 1) {
         FUN_02035408(&delta, query.x - I(state, 0x10), query.y - I(state, 0x14), query.z - I(state, 0x18));
@@ -106,7 +106,7 @@ void FUN_overlay_29__0219a740(void *self) {
     if (I(state, 0) > 3) {
         effect = FUN_02075040(self, I(state, 0xc));
         if (effect) {
-            offset = DAT_0219be88;
+            offset = DAT_overlay_29__0219be88;
             FUN_020bbfbc(&offset, yaw);
             FUN_0203647c(&position, &V(state, 0x10), &offset);
             V(effect, 0x5c) = position;

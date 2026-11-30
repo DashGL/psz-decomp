@@ -9,14 +9,14 @@ typedef struct {
     unsigned int rest : 25;
     int f0c;
 } Entry;
-extern const Positions data_0212d4ac, data_0212d47c;
-extern const unsigned short data_0212d444[];
+extern const Positions DAT_overlay_4__0212d4ac, DAT_overlay_4__0212d47c;
+extern const unsigned short DAT_overlay_4__0212d444[];
 extern void FUN_02071d0c(Draw *), FUN_0208971c(void *, const void *), FUN_020c32b4(Draw *, int);
 extern void *FUN_overlay_4__0211ef18(void), *FUN_02077930(void), *FUN_02077f3c(void);
 extern int FUN_02077b00(void *, int), FUN_02077fec(void *), FUN_02078038(void *);
 
 void FUN_overlay_4__0211f2fc(int *self, Entry *entry, int row) {
-    Positions a = data_0212d4ac, b = data_0212d47c;
+    Positions a = DAT_overlay_4__0212d4ac, b = DAT_overlay_4__0212d47c;
     Draw d;
     unsigned short icons[3];
     int handles[3];
@@ -35,9 +35,9 @@ void FUN_overlay_4__0211f2fc(int *self, Entry *entry, int row) {
         FUN_0208971c(d.xy, b.xy[row]);
         FUN_020c32b4(&d, FUN_02077fec(FUN_02077f3c()));
     }
-    icons[0] = data_0212d444[6];
-    icons[1] = data_0212d444[7];
-    icons[2] = data_0212d444[8];
+    icons[0] = DAT_overlay_4__0212d444[6];
+    icons[1] = DAT_overlay_4__0212d444[7];
+    icons[2] = DAT_overlay_4__0212d444[8];
     handles[0] = self[9];
     handles[1] = FUN_02078038(FUN_02077f3c());
     handles[2] = FUN_02078038(FUN_02077f3c());

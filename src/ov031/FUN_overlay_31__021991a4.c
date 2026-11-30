@@ -20,7 +20,7 @@ struct Fx {
 extern "C" {
 extern int DAT_0219ccd4[];
 extern Fx DAT_overlay_31__0219ccd4;
-extern Fx DAT_0219ccd8;
+extern Fx DAT_overlay_31__0219ccd8;
 extern int FUN_02036c34(void *);
 extern int FUN_02040d2c(void *, int);
 extern int FUN_overlay_31__0219a638(void *, int);
@@ -53,14 +53,14 @@ void FUN_overlay_31__021991a4(void *self) {
     }
     case 1: {
         Vec3 position;
-        Fx quadratic = FUN_020bc610(&(-FUN_020bc5cc(&Fx(0x4000), &DAT_overlay_31__0219ccd4)), &FUN_020bc5cc(&DAT_0219ccd8, &DAT_0219ccd8));
-        Fx linear = FUN_020bc610(&FUN_020bc5cc(&Fx(0x4000), &DAT_overlay_31__0219ccd4), &DAT_0219ccd8);
+        Fx quadratic = FUN_020bc610(&(-FUN_020bc5cc(&Fx(0x4000), &DAT_overlay_31__0219ccd4)), &FUN_020bc5cc(&DAT_overlay_31__0219ccd8, &DAT_overlay_31__0219ccd8));
+        Fx linear = FUN_020bc610(&FUN_020bc5cc(&Fx(0x4000), &DAT_overlay_31__0219ccd4), &DAT_overlay_31__0219ccd8);
 
         position.v[0] = I(self, 0x20) - I(self, 0x14);
         position.v[1] = I(self, 0x24) - I(self, 0x18);
         position.v[2] = I(self, 0x28) - I(self, 0x1c);
 
-        int f = FUN_020bc610(&F(self, 0x2c), &DAT_0219ccd8).v;
+        int f = FUN_020bc610(&F(self, 0x2c), &DAT_overlay_31__0219ccd8).v;
         position.v[0] = fx_mul(position.v[0], f);
         position.v[1] = fx_mul(position.v[1], f);
         position.v[2] = fx_mul(position.v[2], f);

@@ -8,4 +8,6 @@
  * Field identities remain provisional.
  */
 typedef void *(*Lifecycle)(void *);extern void FUN_0200c4d4(void *,int,int,Lifecycle);
-void *FUN_overlay_0__0211f090(unsigned char *self){FUN_0200c4d4(self+1100,22,32,(Lifecycle)0x0211e6c1);FUN_0200c4d4(self+108,31,32,(Lifecycle)0x0211e6c1);FUN_0200c4d4(self+4,2,4,(Lifecycle)0x020c2b69);return self;}
+extern void *FUN_overlay_0__0211e6c0(void *);
+extern void *FUN_020c2b68(void *);
+void *FUN_overlay_0__0211f090(unsigned char *self){FUN_0200c4d4(self+1100,22,32,FUN_overlay_0__0211e6c0);FUN_0200c4d4(self+108,31,32,FUN_overlay_0__0211e6c0);FUN_0200c4d4(self+4,2,4,FUN_020c2b68);return self;}

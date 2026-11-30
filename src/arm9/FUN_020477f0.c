@@ -1,4 +1,6 @@
 // flags: -O4,s
+extern void * DAT_02108c64;
+extern unsigned char DAT_020ed63c[];
 typedef struct { unsigned int x, y, z; } Vec;
 extern void FUN_020473e8(void *, void *, int);
 extern void FUN_02035408(Vec *, unsigned int, unsigned int, unsigned int);
@@ -27,10 +29,10 @@ void FUN_020477f0(char *s, char *request) {
     *(int *)(s + 316) = 4096;
     *(int *)(s + 360) = -1;
     if (FUN_0204dab0(*(unsigned int *)(s + 232)) || FUN_0204dac4(*(unsigned int *)(s + 232))) {
-        record = *(Vec *)0x020ed63c;
+        record = *(Vec *)((unsigned int)DAT_020ed63c);
         record.x = 1;
         record.y = 6;
-        FUN_02032dfc(descriptor, *(void **)0x02108c64);
+        FUN_02032dfc(descriptor, DAT_02108c64);
         if (!FUN_0206d45c(descriptor)) *(unsigned int *)(s + 228) |= 0x400000;
         FUN_0200c938(args, 8);
         args[1] = *(unsigned int *)(s + 232);

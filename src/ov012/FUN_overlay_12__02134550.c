@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int rows; int columns; unsigned char *entries; } Table;
-extern unsigned char DAT_0213bc54[];
+extern unsigned char DAT_overlay_12__0213bc54[];
 extern int FUN_overlay_12__0213417c(void *);
 void *FUN_overlay_12__02134550(unsigned char *self, unsigned char *key) {
     int b3, b2, b1; Table *table; int row; int column;
@@ -21,5 +21,5 @@ void *FUN_overlay_12__02134550(unsigned char *self, unsigned char *key) {
             if (b3) return table->entries + 8 * (row * table->columns + column);
         }
     }
-    return DAT_0213bc54;
+    return DAT_overlay_12__0213bc54;
 }

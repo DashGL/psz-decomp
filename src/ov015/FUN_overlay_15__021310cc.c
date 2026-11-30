@@ -6,7 +6,7 @@
  * Copy global palette buffer into hardware palette memory then enqueue task one.
  * Field identities remain provisional.
  */
-extern void * D_0213e8b0[];
+extern void * DAT_overlay_15__0213e8b0[];
 extern void FUN_020654dc(const void *,void *,unsigned int);
 extern void FUN_overlay_15__02137440(unsigned int,void *);
-void FUN_overlay_15__021310cc(void *task) {FUN_020654dc(D_0213e8b0[1],(void *)0x05000000,512);FUN_overlay_15__02137440(1,task);}
+void FUN_overlay_15__021310cc(void *task) {FUN_020654dc(DAT_overlay_15__0213e8b0[1],(void *)0x05000000,512);FUN_overlay_15__02137440(1,task);}

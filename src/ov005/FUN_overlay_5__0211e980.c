@@ -7,4 +7,5 @@
  * Destroy two adjacent resource holders and return the original array pointer.
  * Field identities remain provisional.
  */
-typedef void *(*Dtor)(void *);extern void FUN_0200c4d4(void *,int,int,Dtor);void *FUN_overlay_5__0211e980(void *self){FUN_0200c4d4(self,2,4,(Dtor)0x020c2b69);return self;}
+extern void FUN_020c2b68(void);
+typedef void *(*Dtor)(void *);extern void FUN_0200c4d4(void *,int,int,Dtor);void *FUN_overlay_5__0211e980(void *self){FUN_0200c4d4(self,2,4,(Dtor)((unsigned int)FUN_020c2b68));return self;}

@@ -6,7 +6,8 @@
  * Lazily initialize five-word static pair and compare object.
  * Evidence: scratch/coverage-root/batch12/0206d47c.txt.
  */
+extern unsigned char DAT_020f975c[];
 extern unsigned int D_0211a1ec;
 extern void FUN_0206d188(void *,int,int,int,int,int);
 extern int FUN_0206d1a8(const void *,const void *);
-int FUN_0206d47c(const void *self){if(!(D_0211a1ec&1)){FUN_0206d188((void *)0x020f975c,8,11,4,0,1);D_0211a1ec|=1;}return FUN_0206d1a8(self,(const void *)0x020f975c);}
+int FUN_0206d47c(const void *self){if(!(D_0211a1ec&1)){FUN_0206d188((void *)((unsigned int)DAT_020f975c),8,11,4,0,1);D_0211a1ec|=1;}return FUN_0206d1a8(self,(const void *)((unsigned int)DAT_020f975c));}

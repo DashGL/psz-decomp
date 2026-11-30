@@ -6,5 +6,5 @@
  * Update module mode from incoming value only when owner enabled and global mode is not five.
  * Field identities remain provisional.
  */
-extern unsigned int D_0219c020;
-void FUN_overlay_29__02199afc(void **p,unsigned int value) { char *owner=p[1]; if(*(unsigned int *)(owner+0xd4) && D_0219c020!=5) D_0219c020=value; }
+extern unsigned int DAT_overlay_29__0219c020;
+void FUN_overlay_29__02199afc(void **p,unsigned int value) { char *owner=p[1]; if(*(unsigned int *)(owner+0xd4) && DAT_overlay_29__0219c020!=5) DAT_overlay_29__0219c020=value; }

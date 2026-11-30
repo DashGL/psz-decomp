@@ -6,7 +6,7 @@
  * Initialize fixed-point constants and derive shared squared value.
  * Field identities remain provisional.
  */
-extern char G_0219D60C[]; extern char G_0219D610[]; extern char G_0219D614[]; extern char G_0219D618[];
+extern char DAT_overlay_23__0219d60c[]; extern char DAT_overlay_23__0219d610[]; extern char DAT_overlay_23__0219d614[]; extern char DAT_overlay_23__0219d618[];
 extern void FUN_02042960(int *,int);
 extern void FUN_020bc5cc(int *,const int *,const int *);
-void FUN_overlay_23__0219cf88(void) {FUN_02042960((int *)G_0219D618,81920);FUN_02042960((int *)G_0219D614,122880);FUN_02042960((int *)G_0219D610,24576);FUN_020bc5cc((int *)G_0219D60C,(int *)G_0219D610,(int *)G_0219D610);}
+void FUN_overlay_23__0219cf88(void) {FUN_02042960((int *)DAT_overlay_23__0219d618,81920);FUN_02042960((int *)DAT_overlay_23__0219d614,122880);FUN_02042960((int *)DAT_overlay_23__0219d610,24576);FUN_020bc5cc((int *)DAT_overlay_23__0219d60c,(int *)DAT_overlay_23__0219d610,(int *)DAT_overlay_23__0219d610);}

@@ -7,6 +7,7 @@
  * Release optional handle and reset one of two indexed descriptors.
  * Field identities remain provisional.
  */
+extern int DAT_020ed09c;
 extern void FUN_overlay_22__0219aea0(void *,int *);
 extern void FUN_overlay_22__0219c91c(void *);
-void FUN_overlay_22__0219ce90(char *p,int index) {if(index>=0&&index<2) {int *record=(int *)(p+116+index*20);if(record[1]!=*(int *)0x020ed09c)FUN_overlay_22__0219aea0(p,record+1);FUN_overlay_22__0219c91c(record);}}
+void FUN_overlay_22__0219ce90(char *p,int index) {if(index>=0&&index<2) {int *record=(int *)(p+116+index*20);if(record[1]!=DAT_020ed09c)FUN_overlay_22__0219aea0(p,record+1);FUN_overlay_22__0219c91c(record);}}

@@ -6,7 +6,7 @@
  * Start animation and initialize timed state with bounded parent choice.
  * Field identities remain provisional.
  */
-extern int data_0219d494[];
+extern int DAT_overlay_19__0219d494[];
 extern int data_020fc988[];
 extern void FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_19__0219c420(int *p) {int *c=(int *)p[1];signed char *q=(signed char *)p[2];FUN_02040c0c(c,0,3,4096,0);p[3]=c[15];p[4]=*(data_0219d494+5);p[5]=*data_020fc988;*(short *)(p+6)=0;p[7]=0;p[8]=q[102];if(p[8]<0||p[8]>=5)p[8]=0;}
+void FUN_overlay_19__0219c420(int *p) {int *c=(int *)p[1];signed char *q=(signed char *)p[2];FUN_02040c0c(c,0,3,4096,0);p[3]=c[15];p[4]=*(DAT_overlay_19__0219d494+5);p[5]=*data_020fc988;*(short *)(p+6)=0;p[7]=0;p[8]=q[102];if(p[8]<0||p[8]>=5)p[8]=0;}

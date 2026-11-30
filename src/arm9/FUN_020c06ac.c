@@ -9,9 +9,10 @@
  * Evidence: scratch/coverage-root/batch2/020c06ac.txt.
  * Object identities remain provisional; return contracts follow register flow.
  */
+extern unsigned int DAT_0211b3d8[];
 extern void FUN_020743fc(void *, const void *),FUN_020c0c58(void),FUN_020c064c(void *,unsigned int,unsigned int,unsigned int);
 void FUN_020c06ac(char *self, const void *source) {
-    unsigned int *global=(unsigned int *)0x0211b3d8;
+    unsigned int *global=DAT_0211b3d8;
     self[2]=0;FUN_020743fc(self+36, source);FUN_020c0c58();
     FUN_020c064c(self,global[1],global[2],global[3]);
 }

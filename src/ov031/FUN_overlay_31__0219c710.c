@@ -7,5 +7,7 @@
  * Initialize module three-word record and separate zero word.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_31__0219cc10[];
+extern unsigned char DAT_overlay_31__0219cc0c[];
 extern void FUN_02035408(void *,unsigned int,unsigned int,unsigned int),FUN_02042960(void *,unsigned int);
-void FUN_overlay_31__0219c710(void) { FUN_02035408((void *)0x0219cc10,0,0xc31,0); FUN_02042960((void *)0x0219cc0c,0); }
+void FUN_overlay_31__0219c710(void) { FUN_02035408((void *)((unsigned int)DAT_overlay_31__0219cc10),0,0xc31,0); FUN_02042960((void *)((unsigned int)DAT_overlay_31__0219cc0c),0); }

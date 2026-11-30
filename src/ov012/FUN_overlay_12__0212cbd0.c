@@ -7,4 +7,5 @@
  * Return optional global embedded object.
  * Field identities remain provisional.
  */
-void *FUN_overlay_12__0212cbd0(void) {char *p=*(char **)0x0213f2cc;if(p)return p+0x28;return 0;}
+extern char * DAT_overlay_12__0213f2cc;
+void *FUN_overlay_12__0212cbd0(void) {char *p=DAT_overlay_12__0213f2cc;if(p)return p+0x28;return 0;}

@@ -7,5 +7,6 @@
  * Lazily allocate and initialize 84-byte global object.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b10/0203324c.txt.
  */
+extern void * DAT_02108c68;
 extern void *FUN_020ba894(unsigned int),*FUN_020332a8(void *);
-void FUN_0203324c(void) { if(!*(void **)0x02108c68) { void *object=FUN_020ba894(84); if(object) object=FUN_020332a8(object); *(void **)0x02108c68=object; } }
+void FUN_0203324c(void) { if(!DAT_02108c68) { void *object=FUN_020ba894(84); if(object) object=FUN_020332a8(object); DAT_02108c68=object; } }

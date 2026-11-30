@@ -2,7 +2,7 @@
 typedef struct {
     int f[6];
 } Entry_02122168;
-extern int data_02192d68[][6];
+extern int DAT_overlay_4__02192d68[][6];
 extern void FUN_overlay_4__0212306c(void *);
 extern void FUN_overlay_4__02121f6c(void *);
 extern void FUN_overlay_4__02122eec(void *);
@@ -13,7 +13,7 @@ void FUN_overlay_4__02122168(int *self) {
     int i, delta;
     FUN_overlay_4__0212306c(self);
     for (i = 0; i < 80; i++) {
-        if (self[4] == data_02192d68[i][4]) {
+        if (self[4] == DAT_overlay_4__02192d68[i][4]) {
             self[21] = i;
             delta = i - self[22];
             if (delta >= 5) self[22] = i - 4;

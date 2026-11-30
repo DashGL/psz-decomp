@@ -7,6 +7,7 @@
  * Construct base receiver, install derived table and copy three-word position.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_19__0219d21c[];
 typedef struct {unsigned int x,y,z;} Triple;
 extern void *FUN_overlay_19__02198c5c(void *);
-void *FUN_overlay_19__02198f70(unsigned int *p,const Triple *position) {FUN_overlay_19__02198c5c(p);p[0]=0x0219d21c;p[12]=-1u;*(Triple *)(p+3)=*position;return p;}
+void *FUN_overlay_19__02198f70(unsigned int *p,const Triple *position) {FUN_overlay_19__02198c5c(p);p[0]=((unsigned int)DAT_overlay_19__0219d21c);p[12]=-1u;*(Triple *)(p+3)=*position;return p;}

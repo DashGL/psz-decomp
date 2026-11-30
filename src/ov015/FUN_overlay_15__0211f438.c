@@ -1,5 +1,5 @@
 // flags: -O4,p
-extern const char DAT_0213a8a4[];
+extern const char DAT_overlay_15__0213a8a4[];
 extern int FUN_overlay_15__021207f4(const char *);
 extern int FUN_overlay_15__021206a0(const void *, const void *, int);
 
@@ -29,8 +29,8 @@ int FUN_overlay_15__0211f438(RecList *list)
     }
     for (i = 0; i < (int)count; i++) {
         if (list->recs[i].flags & 1) {
-            if (list->recs[i].len == FUN_overlay_15__021207f4(DAT_0213a8a4)) {
-                if (FUN_overlay_15__021206a0(list->recs[i].name, DAT_0213a8a4, FUN_overlay_15__021207f4(DAT_0213a8a4)) == 0) {
+            if (list->recs[i].len == FUN_overlay_15__021207f4(DAT_overlay_15__0213a8a4)) {
+                if (FUN_overlay_15__021206a0(list->recs[i].name, DAT_overlay_15__0213a8a4, FUN_overlay_15__021207f4(DAT_overlay_15__0213a8a4)) == 0) {
                     matches++;
                 }
             }

@@ -4,7 +4,7 @@ extern "C" {
 extern int FUN_overlay_12__0212d08c(void *);
 extern void FUN_overlay_12__0212dc68(void *, unsigned int);
 extern void *FUN_overlay_12__02132020(int, void *);
-extern void *DAT_0213f2d0;
+extern void *DAT_overlay_12__0213f2d0;
 }
 enum { E0 = 0, E1 = 1 };
 
@@ -39,7 +39,7 @@ extern "C" void FUN_overlay_12__0212cc08(Obj_cc08 *self) {
         }
         break;
     case 1:
-        if (((DAT_0213f2d0 != 0) ? E1 : E0) == 0) {
+        if (((DAT_overlay_12__0213f2d0 != 0) ? E1 : E0) == 0) {
             self->state = 3;
             self->v2();
         }

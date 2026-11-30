@@ -9,8 +9,9 @@
  * Evidence: extracted/arm9/arm9.bin at the named address; inventory code
  * extent above, literal pools resolved directly from PC-relative loads.
  */
+extern void * DAT_0211ced4;
 extern void FUN_020c3b04(void);
 void *FUN_020c3aec(void) {
-    if(!*(void **)0x0211ced4) FUN_020c3b04();
-    return *(void **)0x0211ced4;
+    if(!DAT_0211ced4) FUN_020c3b04();
+    return DAT_0211ced4;
 }

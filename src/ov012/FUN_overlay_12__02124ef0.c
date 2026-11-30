@@ -3,8 +3,9 @@
 // FUN_overlay_12__02124ef0 @ 0x02124ef0 (thumb)
 // check: 2.0/sp2p3 target=0x28 candidate=0x28 words=0 exact_bytes=0 bad_relocs=0
 // flags: -O4,s
+extern unsigned char DAT_overlay_12__0213dc6c[];
 typedef struct Object Object;
 typedef struct VTable {void *reserved;Object *(*destroy)(Object *);} VTable;
 struct Object {VTable *vtable;};
 extern void FUN_overlay_12__021209f4(void *),FUN_020ba8ac(void *);
-void *FUN_overlay_12__02124ef0(Object **self){Object *child;self[0]=(Object *)0x0213dc6c;child=self[1];if(child){if(child)child->vtable->destroy(child);self[1]=0;}FUN_overlay_12__021209f4(self);return self;}
+void *FUN_overlay_12__02124ef0(Object **self){Object *child;self[0]=(Object *)((unsigned int)DAT_overlay_12__0213dc6c);child=self[1];if(child){if(child)child->vtable->destroy(child);self[1]=0;}FUN_overlay_12__021209f4(self);return self;}

@@ -7,5 +7,6 @@
  * Install cleanup table, release extended handle then clean base.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_29__0219bc48[];
 extern void FUN_02075068(void *,unsigned int),FUN_02035518(void *);
-void *FUN_overlay_29__02198804(unsigned int *p) { p[0]=0x0219bc48; FUN_02075068(p,p[53]); FUN_02035518(p); return p; }
+void *FUN_overlay_29__02198804(unsigned int *p) { p[0]=((unsigned int)DAT_overlay_29__0219bc48); FUN_02075068(p,p[53]); FUN_02035518(p); return p; }

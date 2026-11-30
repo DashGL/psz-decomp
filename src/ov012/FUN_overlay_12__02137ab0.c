@@ -7,6 +7,7 @@
  * Enable two background layers and load associated resource.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ec40[];
 extern void FUN_020a45a4(int);
 extern void FUN_020c2b84(void *,void *,int,int,int);
-void FUN_overlay_12__02137ab0(void *p) {volatile unsigned short *h;FUN_020a45a4(2);h=(volatile unsigned short *)0x0400000a;*h=(*h&0x43)|4;FUN_020a45a4(8);h=(volatile unsigned short *)0x0400000e;*h=(*h&0x43)|0x190;FUN_020c2b84(p,(void *)0x0213ec40,3,1,4);}
+void FUN_overlay_12__02137ab0(void *p) {volatile unsigned short *h;FUN_020a45a4(2);h=(volatile unsigned short *)0x0400000a;*h=(*h&0x43)|4;FUN_020a45a4(8);h=(volatile unsigned short *)0x0400000e;*h=(*h&0x43)|0x190;FUN_020c2b84(p,(void *)((unsigned int)DAT_overlay_12__0213ec40),3,1,4);}

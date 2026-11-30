@@ -24,23 +24,23 @@ typedef struct Group {
     unsigned char pad[7];
 } Group;
 
-extern Group *DAT_0213e964;
+extern Group *DAT_overlay_15__0213e964;
 extern Task *FUN_overlay_15__02135bd0(void *);
 extern void FUN_overlay_15__02137460(unsigned, Task *);
 
 void FUN_overlay_15__02137374(unsigned group) {
     Task *task;
     int i;
-    if (!DAT_0213e964[group].enabled) {
+    if (!DAT_overlay_15__0213e964[group].enabled) {
         return;
     }
-    task = DAT_0213e964[group].first;
-    while (task != &DAT_0213e964[group].sentinel) {
+    task = DAT_overlay_15__0213e964[group].first;
+    while (task != &DAT_overlay_15__0213e964[group].sentinel) {
         task->callback(task, task->data);
         task = task->next;
     }
-    for (i = 0; i < DAT_0213e964[group].count; i++) {
-        task = FUN_overlay_15__02135bd0(DAT_0213e964[group].unk04);
+    for (i = 0; i < DAT_overlay_15__0213e964[group].count; i++) {
+        task = FUN_overlay_15__02135bd0(DAT_overlay_15__0213e964[group].unk04);
         if (!task) {
             return;
         }

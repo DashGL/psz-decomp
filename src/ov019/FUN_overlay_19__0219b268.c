@@ -7,8 +7,9 @@
  * When receiver transition is permitted perform optional global-mode action then update state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern int FUN_overlay_19__0219b290(void *);
 extern int FUN_02084d00(void *);
 extern void FUN_overlay_19__0219b3f4(void *);
 extern void FUN_overlay_19__0219b2c0(void *);
-void FUN_overlay_19__0219b268(void *p) {if(FUN_overlay_19__0219b290(p)!=1){if(FUN_02084d00((void *)0x0211a51c)==1)FUN_overlay_19__0219b3f4(p);FUN_overlay_19__0219b2c0(p);}}
+void FUN_overlay_19__0219b268(void *p) {if(FUN_overlay_19__0219b290(p)!=1){if(FUN_02084d00((void *)((unsigned int)DAT_0211a51c))==1)FUN_overlay_19__0219b3f4(p);FUN_overlay_19__0219b2c0(p);}}

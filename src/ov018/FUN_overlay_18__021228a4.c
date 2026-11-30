@@ -7,6 +7,7 @@
  * Update shared descriptor and draw receiver against it, then return zero.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_18__02124544[];
 extern void FUN_overlay_18__02122a30(void *,void *);
 extern void FUN_overlay_18__02122a70(void *,void *);
-int FUN_overlay_18__021228a4(void *p) {FUN_overlay_18__02122a30(p,(void *)0x02124544);FUN_overlay_18__02122a70(p,(void *)0x02124544);return 0;}
+int FUN_overlay_18__021228a4(void *p) {FUN_overlay_18__02122a30(p,(void *)DAT_overlay_18__02124544);FUN_overlay_18__02122a70(p,(void *)DAT_overlay_18__02124544);return 0;}

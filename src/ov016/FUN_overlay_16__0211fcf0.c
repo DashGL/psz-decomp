@@ -7,4 +7,5 @@
  * Set global buffer and aligned length, clear position.
  * ARM mode confirmed from USA instruction stream.
  */
-void FUN_overlay_16__0211fcf0(unsigned int buffer,unsigned int length) {unsigned int *p=(unsigned int *)0x0212dfa0;length&=~3U;p[6]=buffer;p[5]=length;p[2]=0;}
+extern unsigned int DAT_overlay_16__0212dfa0[];
+void FUN_overlay_16__0211fcf0(unsigned int buffer,unsigned int length) {unsigned int *p=DAT_overlay_16__0212dfa0;length&=~3U;p[6]=buffer;p[5]=length;p[2]=0;}

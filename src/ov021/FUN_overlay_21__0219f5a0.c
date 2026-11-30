@@ -15,8 +15,8 @@ struct Vec {
 
 extern "C" {
 extern void *DAT_02108cf4;
-extern unsigned char DAT_021a199c[];
-extern int DAT_021a19a4;
+extern unsigned char DAT_overlay_21__021a199c[];
+extern int DAT_overlay_21__021a19a4;
 
 #pragma thumb off
 extern void FUN_0205c8cc(Vec *, Vec *);
@@ -64,7 +64,7 @@ void FUN_overlay_21__0219f5a0(void *self) {
             ((volatile Vec *)&delta)->y = 0;
             ((volatile Vec *)&delta)->z = dz;
             int distance = FX(delta.z, delta.z) + (FX(delta.x, delta.x) + FX(delta.y, delta.y));
-            if ((distance < I(DAT_021a199c, 0)) ? 1 : 0) {
+            if ((distance < I(DAT_overlay_21__021a199c, 0)) ? 1 : 0) {
                 V(self, 0x10) = pos1;
                 FUN_02040c0c(owner, 0, 5, 4096, 0);
                 I(self, 0xc) = 1;
@@ -74,12 +74,12 @@ void FUN_overlay_21__0219f5a0(void *self) {
                 if (delta.x || delta.w[1] || delta.w[2]) {
                     FUN_0205c8cc(&delta, &delta);
                 }
-                int speed = I(DAT_021a199c, 0xc);
+                int speed = I(DAT_overlay_21__021a199c, 0xc);
                 delta.x = FX(delta.x, speed);
                 delta.y = FX(delta.y, speed);
                 delta.z = FX(delta.z, speed);
                 scaled = delta.x;
-                FUN_020bc5cc(&force, &scaled, &DAT_021a19a4);
+                FUN_020bc5cc(&force, &scaled, &DAT_overlay_21__021a19a4);
                 FUN_020bc658(&absforce, &force);
                 FUN_020bc658(&absoriginal, &xoriginal);
                 if ((absoriginal > absforce) ? 1 : 0) {

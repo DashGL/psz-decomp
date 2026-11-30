@@ -7,4 +7,5 @@
  * Install resident dispatch table and clear two payload words; return self.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_30__02198728(unsigned int *self) { self[0]=0x020f6fb0; self[1]=0; self[2]=0; return self; }
+extern unsigned char DAT_020f6fb0[];
+void *FUN_overlay_30__02198728(unsigned int *self) { self[0]=((unsigned int)DAT_020f6fb0); self[1]=0; self[2]=0; return self; }

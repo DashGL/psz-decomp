@@ -7,7 +7,8 @@
  * Restore table, release receiver resource and destroy member then base.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_31__0219cd90[];
 extern void FUN_02075068(void *,int);
 extern void *FUN_overlay_31__02198738(void *);
 extern void *FUN_02035518(void *);
-void *FUN_overlay_31__02199634(unsigned int *p) {p[0]=0x0219cd90;FUN_02075068(p,p[59]);FUN_overlay_31__02198738(p+60);FUN_02035518(p);return p;}
+void *FUN_overlay_31__02199634(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_31__0219cd90);FUN_02075068(p,p[59]);FUN_overlay_31__02198738(p+60);FUN_02035518(p);return p;}

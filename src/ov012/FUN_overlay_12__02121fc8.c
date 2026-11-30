@@ -7,6 +7,7 @@
  * Resolve indexed resource from shared current receiver and valid stored handle.
  * Field identities remain provisional.
  */
+extern int * DAT_overlay_12__0213ec98;
 extern void *FUN_0208f068(void);
 extern void *FUN_0208efa8(void *,int,int,int);
-void *FUN_overlay_12__02121fc8(int subindex,int index) {int *p=*(int **)0x0213ec98;if(p){void *m=FUN_0208f068();if(m){int h=p[813];if(h!=-1)return FUN_0208efa8(m,h,subindex,index);}}return 0;}
+void *FUN_overlay_12__02121fc8(int subindex,int index) {int *p=DAT_overlay_12__0213ec98;if(p){void *m=FUN_0208f068();if(m){int h=p[813];if(h!=-1)return FUN_0208efa8(m,h,subindex,index);}}return 0;}

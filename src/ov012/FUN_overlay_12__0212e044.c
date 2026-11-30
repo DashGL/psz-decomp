@@ -7,4 +7,5 @@
  * Set request word +6c of optional global object; return observed r0 value.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_12__0212e044(void) { unsigned int *object=*(unsigned int **)0x0213f2d0; if(object) { object[27]=1; return 1; } return 0x0213f2d0; }
+extern unsigned char DAT_overlay_12__0213f2d0[];
+unsigned int FUN_overlay_12__0212e044(void) { unsigned int *object=*(unsigned int **)((unsigned int)DAT_overlay_12__0213f2d0); if(object) { object[27]=1; return 1; } return ((unsigned int)DAT_overlay_12__0213f2d0); }

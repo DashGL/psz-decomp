@@ -7,5 +7,6 @@
  * Release indexed slot when different from default and restore saved default.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed0a0;
 extern void FUN_02072724(void *,unsigned int);
-void FUN_overlay_22__0219ad2c(unsigned int *p) { unsigned int empty=*(unsigned int *)0x020ed0a0; if(p[21]!=empty) { FUN_02072724((void *)p[1],p[21]); p[21]=empty; } }
+void FUN_overlay_22__0219ad2c(unsigned int *p) { unsigned int empty=DAT_020ed0a0; if(p[21]!=empty) { FUN_02072724((void *)p[1],p[21]); p[21]=empty; } }

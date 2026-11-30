@@ -6,7 +6,8 @@
  * Restore table, clear shared selected owner, destroy base and free receiver.
  * Field identities remain provisional.
  */
-extern int D_0219bd5c;
+extern unsigned char DAT_overlay_29__0219bd00[];
+extern int DAT_overlay_29__0219bd5c;
 extern void *FUN_02035518(void *);
 extern void FUN_020ba8ac(void *);
-void *FUN_overlay_29__02199388(unsigned int *p) {p[0]=0x0219bd00;if(p[53]==1)D_0219bd5c=-1;FUN_02035518(p);FUN_020ba8ac(p);return p;}
+void *FUN_overlay_29__02199388(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_29__0219bd00);if(p[53]==1)DAT_overlay_29__0219bd5c=-1;FUN_02035518(p);FUN_020ba8ac(p);return p;}

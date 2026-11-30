@@ -7,6 +7,7 @@
  * Replace child position height with shared value and enable component.
  * Field identities remain provisional.
  */
+extern int DAT_020fc988;
 typedef struct Vector {int x,y,z;} Vector;
 extern void FUN_020445a8(void *,int,int);
-void FUN_overlay_25__021989f0(void **p) {int *c=p[1];Vector v=*(Vector *)(c+14);v.y=*(int *)0x020fc988;*(Vector *)(c+14)=v;FUN_020445a8(c,0,1);}
+void FUN_overlay_25__021989f0(void **p) {int *c=p[1];Vector v=*(Vector *)(c+14);v.y=DAT_020fc988;*(Vector *)(c+14)=v;FUN_020445a8(c,0,1);}

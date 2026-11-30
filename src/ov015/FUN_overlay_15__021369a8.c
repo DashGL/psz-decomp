@@ -6,5 +6,5 @@
  * Check all requested input bits unless hardware lid status is set.
  * Field identities remain provisional.
  */
-extern unsigned short * D_0213e908[];
-int FUN_overlay_15__021369a8(unsigned int mask) {unsigned short *p;if((*(volatile unsigned short *)0x027fffa8&0x8000)>>15)return 0;p=D_0213e908[1];return (p[26]&mask)==mask;}
+extern unsigned short * DAT_overlay_15__0213e908[];
+int FUN_overlay_15__021369a8(unsigned int mask) {unsigned short *p;if((*(volatile unsigned short *)0x027fffa8&0x8000)>>15)return 0;p=DAT_overlay_15__0213e908[1];return (p[26]&mask)==mask;}

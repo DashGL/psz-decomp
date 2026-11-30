@@ -8,7 +8,7 @@ extern void FUN_02036348(Vec3 *, const Vec3 *, const Vec3 *);
 extern void FUN_02036368(Vec3 *);
 extern unsigned short FUN_0205c9e4(int, int);
 extern int FUN_02036c34(void *);
-extern const int DAT_0219ae14[], DAT_0219ae24;
+extern const int DAT_overlay_25__0219ae14[], DAT_overlay_25__0219ae24;
 extern void FUN_020bc610(int *, const int *, const int *);
 extern void FUN_020bc5cc(int *, const int *, const int *);
 
@@ -36,8 +36,8 @@ void FUN_overlay_25__02199afc(unsigned char *actor, int mode) {
     }
     *(unsigned short *)(actor + 0x44) = yaw;
     dt = FUN_02036c34(actor);
-    denominator = DAT_0219ae14[5] - DAT_0219ae14[0];
-    FUN_020bc610(&ratio, &DAT_0219ae24, &denominator);
+    denominator = DAT_overlay_25__0219ae14[5] - DAT_overlay_25__0219ae14[0];
+    FUN_020bc610(&ratio, &DAT_overlay_25__0219ae24, &denominator);
     FUN_020bc5cc(&step, &ratio, &dt);
     scale = step;
     *(int *)(actor + 0xd4) = (int)(((long long)*(int *)(actor + 0xd4) * scale + 0x800) >> 12);

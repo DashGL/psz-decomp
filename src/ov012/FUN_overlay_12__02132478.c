@@ -3,5 +3,6 @@
 // FUN_overlay_12__02132478 @ 0x02132478 (thumb)
 // check: 2.0/sp2p3 target=0x14 candidate=0x14 words=0 exact_bytes=0 bad_relocs=0
 // flags: -O4,s
+extern void * DAT_overlay_12__0213f2dc;
 extern void FUN_overlay_12__02132818(void *);
-void FUN_overlay_12__02132478(void){void *p=*(void **)0x0213f2dc;if(p)FUN_overlay_12__02132818(p);}
+void FUN_overlay_12__02132478(void){void *p=DAT_overlay_12__0213f2dc;if(p)FUN_overlay_12__02132818(p);}

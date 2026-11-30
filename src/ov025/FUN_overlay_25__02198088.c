@@ -46,9 +46,9 @@ struct Self {
 
 extern "C" {
 extern int FUN_overlay_25__0219893c(Owner *, Vec3 *);
-extern Fixed DAT_0219ab98;
-extern Fixed DAT_0219ab9c;
-extern Fixed G_0219ab98[];
+extern Fixed DAT_overlay_25__0219ab98;
+extern Fixed DAT_overlay_25__0219ab9c;
+extern Fixed G_overlay_25__0219ab98[];
 extern Fixed DAT_020fc988;
 extern void FUN_020bc5cc(Fixed *, const Fixed *, const Fixed *);
 extern void FUN_020bc628(Fixed *, const Fixed *);
@@ -72,17 +72,17 @@ void FUN_overlay_25__02198088(Self *self) {
         long long yy = (long long)dy * dy;
         dist.v = (int)((zz + 0x800LL) >> 12) + ((int)((xx + 0x800LL) >> 12) + (int)((yy + 0x800LL) >> 12));
         Fixed outer;
-        FUN_020bc5cc(&outer, &DAT_0219ab98, &DAT_0219ab98);
+        FUN_020bc5cc(&outer, &DAT_overlay_25__0219ab98, &DAT_overlay_25__0219ab98);
         if (dist > outer) {
             FUN_overlay_25__02198520(actor, &target, 0x300, 0);
         } else {
             unsigned short offset = 0;
             Fixed inner;
-            FUN_020bc5cc(&inner, &DAT_0219ab9c, &DAT_0219ab9c);
+            FUN_020bc5cc(&inner, &DAT_overlay_25__0219ab9c, &DAT_overlay_25__0219ab9c);
             if (dist > inner) {
                 Fixed length;
                 FUN_020bc628(&length, &dist);
-                offset += ((length.v - G_0219ab98[1].v) << 14) / (G_0219ab98[0].v - G_0219ab98[1].v);
+                offset += ((length.v - G_overlay_25__0219ab98[1].v) << 14) / (G_overlay_25__0219ab98[0].v - G_overlay_25__0219ab98[1].v);
             }
             unsigned short angle = 0;
             if (self->dir == 1) {

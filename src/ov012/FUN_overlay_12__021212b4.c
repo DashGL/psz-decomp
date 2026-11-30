@@ -8,7 +8,7 @@ extern void *FUN_0205e40c(void);
 extern void *FUN_0205e260(void);
 extern void *FUN_0205e464(void);
 #pragma thumb on
-extern void *DAT_0213ec94;
+extern void *DAT_overlay_12__0213ec94;
 
 void FUN_overlay_12__021212b4(void **self) {
     unsigned int size;
@@ -24,9 +24,9 @@ void FUN_overlay_12__021212b4(void **self) {
     FUN_0206557c(0, FUN_0205e260(), size);
     size = ((volatile unsigned int *)self[2])[21];
     FUN_0206557c(0, FUN_0205e464(), size);
-    owner = DAT_0213ec94;
+    owner = DAT_overlay_12__0213ec94;
     if (owner) {
         if (owner) ((void *(**)(void *))*(void **)owner)[1](owner);
-        DAT_0213ec94 = 0;
+        DAT_overlay_12__0213ec94 = 0;
     }
 }

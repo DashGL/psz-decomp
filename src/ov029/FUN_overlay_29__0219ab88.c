@@ -14,8 +14,8 @@ extern void FUN_02036368(Vec3 *);
 extern void FUN_020bbfbc(Vec3 *,unsigned short);
 extern int FUN_02074e9c(void *,int,int,int);
 extern void *FUN_02075040(void *,int);
-extern const Vec3 DAT_0219b8b4;
-extern const int DAT_0219be74[];
+extern const Vec3 DAT_overlay_29__0219b8b4;
+extern const int DAT_overlay_29__0219be74[];
 void FUN_overlay_29__0219ab88(unsigned char *actor,int index)
 {
     Mat43 matrix;
@@ -34,12 +34,12 @@ void FUN_overlay_29__0219ab88(unsigned char *actor,int index)
     FUN_0205b960(&local,&matrix,&local);
     local.y=0x2bc;
     FUN_020345f0(&position,&local);
-    basis=DAT_0219b8b4;
+    basis=DAT_overlay_29__0219b8b4;
     FUN_0205b0f0(&basis,&rotation,&basis);
     FUN_020345f0(&direction,&basis);
     direction.y=0;
     FUN_02036368(&direction);
-    scale=DAT_0219be74[1];
+    scale=DAT_overlay_29__0219be74[1];
     direction.x=(int)(((long long)direction.x*scale+0x800)>>12);
     direction.y=(int)(((long long)direction.y*scale+0x800)>>12);
     direction.z=(int)(((long long)direction.z*scale+0x800)>>12);

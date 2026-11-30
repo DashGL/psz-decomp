@@ -3,7 +3,7 @@ extern void FUN_02075068(void *, int);
 extern void FUN_02072724(void *, int);
 extern void *FUN_02035518(void *);
 extern void FUN_020ba8ac(void *);
-extern int DAT_0219be9c;
+extern int DAT_overlay_29__0219be9c;
 struct Obj {
     int vtbl;
     int pad[53];
@@ -12,7 +12,7 @@ struct Obj {
 };
 void *FUN_overlay_29__0219a61c(struct Obj *self) {
     int i;
-    self->vtbl = (int)&DAT_0219be9c;
+    self->vtbl = (int)&DAT_overlay_29__0219be9c;
     for (i = 0; i < 3; i++) {
         if (self->entries[i][0] != -1) { FUN_02075068(self, self->entries[i][0]); self->entries[i][0] = -1; }
         if (self->entries[i][1] != -1) { FUN_02072724(self, self->entries[i][1]); self->entries[i][1] = -1; }

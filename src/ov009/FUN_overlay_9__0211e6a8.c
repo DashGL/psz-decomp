@@ -7,4 +7,5 @@
  * Store two incoming global words.
  * Field identities remain provisional.
  */
-void FUN_overlay_9__0211e6a8(unsigned int a,unsigned int b) {unsigned int *p=(unsigned int *)0x02121134;p[7]=a;p[8]=b;}
+extern unsigned int DAT_overlay_9__02121134[];
+void FUN_overlay_9__0211e6a8(unsigned int a,unsigned int b) {unsigned int *p=DAT_overlay_9__02121134;p[7]=a;p[8]=b;}

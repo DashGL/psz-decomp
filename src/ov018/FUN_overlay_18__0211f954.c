@@ -7,5 +7,6 @@
  * Install base table and release optional receiver allocation.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_18__02123a8c[];
 extern void FUN_020ba8c4(void *);
-void *FUN_overlay_18__0211f954(unsigned int *p) {p[0]=0x02123a8c;if(p[2809]){FUN_020ba8c4((void *)p[2809]);p[2809]=0;}return p;}
+void *FUN_overlay_18__0211f954(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_18__02123a8c);if(p[2809]){FUN_020ba8c4((void *)p[2809]);p[2809]=0;}return p;}

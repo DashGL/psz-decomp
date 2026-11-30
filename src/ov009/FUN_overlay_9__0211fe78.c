@@ -7,5 +7,6 @@
  * Configure optional controller or release embedded resources in sequence.
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch365.md.
  */
+extern unsigned char DAT_overlay_9__02121068[];
 extern void FUN_020c38f0(void *,int);extern void FUN_020c3588(void *);extern void FUN_020a5130(void);extern void FUN_020a4ba8(void);extern void *FUN_020b3074(void *);extern void FUN_020c3578(void *);
-void * FUN_overlay_9__0211fe78(char *self) { *(int *)self=0x02121068;FUN_020c38f0(self+16,0);FUN_020c3588(self+16);FUN_020a5130();FUN_020a4ba8();FUN_020b3074(self+84);FUN_020c3578(self+16);return self; }
+void * FUN_overlay_9__0211fe78(char *self) { *(int *)self=((unsigned int)DAT_overlay_9__02121068);FUN_020c38f0(self+16,0);FUN_020c3588(self+16);FUN_020a5130();FUN_020a4ba8();FUN_020b3074(self+84);FUN_020c3578(self+16);return self; }

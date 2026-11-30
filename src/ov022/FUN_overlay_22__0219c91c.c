@@ -7,5 +7,7 @@
  * Initialize record flag, default handle and embedded three-word template.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed09c;
+extern unsigned char DAT_020fc958[];
 typedef struct Triple { unsigned int x,y,z; } Triple;
-void FUN_overlay_22__0219c91c(unsigned int *p) { p[0]=0; p[1]=*(unsigned int *)0x020ed09c; *(Triple *)(p+2)=*(Triple *)0x020fc958; }
+void FUN_overlay_22__0219c91c(unsigned int *p) { p[0]=0; p[1]=DAT_020ed09c; *(Triple *)(p+2)=*(Triple *)((unsigned int)DAT_020fc958); }

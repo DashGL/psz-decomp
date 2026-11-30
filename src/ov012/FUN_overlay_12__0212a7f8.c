@@ -7,5 +7,6 @@
  * Look up indexed record from optional global receiver table.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_12__0213f2c0;
 extern void *FUN_0209e294(void *,unsigned int,unsigned int);
-void *FUN_overlay_12__0212a7f8(unsigned int index) {char *p=*(char **)0x0213f2c0;if(p)return FUN_0209e294(p+92,0,index);return 0;}
+void *FUN_overlay_12__0212a7f8(unsigned int index) {char *p=DAT_overlay_12__0213f2c0;if(p)return FUN_0209e294(p+92,0,index);return 0;}

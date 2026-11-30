@@ -6,6 +6,6 @@
  * Invoke five-argument operation with module-table entry selected by owner field.
  * Field identities remain provisional.
  */
-extern unsigned int D_0219c5e4[];
+extern unsigned int DAT_overlay_31__0219c5e4[];
 extern void FUN_02037214(void *,unsigned int,unsigned int,void *,unsigned int);
-void FUN_overlay_31__02199880(unsigned int *p) { FUN_02037214(p,28,D_0219c5e4[p[54]],p+14,1); }
+void FUN_overlay_31__02199880(unsigned int *p) { FUN_02037214(p,28,DAT_overlay_31__0219c5e4[p[54]],p+14,1); }

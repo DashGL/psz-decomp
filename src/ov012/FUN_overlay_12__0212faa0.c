@@ -1,6 +1,6 @@
 // flags: -O4,s
-extern int DAT_021387ec;
-extern int DAT_02138784;
+extern int DAT_overlay_12__021387ec;
+extern int DAT_overlay_12__02138784;
 extern void FUN_overlay_12__0211f870(void *, int, int, int), FUN_overlay_12__02133aa4(void), FUN_overlay_12__021305d0(void *), FUN_overlay_12__02131b10(int), FUN_overlay_12__0212c694(void *), FUN_overlay_12__0212c6b4(void *);
 void FUN_overlay_12__0212faa0(int *self) {
     int v37;
@@ -16,7 +16,7 @@ void FUN_overlay_12__0212faa0(int *self) {
         FUN_overlay_12__02131b10(0);
         FUN_overlay_12__02131b10(1);
         FUN_overlay_12__02131b10(4);
-        FUN_overlay_12__0212c694(&DAT_021387ec);
-        FUN_overlay_12__0212c6b4(&DAT_02138784);
+        FUN_overlay_12__0212c694(&DAT_overlay_12__021387ec);
+        FUN_overlay_12__0212c6b4(&DAT_overlay_12__02138784);
     }
 }

@@ -7,5 +7,6 @@
  * Construct base receiver, replace table and clear final state word.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_17__02124fa8[];
 extern void *FUN_overlay_17__0211faac(void *);
-void *FUN_overlay_17__0211e828(unsigned int *p) {FUN_overlay_17__0211faac(p);p[0]=0x02124fa8;p[2809]=0;return p;}
+void *FUN_overlay_17__0211e828(unsigned int *p) {FUN_overlay_17__0211faac(p);p[0]=((unsigned int)DAT_overlay_17__02124fa8);p[2809]=0;return p;}

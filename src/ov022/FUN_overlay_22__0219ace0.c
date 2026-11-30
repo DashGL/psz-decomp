@@ -7,5 +7,6 @@
  * Allocate owner slot if absent using incoming values and report attempt.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed0a0;
 extern unsigned int FUN_02072650(void *,unsigned int,unsigned int,unsigned int);
-int FUN_overlay_22__0219ace0(unsigned int *p,unsigned int a,unsigned int b) { if(p[21]==*(unsigned int *)0x020ed0a0) { p[21]=FUN_02072650((void *)p[1],a,0,b); return 1; } return 0; }
+int FUN_overlay_22__0219ace0(unsigned int *p,unsigned int a,unsigned int b) { if(p[21]==DAT_020ed0a0) { p[21]=FUN_02072650((void *)p[1],a,0,b); return 1; } return 0; }

@@ -7,7 +7,8 @@
  * Clear and configure optional display, then mark receiver active.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_4__0212ec4c[];
 extern void FUN_020c2c4c(void *);
 extern void FUN_020c2bfc(void *,const void *,int,int,int);
 extern void FUN_overlay_4__0212c6f0(void *,int);
-void FUN_overlay_4__0212c6f4(void **p) {if(p[1]){FUN_020c2c4c(p[1]);FUN_020c2bfc(p[1],(void *)0x0212ec4c,7,3,5);FUN_overlay_4__0212c6f0(p,1);}}
+void FUN_overlay_4__0212c6f4(void **p) {if(p[1]){FUN_020c2c4c(p[1]);FUN_020c2bfc(p[1],(void *)((unsigned int)DAT_overlay_4__0212ec4c),7,3,5);FUN_overlay_4__0212c6f0(p,1);}}

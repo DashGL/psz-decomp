@@ -7,5 +7,6 @@
  * Initialize base, install derived table and clear fourth word.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_19__0219d518[];
 extern void FUN_overlay_19__0219ac28(void *);
-void *FUN_overlay_19__0219ac10(unsigned int *p) { FUN_overlay_19__0219ac28(p); p[0]=0x0219d518; p[3]=0; return p; }
+void *FUN_overlay_19__0219ac10(unsigned int *p) { FUN_overlay_19__0219ac28(p); p[0]=((unsigned int)DAT_overlay_19__0219d518); p[3]=0; return p; }

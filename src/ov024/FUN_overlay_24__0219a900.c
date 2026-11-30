@@ -12,7 +12,7 @@ typedef struct {
     Vec vel;
 } Self;
 
-extern int DAT_0219c63c;
+extern int DAT_overlay_24__0219c63c;
 extern int FUN_020370b8(void *, int, Vec *);
 extern void FUN_0205c8cc(Vec *, Vec *);
 extern void FUN_02037924(void *);
@@ -33,7 +33,7 @@ void FUN_overlay_24__0219a900(Self *self) {
     if (direction.x != 0 || direction.y != 0 || direction.z != 0) {
         FUN_0205c8cc(&direction, &direction);
     }
-    speed = DAT_0219c63c;
+    speed = DAT_overlay_24__0219c63c;
     scaled.x = (int)(((long long)direction.x * speed + 0x800) >> 12);
     scaled.y = (int)(((long long)direction.y * speed + 0x800) >> 12);
     scaled.z = (int)(((long long)direction.z * speed + 0x800) >> 12);

@@ -7,4 +7,5 @@
  * Store incoming value in module object field; preserve incoming r0 return.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_15__02132ae4(unsigned int value) { char *object=*(char **)0x0213e8d4; *(unsigned int *)(object+0x1370)=value; return value; }
+extern char * DAT_overlay_15__0213e8d4;
+unsigned int FUN_overlay_15__02132ae4(unsigned int value) { char *object=DAT_overlay_15__0213e8d4; *(unsigned int *)(object+0x1370)=value; return value; }

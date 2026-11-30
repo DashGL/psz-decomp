@@ -2,7 +2,7 @@
 // check: exact
 // target: FUN_overlay_15__02130b6c @ 0x02130b6c (size 0x6c, ov015)
 
-extern unsigned char data_0213e8ac;
+extern unsigned char DAT_overlay_15__0213e8ac;
 extern void FUN_overlay_15__02130bd8(void);
 extern void FUN_overlay_15__021255f8(int);
 extern void FUN_overlay_15__02125320(int);
@@ -21,7 +21,7 @@ void FUN_overlay_15__02130b6c(void)
 {
     unsigned short buf[54];
 
-    data_0213e8ac = 0;
+    DAT_overlay_15__0213e8ac = 0;
     FUN_overlay_15__02130bd8();
     FUN_overlay_15__021255f8(8);
     FUN_overlay_15__02125320(2);

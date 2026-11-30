@@ -7,6 +7,7 @@
  * Emit event at own position or shared manager position if present.
  * Field identities remain provisional.
  */
+extern int * DAT_02108d04;
 extern void FUN_02035408(void *,int,int,int);
 extern void FUN_02037214(void *,int,int,void *,int);
-void FUN_overlay_22__0219addc(int *p,int kind) {struct V {int x,y,z;} v=*(struct V *)(p+4),tmp;int *g=*(int **)0x02108d04;if(g){FUN_02035408(&tmp,g[45],g[46],g[47]);v=tmp;}FUN_02037214((void *)p[1],27,kind,&v,1);}
+void FUN_overlay_22__0219addc(int *p,int kind) {struct V {int x,y,z;} v=*(struct V *)(p+4),tmp;int *g=DAT_02108d04;if(g){FUN_02035408(&tmp,g[45],g[46],g[47]);v=tmp;}FUN_02037214((void *)p[1],27,kind,&v,1);}

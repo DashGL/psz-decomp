@@ -1,6 +1,6 @@
 // flags: -O4,s
 #pragma opt_propagation off
-extern unsigned int DAT_0211fd5c[];
+extern unsigned int DAT_overlay_7__0211fd5c[];
 extern int FUN_overlay_7__0211fc38(void *);
 extern void FUN_020c38f0(void *, int);
 extern void FUN_020c3788(void *, const signed char *, int, int, int);
@@ -36,7 +36,7 @@ void FUN_overlay_7__0211f5c0(char *self)
         i = 0;
         do {
             if (*(unsigned int *)(self + 160) & (1U << i)) {
-                text = FUN_02093b2c(resource, 5, DAT_0211fd5c[i]);
+                text = FUN_02093b2c(resource, 5, DAT_overlay_7__0211fd5c[i]);
                 if (text) {
                     FUN_020c3788(self + 20, text, 0, y, 2);
                 } else {

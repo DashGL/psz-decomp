@@ -7,4 +7,5 @@
  * Construct the actor, initialize auxiliary state and invalid target, and allocate its ten action records.
  * Field identities remain provisional.
  */
-extern void *FUN_020352dc(void *,int,int);extern void FUN_overlay_23__0219a440(void *);void *FUN_overlay_23__02199a2c(unsigned char *p,int id,int kind) {FUN_020352dc(p,id,kind);*(unsigned int *)p=0x0219d858;*(unsigned short *)(p+212)=0;*(int *)(p+216)=0;*(int *)(p+220)=0;*(int *)(p+224)=0;*(int *)(p+228)=-1;*(int *)(p+180)=8;FUN_overlay_23__0219a440(p);return p;}
+extern unsigned char DAT_overlay_23__0219d858[];
+extern void *FUN_020352dc(void *,int,int);extern void FUN_overlay_23__0219a440(void *);void *FUN_overlay_23__02199a2c(unsigned char *p,int id,int kind) {FUN_020352dc(p,id,kind);*(unsigned int *)p=((unsigned int)DAT_overlay_23__0219d858);*(unsigned short *)(p+212)=0;*(int *)(p+216)=0;*(int *)(p+220)=0;*(int *)(p+224)=0;*(int *)(p+228)=-1;*(int *)(p+180)=8;FUN_overlay_23__0219a440(p);return p;}

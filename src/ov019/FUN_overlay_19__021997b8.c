@@ -7,5 +7,6 @@
  * Construct base receiver then install table and retain two supplied values.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_19__0219d2d0[];
 extern void *FUN_overlay_19__02198c5c(void *);
-void *FUN_overlay_19__021997b8(unsigned int *p,unsigned int a,unsigned int b) {FUN_overlay_19__02198c5c(p);p[0]=0x0219d2d0;p[12]=-1u;p[13]=0;p[14]=0;p[13]=a;p[14]=b;return p;}
+void *FUN_overlay_19__021997b8(unsigned int *p,unsigned int a,unsigned int b) {FUN_overlay_19__02198c5c(p);p[0]=((unsigned int)DAT_overlay_19__0219d2d0);p[12]=-1u;p[13]=0;p[14]=0;p[13]=a;p[14]=b;return p;}

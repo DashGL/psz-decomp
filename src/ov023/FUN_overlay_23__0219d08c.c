@@ -6,7 +6,7 @@
  * Initialize two fixed-point squared thresholds and final scalar constant.
  * Field identities remain provisional.
  */
-extern char G_0219D764[]; extern char G_0219D768[]; extern char G_0219D76C[]; extern char G_0219D770[]; extern char G_0219D774[];
+extern char DAT_overlay_23__0219d764[]; extern char DAT_overlay_23__0219d768[]; extern char DAT_overlay_23__0219d76c[]; extern char DAT_overlay_23__0219d770[]; extern char DAT_overlay_23__0219d774[];
 extern void FUN_02042960(int *,int);
 extern void FUN_020bc5cc(int *,const int *,const int *);
-void FUN_overlay_23__0219d08c(void) {FUN_02042960((int *)G_0219D774,32768);FUN_020bc5cc((int *)G_0219D770,(int *)G_0219D774,(int *)G_0219D774);FUN_02042960((int *)G_0219D76C,12288);FUN_020bc5cc((int *)G_0219D768,(int *)G_0219D76C,(int *)G_0219D76C);FUN_02042960((int *)G_0219D764,6144);}
+void FUN_overlay_23__0219d08c(void) {FUN_02042960((int *)DAT_overlay_23__0219d774,32768);FUN_020bc5cc((int *)DAT_overlay_23__0219d770,(int *)DAT_overlay_23__0219d774,(int *)DAT_overlay_23__0219d774);FUN_02042960((int *)DAT_overlay_23__0219d76c,12288);FUN_020bc5cc((int *)DAT_overlay_23__0219d768,(int *)DAT_overlay_23__0219d76c,(int *)DAT_overlay_23__0219d76c);FUN_02042960((int *)DAT_overlay_23__0219d764,6144);}

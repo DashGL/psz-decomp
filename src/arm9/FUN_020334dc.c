@@ -7,5 +7,6 @@
  * Forward optional global object to update/reset helper; callee incoming receiver only.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b4/020334dc.txt.
  */
+extern void * DAT_0210e240[];
 extern void FUN_020506bc(void *);
-void FUN_020334dc(void) { void *object=((void **)0x0210e240)[0]; if(object) FUN_020506bc(object); }
+void FUN_020334dc(void) { void *object=(DAT_0210e240)[0]; if(object) FUN_020506bc(object); }

@@ -3,5 +3,6 @@
 // flags: -O4,s -noThumb
 // check: 2.0/sp2p3 target=0x28 candidate=0x28 words=0 exact_bytes=0 bad_relocs=0
 // USA control and resource operations; helper return values retained.
+extern unsigned char DAT_0211a140[];
 extern void FUN_020673d4(unsigned int,unsigned int);
-unsigned int FUN_0206a210(void){FUN_020673d4(*(unsigned int *)0x0211a140,4);return **(unsigned int **)0x0211a140;}
+unsigned int FUN_0206a210(void){FUN_020673d4(*(unsigned int *)DAT_0211a140,4);return **(unsigned int * *)DAT_0211a140;}

@@ -7,6 +7,19 @@
  * Initialize shared fixed-point tuning constants and position vectors.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_20__0219fa74[];
+extern unsigned char DAT_overlay_20__0219fa78[];
+extern unsigned char DAT_overlay_20__0219fa6c[];
+extern unsigned char DAT_overlay_20__0219fa80[];
+extern unsigned char DAT_overlay_20__0219fa70[];
+extern unsigned char DAT_overlay_20__0219fab0[];
+extern unsigned char DAT_overlay_20__0219fabc[];
+extern unsigned char DAT_overlay_20__0219fa8c[];
+extern unsigned char DAT_overlay_20__0219fa98[];
+extern unsigned char DAT_overlay_20__0219faa4[];
+extern unsigned char DAT_overlay_20__0219fa84[];
+extern unsigned char DAT_overlay_20__0219fa7c[];
+extern unsigned char DAT_overlay_20__0219fa88[];
 extern void FUN_02042960(void *,int);
 extern void FUN_02035408(void *,int,int,int);
-void FUN_overlay_20__0219ef8c(void) {FUN_02042960((void *)0x0219fa74,30720);FUN_02042960((void *)0x0219fa78,61440);FUN_02042960((void *)0x0219fa6c,90112);FUN_02042960((void *)0x0219fa80,122880);FUN_02042960((void *)0x0219fa70,180224);FUN_02035408((void *)0x0219fab0,0,20480,0);FUN_02035408((void *)0x0219fabc,20480,20480,0);FUN_02035408((void *)0x0219fa8c,40960,20480,0);FUN_02035408((void *)0x0219fa98,81920,28672,0);FUN_02035408((void *)0x0219faa4,245760,28672,0);FUN_02042960((void *)0x0219fa84,-122880);FUN_02042960((void *)0x0219fa7c,20480);FUN_02042960((void *)0x0219fa88,102);}
+void FUN_overlay_20__0219ef8c(void) {FUN_02042960((void *)((unsigned int)DAT_overlay_20__0219fa74),30720);FUN_02042960((void *)((unsigned int)DAT_overlay_20__0219fa78),61440);FUN_02042960((void *)((unsigned int)DAT_overlay_20__0219fa6c),90112);FUN_02042960((void *)((unsigned int)DAT_overlay_20__0219fa80),122880);FUN_02042960((void *)((unsigned int)DAT_overlay_20__0219fa70),180224);FUN_02035408((void *)((unsigned int)DAT_overlay_20__0219fab0),0,20480,0);FUN_02035408((void *)((unsigned int)DAT_overlay_20__0219fabc),20480,20480,0);FUN_02035408((void *)((unsigned int)DAT_overlay_20__0219fa8c),40960,20480,0);FUN_02035408((void *)((unsigned int)DAT_overlay_20__0219fa98),81920,28672,0);FUN_02035408((void *)((unsigned int)DAT_overlay_20__0219faa4),245760,28672,0);FUN_02042960((void *)((unsigned int)DAT_overlay_20__0219fa84),-122880);FUN_02042960((void *)((unsigned int)DAT_overlay_20__0219fa7c),20480);FUN_02042960((void *)((unsigned int)DAT_overlay_20__0219fa88),102);}

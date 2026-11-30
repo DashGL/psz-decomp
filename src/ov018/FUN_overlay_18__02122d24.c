@@ -6,5 +6,6 @@
 /* USA ROM reconstruction, 2026-11-05. Complete preview singleton cleanup and callback dispatch.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch541.md.
  */
+extern struct { void * f[256]; } DAT_overlay_18__02156648;
 typedef void *(*Destroy)(void *);
-void FUN_overlay_18__02122d24(void) { void **global=(void **)0x02156648;void *object=*global;if(object){if(object){if(object)((Destroy)(*(unsigned **)object)[2])(object);*global=0;}} }
+void FUN_overlay_18__02122d24(void) { void *object=*DAT_overlay_18__02156648.f;if(object){if(object){if(object)((Destroy)(*(unsigned **)object)[2])(object);*DAT_overlay_18__02156648.f=0;}} }

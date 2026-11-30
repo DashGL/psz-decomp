@@ -7,5 +7,5 @@
  * Field identities remain provisional.
  */
 typedef void *(*Factory)(unsigned int);
-extern Factory D_02122400[];
-void *FUN_overlay_10__02122084(int index,unsigned int value) {if(index<7){Factory factory=D_02122400[index];if(factory)return factory(value);}return 0;}
+extern Factory DAT_overlay_10__02122400[];
+void *FUN_overlay_10__02122084(int index,unsigned int value) {if(index<7){Factory factory=DAT_overlay_10__02122400[index];if(factory)return factory(value);}return 0;}

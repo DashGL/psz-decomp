@@ -7,6 +7,7 @@
  * Allocate/initialize 84-byte global object then initialize secondary singleton.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b8/02031a2c.txt.
  */
+extern void * DAT_02108c60;
 extern void *FUN_020ba894(unsigned int),*FUN_02031a80(void *);
 extern void FUN_02030994(void);
-void FUN_02031a2c(void) { void *object=FUN_020ba894(84); if(object) object=FUN_02031a80(object); *(void **)0x02108c60=object; FUN_02030994(); }
+void FUN_02031a2c(void) { void *object=FUN_020ba894(84); if(object) object=FUN_02031a80(object); DAT_02108c60=object; FUN_02030994(); }

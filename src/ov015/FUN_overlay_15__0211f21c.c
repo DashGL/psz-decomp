@@ -11,22 +11,22 @@ struct CfgG_0213c2c0 {
     unsigned int f30;
 };
 
-extern struct CfgG_0213c2c0 DAT_0213c2c0;
-extern unsigned char DAT_0213c988[];
-extern unsigned char DAT_0213cab8[];
-extern unsigned char DAT_0213cbe8[];
-extern unsigned char DAT_0213cc58[];
+extern struct CfgG_0213c2c0 DAT_overlay_15__0213c2c0;
+extern unsigned char DAT_overlay_15__0213c988[];
+extern unsigned char DAT_overlay_15__0213cab8[];
+extern unsigned char DAT_overlay_15__0213cbe8[];
+extern unsigned char DAT_overlay_15__0213cc58[];
 
 int FUN_overlay_15__0211f21c(unsigned char *p) {
     unsigned char *out = p + 0x117;
-    unsigned char *a = DAT_0213c988;
-    unsigned char *b = DAT_0213cab8;
-    unsigned char *c = DAT_0213cbe8;
-    unsigned char *d = DAT_0213cc58;
+    unsigned char *a = DAT_overlay_15__0213c988;
+    unsigned char *b = DAT_overlay_15__0213cab8;
+    unsigned char *c = DAT_overlay_15__0213cbe8;
+    unsigned char *d = DAT_overlay_15__0213cc58;
     if (!out) {
         return -1;
     }
-    *(unsigned short *)p = (unsigned short)(DAT_0213c2c0.f2c & DAT_0213c2c0.f30);
+    *(unsigned short *)p = (unsigned short)(DAT_overlay_15__0213c2c0.f2c & DAT_overlay_15__0213c2c0.f30);
     FUN_overlay_15__021206d0(out, 0, 340);
     if (*(unsigned short *)p & 1) {
         FUN_overlay_15__021206c0(out + 0, a + 0x30, *(const unsigned int *)(a + 4));

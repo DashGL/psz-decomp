@@ -8,4 +8,5 @@
  * Evidence: scratch/coverage-root/batch5/020c4848.txt.
  * Object identities remain provisional; return contracts follow register flow.
  */
-int FUN_020c4848(void) { unsigned int *manager=*(unsigned int **)0x0211ceec;if(manager) { if(manager[2]==3)return 1;if(manager[2]==0)return 1;return 0; }return 0; }
+extern unsigned int * DAT_0211ceec;
+int FUN_020c4848(void) { unsigned int *manager=DAT_0211ceec;if(manager) { if(manager[2]==3)return 1;if(manager[2]==0)return 1;return 0; }return 0; }

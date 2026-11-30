@@ -9,7 +9,7 @@ typedef struct {
 } Fx;
 
 extern const short DAT_020ed83c[];
-extern int DAT_021a1328;
+extern int DAT_overlay_21__021a1328;
 extern Fx DAT_020fc988;
 
 extern void FUN_02091cc0(Vec3 *dst, const Vec3 *dir, const int *scale);
@@ -39,7 +39,7 @@ void FUN_overlay_21__0219b154(char *self) {
     FUN_0203647c(&pos1, &base, &off1);
     *(Vec3 *)(self + 0x60) = pos1;
 
-    FUN_02091cc0(&off2, &dir, &DAT_021a1328);
+    FUN_02091cc0(&off2, &dir, &DAT_overlay_21__021a1328);
     FUN_0203647c(&pos2, (const Vec3 *)(self + 0x60), &off2);
     *(Vec3 *)(self + 0x6c) = pos2;
     *(int *)(self + 0x64) = *(int *)(self + 0x48);

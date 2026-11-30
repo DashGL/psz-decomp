@@ -7,5 +7,7 @@
  * Configure optional global receiver with slot zero, fixed data and option zero.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b7/0203e504.txt.
  */
+extern void * DAT_02108c84;
+extern unsigned char DAT_020ed3bc[];
 extern void FUN_02034528(void *,int,void *,int);
-void FUN_0203e504(void) { void *object=*(void **)0x02108c84; if(object) FUN_02034528(object,0,(void *)0x020ed3bc,0); }
+void FUN_0203e504(void) { void *object=DAT_02108c84; if(object) FUN_02034528(object,0,(void *)((unsigned int)DAT_020ed3bc),0); }

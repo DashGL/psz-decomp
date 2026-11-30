@@ -7,9 +7,10 @@
  * Draw state-mapped descriptor at shared coordinates.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213bcac[];
 extern void FUN_02071d0c(void *);
 extern void FUN_02090b44(void *);
 extern void FUN_0208971c(void *,void *);
 extern int FUN_overlay_12__02131ad0(int);
 extern void FUN_020c32b4(void *,int);
-void FUN_overlay_12__021351fc(unsigned int state) {struct D {unsigned short a,b,c,pad;int x,y;} d;int index;switch(state){case 2:index=0;break;case 3:index=1;break;case 4:index=2;break;case 5:index=3;break;case 6:index=4;break;case 7:index=5;break;case 8:index=6;break;default:return;}FUN_02071d0c(&d);FUN_02090b44(&d);d.a=index;FUN_0208971c(&d.x,(void *)0x0213bcac);FUN_020c32b4(&d,FUN_overlay_12__02131ad0(6));}
+void FUN_overlay_12__021351fc(unsigned int state) {struct D {unsigned short a,b,c,pad;int x,y;} d;int index;switch(state){case 2:index=0;break;case 3:index=1;break;case 4:index=2;break;case 5:index=3;break;case 6:index=4;break;case 7:index=5;break;case 8:index=6;break;default:return;}FUN_02071d0c(&d);FUN_02090b44(&d);d.a=index;FUN_0208971c(&d.x,(void *)((unsigned int)DAT_overlay_12__0213bcac));FUN_020c32b4(&d,FUN_overlay_12__02131ad0(6));}

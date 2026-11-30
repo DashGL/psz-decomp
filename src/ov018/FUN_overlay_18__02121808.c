@@ -6,7 +6,10 @@
  * Return selected embedded record or lazily initialize shared fallback.
  * Field identities remain provisional.
  */
-extern unsigned int D_02156620;
+extern unsigned char DAT_overlay_18__02123ac0[];
+extern unsigned char DAT_overlay_18__02120e55[];
+extern unsigned char DAT_overlay_18__02156638[];
+extern unsigned int DAT_overlay_18__02156620;
 extern void *FUN_overlay_18__02120e40(void *,int,int);
 extern void FUN_0200c594(void *,void *,void *);
-void *FUN_overlay_18__02121808(char *p) {int i=*(int *)(p+148);if(i>=0&&i<2)return p+96+i*20;if(!(D_02156620&1)){FUN_overlay_18__02120e40((void *)0x02123ac0,1,1);FUN_0200c594((void *)0x02123ac0,(void *)0x02120e55,(void *)0x02156638);D_02156620|=1;}return (void *)0x02123ac0;}
+void *FUN_overlay_18__02121808(char *p) {int i=*(int *)(p+148);if(i>=0&&i<2)return p+96+i*20;if(!(DAT_overlay_18__02156620&1)){FUN_overlay_18__02120e40((void *)DAT_overlay_18__02123ac0,1,1);FUN_0200c594((void *)DAT_overlay_18__02123ac0,(void *)DAT_overlay_18__02120e55,(void *)DAT_overlay_18__02156638);DAT_overlay_18__02156620|=1;}return (void *)DAT_overlay_18__02123ac0;}

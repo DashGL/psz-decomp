@@ -6,6 +6,6 @@
  * Invoke operation with module-table selection and embedded vector.
  * Field identities remain provisional.
  */
-extern char G_0219C59C[];
+extern char DAT_overlay_31__0219c59c[];
 extern void FUN_02037214(void *,unsigned int,unsigned int,void *,unsigned int);
-void FUN_overlay_31__021998c8(unsigned int *p) { FUN_02037214(p,28,((unsigned int *)G_0219C59C)[p[54]],p+14,1); }
+void FUN_overlay_31__021998c8(unsigned int *p) { FUN_02037214(p,28,((unsigned int *)DAT_overlay_31__0219c59c)[p[54]],p+14,1); }

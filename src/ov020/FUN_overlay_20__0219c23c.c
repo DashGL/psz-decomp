@@ -19,7 +19,7 @@ typedef struct {
     int kind;
     int f17;
 } Rec_20;
-extern const int DAT_0219fbe8[];
+extern const int DAT_overlay_20__0219fbe8[];
 extern int FUN_02074e9c(void *, int, int, int);
 extern void *FUN_02075040(void *, int);
 
@@ -31,12 +31,12 @@ void FUN_overlay_20__0219c23c(int *p, void *position, unsigned short heading, in
         if (kind) {
             r->kind = 1;
             r->id = FUN_02074e9c(p, 1, 1, 0);
-            r->f10 = DAT_0219fbe8[3];
+            r->f10 = DAT_overlay_20__0219fbe8[3];
             r->dur = 318;
         } else {
             r->kind = 0;
             r->id = FUN_02074e9c(p, 0, 1, 0);
-            r->f10 = DAT_0219fbe8[4];
+            r->f10 = DAT_overlay_20__0219fbe8[4];
             r->dur = 45;
         }
         r->active = 1;

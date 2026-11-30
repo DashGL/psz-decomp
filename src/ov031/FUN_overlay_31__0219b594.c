@@ -4,9 +4,9 @@ typedef struct {
     int count;
 } Entry_31_b594;
 
-extern const Entry_31_b594 DAT_0219c68c[];
-extern int DAT_0219cf78[];
-extern int DAT_0219cf58[];
+extern const Entry_31_b594 DAT_overlay_31__0219c68c[];
+extern int DAT_overlay_31__0219cf78[];
+extern int DAT_overlay_31__0219cf58[];
 extern void FUN_overlay_31__0219b724(void *, void *);
 extern int FUN_02037578(void *);
 extern void FUN_overlay_31__02199910(void *, void *, int);
@@ -24,10 +24,10 @@ void FUN_overlay_31__0219b594(int *self) {
     else if (FUN_02037578(self) >= 2) self[79] = 4;
     else self[79] = 3;
 
-    entry = &DAT_0219c68c[self[79]];
+    entry = &DAT_overlay_31__0219c68c[self[79]];
     count = entry->count;
-    positions = DAT_0219cf78;
-    if (count == 2) positions = DAT_0219cf58;
+    positions = DAT_overlay_31__0219cf78;
+    if (count == 2) positions = DAT_overlay_31__0219cf58;
     if (positions) {
         i = 0;
         if (count > 0) {

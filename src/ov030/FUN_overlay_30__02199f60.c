@@ -45,10 +45,10 @@ typedef struct {
     Mat mtx;
 } Effect;
 
-extern int DAT_0219b140[];
-extern int DAT_0219b040[];
-extern int UNK_0219b040[];
-extern int DAT_0219b044;
+extern int DAT_overlay_30__0219b140[];
+extern int DAT_overlay_30__0219b040[];
+extern int UNK_overlay_30__0219b040[];
+extern int DAT_overlay_30__0219b044;
 extern int DAT_020fc988;
 extern short DAT_020ed83c[];
 
@@ -95,17 +95,17 @@ void FUN_overlay_30__02199f60(Self *self)
     Effect *effect;
 
     if (state->returning) {
-        if (!(DAT_0219b140[0] & 1)) {
-            DAT_0219b040[1] = 0x3000;
-            DAT_0219b140[0] |= 1;
+        if (!(DAT_overlay_30__0219b140[0] & 1)) {
+            DAT_overlay_30__0219b040[1] = 0x3000;
+            DAT_overlay_30__0219b140[0] |= 1;
         }
-        if (!(DAT_0219b140[1] & 1)) {
-            FUN_020bc5cc(UNK_0219b040, &DAT_0219b044, &DAT_0219b044);
-            DAT_0219b140[1] |= 1;
+        if (!(DAT_overlay_30__0219b140[1] & 1)) {
+            FUN_020bc5cc(UNK_overlay_30__0219b040, &DAT_overlay_30__0219b044, &DAT_overlay_30__0219b044);
+            DAT_overlay_30__0219b140[1] |= 1;
         }
         FUN_02036348(&distance, &state->pos, &self->home);
         FUN_02037390(&length1, &distance);
-        if ((length1 <= DAT_0219b040[0]) ? E1 : E0) {
+        if ((length1 <= DAT_overlay_30__0219b040[0]) ? E1 : E0) {
             FUN_overlay_30__0219a340(self);
             FUN_overlay_30__0219958c(self, 1);
             return;

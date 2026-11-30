@@ -5,8 +5,8 @@ typedef struct {
 typedef struct {
     unsigned short h[3];
 } Icons3_021282cc;
-extern const Triple_021282cc DAT_0212df5c;
-extern const unsigned short DAT_0212df2c[];
+extern const Triple_021282cc DAT_overlay_4__0212df5c;
+extern const unsigned short DAT_overlay_4__0212df2c[];
 extern void FUN_020c331c(unsigned int, int, int, int);
 extern void FUN_overlay_4__02128584(int *, int *, int);
 extern void FUN_overlay_4__021285e8(int *);
@@ -17,8 +17,8 @@ extern int FUN_020bbf6c(unsigned int);
 extern int FUN_02072c20(void *, int, int);
 extern void *FUN_02072af0(void);
 void FUN_overlay_4__021282cc(int *self) {
-    Triple_021282cc actions = DAT_0212df5c;
-    Icons3_021282cc icons = *(const Icons3_021282cc *)&DAT_0212df2c[8];
+    Triple_021282cc actions = DAT_overlay_4__0212df5c;
+    Icons3_021282cc icons = *(const Icons3_021282cc *)&DAT_overlay_4__0212df2c[8];
     int i;
     for (i = 0; i < 3; i++) {
         FUN_020c331c(icons.h[i], 0x1a000, 0xf3000 + 0xd000 * i, self[9]);

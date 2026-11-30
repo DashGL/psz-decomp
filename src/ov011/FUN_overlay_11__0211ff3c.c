@@ -7,5 +7,6 @@
  * Initialize base, install derived dispatch and clear word +2be4; return self.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_11__021245b0[];
 extern void FUN_overlay_11__02121100(void *);
-void *FUN_overlay_11__0211ff3c(char *self) { FUN_overlay_11__02121100(self); *(unsigned int *)self=0x021245b0; *(unsigned int *)(self+0x2be4)=0; return self; }
+void *FUN_overlay_11__0211ff3c(char *self) { FUN_overlay_11__02121100(self); *(unsigned int *)self=((unsigned int)DAT_overlay_11__021245b0); *(unsigned int *)(self+0x2be4)=0; return self; }

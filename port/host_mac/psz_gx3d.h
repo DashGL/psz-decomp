@@ -1,0 +1,1009 @@
+/* Native Nintendo DS 3D Geometry Engine (GX) + Software Rasterizer for psz-mac.
+ * Captures every GXFIFO / GX MMIO write [0x04000400..0x040005ff] and rasterizes
+ * textured, lit, Z-buffered 3D polygons directly into the Main Engine BG0 3D layer.
+ */
+#ifndef PSZ_GX3D_H
+#define PSZ_GX3D_H
+
+#include <math.h>
+#include <stdint.h>
+#include <string.h>
+
+#define GX_W 256
+#define GX_H 192
+
+typedef struct {
+    float x, y, z, w; /* clip space */
+    float u, v;       /* texels */
+    float r, g, b;    /* vertex color 0..1 */
+} GxVert;
+
+typedef struct {
+    /* Packed GXFIFO decoder */
+    uint8_t  fifo_cmds[4];
+    int      fifo_cmd_pos;
+    int      fifo_cmd_cnt;
+    uint8_t  cur_cmd;
+    int      cur_need;
+    int      cur_got;
+    uint32_t cur_params[32];
+
+    /* Matrix state (DS row-vector convention: v_out = v_in * M) */
+    int   mtx_mode;
+    float mtx_proj[16];
+    float mtx_pos[16];
+    float mtx_vec[16];
+    float mtx_tex[16];
+    float mtx_clip[16];
+    int   clip_dirty;
+
+    float proj_stack[16];
+    float tex_stack[16];
+    float pos_stack[32][16];
+    float vec_stack[32][16];
+    int   pos_sp;
+
+    /* Current vertex/material/light state */
+    float cur_vx, cur_vy, cur_vz;
+    float cur_r, cur_g, cur_b;
+    float cur_s, cur_t; /* raw 12.4 texel coords */
+
+    uint32_t poly_attr_next;
+    uint32_t poly_attr;
+    uint32_t teximage_param;
+    uint32_t pltt_base;
+
+    float dif_r, dif_g, dif_b;
+    float amb_r, amb_g, amb_b;
+    float spe_r, spe_g, spe_b;
+    float emi_r, emi_g, emi_b;
+    float light_dir[4][3];
+    float light_col[4][3];
+
+    /* Viewport */
+    int vp_x0, vp_y0, vp_x1, vp_y1;
+
+    /* Primitive assembly */
+    int    in_prim;
+    int    prim_type; /* 0=tri, 1=quad, 2=tri_strip, 3=quad_strip */
+    GxVert prim_v[4];
+    int    prim_cnt;
+    int    strip_parity;
+
+    /* Framebuffers (ARGB8888; alpha=0 means transparent to 2D BGs behind BG0) */
+    uint32_t fb_draw[GX_W * GX_H];
+    float    zbuf[GX_W * GX_H];
+    uint32_t fb_front[GX_W * GX_H];
+    int      has_front;
+    uint32_t tri_drawn_frame;
+    uint32_t tri_drawn_last;
+    uint32_t swap_count;
+    uint32_t dbg_begins;
+    uint32_t dbg_verts;
+    uint32_t dbg_submits;
+    uint32_t dbg_clipped_out;
+    uint32_t dbg_culled;
+    uint32_t dbg_area0;
+    int      dbg_vprinted;
+} GxState;
+
+static GxState g_gx;
+
+static inline void gx_mtx_identity(float m[16]) {
+    memset(m, 0, 16 * sizeof(float));
+    m[0] = m[5] = m[10] = m[15] = 1.0f;
+}
+
+static inline void gx_mtx_mul(float out[16], const float a[16], const float b[16]) {
+    float r[16];
+    for (int i = 0; i < 4; i++) {
+        float a0 = a[i * 4 + 0], a1 = a[i * 4 + 1], a2 = a[i * 4 + 2], a3 = a[i * 4 + 3];
+        r[i * 4 + 0] = a0 * b[0] + a1 * b[4] + a2 * b[8]  + a3 * b[12];
+        r[i * 4 + 1] = a0 * b[1] + a1 * b[5] + a2 * b[9]  + a3 * b[13];
+        r[i * 4 + 2] = a0 * b[2] + a1 * b[6] + a2 * b[10] + a3 * b[14];
+        r[i * 4 + 3] = a0 * b[3] + a1 * b[7] + a2 * b[11] + a3 * b[15];
+    }
+    memcpy(out, r, sizeof(r));
+}
+
+static inline void gx_sync_clip_to_ram(uint8_t *ram) {
+    if (!g_gx.clip_dirty) return;
+    gx_mtx_mul(g_gx.mtx_clip, g_gx.mtx_pos, g_gx.mtx_proj);
+    g_gx.clip_dirty = 0;
+    if (ram) {
+        /* Write CLIPMTX_RESULT (0x04000640..0x0400067f) as 20.12 fixed point */
+        for (int i = 0; i < 16; i++) {
+            int32_t fx = (int32_t)lrintf(g_gx.mtx_clip[i] * 4096.0f);
+            uint32_t u = (uint32_t)fx;
+            uint32_t a = 0x04000640u + (uint32_t)i * 4u;
+            ram[a + 0] = (uint8_t)(u & 0xffu);
+            ram[a + 1] = (uint8_t)((u >> 8) & 0xffu);
+            ram[a + 2] = (uint8_t)((u >> 16) & 0xffu);
+            ram[a + 3] = (uint8_t)((u >> 24) & 0xffu);
+        }
+        /* Write VECMTX_RESULT (0x04000680..0x040006a3) as 3x3 20.12 fixed point */
+        int k = 0;
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++, k++) {
+                int32_t fx = (int32_t)lrintf(g_gx.mtx_vec[r * 4 + c] * 4096.0f);
+                uint32_t u = (uint32_t)fx;
+                uint32_t a = 0x04000680u + (uint32_t)k * 4u;
+                ram[a + 0] = (uint8_t)(u & 0xffu);
+                ram[a + 1] = (uint8_t)((u >> 8) & 0xffu);
+                ram[a + 2] = (uint8_t)((u >> 16) & 0xffu);
+                ram[a + 3] = (uint8_t)((u >> 24) & 0xffu);
+            }
+        }
+    }
+}
+
+static void gx_init(void) {
+    memset(&g_gx, 0, sizeof(g_gx));
+    gx_mtx_identity(g_gx.mtx_proj);
+    gx_mtx_identity(g_gx.mtx_pos);
+    gx_mtx_identity(g_gx.mtx_vec);
+    gx_mtx_identity(g_gx.mtx_tex);
+    gx_mtx_identity(g_gx.mtx_clip);
+    g_gx.cur_r = g_gx.cur_g = g_gx.cur_b = 1.0f;
+    g_gx.vp_x0 = 0; g_gx.vp_y0 = 0; g_gx.vp_x1 = 255; g_gx.vp_y1 = 191;
+    g_gx.poly_attr = g_gx.poly_attr_next = 0x001f00c0u; /* alpha=31, front+back */
+    for (int i = 0; i < GX_W * GX_H; i++) g_gx.zbuf[i] = 1.0e9f;
+}
+
+static inline int gx_cmd_param_count(uint8_t cmd) {
+    switch (cmd) {
+    case 0x00: return 0; /* NOP */
+    case 0x10: return 1; /* MTX_MODE */
+    case 0x11: return 0; /* MTX_PUSH */
+    case 0x12: return 1; /* MTX_POP */
+    case 0x13: return 1; /* MTX_STORE */
+    case 0x14: return 1; /* MTX_RESTORE */
+    case 0x15: return 0; /* MTX_IDENTITY */
+    case 0x16: return 16;/* MTX_LOAD_4x4 */
+    case 0x17: return 12;/* MTX_LOAD_4x3 */
+    case 0x18: return 16;/* MTX_MULT_4x4 */
+    case 0x19: return 12;/* MTX_MULT_4x3 */
+    case 0x1a: return 9; /* MTX_MULT_3x3 */
+    case 0x1b: return 3; /* MTX_SCALE */
+    case 0x1c: return 3; /* MTX_TRANS */
+    case 0x20: return 1; /* COLOR */
+    case 0x21: return 1; /* NORMAL */
+    case 0x22: return 1; /* TEXCOORD */
+    case 0x23: return 2; /* VTX_16 */
+    case 0x24: return 1; /* VTX_10 */
+    case 0x25: return 1; /* VTX_XY */
+    case 0x26: return 1; /* VTX_XZ */
+    case 0x27: return 1; /* VTX_YZ */
+    case 0x28: return 1; /* VTX_DIFF */
+    case 0x29: return 1; /* POLYGON_ATTR */
+    case 0x2a: return 1; /* TEXIMAGE_PARAM */
+    case 0x2b: return 1; /* PLTT_BASE */
+    case 0x30: return 1; /* DIF_AMB */
+    case 0x31: return 1; /* SPE_EMI */
+    case 0x32: return 1; /* LIGHT_VECTOR */
+    case 0x33: return 1; /* LIGHT_COLOR */
+    case 0x34: return 32;/* SHININESS */
+    case 0x40: return 1; /* BEGIN_VTXS */
+    case 0x41: return 0; /* END_VTXS */
+    case 0x50: return 1; /* SWAP_BUFFERS */
+    case 0x60: return 1; /* VIEWPORT */
+    case 0x70: return 3; /* BOX_TEST */
+    case 0x71: return 2; /* POS_TEST */
+    case 0x72: return 1; /* VEC_TEST */
+    default:   return 0;
+    }
+}
+
+/* ---- DS Texture + Texture Palette VRAM Resolution ---- */
+static inline const uint8_t *gx_tex_slot_ptr(const uint8_t *ram, uint32_t slot) {
+    /* Check VRAMCNT_A..D (0x04000240..0x04000243) for MST==3 (Texture) matching slot (0..3) */
+    for (int b = 0; b < 4; b++) {
+        uint8_t cnt = ram[0x04000240u + (uint32_t)b];
+        if ((cnt & 0x83u) == 0x83u && (((cnt >> 3) & 3u) == slot)) {
+            return ram + 0x06800000u + (uint32_t)b * 0x20000u;
+        }
+    }
+    return NULL;
+}
+
+static inline uint8_t gx_read_tex_u8(const uint8_t *ram, uint32_t addr) {
+    uint32_t slot = (addr >> 17) & 3u;
+    const uint8_t *p = gx_tex_slot_ptr(ram, slot);
+    return p ? p[addr & 0x1ffffu] : 0;
+}
+
+static inline uint16_t gx_read_tex_u16(const uint8_t *ram, uint32_t addr) {
+    uint32_t slot = (addr >> 17) & 3u;
+    const uint8_t *p = gx_tex_slot_ptr(ram, slot);
+    if (!p) return 0;
+    uint32_t off = addr & 0x1fffeu;
+    return (uint16_t)p[off] | ((uint16_t)p[off + 1u] << 8);
+}
+
+static inline uint32_t gx_read_tex_u32(const uint8_t *ram, uint32_t addr) {
+    uint32_t slot = (addr >> 17) & 3u;
+    const uint8_t *p = gx_tex_slot_ptr(ram, slot);
+    if (!p) return 0;
+    uint32_t off = addr & 0x1fffcu;
+    return (uint32_t)p[off] | ((uint32_t)p[off + 1u] << 8) |
+           ((uint32_t)p[off + 2u] << 16) | ((uint32_t)p[off + 3u] << 24);
+}
+
+static inline uint16_t gx_read_pltt_u16(const uint8_t *ram, uint32_t byte_addr) {
+    uint32_t slot = (byte_addr >> 14) & 7u; /* 16 KiB slots 0..5 */
+    uint32_t off  = byte_addr & 0x3ffeu;
+    /* Bank E (64 KiB, 0x06880000) maps to slots 0..3 when MST==3 */
+    uint8_t vE = ram[0x04000244u];
+    if ((vE & 0x87u) == 0x83u && slot < 4u) {
+        const uint8_t *p = ram + 0x06880000u + (byte_addr & 0xfffeu);
+        return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+    }
+    /* Bank F (16 KiB, 0x06890000) when MST==3 */
+    uint8_t vF = ram[0x04000245u];
+    if ((vF & 0x87u) == 0x83u) {
+        uint32_t ofs = (vF >> 3) & 3u;
+        uint32_t fslot = (ofs & 1u) | ((ofs & 2u) << 1);
+        if (slot == fslot) {
+            const uint8_t *p = ram + 0x06890000u + off;
+            return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+        }
+    }
+    /* Bank G (16 KiB, 0x06894000) when MST==3 */
+    uint8_t vG = ram[0x04000246u];
+    if ((vG & 0x87u) == 0x83u) {
+        uint32_t ofs = (vG >> 3) & 3u;
+        uint32_t gslot = (ofs & 1u) | ((ofs & 2u) << 1);
+        if (slot == gslot) {
+            const uint8_t *p = ram + 0x06894000u + off;
+            return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+        }
+    }
+    return 0;
+}
+
+static inline int gx_wrap_coord(int c, int sz, int repeat, int flip) {
+    if (!repeat) {
+        if (c < 0) return 0;
+        if (c >= sz) return sz - 1;
+        return c;
+    }
+    if (flip) {
+        int m = c & (sz * 2 - 1);
+        return (m >= sz) ? (sz * 2 - 1 - m) : m;
+    }
+    return c & (sz - 1);
+}
+
+static inline uint32_t gx_bgr555_to_argb(uint16_t c, uint8_t a) {
+    uint32_t r = (uint32_t)((c & 0x1fu) * 255u / 31u);
+    uint32_t g = (uint32_t)(((c >> 5) & 0x1fu) * 255u / 31u);
+    uint32_t b = (uint32_t)(((c >> 10) & 0x1fu) * 255u / 31u);
+    return ((uint32_t)a << 24) | (r << 16) | (g << 8) | b;
+}
+
+static uint32_t gx_sample_tex(const uint8_t *ram, uint32_t texparam, uint32_t pltt_base, float fu, float fv) {
+    uint32_t fmt = (texparam >> 26) & 7u;
+    if (fmt == 0) return 0xffffffffu;
+    int tw = 8 << ((texparam >> 20) & 7u);
+    int th = 8 << ((texparam >> 23) & 7u);
+    int s = gx_wrap_coord((int)floorf(fu), tw, (int)((texparam >> 16) & 1u), (int)((texparam >> 18) & 1u));
+    int t = gx_wrap_coord((int)floorf(fv), th, (int)((texparam >> 17) & 1u), (int)((texparam >> 19) & 1u));
+    uint32_t vram_off = (texparam & 0xffffu) << 3;
+    int col0_trans = (int)((texparam >> 29) & 1u);
+    uint32_t pbase = (fmt == 2) ? ((pltt_base & 0x1fffu) << 3) : ((pltt_base & 0x1fffu) << 4);
+    uint32_t idx = (uint32_t)(t * tw + s);
+
+    switch (fmt) {
+    case 1: { /* A3I5 */
+        uint8_t b = gx_read_tex_u8(ram, vram_off + idx);
+        uint32_t ci = b & 31u;
+        uint8_t a = (uint8_t)((((b >> 5) & 7u) * 255u) / 7u);
+        uint16_t c = gx_read_pltt_u16(ram, pbase + ci * 2u);
+        return gx_bgr555_to_argb(c, a);
+    }
+    case 2: { /* 2bpp */
+        uint8_t b = gx_read_tex_u8(ram, vram_off + (idx >> 2));
+        uint32_t ci = (b >> ((idx & 3u) * 2u)) & 3u;
+        if (ci == 0 && col0_trans) return 0;
+        uint16_t c = gx_read_pltt_u16(ram, pbase + ci * 2u);
+        return gx_bgr555_to_argb(c, 255);
+    }
+    case 3: { /* 4bpp */
+        uint8_t b = gx_read_tex_u8(ram, vram_off + (idx >> 1));
+        uint32_t ci = (idx & 1u) ? (b >> 4) : (b & 15u);
+        if (ci == 0 && col0_trans) return 0;
+        uint16_t c = gx_read_pltt_u16(ram, pbase + ci * 2u);
+        return gx_bgr555_to_argb(c, 255);
+    }
+    case 4: { /* 8bpp */
+        uint8_t ci = gx_read_tex_u8(ram, vram_off + idx);
+        if (ci == 0 && col0_trans) return 0;
+        uint16_t c = gx_read_pltt_u16(ram, pbase + (uint32_t)ci * 2u);
+        return gx_bgr555_to_argb(c, 255);
+    }
+    case 5: { /* 4x4 texel compressed (DS hardware format) */
+        int bx = s >> 2, by = t >> 2;
+        int lx = s & 3,  ly = t & 3;
+        uint32_t blk_idx = (uint32_t)(by * (tw >> 2) + bx);
+        uint32_t tex_addr = vram_off + blk_idx * 4u;
+        uint32_t texel_bits = gx_read_tex_u32(ram, tex_addr);
+        uint32_t code = (texel_bits >> ((ly * 4 + lx) * 2)) & 3u;
+        /* Palette index table lives in Texture Slot 1 (0x20000..0x3ffff) */
+        uint32_t pal_idx_addr = 0x20000u + ((tex_addr & 0x1ffffu) >> 1);
+        if (tex_addr >= 0x40000u) pal_idx_addr += 0x10000u;
+        uint16_t pinfo = gx_read_tex_u16(ram, pal_idx_addr);
+        uint32_t pmode = (pinfo >> 14) & 3u;
+        uint32_t poffs = pbase + (uint32_t)(pinfo & 0x3fffu) * 4u;
+        uint16_t c0 = gx_read_pltt_u16(ram, poffs + 0);
+        uint16_t c1 = gx_read_pltt_u16(ram, poffs + 2);
+        if (code == 0) return gx_bgr555_to_argb(c0, 255);
+        if (code == 1) return gx_bgr555_to_argb(c1, 255);
+        if (pmode == 0) {
+            if (code == 2) return gx_bgr555_to_argb(gx_read_pltt_u16(ram, poffs + 4), 255);
+            return 0; /* transparent */
+        } else if (pmode == 1) {
+            if (code == 2) {
+                uint32_t r = (((c0 & 31u) + (c1 & 31u)) >> 1) * 255u / 31u;
+                uint32_t g = ((((c0 >> 5) & 31u) + ((c1 >> 5) & 31u)) >> 1) * 255u / 31u;
+                uint32_t b = ((((c0 >> 10) & 31u) + ((c1 >> 10) & 31u)) >> 1) * 255u / 31u;
+                return 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            return 0; /* transparent */
+        } else if (pmode == 2) {
+            return gx_bgr555_to_argb(gx_read_pltt_u16(ram, poffs + code * 2u), 255);
+        } else {
+            uint32_t w0 = (code == 2) ? 5u : 3u;
+            uint32_t w1 = (code == 2) ? 3u : 5u;
+            uint32_t r = ((((c0 & 31u) * w0 + (c1 & 31u) * w1) >> 3) * 255u) / 31u;
+            uint32_t g = (((((c0 >> 5) & 31u) * w0 + ((c1 >> 5) & 31u) * w1) >> 3) * 255u) / 31u;
+            uint32_t b = (((((c0 >> 10) & 31u) * w0 + ((c1 >> 10) & 31u) * w1) >> 3) * 255u) / 31u;
+            return 0xff000000u | (r << 16) | (g << 8) | b;
+        }
+    }
+    case 6: { /* A5I3 */
+        uint8_t b = gx_read_tex_u8(ram, vram_off + idx);
+        uint32_t ci = b & 7u;
+        uint8_t a = (uint8_t)((((b >> 3) & 31u) * 255u) / 31u);
+        uint16_t c = gx_read_pltt_u16(ram, pbase + ci * 2u);
+        return gx_bgr555_to_argb(c, a);
+    }
+    case 7: { /* Direct 16-bit ABGR1555 */
+        uint16_t c = gx_read_tex_u16(ram, vram_off + idx * 2u);
+        if ((c & 0x8000u) == 0) return 0;
+        return gx_bgr555_to_argb(c, 255);
+    }
+    default: return 0xffffffffu;
+    }
+}
+
+/* ---- Near-plane clipped perspective-correct triangle rasterizer ---- */
+static inline GxVert gx_lerp_vert(const GxVert *a, const GxVert *b, float t) {
+    GxVert o;
+    o.x = a->x + (b->x - a->x) * t;
+    o.y = a->y + (b->y - a->y) * t;
+    o.z = a->z + (b->z - a->z) * t;
+    o.w = a->w + (b->w - a->w) * t;
+    o.u = a->u + (b->u - a->u) * t;
+    o.v = a->v + (b->v - a->v) * t;
+    o.r = a->r + (b->r - a->r) * t;
+    o.g = a->g + (b->g - a->g) * t;
+    o.b = a->b + (b->b - a->b) * t;
+    return o;
+}
+
+static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const GxVert *v1, const GxVert *v2) {
+    if (v0->w <= 1e-5f || v1->w <= 1e-5f || v2->w <= 1e-5f) { g_gx.dbg_clipped_out++; return; }
+
+    float invw0 = 1.0f / v0->w, invw1 = 1.0f / v1->w, invw2 = 1.0f / v2->w;
+    float vw = (float)(g_gx.vp_x1 - g_gx.vp_x0 + 1);
+    float vh = (float)(g_gx.vp_y1 - g_gx.vp_y0 + 1);
+
+    /* DS viewport Y=0 is bottom of screen, Y=191 is top of screen! */
+    float x0 = (float)g_gx.vp_x0 + (v0->x * invw0 * 0.5f + 0.5f) * vw;
+    float y0 = (float)(191 - g_gx.vp_y0) - (v0->y * invw0 * 0.5f + 0.5f) * vh;
+    float z0 = v0->z * invw0 * 0.5f + 0.5f;
+
+    float x1 = (float)g_gx.vp_x0 + (v1->x * invw1 * 0.5f + 0.5f) * vw;
+    float y1 = (float)(191 - g_gx.vp_y0) - (v1->y * invw1 * 0.5f + 0.5f) * vh;
+    float z1 = v1->z * invw1 * 0.5f + 0.5f;
+
+    float x2 = (float)g_gx.vp_x0 + (v2->x * invw2 * 0.5f + 0.5f) * vw;
+    float y2 = (float)(191 - g_gx.vp_y0) - (v2->y * invw2 * 0.5f + 0.5f) * vh;
+    float z2 = v2->z * invw2 * 0.5f + 0.5f;
+
+    float area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+    if (fabsf(area) < 1e-5f) { g_gx.dbg_area0++; return; }
+
+    /* Backface / frontface culling (DS screen-space Y-down: area < 0 is front CCW) */
+    int render_back  = (int)((g_gx.poly_attr >> 6) & 1u);
+    int render_front = (int)((g_gx.poly_attr >> 7) & 1u);
+    if (area < 0.0f && !render_front) { g_gx.dbg_culled++; return; }
+    if (area > 0.0f && !render_back)  { g_gx.dbg_culled++; return; }
+
+    int minx = (int)floorf(fminf(fminf(x0, x1), x2));
+    int maxx = (int)ceilf(fmaxf(fmaxf(x0, x1), x2));
+    int miny = (int)floorf(fminf(fminf(y0, y1), y2));
+    int maxy = (int)ceilf(fmaxf(fmaxf(y0, y1), y2));
+    if (minx < 0) minx = 0;
+    if (miny < 0) miny = 0;
+    if (maxx >= GX_W) maxx = GX_W - 1;
+    if (maxy >= GX_H) maxy = GX_H - 1;
+    if (minx > maxx || miny > maxy) return;
+
+    float inv_area = 1.0f / area;
+    uint32_t poly_alpha5 = (g_gx.poly_attr >> 16) & 31u;
+    uint32_t poly_alpha = (poly_alpha5 == 0) ? 255u : (poly_alpha5 * 255u / 31u);
+    uint32_t poly_mode = (g_gx.poly_attr >> 4) & 3u;
+    uint32_t tex_fmt = (g_gx.teximage_param >> 26) & 7u;
+    int depth_write = (poly_alpha5 == 31u || poly_alpha5 == 0u || ((g_gx.poly_attr >> 11) & 1u));
+
+    float u0w = v0->u * invw0, u1w = v1->u * invw1, u2w = v2->u * invw2;
+    float v0w = v0->v * invw0, v1w = v1->v * invw1, v2w = v2->v * invw2;
+    float r0w = v0->r * invw0, r1w = v1->r * invw1, r2w = v2->r * invw2;
+    float g0w = v0->g * invw0, g1w = v1->g * invw1, g2w = v2->g * invw2;
+    float b0w = v0->b * invw0, b1w = v1->b * invw1, b2w = v2->b * invw2;
+
+    g_gx.tri_drawn_frame++;
+
+    for (int py = miny; py <= maxy; py++) {
+        float cy = (float)py + 0.5f;
+        for (int px = minx; px <= maxx; px++) {
+            float cx = (float)px + 0.5f;
+            float e0 = ((x1 - x0) * (cy - y0) - (y1 - y0) * (cx - x0)) * inv_area;
+            float e1 = ((x2 - x1) * (cy - y1) - (y2 - y1) * (cx - x1)) * inv_area;
+            float e2 = ((x0 - x2) * (cy - y2) - (y0 - y2) * (cx - x2)) * inv_area;
+            if (e0 < -1e-4f || e1 < -1e-4f || e2 < -1e-4f) continue;
+
+            float w0 = e1, w1 = e2, w2 = e0;
+            float z = w0 * z0 + w1 * z1 + w2 * z2;
+            if (z < 0.0f || z > 1.0f) continue;
+
+            int pidx = py * GX_W + px;
+            if (z > g_gx.zbuf[pidx]) continue;
+
+            float iw = w0 * invw0 + w1 * invw1 + w2 * invw2;
+            if (iw <= 1e-7f) continue;
+            float rw = 1.0f / iw;
+
+            float vr = (w0 * r0w + w1 * r1w + w2 * r2w) * rw;
+            float vg = (w0 * g0w + w1 * g1w + w2 * g2w) * rw;
+            float vb = (w0 * b0w + w1 * b1w + w2 * b2w) * rw;
+            if (vr > 1.0f) vr = 1.0f; else if (vr < 0.0f) vr = 0.0f;
+            if (vg > 1.0f) vg = 1.0f; else if (vg < 0.0f) vg = 0.0f;
+            if (vb > 1.0f) vb = 1.0f; else if (vb < 0.0f) vb = 0.0f;
+
+            uint32_t fr, fg, fb, fa;
+            if (tex_fmt != 0) {
+                float u = (w0 * u0w + w1 * u1w + w2 * u2w) * rw;
+                float v = (w0 * v0w + w1 * v1w + w2 * v2w) * rw;
+                uint32_t tc = gx_sample_tex(ram, g_gx.teximage_param, g_gx.pltt_base, u, v);
+                uint32_t ta = tc >> 24;
+                if (ta == 0) continue; /* alpha test */
+                uint32_t tr = (tc >> 16) & 0xffu;
+                uint32_t tg = (tc >> 8) & 0xffu;
+                uint32_t tb = tc & 0xffu;
+                if (poly_mode == 1) { /* Decal */
+                    fr = (tr * ta + (uint32_t)(vr * 255.0f) * (255u - ta)) / 255u;
+                    fg = (tg * ta + (uint32_t)(vg * 255.0f) * (255u - ta)) / 255u;
+                    fb = (tb * ta + (uint32_t)(vb * 255.0f) * (255u - ta)) / 255u;
+                    fa = poly_alpha;
+                } else { /* Modulation (default) */
+                    fr = (uint32_t)((float)tr * vr);
+                    fg = (uint32_t)((float)tg * vg);
+                    fb = (uint32_t)((float)tb * vb);
+                    fa = (ta * poly_alpha) / 255u;
+                }
+            } else {
+                fr = (uint32_t)(vr * 255.0f);
+                fg = (uint32_t)(vg * 255.0f);
+                fb = (uint32_t)(vb * 255.0f);
+                fa = poly_alpha;
+            }
+            if (fa == 0) continue;
+
+            if (fa >= 250u) {
+                g_gx.fb_draw[pidx] = 0xff000000u | (fr << 16) | (fg << 8) | fb;
+                if (depth_write) g_gx.zbuf[pidx] = z;
+            } else {
+                uint32_t dst = g_gx.fb_draw[pidx];
+                uint32_t da = dst >> 24;
+                if (da == 0) {
+                    g_gx.fb_draw[pidx] = (fa << 24) | (fr << 16) | (fg << 8) | fb;
+                } else {
+                    uint32_t dr = (dst >> 16) & 0xffu;
+                    uint32_t dg = (dst >> 8) & 0xffu;
+                    uint32_t db = dst & 0xffu;
+                    uint32_t ia = 255u - fa;
+                    uint32_t or_ = (fr * fa + dr * ia) / 255u;
+                    uint32_t og_ = (fg * fa + dg * ia) / 255u;
+                    uint32_t ob_ = (fb * fa + db * ia) / 255u;
+                    uint32_t oa_ = fa + (da * ia) / 255u;
+                    g_gx.fb_draw[pidx] = (oa_ << 24) | (or_ << 16) | (og_ << 8) | ob_;
+                }
+                if (depth_write) g_gx.zbuf[pidx] = z;
+            }
+        }
+    }
+}
+
+static void gx_submit_tri(const uint8_t *ram, const GxVert *a, const GxVert *b, const GxVert *c) {
+    g_gx.dbg_submits++;
+    /* Clip against near plane: z + w >= 0 (and w > 0.001) */
+    const GxVert *in_v[3] = { a, b, c };
+    GxVert out_v[4];
+    int out_n = 0;
+    for (int i = 0; i < 3; i++) {
+        const GxVert *p = in_v[i];
+        const GxVert *q = in_v[(i + 1) % 3];
+        float dp = p->z + p->w;
+        float dq = q->z + q->w;
+        int ip = (dp >= 0.0f && p->w > 1e-4f);
+        int iq = (dq >= 0.0f && q->w > 1e-4f);
+        if (ip) out_v[out_n++] = *p;
+        if (ip != iq && fabsf(dp - dq) > 1e-6f) {
+            float t = dp / (dp - dq);
+            out_v[out_n++] = gx_lerp_vert(p, q, t);
+        }
+    }
+    if (out_n >= 3) {
+        gx_raster_tri_clipped(ram, &out_v[0], &out_v[1], &out_v[2]);
+        if (out_n == 4) {
+            gx_raster_tri_clipped(ram, &out_v[0], &out_v[2], &out_v[3]);
+        }
+    }
+}
+
+static void gx_push_vertex(uint8_t *ram) {
+    g_gx.dbg_verts++;
+    gx_sync_clip_to_ram(ram);
+    float x = g_gx.cur_vx, y = g_gx.cur_vy, z = g_gx.cur_vz;
+    const float *m = g_gx.mtx_clip;
+    GxVert v;
+    v.x = x * m[0] + y * m[4] + z * m[8]  + m[12];
+    v.y = x * m[1] + y * m[5] + z * m[9]  + m[13];
+    v.z = x * m[2] + y * m[6] + z * m[10] + m[14];
+    v.w = x * m[3] + y * m[7] + z * m[11] + m[15];
+    v.r = g_gx.cur_r;
+    v.g = g_gx.cur_g;
+    v.b = g_gx.cur_b;
+
+    uint32_t tmode = (g_gx.teximage_param >> 30) & 3u;
+    if (tmode == 0) {
+        v.u = g_gx.cur_s;
+        v.v = g_gx.cur_t;
+    } else if (tmode == 1) {
+        const float *tm = g_gx.mtx_tex;
+        v.u = g_gx.cur_s * tm[0] + g_gx.cur_t * tm[4] + (tm[8]  + tm[12]) * (1.0f / 16.0f);
+        v.v = g_gx.cur_s * tm[1] + g_gx.cur_t * tm[5] + (tm[9]  + tm[13]) * (1.0f / 16.0f);
+    } else if (tmode == 3) {
+        const float *tm = g_gx.mtx_tex;
+        v.u = (x * tm[0] + y * tm[4] + z * tm[8])  * (1.0f / 16.0f) + g_gx.cur_s;
+        v.v = (x * tm[1] + y * tm[5] + z * tm[9])  * (1.0f / 16.0f) + g_gx.cur_t;
+    } else {
+        v.u = g_gx.cur_s;
+        v.v = g_gx.cur_t;
+    }
+
+    if (!g_gx.in_prim) return;
+    switch (g_gx.prim_type) {
+    case 0: /* Triangles */
+        g_gx.prim_v[g_gx.prim_cnt++] = v;
+        if (g_gx.prim_cnt == 3) {
+            gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[1], &g_gx.prim_v[2]);
+            g_gx.prim_cnt = 0;
+        }
+        break;
+    case 1: /* Quads */
+        g_gx.prim_v[g_gx.prim_cnt++] = v;
+        if (g_gx.prim_cnt == 4) {
+            gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[1], &g_gx.prim_v[2]);
+            gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[2], &g_gx.prim_v[3]);
+            g_gx.prim_cnt = 0;
+        }
+        break;
+    case 2: /* Triangle Strip */
+        if (g_gx.prim_cnt < 3) {
+            g_gx.prim_v[g_gx.prim_cnt++] = v;
+            if (g_gx.prim_cnt == 3) {
+                gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[1], &g_gx.prim_v[2]);
+                g_gx.strip_parity = 1;
+            }
+        } else {
+            g_gx.prim_v[0] = g_gx.prim_v[1];
+            g_gx.prim_v[1] = g_gx.prim_v[2];
+            g_gx.prim_v[2] = v;
+            if (g_gx.strip_parity)
+                gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[2], &g_gx.prim_v[1]);
+            else
+                gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[1], &g_gx.prim_v[2]);
+            g_gx.strip_parity ^= 1;
+        }
+        break;
+    case 3: /* Quad Strip */
+        if (g_gx.prim_cnt < 4) {
+            g_gx.prim_v[g_gx.prim_cnt++] = v;
+            if (g_gx.prim_cnt == 4) {
+                gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[1], &g_gx.prim_v[3]);
+                gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[3], &g_gx.prim_v[2]);
+            }
+        } else {
+            g_gx.prim_v[0] = g_gx.prim_v[2];
+            g_gx.prim_v[1] = g_gx.prim_v[3];
+            g_gx.prim_v[2] = v;
+            g_gx.prim_cnt = 3;
+        }
+        break;
+    }
+}
+
+static void gx_exec_cmd(uint8_t *ram, uint8_t cmd, const uint32_t *p) {
+    switch (cmd) {
+    case 0x10: /* MTX_MODE */
+        g_gx.mtx_mode = (int)(p[0] & 3u);
+        break;
+    case 0x11: /* MTX_PUSH */
+        if (g_gx.mtx_mode == 0) {
+            memcpy(g_gx.proj_stack, g_gx.mtx_proj, sizeof(g_gx.mtx_proj));
+        } else if (g_gx.mtx_mode == 3) {
+            memcpy(g_gx.tex_stack, g_gx.mtx_tex, sizeof(g_gx.mtx_tex));
+        } else {
+            int idx = g_gx.pos_sp & 31;
+            memcpy(g_gx.pos_stack[idx], g_gx.mtx_pos, sizeof(g_gx.mtx_pos));
+            memcpy(g_gx.vec_stack[idx], g_gx.mtx_vec, sizeof(g_gx.mtx_vec));
+            g_gx.pos_sp = (g_gx.pos_sp + 1) & 31;
+        }
+        break;
+    case 0x12: /* MTX_POP */
+        if (g_gx.mtx_mode == 0) {
+            memcpy(g_gx.mtx_proj, g_gx.proj_stack, sizeof(g_gx.mtx_proj));
+            g_gx.clip_dirty = 1;
+        } else if (g_gx.mtx_mode == 3) {
+            memcpy(g_gx.mtx_tex, g_gx.tex_stack, sizeof(g_gx.mtx_tex));
+        } else {
+            int32_t off = ((int32_t)(p[0] << 26)) >> 26;
+            g_gx.pos_sp = (g_gx.pos_sp - off) & 31;
+            memcpy(g_gx.mtx_pos, g_gx.pos_stack[g_gx.pos_sp], sizeof(g_gx.mtx_pos));
+            memcpy(g_gx.mtx_vec, g_gx.vec_stack[g_gx.pos_sp], sizeof(g_gx.mtx_vec));
+            g_gx.clip_dirty = 1;
+        }
+        gx_sync_clip_to_ram(ram);
+        break;
+    case 0x13: { /* MTX_STORE */
+        int idx = (int)(p[0] & 31u);
+        if (g_gx.mtx_mode == 0) memcpy(g_gx.proj_stack, g_gx.mtx_proj, sizeof(g_gx.mtx_proj));
+        else if (g_gx.mtx_mode == 3) memcpy(g_gx.tex_stack, g_gx.mtx_tex, sizeof(g_gx.mtx_tex));
+        else {
+            memcpy(g_gx.pos_stack[idx], g_gx.mtx_pos, sizeof(g_gx.mtx_pos));
+            memcpy(g_gx.vec_stack[idx], g_gx.mtx_vec, sizeof(g_gx.mtx_vec));
+        }
+        break;
+    }
+    case 0x14: { /* MTX_RESTORE */
+        int idx = (int)(p[0] & 31u);
+        if (g_gx.mtx_mode == 0) { memcpy(g_gx.mtx_proj, g_gx.proj_stack, sizeof(g_gx.mtx_proj)); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 3) memcpy(g_gx.mtx_tex, g_gx.tex_stack, sizeof(g_gx.mtx_tex));
+        else {
+            memcpy(g_gx.mtx_pos, g_gx.pos_stack[idx], sizeof(g_gx.mtx_pos));
+            memcpy(g_gx.mtx_vec, g_gx.vec_stack[idx], sizeof(g_gx.mtx_vec));
+            g_gx.clip_dirty = 1;
+        }
+        gx_sync_clip_to_ram(ram);
+        break;
+    }
+    case 0x15: /* MTX_IDENTITY */
+        if (g_gx.mtx_mode == 0) { gx_mtx_identity(g_gx.mtx_proj); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 1) { gx_mtx_identity(g_gx.mtx_pos); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 2) { gx_mtx_identity(g_gx.mtx_pos); gx_mtx_identity(g_gx.mtx_vec); g_gx.clip_dirty = 1; }
+        else gx_mtx_identity(g_gx.mtx_tex);
+        gx_sync_clip_to_ram(ram);
+        break;
+    case 0x16: { /* MTX_LOAD_4x4 */
+        float m[16];
+        for (int i = 0; i < 16; i++) m[i] = (float)(int32_t)p[i] * (1.0f / 4096.0f);
+        if (g_gx.mtx_mode == 0) { memcpy(g_gx.mtx_proj, m, sizeof(m)); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 1) { memcpy(g_gx.mtx_pos, m, sizeof(m)); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 2) { memcpy(g_gx.mtx_pos, m, sizeof(m)); memcpy(g_gx.mtx_vec, m, sizeof(m)); g_gx.clip_dirty = 1; }
+        else memcpy(g_gx.mtx_tex, m, sizeof(m));
+        gx_sync_clip_to_ram(ram);
+        break;
+    }
+    case 0x17: { /* MTX_LOAD_4x3 */
+        float m[16];
+        gx_mtx_identity(m);
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 3; c++)
+                m[r * 4 + c] = (float)(int32_t)p[r * 3 + c] * (1.0f / 4096.0f);
+        if (g_gx.mtx_mode == 0) { memcpy(g_gx.mtx_proj, m, sizeof(m)); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 1) { memcpy(g_gx.mtx_pos, m, sizeof(m)); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 2) { memcpy(g_gx.mtx_pos, m, sizeof(m)); memcpy(g_gx.mtx_vec, m, sizeof(m)); g_gx.clip_dirty = 1; }
+        else memcpy(g_gx.mtx_tex, m, sizeof(m));
+        gx_sync_clip_to_ram(ram);
+        break;
+    }
+    case 0x18: { /* MTX_MULT_4x4 */
+        float m[16];
+        for (int i = 0; i < 16; i++) m[i] = (float)(int32_t)p[i] * (1.0f / 4096.0f);
+        if (g_gx.mtx_mode == 0) { gx_mtx_mul(g_gx.mtx_proj, m, g_gx.mtx_proj); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 1) { gx_mtx_mul(g_gx.mtx_pos, m, g_gx.mtx_pos); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 2) { gx_mtx_mul(g_gx.mtx_pos, m, g_gx.mtx_pos); gx_mtx_mul(g_gx.mtx_vec, m, g_gx.mtx_vec); g_gx.clip_dirty = 1; }
+        else gx_mtx_mul(g_gx.mtx_tex, m, g_gx.mtx_tex);
+        gx_sync_clip_to_ram(ram);
+        break;
+    }
+    case 0x19: { /* MTX_MULT_4x3 */
+        float m[16];
+        gx_mtx_identity(m);
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 3; c++)
+                m[r * 4 + c] = (float)(int32_t)p[r * 3 + c] * (1.0f / 4096.0f);
+        if (g_gx.mtx_mode == 0) { gx_mtx_mul(g_gx.mtx_proj, m, g_gx.mtx_proj); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 1) { gx_mtx_mul(g_gx.mtx_pos, m, g_gx.mtx_pos); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 2) { gx_mtx_mul(g_gx.mtx_pos, m, g_gx.mtx_pos); gx_mtx_mul(g_gx.mtx_vec, m, g_gx.mtx_vec); g_gx.clip_dirty = 1; }
+        else gx_mtx_mul(g_gx.mtx_tex, m, g_gx.mtx_tex);
+        gx_sync_clip_to_ram(ram);
+        break;
+    }
+    case 0x1a: { /* MTX_MULT_3x3 */
+        float m[16];
+        gx_mtx_identity(m);
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                m[r * 4 + c] = (float)(int32_t)p[r * 3 + c] * (1.0f / 4096.0f);
+        if (g_gx.mtx_mode == 0) { gx_mtx_mul(g_gx.mtx_proj, m, g_gx.mtx_proj); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 1) { gx_mtx_mul(g_gx.mtx_pos, m, g_gx.mtx_pos); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 2) { gx_mtx_mul(g_gx.mtx_pos, m, g_gx.mtx_pos); gx_mtx_mul(g_gx.mtx_vec, m, g_gx.mtx_vec); g_gx.clip_dirty = 1; }
+        else gx_mtx_mul(g_gx.mtx_tex, m, g_gx.mtx_tex);
+        gx_sync_clip_to_ram(ram);
+        break;
+    }
+    case 0x1b: { /* MTX_SCALE (does NOT affect Vector matrix per DS spec) */
+        float m[16];
+        gx_mtx_identity(m);
+        m[0]  = (float)(int32_t)p[0] * (1.0f / 4096.0f);
+        m[5]  = (float)(int32_t)p[1] * (1.0f / 4096.0f);
+        m[10] = (float)(int32_t)p[2] * (1.0f / 4096.0f);
+        if (g_gx.mtx_mode == 0) { gx_mtx_mul(g_gx.mtx_proj, m, g_gx.mtx_proj); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 3) gx_mtx_mul(g_gx.mtx_tex, m, g_gx.mtx_tex);
+        else { gx_mtx_mul(g_gx.mtx_pos, m, g_gx.mtx_pos); g_gx.clip_dirty = 1; }
+        gx_sync_clip_to_ram(ram);
+        break;
+    }
+    case 0x1c: { /* MTX_TRANS */
+        float m[16];
+        gx_mtx_identity(m);
+        m[12] = (float)(int32_t)p[0] * (1.0f / 4096.0f);
+        m[13] = (float)(int32_t)p[1] * (1.0f / 4096.0f);
+        m[14] = (float)(int32_t)p[2] * (1.0f / 4096.0f);
+        if (g_gx.mtx_mode == 0) { gx_mtx_mul(g_gx.mtx_proj, m, g_gx.mtx_proj); g_gx.clip_dirty = 1; }
+        else if (g_gx.mtx_mode == 3) gx_mtx_mul(g_gx.mtx_tex, m, g_gx.mtx_tex);
+        else { gx_mtx_mul(g_gx.mtx_pos, m, g_gx.mtx_pos); g_gx.clip_dirty = 1; }
+        gx_sync_clip_to_ram(ram);
+        break;
+    }
+    case 0x20: /* COLOR */
+        g_gx.cur_r = (float)(p[0] & 31u) * (1.0f / 31.0f);
+        g_gx.cur_g = (float)((p[0] >> 5) & 31u) * (1.0f / 31.0f);
+        g_gx.cur_b = (float)((p[0] >> 10) & 31u) * (1.0f / 31.0f);
+        break;
+    case 0x21: { /* NORMAL */
+        float nx = (float)(((int32_t)(p[0] << 22)) >> 22) * (1.0f / 512.0f);
+        float ny = (float)(((int32_t)(p[0] << 12)) >> 22) * (1.0f / 512.0f);
+        float nz = (float)(((int32_t)(p[0] << 2))  >> 22) * (1.0f / 512.0f);
+        const float *vm = g_gx.mtx_vec;
+        float tx = nx * vm[0] + ny * vm[4] + nz * vm[8];
+        float ty = nx * vm[1] + ny * vm[5] + nz * vm[9];
+        float tz = nx * vm[2] + ny * vm[6] + nz * vm[10];
+        if (((g_gx.teximage_param >> 30) & 3u) == 2u) {
+            const float *tm = g_gx.mtx_tex;
+            g_gx.cur_s += (nx * tm[0] + ny * tm[4] + nz * tm[8])  * (1.0f / 16.0f);
+            g_gx.cur_t += (nx * tm[1] + ny * tm[5] + nz * tm[9])  * (1.0f / 16.0f);
+        }
+        float cr = g_gx.emi_r, cg = g_gx.emi_g, cb = g_gx.emi_b;
+        for (int li = 0; li < 4; li++) {
+            if (!(g_gx.poly_attr & (1u << li))) continue;
+            float dot = -(g_gx.light_dir[li][0] * tx + g_gx.light_dir[li][1] * ty + g_gx.light_dir[li][2] * tz);
+            if (dot < 0.0f) dot = 0.0f;
+            if (dot > 1.0f) dot = 1.0f;
+            cr += (g_gx.dif_r * dot + g_gx.amb_r) * g_gx.light_col[li][0];
+            cg += (g_gx.dif_g * dot + g_gx.amb_g) * g_gx.light_col[li][1];
+            cb += (g_gx.dif_b * dot + g_gx.amb_b) * g_gx.light_col[li][2];
+        }
+        if ((g_gx.poly_attr & 0xfu) == 0u) {
+            cr = g_gx.dif_r; cg = g_gx.dif_g; cb = g_gx.dif_b;
+        }
+        g_gx.cur_r = fminf(1.0f, fmaxf(0.0f, cr));
+        g_gx.cur_g = fminf(1.0f, fmaxf(0.0f, cg));
+        g_gx.cur_b = fminf(1.0f, fmaxf(0.0f, cb));
+        break;
+    }
+    case 0x22: /* TEXCOORD */
+        g_gx.cur_s = (float)(int16_t)(p[0] & 0xffffu) * (1.0f / 16.0f);
+        g_gx.cur_t = (float)(int16_t)(p[0] >> 16) * (1.0f / 16.0f);
+        break;
+    case 0x23: /* VTX_16 */
+        g_gx.cur_vx = (float)(int16_t)(p[0] & 0xffffu) * (1.0f / 4096.0f);
+        g_gx.cur_vy = (float)(int16_t)(p[0] >> 16) * (1.0f / 4096.0f);
+        g_gx.cur_vz = (float)(int16_t)(p[1] & 0xffffu) * (1.0f / 4096.0f);
+        gx_push_vertex(ram);
+        break;
+    case 0x24: /* VTX_10 */
+        g_gx.cur_vx = (float)(((int32_t)(p[0] << 22)) >> 22) * (1.0f / 64.0f);
+        g_gx.cur_vy = (float)(((int32_t)(p[0] << 12)) >> 22) * (1.0f / 64.0f);
+        g_gx.cur_vz = (float)(((int32_t)(p[0] << 2))  >> 22) * (1.0f / 64.0f);
+        gx_push_vertex(ram);
+        break;
+    case 0x25: /* VTX_XY */
+        g_gx.cur_vx = (float)(int16_t)(p[0] & 0xffffu) * (1.0f / 4096.0f);
+        g_gx.cur_vy = (float)(int16_t)(p[0] >> 16) * (1.0f / 4096.0f);
+        gx_push_vertex(ram);
+        break;
+    case 0x26: /* VTX_XZ */
+        g_gx.cur_vx = (float)(int16_t)(p[0] & 0xffffu) * (1.0f / 4096.0f);
+        g_gx.cur_vz = (float)(int16_t)(p[0] >> 16) * (1.0f / 4096.0f);
+        gx_push_vertex(ram);
+        break;
+    case 0x27: /* VTX_YZ */
+        g_gx.cur_vy = (float)(int16_t)(p[0] & 0xffffu) * (1.0f / 4096.0f);
+        g_gx.cur_vz = (float)(int16_t)(p[0] >> 16) * (1.0f / 4096.0f);
+        gx_push_vertex(ram);
+        break;
+    case 0x28: /* VTX_DIFF */
+        g_gx.cur_vx += (float)(((int32_t)(p[0] << 22)) >> 22) * (1.0f / 4096.0f);
+        g_gx.cur_vy += (float)(((int32_t)(p[0] << 12)) >> 22) * (1.0f / 4096.0f);
+        g_gx.cur_vz += (float)(((int32_t)(p[0] << 2))  >> 22) * (1.0f / 4096.0f);
+        gx_push_vertex(ram);
+        break;
+    case 0x29: /* POLYGON_ATTR (latched at BEGIN_VTXS) */
+        g_gx.poly_attr_next = p[0];
+        break;
+    case 0x2a: /* TEXIMAGE_PARAM */
+        g_gx.teximage_param = p[0];
+        break;
+    case 0x2b: /* PLTT_BASE */
+        g_gx.pltt_base = p[0];
+        break;
+    case 0x30: /* DIF_AMB */
+        g_gx.dif_r = (float)(p[0] & 31u) * (1.0f / 31.0f);
+        g_gx.dif_g = (float)((p[0] >> 5) & 31u) * (1.0f / 31.0f);
+        g_gx.dif_b = (float)((p[0] >> 10) & 31u) * (1.0f / 31.0f);
+        g_gx.amb_r = (float)((p[0] >> 16) & 31u) * (1.0f / 31.0f);
+        g_gx.amb_g = (float)((p[0] >> 21) & 31u) * (1.0f / 31.0f);
+        g_gx.amb_b = (float)((p[0] >> 26) & 31u) * (1.0f / 31.0f);
+        if (p[0] & 0x8000u) {
+            g_gx.cur_r = g_gx.dif_r; g_gx.cur_g = g_gx.dif_g; g_gx.cur_b = g_gx.dif_b;
+        }
+        break;
+    case 0x31: /* SPE_EMI */
+        g_gx.spe_r = (float)(p[0] & 31u) * (1.0f / 31.0f);
+        g_gx.spe_g = (float)((p[0] >> 5) & 31u) * (1.0f / 31.0f);
+        g_gx.spe_b = (float)((p[0] >> 10) & 31u) * (1.0f / 31.0f);
+        g_gx.emi_r = (float)((p[0] >> 16) & 31u) * (1.0f / 31.0f);
+        g_gx.emi_g = (float)((p[0] >> 21) & 31u) * (1.0f / 31.0f);
+        g_gx.emi_b = (float)((p[0] >> 26) & 31u) * (1.0f / 31.0f);
+        break;
+    case 0x32: { /* LIGHT_VECTOR */
+        int li = (int)((p[0] >> 30) & 3u);
+        float lx = (float)(((int32_t)(p[0] << 22)) >> 22) * (1.0f / 512.0f);
+        float ly = (float)(((int32_t)(p[0] << 12)) >> 22) * (1.0f / 512.0f);
+        float lz = (float)(((int32_t)(p[0] << 2))  >> 22) * (1.0f / 512.0f);
+        const float *vm = g_gx.mtx_vec;
+        g_gx.light_dir[li][0] = lx * vm[0] + ly * vm[4] + lz * vm[8];
+        g_gx.light_dir[li][1] = lx * vm[1] + ly * vm[5] + lz * vm[9];
+        g_gx.light_dir[li][2] = lx * vm[2] + ly * vm[6] + lz * vm[10];
+        break;
+    }
+    case 0x33: { /* LIGHT_COLOR */
+        int li = (int)((p[0] >> 30) & 3u);
+        g_gx.light_col[li][0] = (float)(p[0] & 31u) * (1.0f / 31.0f);
+        g_gx.light_col[li][1] = (float)((p[0] >> 5) & 31u) * (1.0f / 31.0f);
+        g_gx.light_col[li][2] = (float)((p[0] >> 10) & 31u) * (1.0f / 31.0f);
+        break;
+    }
+    case 0x40: /* BEGIN_VTXS */
+        g_gx.dbg_begins++;
+        g_gx.poly_attr = g_gx.poly_attr_next;
+        g_gx.prim_type = (int)(p[0] & 3u);
+        g_gx.in_prim = 1;
+        g_gx.prim_cnt = 0;
+        g_gx.strip_parity = 0;
+        break;
+    case 0x41: /* END_VTXS */
+        g_gx.in_prim = 0;
+        g_gx.prim_cnt = 0;
+        break;
+    case 0x50: { /* SWAP_BUFFERS */
+        memcpy(g_gx.fb_front, g_gx.fb_draw, sizeof(g_gx.fb_front));
+        g_gx.has_front = 1;
+        g_gx.tri_drawn_last = g_gx.tri_drawn_frame;
+        g_gx.tri_drawn_frame = 0;
+        g_gx.swap_count++;
+        /* Clear backbuffer according to CLEAR_COLOR (0x04000350) and CLEAR_DEPTH (0x04000354) */
+        uint32_t cc = 0;
+        if (ram) {
+            cc = (uint32_t)ram[0x04000350u] | ((uint32_t)ram[0x04000351u] << 8) |
+                 ((uint32_t)ram[0x04000352u] << 16) | ((uint32_t)ram[0x04000353u] << 24);
+        }
+        uint32_t ca5 = (cc >> 16) & 31u;
+        uint32_t clear_px = (ca5 == 0) ? 0u : gx_bgr555_to_argb((uint16_t)(cc & 0x7fffu), (uint8_t)(ca5 * 255u / 31u));
+        for (int i = 0; i < GX_W * GX_H; i++) {
+            g_gx.fb_draw[i] = clear_px;
+            g_gx.zbuf[i] = 1.0f;
+        }
+        break;
+    }
+    case 0x60: /* VIEWPORT */
+        g_gx.vp_x0 = (int)(p[0] & 0xffu);
+        g_gx.vp_y0 = (int)((p[0] >> 8) & 0xffu);
+        g_gx.vp_x1 = (int)((p[0] >> 16) & 0xffu);
+        g_gx.vp_y1 = (int)((p[0] >> 24) & 0xffu);
+        if (g_gx.vp_x1 < g_gx.vp_x0) g_gx.vp_x1 = 255;
+        if (g_gx.vp_y1 < g_gx.vp_y0) g_gx.vp_y1 = 191;
+        break;
+    default:
+        break;
+    }
+}
+
+static void gx_advance_fifo(uint8_t *ram) {
+    while (g_gx.cur_need == 0 && g_gx.fifo_cmd_pos < g_gx.fifo_cmd_cnt) {
+        uint8_t c = g_gx.fifo_cmds[g_gx.fifo_cmd_pos++];
+        if (c == 0) continue; /* NOP */
+        int n = gx_cmd_param_count(c);
+        if (n == 0) {
+            gx_exec_cmd(ram, c, NULL);
+        } else {
+            g_gx.cur_cmd = c;
+            g_gx.cur_need = n;
+            g_gx.cur_got = 0;
+            return;
+        }
+    }
+}
+
+static void gx_process_mmio_write32(uint8_t *ram, uint32_t addr, uint32_t val) {
+    if (addr >= 0x04000400u && addr < 0x04000440u) {
+        /* Packed GXFIFO stream */
+        if (g_gx.cur_need > 0) {
+            g_gx.cur_params[g_gx.cur_got++] = val;
+            if (g_gx.cur_got >= g_gx.cur_need) {
+                uint8_t c = g_gx.cur_cmd;
+                g_gx.cur_need = 0;
+                g_gx.cur_got = 0;
+                gx_exec_cmd(ram, c, g_gx.cur_params);
+                gx_advance_fifo(ram);
+            }
+        } else {
+            g_gx.fifo_cmds[0] = (uint8_t)(val & 0xffu);
+            g_gx.fifo_cmds[1] = (uint8_t)((val >> 8) & 0xffu);
+            g_gx.fifo_cmds[2] = (uint8_t)((val >> 16) & 0xffu);
+            g_gx.fifo_cmds[3] = (uint8_t)((val >> 24) & 0xffu);
+            g_gx.fifo_cmd_pos = 0;
+            g_gx.fifo_cmd_cnt = 4;
+            gx_advance_fifo(ram);
+        }
+    } else if (addr >= 0x04000440u && addr < 0x04000600u) {
+        /* Direct GX command register write */
+        uint8_t cmd = (uint8_t)((addr - 0x04000400u) >> 2);
+        int need = gx_cmd_param_count(cmd);
+        if (need == 0) {
+            gx_exec_cmd(ram, cmd, NULL);
+        } else if (need == 1) {
+            uint32_t p0 = val;
+            gx_exec_cmd(ram, cmd, &p0);
+        } else {
+            if (g_gx.cur_cmd != cmd || g_gx.cur_need != need) {
+                g_gx.cur_cmd = cmd;
+                g_gx.cur_need = need;
+                g_gx.cur_got = 0;
+            }
+            g_gx.cur_params[g_gx.cur_got++] = val;
+            if (g_gx.cur_got >= g_gx.cur_need) {
+                g_gx.cur_need = 0;
+                g_gx.cur_got = 0;
+                gx_exec_cmd(ram, cmd, g_gx.cur_params);
+            }
+        }
+    }
+}
+
+#endif

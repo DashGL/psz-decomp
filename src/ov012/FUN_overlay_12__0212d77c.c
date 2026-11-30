@@ -7,8 +7,10 @@
  * Set global state and conditionally release resource when resident mode predicate is true.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_overlay_12__0213e218[];
+extern unsigned char DAT_0211a51c[];
 extern void FUN_overlay_12__0212d700(int);
 extern int FUN_02084bf8(const void *);
 extern void *FUN_020c1fc8(void);
 extern void FUN_020c2624(void *,unsigned int *);
-void FUN_overlay_12__0212d77c(void) {FUN_overlay_12__0212d700(1);if(FUN_02084bf8((void *)0x0211a51c))FUN_020c2624(FUN_020c1fc8(),(unsigned int *)0x0213e218);}
+void FUN_overlay_12__0212d77c(void) {FUN_overlay_12__0212d700(1);if(FUN_02084bf8((void *)((unsigned int)DAT_0211a51c)))FUN_020c2624(FUN_020c1fc8(),DAT_overlay_12__0213e218);}

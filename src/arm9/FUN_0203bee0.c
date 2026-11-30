@@ -6,4 +6,5 @@
 /* USA ROM disassembly reconstruction, 2026-11-04, low-game batch 113.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b113/0203bee0.txt.
  */
-extern int FUN_020513dc(unsigned int);extern double FUN_020088f4(int),FUN_02008970(double,double);extern int FUN_0200881c(double);int FUN_0203bee0(char *s){if(FUN_020513dc(*(unsigned int *)0x0210e24c))return *(int *)(s+264);return FUN_0200881c(FUN_02008970(1.2,FUN_020088f4(*(int *)(s+264))));}
+extern unsigned int DAT_0210e24c;
+extern int FUN_020513dc(unsigned int);extern double FUN_020088f4(int),FUN_02008970(double,double);extern int FUN_0200881c(double);int FUN_0203bee0(char *s){if(FUN_020513dc(DAT_0210e24c))return *(int *)(s+264);return FUN_0200881c(FUN_02008970(1.2,FUN_020088f4(*(int *)(s+264))));}

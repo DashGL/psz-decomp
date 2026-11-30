@@ -7,4 +7,5 @@
  * Set signed-byte field +16 only while it holds -1; preserve input value return.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_15__02124ec4(unsigned int value) { signed char *object=*(signed char **)0x0213e788; if(object[22]==-1) object[22]=value; return value; }
+extern signed char * DAT_overlay_15__0213e788;
+unsigned int FUN_overlay_15__02124ec4(unsigned int value) { signed char *object=DAT_overlay_15__0213e788; if(object[22]==-1) object[22]=value; return value; }

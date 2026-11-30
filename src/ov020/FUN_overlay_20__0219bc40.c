@@ -7,4 +7,5 @@
  * Allocate and initialize an array of actor records using a concrete empty construction callback.
  * Field identities remain provisional.
  */
-typedef void (*Callback)(void *);extern void *FUN_0200c2dc(unsigned int,unsigned int,unsigned int,Callback,Callback);extern void FUN_overlay_20__0219bc7c(void *);void FUN_overlay_20__0219bc40(unsigned char *p) {int i;*(void **)(p+216)=FUN_0200c2dc(6,72,0,(Callback)0x0219bcdd,0);for(i=0;i<6;i++)FUN_overlay_20__0219bc7c(*(unsigned char **)(p+216)+i*72);}
+extern unsigned char DAT_overlay_20__0219bcdd[];
+typedef void (*Callback)(void *);extern void *FUN_0200c2dc(unsigned int,unsigned int,unsigned int,Callback,Callback);extern void FUN_overlay_20__0219bc7c(void *);void FUN_overlay_20__0219bc40(unsigned char *p) {int i;*(void **)(p+216)=FUN_0200c2dc(6,72,0,(Callback)((unsigned int)DAT_overlay_20__0219bcdd),0);for(i=0;i<6;i++)FUN_overlay_20__0219bc7c(*(unsigned char **)(p+216)+i*72);}

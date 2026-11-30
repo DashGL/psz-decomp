@@ -8,8 +8,8 @@ struct State8c {
     unsigned char sel;
     unsigned char *owner;
 };
-extern struct State8c data_0213e88c;
-extern const signed char data_0213a570[];
+extern struct State8c DAT_overlay_15__0213e88c;
+extern const signed char DAT_overlay_15__0213a570[];
 extern int FUN_overlay_15__02124eb4(void);
 extern int FUN_overlay_15__02127e4c(void);
 extern void FUN_overlay_15__02132190(int);
@@ -36,7 +36,7 @@ void FUN_overlay_15__0212f664(void)
         switch (FUN_overlay_15__02127e4c()) {
         case 0:
             FUN_overlay_15__02132190(7);
-            data_0213e88c.owner[0x1d] = 2;
+            DAT_overlay_15__0213e88c.owner[0x1d] = 2;
             break;
         case 1:
             FUN_overlay_15__02124f18();
@@ -45,8 +45,8 @@ void FUN_overlay_15__0212f664(void)
         }
         break;
     case 1:
-        data_0213e88c.owner[0x1d] = 1;
-        sel = data_0213e88c.sel;
+        DAT_overlay_15__0213e88c.owner[0x1d] = 1;
+        sel = DAT_overlay_15__0213e88c.sel;
         if (sel >= 4) {
             slot = sel - 4;
             if (FUN_overlay_15__02131ba0(slot) == 0xff) {
@@ -57,7 +57,7 @@ void FUN_overlay_15__0212f664(void)
             FUN_overlay_15__02132190(6);
             FUN_overlay_15__02132e00(
                 70, 0, 1,
-                data_0213a570[FUN_overlay_15__02127e40()],
+                DAT_overlay_15__0213a570[FUN_overlay_15__02127e40()],
                 slot + 1);
             FUN_overlay_15__0212fa58();
             FUN_overlay_15__02124f18();

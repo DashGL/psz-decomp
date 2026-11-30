@@ -8,9 +8,10 @@
  * Flush global palette source, transfer192 bytes and enqueue supplied task on queue one.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_15__0213e7d4[];
 extern void FUN_0206740c(void *,unsigned int);
 extern void FUN_0205eedc(void *,unsigned int,unsigned int);
 extern void FUN_overlay_15__02137440(unsigned int,void *);
-void FUN_overlay_15__02125660(void *task,unsigned unused_data) {void **g=(void **)0x0213e7d4;FUN_0206740c(*g,192);FUN_0205eedc(*g,0,192);FUN_overlay_15__02137440(1,task);}
+void FUN_overlay_15__02125660(void *task,unsigned unused_data) {void **g=DAT_overlay_15__0213e7d4;FUN_0206740c(*g,192);FUN_0205eedc(*g,0,192);FUN_overlay_15__02137440(1,task);}
 
 // Caller/callee ABI evidence: Closed task family37374 loads task12 to r1 and task to r0. Same-module fixed callback literal supplied to373d8 or3743c proves selected callback, preserving unused data position.33484 chain33004->3340c->33430->33484 independently decoded.

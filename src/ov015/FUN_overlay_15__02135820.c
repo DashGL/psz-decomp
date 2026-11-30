@@ -5,7 +5,7 @@ typedef struct {
     char pad[548];
     void *pool;
 } Bank;
-extern Bank *DAT_0213e8f0;
+extern Bank *DAT_overlay_15__0213e8f0;
 typedef struct {
     int pad[2];
     unsigned *p;
@@ -20,6 +20,6 @@ void FUN_overlay_15__02135820(Obj *s) {
         p += 2;
     }
     FUN_overlay_15__02136d24(s);
-    if ((unsigned)s >= (unsigned)(DAT_0213e8f0 + 1)) screen = 1;
-    FUN_overlay_15__02135b98(DAT_0213e8f0[screen].pool, s);
+    if ((unsigned)s >= (unsigned)(DAT_overlay_15__0213e8f0 + 1)) screen = 1;
+    FUN_overlay_15__02135b98(DAT_overlay_15__0213e8f0[screen].pool, s);
 }

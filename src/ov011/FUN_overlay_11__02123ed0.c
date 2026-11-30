@@ -3,7 +3,8 @@
 // FUN_overlay_11__02123ed0 @ 0x02123ed0 (thumb)
 // check: 2.0/sp2p3 target=0x10 candidate=0x10 words=0 exact_bytes=0 bad_relocs=0
 // flags: -O4,s
+extern unsigned char DAT_overlay_11__02156b38[];
 extern void *FUN_overlay_11__021232b8(void *);
 void *FUN_overlay_11__02123ed0(void){
-    return FUN_overlay_11__021232b8((void *)0x02156b38);
+    return FUN_overlay_11__021232b8((void *)((unsigned int)DAT_overlay_11__02156b38));
 }

@@ -7,5 +7,7 @@
  * Mark global receiver active and attach newly scheduled task pointer.
  * Field identities remain provisional.
  */
+extern unsigned int * DAT_overlay_15__0213e8cc[];
+extern void FUN_overlay_15__02132624(void);
 extern void *FUN_overlay_15__021373d8(unsigned int,void *,void *,unsigned int);
-void FUN_overlay_15__02132554(void) {unsigned int **g=(unsigned int **)0x0213e8cc;void *task;((unsigned char *)g[1])[24]=1;task=FUN_overlay_15__021373d8(0,(void *)0x02132625,0,120);g[1][5]=(unsigned int)task;}
+void FUN_overlay_15__02132554(void) {unsigned int **g=DAT_overlay_15__0213e8cc;void *task;((unsigned char *)g[1])[24]=1;task=FUN_overlay_15__021373d8(0,(void *)((unsigned int)FUN_overlay_15__02132624),0,120);g[1][5]=(unsigned int)task;}

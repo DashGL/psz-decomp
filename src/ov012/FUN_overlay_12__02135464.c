@@ -7,5 +7,6 @@
  * Tear down optional singleton and its embedded resources in order.
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch362.md.
  */
+extern char * DAT_overlay_12__0213f318;
 extern void FUN_overlay_12__02134810(void);extern void FUN_overlay_12__02133aa4(void);extern void FUN_overlay_12__02134a58(void *);extern void FUN_overlay_12__02134b90(void *);extern void *FUN_overlay_12__02134a20(void *);extern void FUN_020ba8ac(void *);extern void FUN_02079144(void);
-void FUN_overlay_12__02135464(void) {char *self;FUN_overlay_12__02134810();FUN_overlay_12__02133aa4();self=*(char **)0x0213f318;if(self){if(self){FUN_overlay_12__02134a58(self+4);FUN_overlay_12__02134b90(self+12);FUN_overlay_12__02134a20(self+4);FUN_020ba8ac(self);}*(char **)0x0213f318=0;}FUN_02079144();}
+void FUN_overlay_12__02135464(void) {char *self;FUN_overlay_12__02134810();FUN_overlay_12__02133aa4();self=DAT_overlay_12__0213f318;if(self){if(self){FUN_overlay_12__02134a58(self+4);FUN_overlay_12__02134b90(self+12);FUN_overlay_12__02134a20(self+4);FUN_020ba8ac(self);}DAT_overlay_12__0213f318=0;}FUN_02079144();}

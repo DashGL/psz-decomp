@@ -7,4 +7,5 @@
  * Read optional global object third word.
  * Field identities remain provisional.
  */
-unsigned int FUN_overlay_12__021344e4(void) {unsigned int *p=*(unsigned int **)0x0213f2f8;if(p)return p[2];return 0;}
+extern unsigned int * DAT_overlay_12__0213f2f8;
+unsigned int FUN_overlay_12__021344e4(void) {unsigned int *p=DAT_overlay_12__0213f2f8;if(p)return p[2];return 0;}

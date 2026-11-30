@@ -7,5 +7,7 @@
  * Game controller construction, message dispatch or script command.
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch361.md.
  */
+extern void * DAT_0210e24c;
+extern unsigned char DAT_overlay_22__021a1604[];
 extern void *FUN_020352dc(void *,unsigned int,int);extern void FUN_020510f4(void *);extern void FUN_overlay_22__0219f030(int);extern void FUN_overlay_22__0219f568(void *);
-void * FUN_overlay_22__0219ef00(int *self,unsigned int owner,int kind) { int mode;FUN_020352dc(self,owner,kind);self[0]=0x021a1604;FUN_020510f4(*(void **)0x0210e24c);self[45]=60;mode=3;if(kind!=63 && kind==65)mode=4;FUN_overlay_22__0219f030(mode);FUN_overlay_22__0219f568(self);return self; }
+void * FUN_overlay_22__0219ef00(int *self,unsigned int owner,int kind) { int mode;FUN_020352dc(self,owner,kind);self[0]=((unsigned int)DAT_overlay_22__021a1604);FUN_020510f4(DAT_0210e24c);self[45]=60;mode=3;if(kind!=63 && kind==65)mode=4;FUN_overlay_22__0219f030(mode);FUN_overlay_22__0219f568(self);return self; }

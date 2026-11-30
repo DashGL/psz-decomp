@@ -3,7 +3,7 @@ typedef struct { int x, y, z; } Vec3;
 typedef struct { unsigned long long state, multiplier, increment; } Random;
 enum { E0 = 0, E1 = 1 };
 extern Random DAT_0211c844;
-extern const int DAT_0219c0ac[];
+extern const int DAT_overlay_28__0219c0ac[];
 extern int FUN_02037294(void *, const Vec3 *);
 extern int FUN_overlay_28__021999d8(void *, Vec3 *);
 extern void FUN_02037390(int *, const Vec3 *);
@@ -26,7 +26,7 @@ void FUN_overlay_28__02199834(unsigned char *self)
             case 0:
                 bit = 0;
                 FUN_02037390(&distance1, &diff);
-                if (((distance1 > DAT_0219c0ac[3]) ? E1 : E0) != 0) {
+                if (((distance1 > DAT_overlay_28__0219c0ac[3]) ? E1 : E0) != 0) {
                     *(int *)(self + 0x50) = 3;
                     DAT_0211c844.state = DAT_0211c844.multiplier * DAT_0211c844.state + DAT_0211c844.increment;
                     bit = (int)(((unsigned long long)(unsigned int)(DAT_0211c844.state >> 32) * 2) >> 32);
@@ -39,7 +39,7 @@ void FUN_overlay_28__02199834(unsigned char *self)
                 break;
             case 2:
                 FUN_02037390(&distance2, &diff);
-                if (((distance2 > DAT_0219c0ac[1]) ? E1 : E0) != 0) *(int *)(self + 0x50) = 6;
+                if (((distance2 > DAT_overlay_28__0219c0ac[1]) ? E1 : E0) != 0) *(int *)(self + 0x50) = 6;
                 else *(int *)(self + 0x50) = 5;
                 *(int *)(self + 0x54) = 0;
                 break;

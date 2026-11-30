@@ -3,4 +3,6 @@
 // flags: -O4,s
 // check: 2.0/sp2p3 target=0x20 candidate=0x20 words=0 exact_bytes=0 bad_relocs=0
 // USA instruction-derived runtime/protocol leaf.
-void FUN_020eb690(void){unsigned int a=*(unsigned int *)0x020ebb98,b=*(unsigned int *)0x020ebb9c;unsigned int *p=(unsigned int *)0x020fb200;p[0]=a;p[1]=b;p[2]=a;p[3]=b;p[4]=a;p[5]=b;}
+extern unsigned int DAT_020ebb98[2];
+extern unsigned int DAT_020fb200[6];
+void FUN_020eb690(void){unsigned int a=*(unsigned int *)DAT_020ebb98,b=*(unsigned int *)(DAT_020ebb98+1);unsigned int *p=DAT_020fb200;p[0]=a;p[1]=b;p[2]=a;p[3]=b;p[4]=a;p[5]=b;}

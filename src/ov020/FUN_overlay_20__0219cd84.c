@@ -7,8 +7,9 @@
  * Clear four child flags and initialize receiver timer and count.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020fc988;
 extern void FUN_overlay_20__02198fc0(void *,int);
 extern void FUN_overlay_20__02198ff0(void *,int);
 extern void FUN_overlay_20__02199010(void *,int);
 extern void FUN_overlay_20__02199030(void *,int);
-void FUN_overlay_20__0219cd84(unsigned int *p) {void *c=(void *)p[1];FUN_overlay_20__02198fc0(c,0);FUN_overlay_20__02198ff0(c,0);FUN_overlay_20__02199010(c,0);FUN_overlay_20__02199030(c,0);p[4]=*(unsigned int *)0x020fc988;p[5]=0;}
+void FUN_overlay_20__0219cd84(unsigned int *p) {void *c=(void *)p[1];FUN_overlay_20__02198fc0(c,0);FUN_overlay_20__02198ff0(c,0);FUN_overlay_20__02199010(c,0);FUN_overlay_20__02199030(c,0);p[4]=DAT_020fc988;p[5]=0;}

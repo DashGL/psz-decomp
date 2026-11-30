@@ -6,5 +6,5 @@
  * Read signed-indexed global table below stored limit without lower bound.
  * Field identities remain provisional.
  */
-extern char G_0211FED8[]; extern char G_021200F4[];
-unsigned int FUN_overlay_7__0211e6b0(int index) {if(index<((int *)G_0211FED8)[6])return ((unsigned int *)G_021200F4)[index];return 0;}
+extern char DAT_overlay_7__0211fed8[]; extern char DAT_overlay_7__021200f4[];
+unsigned int FUN_overlay_7__0211e6b0(int index) {if(index<((int *)DAT_overlay_7__0211fed8)[6])return ((unsigned int *)DAT_overlay_7__021200f4)[index];return 0;}

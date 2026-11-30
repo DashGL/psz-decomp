@@ -7,8 +7,9 @@
  * Resolve one of four active entities with optional status filtering.
  * Field identities remain provisional.
  */
+extern void * DAT_02108cf4;
 extern void *FUN_020352a4(void *,int);
 extern void *FUN_02039200(void *);
 extern int FUN_0203bf3c(void *);
 extern int FUN_0203ae60(void *);
-void *FUN_overlay_22__0219a638(int index,int filter) {void *p;if(index>=0&&index<4){p=FUN_020352a4(*(void **)0x02108cf4,index);if(p){p=FUN_02039200(p);if(p&&FUN_0203bf3c(p)==1&&(!filter||!FUN_0203ae60(p)))return p;}}return 0;}
+void *FUN_overlay_22__0219a638(int index,int filter) {void *p;if(index>=0&&index<4){p=FUN_020352a4(DAT_02108cf4,index);if(p){p=FUN_02039200(p);if(p&&FUN_0203bf3c(p)==1&&(!filter||!FUN_0203ae60(p)))return p;}}return 0;}

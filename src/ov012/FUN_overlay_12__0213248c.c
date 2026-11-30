@@ -8,5 +8,6 @@
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch357.md.
  * Field identities remain provisional; all stack inputs are explicit.
  */
+extern void * DAT_overlay_12__0213f2dc;
 extern void *FUN_020ba918(unsigned int);extern void *FUN_overlay_12__02132500(void *,void *,void *,unsigned int,unsigned int,unsigned int);
-void FUN_overlay_12__0213248c(void *a,void *b,unsigned int c,unsigned int d,unsigned int e) { void *p;if(!*(void **)0x0213f2dc){p=FUN_020ba918(0x3f74);if(p)p=FUN_overlay_12__02132500(p,a,b,c,d,e);*(void **)0x0213f2dc=p;} }
+void FUN_overlay_12__0213248c(void *a,void *b,unsigned int c,unsigned int d,unsigned int e) { void *p;if(!DAT_overlay_12__0213f2dc){p=FUN_020ba918(0x3f74);if(p)p=FUN_overlay_12__02132500(p,a,b,c,d,e);DAT_overlay_12__0213f2dc=p;} }

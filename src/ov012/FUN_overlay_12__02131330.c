@@ -7,7 +7,9 @@
  * Install base table, release global records and clear owner before base cleanup.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_overlay_12__0213f2d4;
+extern unsigned char DAT_overlay_12__0213e714[];
 extern void FUN_overlay_12__02131abc(void);
 extern void FUN_overlay_12__0212c9a0(void);
 extern void *FUN_overlay_12__02131dd4(void *);
-void *FUN_overlay_12__02131330(unsigned int *p) {p[0]=0x0213e714;FUN_overlay_12__02131abc();FUN_overlay_12__0212c9a0();*(unsigned int *)0x0213f2d4=0;FUN_overlay_12__02131dd4(p);return p;}
+void *FUN_overlay_12__02131330(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_12__0213e714);FUN_overlay_12__02131abc();FUN_overlay_12__0212c9a0();DAT_overlay_12__0213f2d4=0;FUN_overlay_12__02131dd4(p);return p;}

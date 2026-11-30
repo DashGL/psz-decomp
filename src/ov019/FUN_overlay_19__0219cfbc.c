@@ -7,5 +7,8 @@
  * Initialize three module word constants.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_19__0219d39c[];
+extern unsigned char DAT_overlay_19__0219d398[];
+extern unsigned char DAT_overlay_19__0219d394[];
 extern void FUN_02042960(void *,unsigned int);
-void FUN_overlay_19__0219cfbc(void) { FUN_02042960((void *)0x0219d39c,0xffff8000); FUN_02042960((void *)0x0219d398,0); FUN_02042960((void *)0x0219d394,0x2ab); }
+void FUN_overlay_19__0219cfbc(void) { FUN_02042960((void *)((unsigned int)DAT_overlay_19__0219d39c),0xffff8000); FUN_02042960((void *)((unsigned int)DAT_overlay_19__0219d398),0); FUN_02042960((void *)((unsigned int)DAT_overlay_19__0219d394),0x2ab); }

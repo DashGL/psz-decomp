@@ -6,4 +6,6 @@
 /* USA ROM disassembly reconstruction, 2026-11-04, low-game batch 219.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b219/0205fc14.txt.
  */
-extern void FUN_02065010(unsigned int),FUN_0205d8e0(unsigned int);void FUN_0205fc14(void){unsigned int channel=*(unsigned int *)0x020f96e4;if(channel!=~0u)FUN_02065010(channel);FUN_0205d8e0(*(unsigned int *)0x021125d4);*(unsigned int *)0x021125d4=0;*(unsigned int *)0x021125e4=0;}
+extern unsigned int DAT_020f96e4;
+extern struct { unsigned int f0; unsigned int pad[3]; unsigned int f10; } DAT_021125d4;
+extern void FUN_02065010(unsigned int),FUN_0205d8e0(unsigned int);void FUN_0205fc14(void){unsigned int channel=DAT_020f96e4;if(channel!=~0u)FUN_02065010(channel);FUN_0205d8e0(DAT_021125d4.f0);DAT_021125d4.f0=0;DAT_021125d4.f10=0;}

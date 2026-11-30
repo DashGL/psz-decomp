@@ -7,4 +7,5 @@
  * Read global halfword counter.
  * Field identities remain provisional.
  */
-unsigned int FUN_overlay_15__02135340(void) {return *(unsigned short *)(*(char **)0x0213e8e8+0x144);}
+extern char * DAT_overlay_15__0213e8e8;
+unsigned int FUN_overlay_15__02135340(void) {return *(unsigned short *)(DAT_overlay_15__0213e8e8+0x144);}

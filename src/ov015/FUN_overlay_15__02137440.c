@@ -7,5 +7,6 @@
  * Queue incoming value through indexed global channel.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_15__0213e964;
 extern void FUN_overlay_15__02135b98(void *,unsigned int);
-void FUN_overlay_15__02137440(unsigned int index,unsigned int value) {char *p=*(char **)0x0213e964;FUN_overlay_15__02135b98(*(void **)(p+(index<<6)+4),value);}
+void FUN_overlay_15__02137440(unsigned int index,unsigned int value) {char *p=DAT_overlay_15__0213e964;FUN_overlay_15__02135b98(*(void **)(p+(index<<6)+4),value);}

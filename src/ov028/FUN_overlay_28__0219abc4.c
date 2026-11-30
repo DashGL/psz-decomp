@@ -3,7 +3,7 @@ typedef struct {
     int x, y, z;
 } Vec;
 
-extern int DAT_0219c308[];
+extern int DAT_overlay_28__0219c308[];
 extern void *FUN_02075040(void *, int);
 extern void FUN_0204bf88(void *);
 
@@ -22,9 +22,9 @@ void FUN_overlay_28__0219abc4(int *self)
         position.y += self[57];
         position.z += self[58];
         *(Vec *)(child + 23) = position;
-        velocity = self[57] + DAT_0219c308[1];
-        if (((velocity < DAT_0219c308[3]) ? E1 : E0) != 0) {
-            velocity = *(volatile int *)&DAT_0219c308[3];
+        velocity = self[57] + DAT_overlay_28__0219c308[1];
+        if (((velocity < DAT_overlay_28__0219c308[3]) ? E1 : E0) != 0) {
+            velocity = *(volatile int *)&DAT_overlay_28__0219c308[3];
         }
         self[57] = velocity;
         ((unsigned short *)child)[53] += 2304;

@@ -7,5 +7,6 @@
  * Forward all three constructor inputs, install derived table and store adjusted type.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_25__0219acdc[];
 extern void *FUN_020352dc(void *,unsigned int,int);
-void *FUN_overlay_25__02198b90(unsigned int *p,unsigned int id,int kind) {FUN_020352dc(p,id,kind);p[0]=0x0219acdc;p[54]=-1u;p[53]=kind-11;return p;}
+void *FUN_overlay_25__02198b90(unsigned int *p,unsigned int id,int kind) {FUN_020352dc(p,id,kind);p[0]=((unsigned int)DAT_overlay_25__0219acdc);p[54]=-1u;p[53]=kind-11;return p;}

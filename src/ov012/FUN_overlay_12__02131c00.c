@@ -7,6 +7,7 @@
  * Acquire named resource only for empty handle, choosing synchronous or asynchronous mode.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ba28[];
 extern void *FUN_020c1fc8(void);
 extern int FUN_020c2438(void *,const void *,const void *,int);
-void FUN_overlay_12__02131c00(int *p,const void *name,int async) {if(*p==-1) {int mode=async?2:1;*p=FUN_020c2438(FUN_020c1fc8(),name,(void *)0x0213ba28,mode);}}
+void FUN_overlay_12__02131c00(int *p,const void *name,int async) {if(*p==-1) {int mode=async?2:1;*p=FUN_020c2438(FUN_020c1fc8(),name,(void *)((unsigned int)DAT_overlay_12__0213ba28),mode);}}

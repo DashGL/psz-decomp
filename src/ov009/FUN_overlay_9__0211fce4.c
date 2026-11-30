@@ -7,5 +7,6 @@
  * Restore receiver table and conditionally release input-free resident singleton.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_9__02121048[];
 extern void FUN_020907f8(void);
-void *FUN_overlay_9__0211fce4(unsigned int *p) {p[0]=0x02121048;if(p[4])FUN_020907f8();return p;}
+void *FUN_overlay_9__0211fce4(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_9__02121048);if(p[4])FUN_020907f8();return p;}

@@ -15,7 +15,7 @@ extern int FUN_020848d0(int, int);
 extern void FUN_02071d0c(Draw *), FUN_02090b44(Draw *), FUN_020c32b4(Draw *, int);
 extern unsigned int *FUN_02084568(const Id *);
 extern unsigned short *FUN_020845a8(const Id *);
-extern const unsigned short data_0213c10c[];
+extern const unsigned short DAT_overlay_12__0213c10c[];
 
 void FUN_overlay_12__02137420(int *self)
 {
@@ -54,7 +54,7 @@ void FUN_overlay_12__02137420(int *self)
             break;
         }
         }
-        d.a = allowed ? data_0213c10c[i] : 0x4c;
+        d.a = allowed ? DAT_overlay_12__0213c10c[i] : 0x4c;
         FUN_020c32b4(&d, self[18]);
         d.x += 0xb000;
     }

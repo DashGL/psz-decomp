@@ -8,4 +8,5 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/020834c0.txt.
  */
-typedef struct { int values[4]; } Table; int FUN_020834c0(int index) { Table local=*(Table *)0x020f2ee8; if(index>=0 && index<4) return local.values[index]; return -1; }
+extern unsigned char DAT_020f2ee8[];
+typedef struct { int values[4]; } Table; int FUN_020834c0(int index) { Table local=*(Table *)((unsigned int)DAT_020f2ee8); if(index>=0 && index<4) return local.values[index]; return -1; }

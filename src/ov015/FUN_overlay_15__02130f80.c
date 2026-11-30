@@ -7,7 +7,9 @@
  * Allocate shared palette storage, copy source and register updater task.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_15__0213e8b0[];
+extern unsigned char DAT_overlay_15__02131029[];
 extern void *FUN_overlay_15__021366c4(int,int);
 extern void FUN_020655d8(const void *,void *,unsigned int);
 extern void *FUN_overlay_15__021373d8(int,void *,void *,int);
-void FUN_overlay_15__02130f80(const void *src) {unsigned char *p=FUN_overlay_15__021366c4(1544,4);void *task;*(void **)0x0213e8b0=p;FUN_020655d8(src,p+4,1536);task=FUN_overlay_15__021373d8(1,(void *)0x02131029,0,120);**(void ***)0x0213e8b0=task;}
+void FUN_overlay_15__02130f80(const void *src) {unsigned char *p=FUN_overlay_15__021366c4(1544,4);void *task;*(void * *)DAT_overlay_15__0213e8b0=p;FUN_020655d8(src,p+4,1536);task=FUN_overlay_15__021373d8(1,(void *)DAT_overlay_15__02131029,0,120);**(void ** *)DAT_overlay_15__0213e8b0=task;}

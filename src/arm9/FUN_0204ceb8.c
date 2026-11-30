@@ -7,5 +7,6 @@
  * Install dispatch table, cleanup receiver then free storage; target returns original address.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b7/0204ceb8.txt.
  */
+extern unsigned char DAT_020f91c8[];
 extern void FUN_0204d668(void *),FUN_020ba8ac(void *);
-void *FUN_0204ceb8(unsigned int *self) { self[0]=0x020f91c8; FUN_0204d668(self); FUN_020ba8ac(self); return self; }
+void *FUN_0204ceb8(unsigned int *self) { self[0]=((unsigned int)DAT_020f91c8); FUN_0204d668(self); FUN_020ba8ac(self); return self; }

@@ -7,5 +7,6 @@
  * Store owner flag; on zero invoke optional resident object virtual method.
  * Field identities remain provisional.
  */
+extern void * DAT_02108d04;
 typedef void (*Method)(void *);
-void FUN_overlay_19__02198a80(unsigned int *p,unsigned int value) { void *object; p[95]=value; if(!p[95]) { object=*(void **)0x02108d04; if(object)((Method *)(*(void **)object))[46](object); } }
+void FUN_overlay_19__02198a80(unsigned int *p,unsigned int value) { void *object; p[95]=value; if(!p[95]) { object=DAT_02108d04; if(object)((Method *)(*(void **)object))[46](object); } }

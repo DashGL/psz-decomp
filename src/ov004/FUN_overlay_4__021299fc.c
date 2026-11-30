@@ -8,7 +8,7 @@ typedef struct {
     int xy[2];
 } Draw;
 
-extern const Points DAT_0212e298;
+extern const Points DAT_overlay_4__0212e298;
 extern int FUN_overlay_4__02129b6c(void *, int);
 extern int FUN_overlay_4__02129a90(void *, int, int *);
 extern int FUN_overlay_4__02129b18(void *, int);
@@ -30,7 +30,7 @@ void FUN_overlay_4__021299fc(int *self, int pos, int *values)
         int *slots = self + 12;
         slots[pos] = FUN_overlay_4__02129a90(self, pos, values);
         if (slots[pos] != -1) {
-            points = DAT_0212e298;
+            points = DAT_overlay_4__0212e298;
             choice = *(int *)((char *)self + pos * 4 + 0x30);
             sign = FUN_overlay_4__02129b18(self, values[choice]);
             if (choice > -1) {

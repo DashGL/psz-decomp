@@ -7,5 +7,6 @@
  * Install dispatch pointer then initialize self with two forwarded parameters; return self.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213c1c8[];
 extern void FUN_overlay_12__0211ea40(void *,unsigned int,unsigned int);
-void *FUN_overlay_12__0211eb70(unsigned int *self,unsigned int a,unsigned int b) { self[0]=0x0213c1c8; FUN_overlay_12__0211ea40(self,a,b); return self; }
+void *FUN_overlay_12__0211eb70(unsigned int *self,unsigned int a,unsigned int b) { self[0]=((unsigned int)DAT_overlay_12__0213c1c8); FUN_overlay_12__0211ea40(self,a,b); return self; }

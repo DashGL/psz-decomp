@@ -10,10 +10,10 @@ extern void FUN_02001540(void *, int, unsigned int);
 extern void FUN_overlay_12__0211ee60(unsigned int *, unsigned int *, const unsigned int *);
 extern unsigned int *FUN_overlay_12__0211edb8(unsigned int *, unsigned int, int);
 extern int FUN_overlay_12__0211ee00(const View *);
-extern char DAT_0213ec60[];
-extern const unsigned int DAT_0213d218;
-extern const unsigned int DAT_0213d21c;
-extern const signed char DAT_02137b48[];
+extern char DAT_overlay_12__0213ec60[];
+extern const unsigned int DAT_overlay_12__0213d218;
+extern const unsigned int DAT_overlay_12__0213d21c;
+extern const signed char DAT_overlay_12__02137b48[];
 
 char *FUN_overlay_12__0211ece8(void *unused, const unsigned char *src, int len)
 {
@@ -22,10 +22,10 @@ char *FUN_overlay_12__0211ece8(void *unused, const unsigned char *src, int len)
     unsigned int bit_idx;
     int i, j;
 
-    FUN_02001540(DAT_0213ec60, 0, 0x22);
-    out = DAT_0213ec60;
-    FUN_overlay_12__0211ee60(words, words + 9, &DAT_0213d218);
-    FUN_overlay_12__0211ee60(words, words + 9, &DAT_0213d21c);
+    FUN_02001540(DAT_overlay_12__0213ec60, 0, 0x22);
+    out = DAT_overlay_12__0213ec60;
+    FUN_overlay_12__0211ee60(words, words + 9, &DAT_overlay_12__0213d218);
+    FUN_overlay_12__0211ee60(words, words + 9, &DAT_overlay_12__0213d21c);
     if (!src || len != 0x21) {
         return 0;
     }
@@ -53,11 +53,11 @@ char *FUN_overlay_12__0211ece8(void *unused, const unsigned char *src, int len)
                     val |= 1 << (5 - j);
                 }
             }
-            *out++ = DAT_02137b48[val];
+            *out++ = DAT_overlay_12__02137b48[val];
         }
     }
-    if (DAT_0213ec60 != out) {
-        return DAT_0213ec60;
+    if (DAT_overlay_12__0213ec60 != out) {
+        return DAT_overlay_12__0213ec60;
     }
     return 0;
 }

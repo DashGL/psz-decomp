@@ -2,7 +2,7 @@
 typedef struct { int x, y, z; } Vec3;
 typedef struct { int target, min, max; Vec3 position; unsigned short yaw, span; unsigned flags; } Query;
 enum { E0 = 0, E1 = 1 };
-extern int DAT_0219c448[];
+extern int DAT_overlay_24__0219c448[];
 extern void FUN_overlay_24__02199810(void *), FUN_02037910(void *, void *);
 extern int FUN_02036c34(void *), FUN_020865fc(Query *);
 extern void FUN_overlay_24__02199670(Query *), FUN_overlay_24__0219969c(Query *, int), FUN_overlay_24__021996c8(Query *, int);
@@ -24,7 +24,7 @@ void FUN_overlay_24__021994a4(void *self)
     } else if ((((idle = P(self, 0x5c)) == current) ? E1 : E0) != 0) {
         yaw = H(actor, 0x44); position = &V(actor, 0x38); FUN_02036c34(actor);
         if (((I(self, 0xc) == 0) ? E1 : E0) != 0 && I(self, 0x4c) != -1) {
-            FUN_02037910(self, P(self, DAT_0219c448[I(self, 0x4c)]));
+            FUN_02037910(self, P(self, DAT_overlay_24__0219c448[I(self, 0x4c)]));
             I(self, 0x4c) = -1;
         }
         if (((I(self, 0xc) == 0) ? E1 : E0) != 0) {

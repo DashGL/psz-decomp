@@ -2,7 +2,7 @@
 typedef struct { int x, y, z; } Vec3;
 typedef struct { int w[8]; } Body8;
 typedef struct { int head; Body8 body; } Shape9;
-extern const int DAT_0219cd04[];
+extern const int DAT_overlay_31__0219cd04[];
 extern const short DAT_020ed83c[];
 extern void FUN_0203666c(void *);
 extern void FUN_02046d94(void *, int, int);
@@ -31,7 +31,7 @@ void FUN_overlay_31__02199dd8(unsigned char *actor, unsigned short offset)
     signed char **kind;
     int slot, index, i;
     pos = *(const Vec3 *)(actor + 0x38);
-    pos.y += DAT_0219cd04[4];
+    pos.y += DAT_overlay_31__0219cd04[4];
     yaw = (unsigned short)(offset + *(unsigned short *)(actor + 0x44));
     FUN_0203666c(request);
     request[21] = 49;

@@ -8,7 +8,7 @@ typedef struct {
     int minY;
     int maxY;
 } Bounds;
-extern Bounds DAT_0219d468;
+extern Bounds DAT_overlay_19__0219d468;
 extern void FUN_overlay_19__021981f4(void *, Vec *);
 
 void FUN_overlay_19__0219c38c(unsigned char *self) {
@@ -20,13 +20,13 @@ void FUN_overlay_19__0219c38c(unsigned char *self) {
     int y;
     const int *p;
     unsigned b;
-    p = (dir < 0) ? &DAT_0219d468.minY : &DAT_0219d468.maxY;
+    p = (dir < 0) ? &DAT_overlay_19__0219d468.minY : &DAT_overlay_19__0219d468.maxY;
     y = py + *p;
-    b = (y > DAT_0219d468.minY);
-    p = b ? &y : &DAT_0219d468.minY;
+    b = (y > DAT_overlay_19__0219d468.minY);
+    p = b ? &y : &DAT_overlay_19__0219d468.minY;
     y = *p;
-    b = (y < DAT_0219d468.maxY);
-    p = b ? &y : &DAT_0219d468.maxY;
+    b = (y < DAT_overlay_19__0219d468.maxY);
+    p = b ? &y : &DAT_overlay_19__0219d468.maxY;
     y = *p;
     delta.x = 0;
     delta.y = y - py;

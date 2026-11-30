@@ -7,4 +7,5 @@
  * Read unsigned byte at global object +e7+256*index.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_15__02131ba0(unsigned int index) { char *object=*(char **)0x0213e8c4; return *(unsigned char *)(object+0xe7+256*index); }
+extern char * DAT_overlay_15__0213e8c4;
+unsigned int FUN_overlay_15__02131ba0(unsigned int index) { char *object=DAT_overlay_15__0213e8c4; return *(unsigned char *)(object+0xe7+256*index); }

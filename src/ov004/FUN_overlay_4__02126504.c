@@ -6,7 +6,8 @@
  * Render descriptor with table-selected x position unless state is ten.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_4__0212d96c[];
 typedef struct {int v[4];} T;
 extern void FUN_02071d0c(void *);
 extern void FUN_020c32b4(void *,int);
-void FUN_overlay_4__02126504(int *p) {T positions;int t[4];if(p[0]!=10){positions=*(T *)0x0212d96c;FUN_02071d0c(t);*(short *)t=p[0]==3?2:3;t[2]=positions.v[p[25]];t[3]=0xeb000;FUN_020c32b4(t,p[37]);}}
+void FUN_overlay_4__02126504(int *p) {T positions;int t[4];if(p[0]!=10){positions=*(T *)((unsigned int)DAT_overlay_4__0212d96c);FUN_02071d0c(t);*(short *)t=p[0]==3?2:3;t[2]=positions.v[p[25]];t[3]=0xeb000;FUN_020c32b4(t,p[37]);}}

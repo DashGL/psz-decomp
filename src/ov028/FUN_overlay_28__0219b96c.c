@@ -7,9 +7,10 @@
  * Advance state when target entity is inactive, otherwise set child animation.
  * Field identities remain provisional.
  */
+extern void * DAT_02108cf4;
 extern void *FUN_020352a4(void *,int);
 extern void *FUN_02039200(void *);
 extern int FUN_0203bf48(void *);
 extern void FUN_02037924(void *);
 extern void FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_28__0219b96c(int *p) {int *s=(int *)p[2];void *entity=FUN_02039200(FUN_020352a4(*(void **)0x02108cf4,s[20]));if(entity&&!FUN_0203bf48(entity)){s[20]=-1;FUN_02037924((void *)p[2]);}else FUN_02040c0c((void *)p[1],0,6,4096,0);}
+void FUN_overlay_28__0219b96c(int *p) {int *s=(int *)p[2];void *entity=FUN_02039200(FUN_020352a4(DAT_02108cf4,s[20]));if(entity&&!FUN_0203bf48(entity)){s[20]=-1;FUN_02037924((void *)p[2]);}else FUN_02040c0c((void *)p[1],0,6,4096,0);}

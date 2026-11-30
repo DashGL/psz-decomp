@@ -7,6 +7,7 @@
  * Release display and text resources before clearing graphics buffers.
  * Field identities remain provisional.
  */
+extern int * DAT_overlay_12__0213f31c;
 extern void FUN_overlay_12__0212c9a0(void);
 extern void *FUN_020c1fc8(void);
 extern void FUN_020c2624(void *,int *);
@@ -14,4 +15,4 @@ extern void *FUN_0208f068(void);
 extern void FUN_0208efd4(void *,int);
 extern void FUN_020ba8ac(void *);
 extern void FUN_overlay_12__021358b4(void *);
-void FUN_overlay_12__0213559c(int *p) {int *h;void *m;FUN_overlay_12__0212c9a0();FUN_020c2624(FUN_020c1fc8(),p+6);p[6]=-1;h=*(int **)0x0213f31c;if(h){if(h){m=FUN_0208f068();if(m)FUN_0208efd4(m,*h);*h=-1;FUN_020ba8ac(h);}*(int **)0x0213f31c=0;}FUN_overlay_12__021358b4(p);}
+void FUN_overlay_12__0213559c(int *p) {int *h;void *m;FUN_overlay_12__0212c9a0();FUN_020c2624(FUN_020c1fc8(),p+6);p[6]=-1;h=DAT_overlay_12__0213f31c;if(h){if(h){m=FUN_0208f068();if(m)FUN_0208efd4(m,*h);*h=-1;FUN_020ba8ac(h);}DAT_overlay_12__0213f31c=0;}FUN_overlay_12__021358b4(p);}

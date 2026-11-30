@@ -5,6 +5,6 @@
 /* USA ROM reconstruction, 2026-11-05. Complete resource transfer begin/end dispatch.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch532.md.
  */
-extern char G_0212377C[];
+extern char DAT_overlay_18__0212377c[];
 typedef void (*Callback)(void);
-void FUN_overlay_18__021209c0(void *unused,int kind) { Callback callback=((Callback *)G_0212377C)[kind];if(callback)callback(); }
+void FUN_overlay_18__021209c0(void *unused,int kind) { Callback callback=((Callback *)DAT_overlay_18__0212377c)[kind];if(callback)callback(); }

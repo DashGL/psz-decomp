@@ -1,19 +1,19 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec;
 typedef struct { int vertical[3], speed[3]; } Frame;
-extern unsigned int DAT_0219d288[];
+extern unsigned int DAT_overlay_19__0219d288[];
 extern int DAT_020ed0a0;
-extern const int DAT_0219d170[];
+extern const int DAT_overlay_19__0219d170[];
 extern void FUN_overlay_19__02198c5c(void *);
 extern void *FUN_02035408(void *, int, int, int);
 extern void FUN_020bbfbc(void *, unsigned);
 extern void *FUN_020991c0(void *, void *);
 void *FUN_overlay_19__02198ce4(int *self, void *position, unsigned angle, int index) {
     Frame f;
-    const int *table = DAT_0219d170;
+    const int *table = DAT_overlay_19__0219d170;
     int rem;
     FUN_overlay_19__02198c5c(self);
-    self[0] = (int)DAT_0219d288;
+    self[0] = (int)DAT_overlay_19__0219d288;
     self[12] = -1;
     self[13] = -1;
     self[14] = DAT_020ed0a0;

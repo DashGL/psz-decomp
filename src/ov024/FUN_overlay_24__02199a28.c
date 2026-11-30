@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec3;
-extern unsigned DAT_0219c960[];
-extern int DAT_0219c494[];
+extern unsigned DAT_overlay_24__0219c960[];
+extern int DAT_overlay_24__0219c494[];
 extern int FUN_overlay_24__02199804(void *, Vec3 *);
 extern int FUN_0205c520(int, int);
 extern int FUN_02036c34(void *);
@@ -33,21 +33,21 @@ void FUN_overlay_24__02199a28(void *self)
     FUN_0205cc08(normal.z);
     speed = 205;
     turn = 63;
-    if (!(DAT_0219c960[1] & 1)) {
-        DAT_0219c494[1] = 0x64000;
-        DAT_0219c960[1] |= 1;
+    if (!(DAT_overlay_24__0219c960[1] & 1)) {
+        DAT_overlay_24__0219c494[1] = 0x64000;
+        DAT_overlay_24__0219c960[1] |= 1;
     }
-    if (distance < DAT_0219c494[1]) {
-        root = FUN_0205c520(DAT_0219c494[1] - distance, DAT_0219c494[1]);
+    if (distance < DAT_overlay_24__0219c494[1]) {
+        root = FUN_0205c520(DAT_overlay_24__0219c494[1] - distance, DAT_overlay_24__0219c494[1]);
         scaled = (int)(((long long)root * 0x4000 + 0x800) >> 12) + 0x1000;
         turn = (unsigned short)(((long long)scaled * 63 + 0x800) >> 12);
     }
-    if (!(DAT_0219c960[0] & 1)) {
-        DAT_0219c494[0] = 0x10000;
-        DAT_0219c960[0] |= 1;
+    if (!(DAT_overlay_24__0219c960[0] & 1)) {
+        DAT_overlay_24__0219c494[0] = 0x10000;
+        DAT_overlay_24__0219c960[0] |= 1;
     }
-    if (distance < DAT_0219c494[0]) {
-        root = FUN_0205c520(DAT_0219c494[0] - distance, DAT_0219c494[0]);
+    if (distance < DAT_overlay_24__0219c494[0]) {
+        root = FUN_0205c520(DAT_overlay_24__0219c494[0] - distance, DAT_overlay_24__0219c494[0]);
         scaled = 0x1000 - (int)(((long long)root * 0x555 + 0x800) >> 12);
         speed = (int)(((long long)scaled * 205 + 0x800) >> 12);
     }

@@ -7,5 +7,7 @@
  * Call two helpers on fixed global receivers in order.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b6/02042884.txt.
  */
+extern void * DAT_0210e24c;
+extern void * DAT_02108d5c;
 extern void FUN_02051038(void *),FUN_02040284(void *);
-void FUN_02042884(void) { FUN_02051038(*(void **)0x0210e24c); FUN_02040284(*(void **)0x02108d5c); }
+void FUN_02042884(void) { FUN_02051038(DAT_0210e24c); FUN_02040284(DAT_02108d5c); }

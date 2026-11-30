@@ -7,10 +7,11 @@
  * Select display state according to player activity, item eligibility and shared readiness.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern void *FUN_02086e3c(void);
 extern int FUN_020872c4(void *);
 extern int FUN_02084bf8(void *);
 extern int FUN_020c1234(void);
 extern void FUN_overlay_4__021293a4(void *);
 extern void FUN_overlay_4__02129368(void *);
-void FUN_overlay_4__02128f18(int *p) {if(!FUN_020872c4(FUN_02086e3c())){if(FUN_02084bf8((void *)0x0211a51c)){if(FUN_020c1234()==1)p[4]=4;else{FUN_overlay_4__021293a4(p);p[4]=6;}}else{FUN_overlay_4__02129368(p);p[4]=5;}}}
+void FUN_overlay_4__02128f18(int *p) {if(!FUN_020872c4(FUN_02086e3c())){if(FUN_02084bf8((void *)((unsigned int)DAT_0211a51c))){if(FUN_020c1234()==1)p[4]=4;else{FUN_overlay_4__021293a4(p);p[4]=6;}}else{FUN_overlay_4__02129368(p);p[4]=5;}}}

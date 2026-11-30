@@ -7,5 +7,6 @@
  * Check resident state record is enabled and currently selected.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern int FUN_02084bd4(void *),FUN_02084d00(void *);
-int FUN_overlay_19__02198c34(void) { if(FUN_02084bd4((void *)0x0211a51c)!=1)return 0; return FUN_02084d00((void *)0x0211a51c)!=0; }
+int FUN_overlay_19__02198c34(void) { if(FUN_02084bd4((void *)DAT_0211a51c)!=1)return 0; return FUN_02084d00((void *)DAT_0211a51c)!=0; }

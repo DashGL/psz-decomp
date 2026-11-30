@@ -7,8 +7,9 @@
  * Resolve valid inventory selection into shared output record.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ed34[];
 extern char *FUN_02086e3c(void);
 extern void *FUN_020b00ac(void *,int);
 extern int FUN_0203a1fc(void *);
 extern int FUN_0209ca8c(void *,void *,int);
-void *FUN_overlay_12__02126b88(int *p) {void *item;if(p[4]>=0){char *player=FUN_02086e3c();item=FUN_020b00ac(player+16,p[4]);if(FUN_0203a1fc(item))return 0;if(FUN_0209ca8c((void *)0x0213ed34,item,0))return (void *)0x0213ed34;}return 0;}
+void *FUN_overlay_12__02126b88(int *p) {void *item;if(p[4]>=0){char *player=FUN_02086e3c();item=FUN_020b00ac(player+16,p[4]);if(FUN_0203a1fc(item))return 0;if(FUN_0209ca8c((void *)DAT_overlay_12__0213ed34,item,0))return (void *)DAT_overlay_12__0213ed34;}return 0;}

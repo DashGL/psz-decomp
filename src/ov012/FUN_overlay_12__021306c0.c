@@ -7,7 +7,7 @@ typedef struct {
     void *obj; int pad3[5]; int state; int dir; int timer;
 } Self;
 extern Owner *DAT_02108c84;
-extern const Entry24 DAT_0213b82c[];
+extern const Entry24 DAT_overlay_12__0213b82c[];
 extern void FUN_02038000(void *, int, int, int);
 
 void FUN_overlay_12__021306c0(Self *self) {
@@ -20,12 +20,12 @@ void FUN_overlay_12__021306c0(Self *self) {
     type = self->items[self->item_idx].type;
     self->timer += 2;
     if (self->dir == 1) {
-        a = DAT_0213b82c[type].f0c; c = DAT_0213b82c[type].f10; b = DAT_0213b82c[type].f04; d = DAT_0213b82c[type].f08;
+        a = DAT_overlay_12__0213b82c[type].f0c; c = DAT_overlay_12__0213b82c[type].f10; b = DAT_overlay_12__0213b82c[type].f04; d = DAT_overlay_12__0213b82c[type].f08;
     } else {
-        a = DAT_0213b82c[type].f10; c = DAT_0213b82c[type].f0c; b = DAT_0213b82c[type].f08; d = DAT_0213b82c[type].f04;
+        a = DAT_overlay_12__0213b82c[type].f10; c = DAT_overlay_12__0213b82c[type].f0c; b = DAT_overlay_12__0213b82c[type].f08; d = DAT_overlay_12__0213b82c[type].f04;
     }
     t = self->timer;
     child[31] = (c * t + a * (16 - t)) >> 4;
-    FUN_02038000(self->obj, DAT_0213b82c[type].f00, (d * t + b * (16 - t)) >> 4, 0);
+    FUN_02038000(self->obj, DAT_overlay_12__0213b82c[type].f00, (d * t + b * (16 - t)) >> 4, 0);
     if (t >= 16) self->state = 0;
 }

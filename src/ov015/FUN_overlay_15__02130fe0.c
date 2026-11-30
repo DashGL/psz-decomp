@@ -7,4 +7,5 @@
  * Set byte +604 in module global object; observed return register holds offset 604.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_15__02130fe0(void) { char *object=*(char **)0x0213e8b0; object[0x604]=1; return 0x604; }
+extern char * DAT_overlay_15__0213e8b0;
+unsigned int FUN_overlay_15__02130fe0(void) { char *object=DAT_overlay_15__0213e8b0; object[0x604]=1; return 0x604; }

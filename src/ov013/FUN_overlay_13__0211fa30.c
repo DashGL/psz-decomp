@@ -6,8 +6,8 @@
  * Construct static module object then register its destructor and registration node.
  * Field identities and high-level API contracts remain provisional.
  */
-extern char G_0211FAC0[]; extern char G_0211FACC[];
+extern char DAT_overlay_13__0211fac0[]; extern char DAT_overlay_13__0211facc[];
 extern void FUN_overlay_13__0211f904(void *);
 extern void FUN_overlay_13__0211f92c(void *);
 extern void FUN_0200c594(void *,void (*)(void *),void *);
-void FUN_overlay_13__0211fa30(void) { FUN_overlay_13__0211f904((void *)G_0211FACC); FUN_0200c594((void *)G_0211FACC,FUN_overlay_13__0211f92c,(void *)G_0211FAC0); }
+void FUN_overlay_13__0211fa30(void) { FUN_overlay_13__0211f904((void *)DAT_overlay_13__0211facc); FUN_0200c594((void *)DAT_overlay_13__0211facc,FUN_overlay_13__0211f92c,(void *)DAT_overlay_13__0211fac0); }

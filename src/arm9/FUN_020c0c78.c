@@ -8,7 +8,8 @@
  * Evidence: scratch/coverage-root/batch7/020c0c78.txt.
  * Object identities remain provisional; return contracts follow register flow.
  */
+extern unsigned char DAT_0211b404[];
 typedef unsigned long long u64;
 extern u64 FUN_020dd878(void *);
 extern void FUN_020dd468(void *,unsigned int,unsigned int);
-int FUN_020c0c78(void *out) { u64 key=FUN_020dd878((void *)0x0211b404);if(!key)return 0;FUN_020dd468(out,(unsigned int)key,(unsigned int)(key>>32));return 1; }
+int FUN_020c0c78(void *out) { u64 key=FUN_020dd878((void *)((unsigned int)DAT_0211b404));if(!key)return 0;FUN_020dd468(out,(unsigned int)key,(unsigned int)(key>>32));return 1; }

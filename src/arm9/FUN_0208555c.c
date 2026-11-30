@@ -9,9 +9,10 @@
  */
 // A typed slot view forces base-plus-index before the byte member access,
 // retaining the ROM add/add/ldrb sequence instead of an indexed byte load.
+extern char * DAT_0211a52c;
 typedef struct { unsigned char pad[140]; void *child; unsigned char gap[5]; unsigned char state; } SlotView;
 void *FUN_0208555c(int index) {
-    char *p=*(char **)0x0211a52c;
+    char *p=DAT_0211a52c;
     if(p && index>=0 && index<4) {
         SlotView *slot=(SlotView *)(p+148*index);
         if(slot->state!=1) return slot->child;

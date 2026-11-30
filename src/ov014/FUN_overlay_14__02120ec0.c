@@ -7,6 +7,7 @@
  * Destroy three embedded array elements then release receiver storage.
  * Field identities remain provisional.
  */
+extern void FUN_overlay_14__02120860(void);
 extern void FUN_0200c4d4(void *,unsigned int,unsigned int,void *);
 extern void FUN_020ba8ac(void *);
-void *FUN_overlay_14__02120ec0(char *p) {FUN_0200c4d4(p+16,3,72,(void *)0x02120861);FUN_020ba8ac(p);return p;}
+void *FUN_overlay_14__02120ec0(char *p) {FUN_0200c4d4(p+16,3,72,(void *)((unsigned int)FUN_overlay_14__02120860));FUN_020ba8ac(p);return p;}

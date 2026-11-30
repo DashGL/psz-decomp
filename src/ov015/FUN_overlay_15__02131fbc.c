@@ -14,7 +14,7 @@ typedef struct {
     unsigned char crc_table[1];
 } SaveData;
 
-extern SaveData *DAT_0213e8c4;
+extern SaveData *DAT_overlay_15__0213e8c4;
 #pragma thumb off
 extern void FUN_020656b8(void *, int, int);
 extern unsigned short FUN_0205fe7c(const void *, const void *, int);
@@ -28,7 +28,7 @@ void FUN_overlay_15__02131fbc(int idx)
     void *buf;
     int flags[4];
     int i;
-    int st = DAT_0213e8c4->slots[idx].st;
+    int st = DAT_overlay_15__0213e8c4->slots[idx].st;
     int mask = 1 << idx;
     int has_bit = 0;
 
@@ -36,18 +36,18 @@ void FUN_overlay_15__02131fbc(int idx)
     flags[idx] = 1;
 
     if (idx <= 2) {
-        SaveData *p = DAT_0213e8c4;
+        SaveData *p = DAT_overlay_15__0213e8c4;
         if (p->slots[0].flag_ef & mask) {
             has_bit = 1;
         }
         if (st == 0xff && has_bit != 0) {
             p->slots[0].flag_ef &= ~mask;
-            DAT_0213e8c4->slots[1].flag_ef &= ~mask;
+            DAT_overlay_15__0213e8c4->slots[1].flag_ef &= ~mask;
             flags[1] = 1;
             flags[0] = 1;
         } else if (st != 0xff && has_bit == 0) {
             p->slots[0].flag_ef |= mask;
-            DAT_0213e8c4->slots[1].flag_ef |= mask;
+            DAT_overlay_15__0213e8c4->slots[1].flag_ef |= mask;
             flags[1] = 1;
             flags[0] = 1;
         }
@@ -55,12 +55,12 @@ void FUN_overlay_15__02131fbc(int idx)
 
     for (i = 0; i < 4; i++) {
         if (flags[i] != 0) {
-            DAT_0213e8c4->slots[i].crc =
-                FUN_0205fe7c(DAT_0213e8c4->crc_table, &DAT_0213e8c4->slots[i], 0xfe);
+            DAT_overlay_15__0213e8c4->slots[i].crc =
+                FUN_0205fe7c(DAT_overlay_15__0213e8c4->crc_table, &DAT_overlay_15__0213e8c4->slots[i], 0xfe);
         }
     }
 
     buf = FUN_overlay_15__021366c4(0x100, 0x20);
-    FUN_020ea048(DAT_0213e8c4, flags, buf);
+    FUN_020ea048(DAT_overlay_15__0213e8c4, flags, buf);
     FUN_overlay_15__021366dc(&buf);
 }

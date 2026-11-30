@@ -9,8 +9,9 @@
  * Evidence: extracted/arm9/arm9.bin at the named address; PC-relative
  * literal values read directly from that image.
  */
+extern void * DAT_0211b3b8;
 void FUN_020bce3c(void *arg) {
-    void *receiver=*(void **)0x0211b3b8;
+    void *receiver=DAT_0211b3b8;
     void (**table)(void *,void *)=*(void (***)(void *,void *))receiver;
     table[4](receiver,arg);
 }

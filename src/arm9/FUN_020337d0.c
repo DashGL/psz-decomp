@@ -10,9 +10,12 @@
 /* USA ROM disassembly reconstruction, 2026-11-04, low-game batch 113.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b113/020337d0.txt.
  */
+extern "C" {
+extern void * DAT_02108cf4;
+}
 struct First_020337d0 { virtual void v0();virtual void v1();virtual void v2();virtual void v3();virtual void v4();virtual void v5();virtual void v6();virtual void v7();virtual void v8();virtual int v9(); };
 struct Second_020337d0 { virtual void v0(); virtual void v1(); virtual void v2(); virtual int v3(); };
 extern "C" {
-extern void *FUN_020352a4(void *,unsigned int),*FUN_0209a4b4(void *),*FUN_02076618(void *);int FUN_020337d0(unsigned int id,unsigned int *out){void *obj=FUN_020352a4(*(void **)0x02108cf4,id),*first,*second;if(obj){first=FUN_0209a4b4(obj);second=FUN_02076618(obj);if(first){*out=((First_020337d0 *)first)->v9();return 1;}if(second){*out=((Second_020337d0 *)second)->v3();return 1;}}return 0;}
+extern void *FUN_020352a4(void *,unsigned int),*FUN_0209a4b4(void *),*FUN_02076618(void *);int FUN_020337d0(unsigned int id,unsigned int *out){void *obj=FUN_020352a4(DAT_02108cf4,id),*first,*second;if(obj){first=FUN_0209a4b4(obj);second=FUN_02076618(obj);if(first){*out=((First_020337d0 *)first)->v9();return 1;}if(second){*out=((Second_020337d0 *)second)->v3();return 1;}}return 0;}
 
 }

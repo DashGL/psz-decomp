@@ -7,12 +7,12 @@ struct StateEntry {
     int pad[4];
 };
 extern "C" {
-extern const StateEntry DAT_021a10c4[];
+extern const StateEntry DAT_overlay_22__021a10c4[];
 extern void FUN_overlay_22__02198a3c(void *, int);
 extern void FUN_overlay_22__02198450(void *);
 extern void FUN_overlay_22__021987c0(void *);
 void FUN_overlay_22__02198134(char *self) {
-    StateFn fn = DAT_021a10c4[*(unsigned *)(self + 0x44)].fn;
+    StateFn fn = DAT_overlay_22__021a10c4[*(unsigned *)(self + 0x44)].fn;
     int state, enabled, active;
     if (fn) {
         (((Obj *)self)->*fn)();

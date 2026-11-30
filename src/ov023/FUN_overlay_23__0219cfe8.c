@@ -6,6 +6,6 @@
  * Initialize two module words then apply resident operation to aliased sources.
  * Field identities remain provisional.
  */
-extern char G_0219D678[]; extern char G_0219D67C[]; extern char G_0219D680[];
+extern char DAT_overlay_23__0219d678[]; extern char DAT_overlay_23__0219d67c[]; extern char DAT_overlay_23__0219d680[];
 extern void FUN_02042960(void *,unsigned int),FUN_020bc5cc(void *,void *,void *);
-void FUN_overlay_23__0219cfe8(void) { FUN_02042960((void *)G_0219D680,0x66); FUN_02042960((void *)G_0219D67C,0x1000); FUN_020bc5cc((void *)G_0219D678,(void *)G_0219D67C,(void *)G_0219D67C); }
+void FUN_overlay_23__0219cfe8(void) { FUN_02042960((void *)DAT_overlay_23__0219d680,0x66); FUN_02042960((void *)DAT_overlay_23__0219d67c,0x1000); FUN_020bc5cc((void *)DAT_overlay_23__0219d678,(void *)DAT_overlay_23__0219d67c,(void *)DAT_overlay_23__0219d67c); }

@@ -7,7 +7,9 @@
  * Apply copied template and reset each present display.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_4__0212df74[];
+extern unsigned char DAT_overlay_4__0212df94[];
 extern void FUN_020c35ac(void *,int);
 extern void FUN_020c35d4(void *,void *);
 extern void FUN_020c38f0(void *,int);
-void FUN_overlay_4__021281f4(void **p) {struct T {int w[8];} a,b;if(p[0]){FUN_020c35ac(p[0],1);a=*(struct T *)0x0212df74;FUN_020c35d4(p[0],&a);FUN_020c38f0(p[0],0);}if(p[1]){FUN_020c35ac(p[1],1);b=*(struct T *)0x0212df94;FUN_020c35d4(p[1],&b);FUN_020c38f0(p[1],0);}}
+void FUN_overlay_4__021281f4(void **p) {struct T {int w[8];} a,b;if(p[0]){FUN_020c35ac(p[0],1);a=*(struct T *)((unsigned int)DAT_overlay_4__0212df74);FUN_020c35d4(p[0],&a);FUN_020c38f0(p[0],0);}if(p[1]){FUN_020c35ac(p[1],1);b=*(struct T *)((unsigned int)DAT_overlay_4__0212df94);FUN_020c35d4(p[1],&b);FUN_020c38f0(p[1],0);}}

@@ -12,8 +12,8 @@ typedef struct {
     Point pos;
 } Draw;
 
-extern const Positions DAT_02137c04;
-extern const Positions DAT_02137c14;
+extern const Positions DAT_overlay_12__02137c04;
+extern const Positions DAT_overlay_12__02137c14;
 extern unsigned FUN_overlay_12__02131ad0(unsigned);
 extern void FUN_02071d0c(Draw *);
 extern void FUN_02090b44(Draw *);
@@ -56,8 +56,8 @@ void FUN_overlay_12__0211ffac(char *self)
     FUN_02090b44(&b);
     a.glyph = 5;
     b.glyph = 6;
-    pa = DAT_02137c04;
-    pb = DAT_02137c14;
+    pa = DAT_overlay_12__02137c04;
+    pb = DAT_overlay_12__02137c14;
     FUN_0208971c(&a.pos, &pa.points[second]);
     FUN_0208971c(&b.pos, &pb.points[first]);
     FUN_020c32b4(&a, handle);

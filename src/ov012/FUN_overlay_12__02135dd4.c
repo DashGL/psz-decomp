@@ -3,7 +3,7 @@ typedef struct {
     unsigned char bytes[4];
 } Id;
 
-extern void *DAT_0213f2dc;
+extern void *DAT_overlay_12__0213f2dc;
 extern void FUN_overlay_12__021351fc(int);
 extern void FUN_02091708(void);
 extern void FUN_overlay_12__02135338(void);
@@ -20,7 +20,7 @@ int FUN_overlay_12__02135dd4(unsigned *self) {
     FUN_overlay_12__021351fc(6);
     FUN_02091708();
     FUN_overlay_12__02135338();
-    flag = !DAT_0213f2dc;
+    flag = !DAT_overlay_12__0213f2dc;
     if (flag != 0) {
         return 0;
     }

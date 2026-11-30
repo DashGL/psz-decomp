@@ -7,5 +7,6 @@
  * Invoke optional global owner operation with its field +cac.
  * Field identities and high-level API contracts remain provisional.
  */
+extern char * DAT_overlay_12__0213ec98;
 extern void FUN_overlay_12__02121ebc(void *,int);
-void FUN_overlay_12__02121e84(void) { char *object=*(char **)0x0213ec98; if(object) FUN_overlay_12__02121ebc(object,*(int *)(object+0xcac)); }
+void FUN_overlay_12__02121e84(void) { char *object=DAT_overlay_12__0213ec98; if(object) FUN_overlay_12__02121ebc(object,*(int *)(object+0xcac)); }

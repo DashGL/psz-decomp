@@ -6,6 +6,6 @@
  * Advance signed-byte choice through enabled entries and wrap within maximum.
  * Field identities remain provisional.
  */
-extern char G_0213EC9C[]; extern char G_0213ECB4[];
+extern char DAT_overlay_12__0213ec9c[]; extern char DAT_overlay_12__0213ecb4[];
 extern void FUN_020c193c(int,int,int,int,int);
-void FUN_overlay_12__02122518(signed char *p,int maximum) {int old=p[4],category=old>=((int *)G_0213EC9C)[1];p[4]++;while(!((int *)G_0213ECB4)[p[4]*2+1]||p[4]>maximum){if(p[4]>maximum)p[4]=0;if(p[4]!=4&&!((int *)G_0213ECB4)[p[4]*2+1])p[4]++;if(p[4]>=maximum)break;}if(old!=p[4]){int now=p[4]>=((int *)G_0213EC9C)[1];if(category!=now||category!=1)FUN_020c193c(0,2,0,0,-1);}}
+void FUN_overlay_12__02122518(signed char *p,int maximum) {int old=p[4],category=old>=((int *)DAT_overlay_12__0213ec9c)[1];p[4]++;while(!((int *)DAT_overlay_12__0213ecb4)[p[4]*2+1]||p[4]>maximum){if(p[4]>maximum)p[4]=0;if(p[4]!=4&&!((int *)DAT_overlay_12__0213ecb4)[p[4]*2+1])p[4]++;if(p[4]>=maximum)break;}if(old!=p[4]){int now=p[4]>=((int *)DAT_overlay_12__0213ec9c)[1];if(category!=now||category!=1)FUN_020c193c(0,2,0,0,-1);}}

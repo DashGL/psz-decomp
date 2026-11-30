@@ -7,6 +7,7 @@
  * Release child task and return receiver to global queue.
  * Field identities remain provisional.
  */
+extern unsigned int * DAT_overlay_15__0213e900;
 extern void FUN_overlay_15__02137050(void *);
 extern void FUN_overlay_15__02135b98(void *,void *);
-void FUN_overlay_15__02135f78(unsigned int *p) {FUN_overlay_15__02137050((void *)p[10]);FUN_overlay_15__02135b98((void *)(*(unsigned int **)0x0213e900)[412],p);}
+void FUN_overlay_15__02135f78(unsigned int *p) {FUN_overlay_15__02137050((void *)p[10]);FUN_overlay_15__02135b98((void *)(DAT_overlay_15__0213e900)[412],p);}

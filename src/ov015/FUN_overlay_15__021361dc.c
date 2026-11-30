@@ -7,5 +7,6 @@
  * Select font descriptor and forward draw coordinates, color and glyph to SDK.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_15__0213e900;
 extern int FUN_02017bf0(void *,void *,int,int,unsigned int,unsigned short);
-int FUN_overlay_15__021361dc(void *surface,int x,int y,unsigned int color,unsigned short glyph,int index) {return FUN_02017bf0(surface,(char *)*(void **)0x0213e900+index*8,x,y,color,glyph);}
+int FUN_overlay_15__021361dc(void *surface,int x,int y,unsigned int color,unsigned short glyph,int index) {return FUN_02017bf0(surface,(char *)DAT_overlay_15__0213e900+index*8,x,y,color,glyph);}

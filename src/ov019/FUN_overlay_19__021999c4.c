@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec;
-extern void *DAT_0219d33c[];
+extern void *DAT_overlay_19__0219d33c[];
 extern const int DAT_020ed0a0;
 extern void FUN_overlay_19__02198c5c(void *);
 extern void *FUN_02035408(void *, int, int, int);
@@ -8,7 +8,7 @@ extern void *FUN_02035408(void *, int, int, int);
 void *FUN_overlay_19__021999c4(int *self, Vec *position, unsigned short angle, int index) {
     Vec scale;
     FUN_overlay_19__02198c5c(self);
-    *(void **)self = DAT_0219d33c;
+    *(void **)self = DAT_overlay_19__0219d33c;
     self[12] = -1;
     self[13] = -1;
     self[14] = DAT_020ed0a0;

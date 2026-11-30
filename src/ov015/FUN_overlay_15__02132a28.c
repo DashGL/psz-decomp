@@ -7,5 +7,7 @@
  * Register callback with global receiver descriptor and test accepted status.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_15__0213e8d4;
+extern unsigned char DAT_overlay_15__02132af9[];
 extern int FUN_020540c0(void *,void *);
-int FUN_overlay_15__02132a28(void) {return FUN_020540c0((void *)0x02132af9,*(char **)0x0213e8d4+4980)==2;}
+int FUN_overlay_15__02132a28(void) {return FUN_020540c0((void *)((unsigned int)DAT_overlay_15__02132af9),DAT_overlay_15__0213e8d4+4980)==2;}

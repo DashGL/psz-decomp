@@ -6,7 +6,7 @@
  * Copy optional twenty-byte record to stack, submit it and mark pending state.
  * Field identities remain provisional.
  */
-extern int D_02122da4[];
+extern int DAT_overlay_10__02122da4[];
 extern void FUN_overlay_10__02120fb4(void *,const void *);
 extern int FUN_020c0790(const void *);
-void FUN_overlay_10__02120f88(const void *p) {if(p) {unsigned short record[10];record[0]=0;record[9]=0;FUN_overlay_10__02120fb4(record,p);FUN_020c0790(record);D_02122da4[3]=1;}}
+void FUN_overlay_10__02120f88(const void *p) {if(p) {unsigned short record[10];record[0]=0;record[9]=0;FUN_overlay_10__02120fb4(record,p);FUN_020c0790(record);DAT_overlay_10__02122da4[3]=1;}}

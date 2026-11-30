@@ -7,6 +7,7 @@
  * Install dispatch table, release handle +78 through manager, invalidate handle and return receiver.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b10/02052830.txt.
  */
+extern unsigned char DAT_020f93e0[];
 extern void *FUN_020be450(void);
 extern void FUN_020bed1c(void *,unsigned int);
-void *FUN_02052830(unsigned int *self) { self[0]=0x020f93e0; FUN_020bed1c(FUN_020be450(),self[30]); self[30]=~0u; return self; }
+void *FUN_02052830(unsigned int *self) { self[0]=((unsigned int)DAT_020f93e0); FUN_020bed1c(FUN_020be450(),self[30]); self[30]=~0u; return self; }

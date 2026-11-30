@@ -6,6 +6,6 @@
  * Select animation and shared timer according to parent mode.
  * Field identities remain provisional.
  */
-extern unsigned int data_0219d468[];
+extern unsigned int DAT_overlay_19__0219d468[];
 extern void FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_19__0219c280(unsigned int *p) {unsigned int *parent=(unsigned int *)p[2];void *child=(void *)p[1];int anim=7;p[3]=data_0219d468[1];p[4]=parent[36];if(p[4]==1){p[3]=*data_0219d468;anim=6;}FUN_02040c0c(child,0,anim,4096,0);}
+void FUN_overlay_19__0219c280(unsigned int *p) {unsigned int *parent=(unsigned int *)p[2];void *child=(void *)p[1];int anim=7;p[3]=DAT_overlay_19__0219d468[1];p[4]=parent[36];if(p[4]==1){p[3]=*DAT_overlay_19__0219d468;anim=6;}FUN_02040c0c(child,0,anim,4096,0);}

@@ -7,7 +7,8 @@
  * Hide optional secondary display and clear its hardware background buffer.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_12__0213f2c8;
 extern void FUN_020c38f0(void *,unsigned int);
 extern void *FUN_0205e0c4(void);
 extern void FUN_0206557c(unsigned int,void *,unsigned int);
-void FUN_overlay_12__0212ca04(void) {char *p=*(char **)0x0213f2c8;if(p){FUN_020c38f0(p+64,0);FUN_0206557c(0,FUN_0205e0c4(),2048);}}
+void FUN_overlay_12__0212ca04(void) {char *p=DAT_overlay_12__0213f2c8;if(p){FUN_020c38f0(p+64,0);FUN_0206557c(0,FUN_0205e0c4(),2048);}}

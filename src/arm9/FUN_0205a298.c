@@ -6,4 +6,5 @@
 /* USA ROM disassembly reconstruction, 2026-11-04, low-game batch 230.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b230/0205a298.txt.
  */
-extern void FUN_02055c08(unsigned short),FUN_02055c24(unsigned short);int FUN_0205a298(void *unused,int command){switch(command){case 9:FUN_02055c08((unsigned short)*(unsigned int *)0x02112524);return 0;case 10:FUN_02055c24((unsigned short)*(unsigned int *)0x02112524);return 0;case 1:return 4;default:return 8;}}
+extern unsigned int DAT_02112524;
+extern void FUN_02055c08(unsigned short),FUN_02055c24(unsigned short);int FUN_0205a298(void *unused,int command){switch(command){case 9:FUN_02055c08((unsigned short)DAT_02112524);return 0;case 10:FUN_02055c24((unsigned short)DAT_02112524);return 0;case 1:return 4;default:return 8;}}

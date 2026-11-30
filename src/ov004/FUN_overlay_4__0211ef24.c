@@ -7,6 +7,7 @@
  * Allocate optional global receiver and construct with incoming owner value.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_4__02192cd0;
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_4__0211ee2c(void *,unsigned int);
-void FUN_overlay_4__0211ef24(unsigned int value) {void *p=FUN_020ba894(156);if(p)p=FUN_overlay_4__0211ee2c(p,value);*(void **)0x02192cd0=p;}
+void FUN_overlay_4__0211ef24(unsigned int value) {void *p=FUN_020ba894(156);if(p)p=FUN_overlay_4__0211ee2c(p,value);DAT_overlay_4__02192cd0=p;}

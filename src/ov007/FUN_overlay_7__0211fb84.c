@@ -7,7 +7,8 @@
  * Configure display template and advance backing tile allocation cursor.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_7__0211fd64[];
 extern void FUN_020c35d4(void *,void *);
 extern void FUN_020c38f0(void *,int);
 extern int FUN_020c38c8(void *,int,int);
-void FUN_overlay_7__0211fb84(int *p,void *display,int width,int height,int x,int y,int mode) {struct T {int w[8];} t=*(struct T *)0x0211fd64;int a,b;t.w[0]=p[37];t.w[1]=x;t.w[2]=y;t.w[3]=width;t.w[4]=height;t.w[5]=mode;FUN_020c35d4(display,&t);FUN_020c38f0(display,0);a=FUN_020c38c8(display,x,width);b=FUN_020c38c8(display,y,height);p[37]+=a*b;}
+void FUN_overlay_7__0211fb84(int *p,void *display,int width,int height,int x,int y,int mode) {struct T {int w[8];} t=*(struct T *)((unsigned int)DAT_overlay_7__0211fd64);int a,b;t.w[0]=p[37];t.w[1]=x;t.w[2]=y;t.w[3]=width;t.w[4]=height;t.w[5]=mode;FUN_020c35d4(display,&t);FUN_020c38f0(display,0);a=FUN_020c38c8(display,x,width);b=FUN_020c38c8(display,y,height);p[37]+=a*b;}

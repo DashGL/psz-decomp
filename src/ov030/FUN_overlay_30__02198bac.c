@@ -7,7 +7,8 @@
  * Start animation two, update placement and initialize random count and timer.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020fc988;
 extern void FUN_02040c0c(void *,int,int,int,int);
 extern void FUN_overlay_30__02198d68(void *);
 extern int FUN_02035b60(int);
-void FUN_overlay_30__02198bac(unsigned int *p) {FUN_02040c0c((void *)p[1],0,2,4096,0);FUN_overlay_30__02198d68(p);p[6]=FUN_02035b60(2)+1;p[7]=*(unsigned int *)0x020fc988;}
+void FUN_overlay_30__02198bac(unsigned int *p) {FUN_02040c0c((void *)p[1],0,2,4096,0);FUN_overlay_30__02198d68(p);p[6]=FUN_02035b60(2)+1;p[7]=DAT_020fc988;}

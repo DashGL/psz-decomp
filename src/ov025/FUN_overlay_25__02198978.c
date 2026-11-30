@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec;
-extern int DAT_0219ac78;
+extern int DAT_overlay_25__0219ac78;
 extern volatile int DAT_020fc988;
 extern void FUN_020bc5cc(int *, const int *, const int *);
 extern int FUN_02040d2c(void *, int);
@@ -12,7 +12,7 @@ void FUN_overlay_25__02198978(int *p) {
     int value;
     Vec v;
     int flag;
-    FUN_020bc5cc(&value, &DAT_0219ac78, p + 3);
+    FUN_020bc5cc(&value, &DAT_overlay_25__0219ac78, p + 3);
     flag = !(DAT_020fc988 <= value);
     if (flag != 0) {
         value = DAT_020fc988;

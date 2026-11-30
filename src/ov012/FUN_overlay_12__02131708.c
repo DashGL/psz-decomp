@@ -50,8 +50,8 @@ struct Player {
 };
 
 extern "C" {
-extern SelfObj *data_0213f2d4;
-extern const u8 data_0213b9f4[3];
+extern SelfObj *DAT_overlay_12__0213f2d4;
+extern const u8 DAT_overlay_12__0213b9f4[3];
 extern const char *FUN_overlay_12__0212cbfc(int *);
 extern const char *FUN_overlay_12__0212d268(int, int);
 extern const Choice *FUN_overlay_12__0212d2a8(const void *, int, int, int);
@@ -104,7 +104,7 @@ static inline void format_int(char *digits, int quantity)
 void FUN_overlay_12__02131708(void)
 {
     
-    SelfObj *self = data_0213f2d4;
+    SelfObj *self = DAT_overlay_12__0213f2d4;
     if (!self) return;
     int selected = self->slots[self->cur];
     int count = 0;
@@ -161,9 +161,9 @@ void FUN_overlay_12__02131708(void)
                 const char *format = FUN_overlay_12__0212d268(0, 15);
                 if (format) {
                     signed char capacity[3];
-                    capacity[0] = data_0213b9f4[0];
-                    capacity[1] = data_0213b9f4[1];
-                    capacity[2] = data_0213b9f4[2];
+                    capacity[0] = DAT_overlay_12__0213b9f4[0];
+                    capacity[1] = DAT_overlay_12__0213b9f4[1];
+                    capacity[2] = DAT_overlay_12__0213b9f4[2];
                     capacity[0] += expanded / 10;
                     capacity[1] += expanded % 10;
                     FUN_020c3f90(message, 256, format, capacity);

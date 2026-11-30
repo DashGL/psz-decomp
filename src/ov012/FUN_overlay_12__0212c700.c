@@ -7,6 +7,7 @@
  * Destroy singleton embedded holders, free allocation and clear global.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213f2c4[];
 extern void *FUN_020c2b68(void *);
 extern void FUN_020ba8ac(void *);
-void FUN_overlay_12__0212c700(void) {char *p=*(char **)0x0213f2c4;if(p) {if(p) {FUN_020c2b68(p+20);FUN_020c2b68(p);FUN_020ba8ac(p);}*(void **)0x0213f2c4=0;}}
+void FUN_overlay_12__0212c700(void) {char *p=*(char * *)DAT_overlay_12__0213f2c4;if(p) {if(p) {FUN_020c2b68(p+20);FUN_020c2b68(p);FUN_020ba8ac(p);}*(void * *)DAT_overlay_12__0213f2c4=0;}}

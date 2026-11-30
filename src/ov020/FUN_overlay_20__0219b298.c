@@ -7,5 +7,6 @@
  * Release owner slot then restore default global slot.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed0a0;
 extern void FUN_02072724(void *,int);
-void FUN_overlay_20__0219b298(unsigned int *p) { FUN_02072724((void *)p[1],p[14]); p[14]=*(unsigned int *)0x020ed0a0; }
+void FUN_overlay_20__0219b298(unsigned int *p) { FUN_02072724((void *)p[1],p[14]); p[14]=DAT_020ed0a0; }

@@ -6,5 +6,5 @@
  * Clear thirty-two global slots.
  * Field identities remain provisional.
  */
-extern char G_02126AC8[];
-void FUN_overlay_17__0211e640(void) {int i;for(i=0;i<32;i++)((unsigned int *)G_02126AC8)[i]=0;}
+extern char DAT_overlay_17__02126ac8[];
+void FUN_overlay_17__0211e640(void) {int i;for(i=0;i<32;i++)((unsigned int *)DAT_overlay_17__02126ac8)[i]=0;}

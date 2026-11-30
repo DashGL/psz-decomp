@@ -7,5 +7,6 @@
  * Forward two values through optional global receiver.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_12__0213f2dc;
 extern int FUN_overlay_12__021323d0(void *,unsigned int,unsigned int);
-int FUN_overlay_12__021323b0(unsigned int a,unsigned int b) {void *p=*(void **)0x0213f2dc;if(p)return FUN_overlay_12__021323d0(p,a,b);return 0;}
+int FUN_overlay_12__021323b0(unsigned int a,unsigned int b) {void *p=DAT_overlay_12__0213f2dc;if(p)return FUN_overlay_12__021323d0(p,a,b);return 0;}

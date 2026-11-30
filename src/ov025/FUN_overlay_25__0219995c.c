@@ -3,8 +3,8 @@
 typedef struct { int x, y, z; } Vec3;
 typedef struct { int m[9]; } Mtx33;
 typedef struct { int m[12]; } Mtx43;
-extern const Vec3 DAT_0219a984;
-extern const int DAT_0219ae14[];
+extern const Vec3 DAT_overlay_25__0219a984;
+extern const int DAT_overlay_25__0219ae14[];
 extern void *FUN_02036c88(void *, int);
 extern void FUN_0204260c(void *, int, Mtx43 *, Mtx33 *);
 #pragma thumb off
@@ -42,7 +42,7 @@ void FUN_overlay_25__0219995c(char *self) {
     FUN_0200c938(&vec_a, 12);
     FUN_0205b960(&vec_a, &mtx43, &vec_a);
     FUN_020345f0(&vec_b, &vec_a);
-    vec_c = DAT_0219a984;
+    vec_c = DAT_overlay_25__0219a984;
     FUN_0205b0f0(&vec_c, &mtx33, &vec_c);
     vec_c.y = 0;
     FUN_020345f0(&vec_d, &vec_c);
@@ -51,7 +51,7 @@ void FUN_overlay_25__0219995c(char *self) {
     V(self, 0xf8) = V(self, 0xec);
     {
         long long x, y, z;
-        scale = DAT_0219ae14[2];
+        scale = DAT_overlay_25__0219ae14[2];
         x = (long long)vec_d.x * scale;
         y = (long long)vec_d.y * scale;
         z = (long long)vec_d.z * scale;
@@ -60,7 +60,7 @@ void FUN_overlay_25__0219995c(char *self) {
     V(self, 0x104) = vec_e;
     V(self, 0x110) = V(self, 0x104);
     yaw = FUN_0205cc08(I(self, 0x110));
-    I(self, 0x114) = DAT_0219ae14[3];
+    I(self, 0x114) = DAT_overlay_25__0219ae14[3];
     I(self, 0xe4) = FUN_02072650(self, 0, 0, 0);
     FUN_02072750(self, I(self, 0xe4), &V(self, 0xec));
     I(self, 0xe8) = FUN_02074e9c(self, 2, 0, 0);

@@ -7,4 +7,5 @@
  * Return embedded +90 of optional global object.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_10__0212016c(void) { char *object=*(char **)0x02122d84; if(object) object+=0x90; return object; }
+extern char * DAT_overlay_10__02122d84;
+void *FUN_overlay_10__0212016c(void) { char *object=DAT_overlay_10__02122d84; if(object) object+=0x90; return object; }

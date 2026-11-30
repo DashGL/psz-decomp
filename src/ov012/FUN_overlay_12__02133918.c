@@ -1,6 +1,6 @@
 // flags: -O4,s
-extern unsigned char DAT_0213e92c[];
-extern void *DAT_0213f2f4;
+extern unsigned char DAT_overlay_12__0213e92c[];
+extern void *DAT_overlay_12__0213f2f4;
 extern void *FUN_020c1fc8(void), *FUN_02077f3c(void);
 extern void FUN_020c2624(void *, int *), FUN_overlay_12__021340d0(void *), FUN_02077fcc(void *), FUN_02078018(void *), FUN_020c3578(void *), FUN_overlay_12__02131dd4(void *), FUN_020ba940(void *);
 #pragma thumb off
@@ -10,7 +10,7 @@ extern void FUN_0206557c(unsigned, void *, unsigned);
 void *FUN_overlay_12__02133918(unsigned *self) {
     int handle;
     void *child;
-    self[0] = (unsigned)DAT_0213e92c;
+    self[0] = (unsigned)DAT_overlay_12__0213e92c;
     handle = self[17];
     FUN_020c2624(FUN_020c1fc8(), &handle);
     FUN_overlay_12__021340d0(self);
@@ -23,7 +23,7 @@ void *FUN_overlay_12__02133918(unsigned *self) {
         if (child) ((void *(**)(void *))*(void **)child)[1](child);
         self[84] = 0;
     }
-    if (self == DAT_0213f2f4) DAT_0213f2f4 = 0;
+    if (self == DAT_overlay_12__0213f2f4) DAT_overlay_12__0213f2f4 = 0;
     FUN_020c3578(self + 64);
     FUN_020c3578(self + 49);
     FUN_020c3578(self + 34);

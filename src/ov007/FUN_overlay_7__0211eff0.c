@@ -7,6 +7,7 @@
  * Allocate and construct singleton only when absent.
  * Field identities remain provisional.
  */
+extern struct { void * f[256]; } DAT_overlay_7__02120218;
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_7__0211f11c(void *);
-void FUN_overlay_7__0211eff0(void) {void **g=(void **)0x02120218;if(!g[0]){void *p=FUN_020ba894(136);if(p)p=FUN_overlay_7__0211f11c(p);g[0]=p;}}
+void FUN_overlay_7__0211eff0(void) {if(!DAT_overlay_7__02120218.f[0]){void *p=FUN_020ba894(136);if(p)p=FUN_overlay_7__0211f11c(p);DAT_overlay_7__02120218.f[0]=p;}}

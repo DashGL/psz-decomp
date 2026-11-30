@@ -7,6 +7,8 @@
  * Initialize receiver and register with optional shared manager.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_22__021a1798;
+extern unsigned char DAT_overlay_22__021a1698[];
 extern void FUN_02035408(void *,int,int,int);
 extern int FUN_overlay_22__0219f628(void *,void *);
-int *FUN_overlay_22__0219f700(int *p) {void *m;p[0]=0x021a1698;p[1]=0;FUN_02035408(p+2,0,0,0);p[5]=-1;m=*(void **)0x021a1798;if(m)p[5]=FUN_overlay_22__0219f628(m,p);return p;}
+int *FUN_overlay_22__0219f700(int *p) {void *m;p[0]=((unsigned int)DAT_overlay_22__021a1698);p[1]=0;FUN_02035408(p+2,0,0,0);p[5]=-1;m=DAT_overlay_22__021a1798;if(m)p[5]=FUN_overlay_22__0219f628(m,p);return p;}

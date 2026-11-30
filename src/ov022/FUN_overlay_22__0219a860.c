@@ -7,4 +7,5 @@
  * Test resident optional object signed state byte for two.
  * Field identities remain provisional.
  */
-int FUN_overlay_22__0219a860(void) { signed char *p=*(signed char **)0x02108d04; return p && p[0x44]==2; }
+extern signed char * DAT_02108d04;
+int FUN_overlay_22__0219a860(void) { signed char *p=DAT_02108d04; return p && p[0x44]==2; }

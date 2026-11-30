@@ -7,5 +7,7 @@
  * Initialize two module globals through reviewed word setter.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_29__0219bc38[];
+extern unsigned char DAT_overlay_29__0219bc3c[];
 extern void FUN_02042960(void *,unsigned int);
-void FUN_overlay_29__0219b97c(void) { FUN_02042960((void *)0x0219bc38,0xf85); FUN_02042960((void *)0x0219bc3c,0xa4); }
+void FUN_overlay_29__0219b97c(void) { FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219bc38),0xf85); FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219bc3c),0xa4); }

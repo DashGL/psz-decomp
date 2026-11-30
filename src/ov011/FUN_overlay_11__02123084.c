@@ -21,10 +21,10 @@ extern void FUN_020b05bc(void *, int);
 
 extern s8 DAT_0211a208[];
 extern void *DAT_0211a1f4;
-extern u8 DAT_02123a50[][16];
-extern u8 DAT_021239d8[];
-extern u8 DAT_021239e8[][16];
-extern u32 DAT_02123a08[3][2][3];
+extern u8 DAT_overlay_11__02123a50[][16];
+extern u8 DAT_overlay_11__021239d8[];
+extern u8 DAT_overlay_11__021239e8[][16];
+extern u32 DAT_overlay_11__02123a08[3][2][3];
 
 struct Name {
     u16 ch[8];
@@ -96,18 +96,18 @@ void FUN_overlay_11__02123084(struct CharData *self)
     }
 
     if (self->u[0] < 14) {
-        index = FUN_020b028c(FUN_02086e3c() + 16, DAT_02123a50[self->u[0]], 0);
+        index = FUN_020b028c(FUN_02086e3c() + 16, DAT_overlay_11__02123a50[self->u[0]], 0);
         if (index != -1) {
             FUN_020b054c(FUN_02086e3c(), index);
         }
-        index = FUN_020b028c(FUN_02086e3c() + 16, DAT_021239d8, 0);
+        index = FUN_020b028c(FUN_02086e3c() + 16, DAT_overlay_11__021239d8, 0);
         if (index != -1) {
             FUN_020b05bc(FUN_02086e3c(), index);
         }
     }
 
     for (i = 0; i < 2; i++) {
-        FUN_020b028c(FUN_02086e3c() + 16, DAT_021239e8[i], 0);
+        FUN_020b028c(FUN_02086e3c() + 16, DAT_overlay_11__021239e8[i], 0);
     }
 
     player->f34 = 300;
@@ -117,7 +117,7 @@ void FUN_overlay_11__02123084(struct CharData *self)
     if (self->s[2] >= 0 && self->s[2] < 3) {
         for (j = 0; j < 2; j++) {
             for (k = 0; k < 3; k++) {
-                player->slots[j][k].val = DAT_02123a08[self->s[2]][j][k];
+                player->slots[j][k].val = DAT_overlay_11__02123a08[self->s[2]][j][k];
                 player->slots[j][k].flag = 1;
             }
         }

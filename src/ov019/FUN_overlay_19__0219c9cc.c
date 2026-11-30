@@ -8,7 +8,7 @@ typedef struct {
     int f0, f1, f2, f3, f4;
 } EffectDesc;
 
-extern int DAT_0219d4d4;
+extern int DAT_overlay_19__0219d4d4;
 extern void FUN_020bbfbc(Vec3 *, unsigned short);
 extern void FUN_02035408(Vec3 *, int, int, int);
 extern int FUN_overlay_19__02198418(void *);
@@ -23,7 +23,7 @@ void FUN_overlay_19__0219c9cc(unsigned char *self) {
     Vec3 offset;
     EffectDesc desc;
     Vec3 direction, unit, sum, scale;
-    int magnitude = DAT_0219d4d4;
+    int magnitude = DAT_overlay_19__0219d4d4;
     long long x, y, z;
     void *effect;
 

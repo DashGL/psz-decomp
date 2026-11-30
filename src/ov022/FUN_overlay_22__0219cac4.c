@@ -15,13 +15,13 @@ struct StateEntry {
     int pad[4];
 };
 extern "C" {
-extern const StateEntry DAT_021a143c[];
+extern const StateEntry DAT_overlay_22__021a143c[];
 extern void FUN_overlay_22__0219ab34(void *, int, int, int);
 extern void FUN_overlay_22__0219cc78(void *);
 extern void FUN_overlay_22__0219cd30(void *);
 
 void FUN_overlay_22__0219cac4(Obj_22_cac4 *self) {
-    StateFn fn = DAT_021a143c[self->state].fn;
+    StateFn fn = DAT_overlay_22__021a143c[self->state].fn;
     if (fn) {
         (self->*fn)();
     }

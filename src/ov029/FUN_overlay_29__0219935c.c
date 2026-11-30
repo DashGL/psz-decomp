@@ -6,6 +6,7 @@
  * Restore class table, clear selected global owner and destroy base.
  * Field identities remain provisional.
  */
-extern int data_0219bd5c[];
+extern unsigned char DAT_overlay_29__0219bd00[];
+extern int DAT_overlay_29__0219bd5c[];
 extern void *FUN_02035518(void *);
-void *FUN_overlay_29__0219935c(unsigned int *p) {p[0]=0x0219bd00;if(p[53]==1)*data_0219bd5c=-1;FUN_02035518(p);return p;}
+void *FUN_overlay_29__0219935c(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_29__0219bd00);if(p[53]==1)*DAT_overlay_29__0219bd5c=-1;FUN_02035518(p);return p;}

@@ -8,4 +8,5 @@
  * Semantic field identities remain provisional; register-preserving return
  * types express observed ABI behavior where callers have not established intent.
  */
-void *FUN_overlay_12__0212cbfc(unsigned int *count) { *count=100; return (void *)0x021396b0; }
+extern unsigned char DAT_overlay_12__021396b0[];
+void *FUN_overlay_12__0212cbfc(unsigned int *count) { *count=100; return (void *)((unsigned int)DAT_overlay_12__021396b0); }

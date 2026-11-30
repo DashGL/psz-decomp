@@ -24,7 +24,7 @@ extern Vec3 FUN_overlay_31__0219a844(void *, signed char *);
 extern void FUN_020866b4(void *, Vec3 *);
 extern Vec3 FUN_02036348(const Vec3 *, const Vec3 *);
 extern void FUN_020bc658(int *, int *);
-extern Pattern DAT_0219cd64[], DAT_0219cd40[];
+extern Pattern DAT_overlay_31__0219cd64[], DAT_overlay_31__0219cd40[];
 extern Vec3 DAT_020fc958;
 }
 
@@ -43,7 +43,7 @@ extern "C" int FUN_overlay_31__021999bc(void *self) {
     FUN_overlay_31__0219a944(grid, cell + 1, cell + 3, cell + 2);
     is_alt = ((I(self, 0xd4) & 1) != 0);
     idx = I(self, 0xd8);
-    if (is_alt == 1) pattern = &DAT_0219cd64[idx]; else pattern = &DAT_0219cd40[idx];
+    if (is_alt == 1) pattern = &DAT_overlay_31__0219cd64[idx]; else pattern = &DAT_overlay_31__0219cd40[idx];
     if (pattern) {
         unsigned int angle = (unsigned short)(H(self, 0x44) + 0x2000);
         int swap = 0, negate = 0;

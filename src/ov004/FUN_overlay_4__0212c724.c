@@ -7,4 +7,5 @@
  * When the holder is ready, initialize the display, load its companion resource, and enter state two.
  * Field identities remain provisional.
  */
-extern int FUN_020c2c80(void *),FUN_020c247c(void *,const char *,int),FUN_020c2d94(int,int,int);extern void *FUN_020c1fc8(void),*FUN_0208bcf0(void);extern void FUN_overlay_4__0212c650(void *),FUN_overlay_4__0212c6f0(void *,int);void FUN_overlay_4__0212c724(int *self){if(FUN_020c2c80(*(void **)(self+1))){FUN_overlay_4__0212c650(self);self[2]=FUN_020c247c(FUN_020c1fc8(),(const char *)0x0212ec68,2);FUN_0208bcf0();FUN_020c2d94(2,1,0);FUN_overlay_4__0212c6f0(self,2);}}
+extern const char DAT_overlay_4__0212ec68[];
+extern int FUN_020c2c80(void *),FUN_020c247c(void *,const char *,int),FUN_020c2d94(int,int,int);extern void *FUN_020c1fc8(void),*FUN_0208bcf0(void);extern void FUN_overlay_4__0212c650(void *),FUN_overlay_4__0212c6f0(void *,int);void FUN_overlay_4__0212c724(int *self){if(FUN_020c2c80(*(void **)(self+1))){FUN_overlay_4__0212c650(self);self[2]=FUN_020c247c(FUN_020c1fc8(),DAT_overlay_4__0212ec68,2);FUN_0208bcf0();FUN_020c2d94(2,1,0);FUN_overlay_4__0212c6f0(self,2);}}

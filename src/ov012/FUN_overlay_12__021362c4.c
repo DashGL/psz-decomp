@@ -6,7 +6,7 @@
  * Resolve shared manager handle with two caller-supplied indices.
  * Field identities remain provisional.
  */
-extern int data_0213eb74[];
+extern int DAT_overlay_12__0213eb74[];
 extern void *FUN_0208f068(void);
 extern void *FUN_0208efa8(void *,int,int,int);
-void *FUN_overlay_12__021362c4(int a,int b) {if(data_0213eb74[1]!=-1) {void *manager=FUN_0208f068();if(manager)return FUN_0208efa8(manager,data_0213eb74[1],a,b);}return 0;}
+void *FUN_overlay_12__021362c4(int a,int b) {if(DAT_overlay_12__0213eb74[1]!=-1) {void *manager=FUN_0208f068();if(manager)return FUN_0208efa8(manager,DAT_overlay_12__0213eb74[1],a,b);}return 0;}

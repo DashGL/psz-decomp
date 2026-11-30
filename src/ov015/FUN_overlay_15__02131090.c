@@ -8,8 +8,9 @@
  * Copy thirty-two bytes between global buffers then enqueue task into queue one.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_15__0213e8b0[];
 extern void FUN_020654dc(const void *,void *,unsigned int);
 extern void FUN_overlay_15__02137440(unsigned int,void *);
-void FUN_overlay_15__02131090(void *task,unsigned unused_data) {void **p=(void **)0x0213e8b0;FUN_020654dc(p[1],p[2],32);FUN_overlay_15__02137440(1,task);}
+void FUN_overlay_15__02131090(void *task,unsigned unused_data) {void **p=DAT_overlay_15__0213e8b0;FUN_020654dc(p[1],p[2],32);FUN_overlay_15__02137440(1,task);}
 
 // Caller/callee ABI evidence: Actual2131064 registrar supplies fixed callback2131091 to373d8 with data0; closed37374 runner supplies task and data positions. Second parameter is ignored by transfer callback.

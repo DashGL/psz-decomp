@@ -3,11 +3,11 @@ typedef unsigned int u32;
 typedef struct { char s[22]; } S22;
 typedef struct { char s[23]; } S23;
 typedef struct { unsigned long long id; u32 rest[3]; } Identity;
-extern const S22 DAT_0213a230;
-extern const S23 DAT_0213a246;
-extern const char DAT_0213b0a4[];
-extern const char DAT_0213b0bc[];
-extern char *DAT_0213e828[];
+extern const S22 DAT_overlay_15__0213a230;
+extern const S23 DAT_overlay_15__0213a246;
+extern const char DAT_overlay_15__0213b0a4[];
+extern const char DAT_overlay_15__0213b0bc[];
+extern char *DAT_overlay_15__0213e828[];
 extern void FUN_overlay_15__021252f8(const char *, void (*)(const void *, u32, u32));
 extern char *FUN_overlay_15__021252bc(const char *);
 extern char *FUN_overlay_15__0213553c(const char *, u32 *, int);
@@ -22,14 +22,14 @@ extern void FUN_0205eb64(const void *, u32, u32);
 #pragma thumb on
 
 void FUN_overlay_15__021290ec(void) {
-    S22 first = DAT_0213a230;
-    S23 second = DAT_0213a246;
+    S22 first = DAT_overlay_15__0213a230;
+    S23 second = DAT_overlay_15__0213a246;
     Identity identity;
     char *palette;
     int i;
-    FUN_overlay_15__021252f8(DAT_0213b0a4, FUN_0205f29c);
-    FUN_overlay_15__021252f8(DAT_0213b0bc, FUN_0205ef9c);
-    DAT_0213e828[1] = FUN_overlay_15__0213553c(FUN_overlay_15__021252bc(second.s), 0, 4);
+    FUN_overlay_15__021252f8(DAT_overlay_15__0213b0a4, FUN_0205f29c);
+    FUN_overlay_15__021252f8(DAT_overlay_15__0213b0bc, FUN_0205ef9c);
+    DAT_overlay_15__0213e828[1] = FUN_overlay_15__0213553c(FUN_overlay_15__021252bc(second.s), 0, 4);
     palette = FUN_overlay_15__0213553c(FUN_overlay_15__021252bc(first.s), 0, 4);
     FUN_020e9ebc(&identity);
     if (identity.id == 0) {

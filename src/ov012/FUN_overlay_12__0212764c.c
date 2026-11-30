@@ -7,7 +7,8 @@
  * Resolve indexed player item into shared descriptor and return it on success.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ef7c[];
 extern void *FUN_02086e3c(void);
 extern void *FUN_020b00ac(void *,int);
 extern int FUN_0209ca8c(void *,const void *,int);
-void *FUN_overlay_12__0212764c(int *p) {if(p[5]>=0) {void *player=FUN_02086e3c();void *item=FUN_020b00ac((char *)player+16,p[5]);if(FUN_0209ca8c((void *)0x0213ef7c,item,0))return (void *)0x0213ef7c;}return 0;}
+void *FUN_overlay_12__0212764c(int *p) {if(p[5]>=0) {void *player=FUN_02086e3c();void *item=FUN_020b00ac((char *)player+16,p[5]);if(FUN_0209ca8c((void *)DAT_overlay_12__0213ef7c,item,0))return (void *)DAT_overlay_12__0213ef7c;}return 0;}

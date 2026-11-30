@@ -12,10 +12,10 @@ typedef struct {
     Rec recs[2];
 } Table;
 
-extern Table *DAT_0213e8dc;
+extern Table *DAT_overlay_15__0213e8dc;
 
 unsigned short FUN_overlay_15__02133c90(const unsigned char *id) {
-    Table *p = DAT_0213e8dc;
+    Table *p = DAT_overlay_15__0213e8dc;
     unsigned short i;
     for (i = 1; i < 2; i++) {
         if (p->mask & (1 << i)) {

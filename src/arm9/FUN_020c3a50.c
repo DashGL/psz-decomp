@@ -8,4 +8,5 @@
  * Evidence: scratch/coverage-root/batch5/020c3a50.txt.
  * Object identities remain provisional; return contracts follow register flow.
  */
-void FUN_020c3a50(void) { void *object=*(void **)0x0211ced0;if(object) { if(object) { if(object) { void (**table)(void *)=*(void (***)(void *))object;table[1](object); } }*(void **)0x0211ced0=0; } }
+extern void * DAT_0211ced0;
+void FUN_020c3a50(void) { void *object=DAT_0211ced0;if(object) { if(object) { if(object) { void (**table)(void *)=*(void (***)(void *))object;table[1](object); } }DAT_0211ced0=0; } }

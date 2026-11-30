@@ -7,5 +7,12 @@
  * Initialize seven shared tuning constants.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_27__0219c318[];
+extern unsigned char DAT_overlay_27__0219c334[];
+extern unsigned char DAT_overlay_27__0219c320[];
+extern unsigned char DAT_overlay_27__0219c330[];
+extern unsigned char DAT_overlay_27__0219c32c[];
+extern unsigned char DAT_overlay_27__0219c328[];
+extern unsigned char DAT_overlay_27__0219c31c[];
 extern void FUN_02042960(void *,int);
-void FUN_overlay_27__0219bf94(void) {FUN_02042960((void *)0x0219c318,184320);FUN_02042960((void *)0x0219c334,122880);FUN_02042960((void *)0x0219c320,102400);FUN_02042960((void *)0x0219c330,1024);FUN_02042960((void *)0x0219c32c,20480);FUN_02042960((void *)0x0219c328,14336);FUN_02042960((void *)0x0219c31c,6144);}
+void FUN_overlay_27__0219bf94(void) {FUN_02042960((void *)((unsigned int)DAT_overlay_27__0219c318),184320);FUN_02042960((void *)((unsigned int)DAT_overlay_27__0219c334),122880);FUN_02042960((void *)((unsigned int)DAT_overlay_27__0219c320),102400);FUN_02042960((void *)((unsigned int)DAT_overlay_27__0219c330),1024);FUN_02042960((void *)((unsigned int)DAT_overlay_27__0219c32c),20480);FUN_02042960((void *)((unsigned int)DAT_overlay_27__0219c328),14336);FUN_02042960((void *)((unsigned int)DAT_overlay_27__0219c31c),6144);}

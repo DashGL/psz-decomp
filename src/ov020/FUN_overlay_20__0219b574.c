@@ -7,9 +7,9 @@ typedef struct { int x, y, z; } Vec;
 #define V(p,o) (*(Vec *)((char *)(p)+(o)))
 
 extern short DAT_020ed83c[];
-extern int DAT_020fc988, DAT_020ed0a0, DAT_0219fb00[];
-extern unsigned int DAT_0219ff58[];
-extern Vec DAT_0219fb48;
+extern int DAT_020fc988, DAT_020ed0a0, DAT_overlay_20__0219fb00[];
+extern unsigned int DAT_overlay_20__0219ff58[];
+extern Vec DAT_overlay_20__0219fb48;
 
 extern int FUN_02036c34(void *);
 extern int FUN_020866b4(int, Vec *);
@@ -87,12 +87,12 @@ void FUN_overlay_20__0219b574(void *self)
     if (((I(self, 0x1c) != I(self, 0x18)) ? E1 : E0) != 0) {
         difference = I(self, 0x1c) - I(self, 0x18);
         FUN_020bc658(&absolute, &difference);
-        if (((absolute <= DAT_0219fb00[9]) ? E1 : E0) != 0) {
+        if (((absolute <= DAT_overlay_20__0219fb00[9]) ? E1 : E0) != 0) {
             I(self, 0x18) = I(self, 0x1c);
         } else if (((difference >= DAT_020fc988) ? E1 : E0) != 0) {
-            I(self, 0x18) += DAT_0219fb00[9];
+            I(self, 0x18) += DAT_overlay_20__0219fb00[9];
         } else {
-            I(self, 0x18) -= DAT_0219fb00[9];
+            I(self, 0x18) -= DAT_overlay_20__0219fb00[9];
         }
     }
 
@@ -103,7 +103,7 @@ void FUN_overlay_20__0219b574(void *self)
     probe = forward;
 
     if (I(self, 0x14) == 0) {
-        FUN_02083a70(&probe, DAT_0219fb00[8]);
+        FUN_02083a70(&probe, DAT_overlay_20__0219fb00[8]);
         FUN_0203647c(&tmp0, &probe, live);
         probe = tmp0;
         if (((FUN_02034b8c(&probe, 256) == 0) ? E1 : E0) != 0) {
@@ -112,7 +112,7 @@ void FUN_overlay_20__0219b574(void *self)
             I(self, 0x14) = 1;
         }
     } else if (I(self, 0x14) == 1) {
-        FUN_02083a70(&probe, DAT_0219fb00[7]);
+        FUN_02083a70(&probe, DAT_overlay_20__0219fb00[7]);
         FUN_0203647c(&tmp1, &probe, live);
         probe = tmp1;
         if (((FUN_02034b8c(&probe, 256) == 0) ? E1 : E0) != 0) {
@@ -132,11 +132,11 @@ void FUN_overlay_20__0219b574(void *self)
             if (back.x < 0) {
                 yaw = (unsigned short)(0x10000 - yaw);
             }
-            if (!(DAT_0219ff58[0] & 1)) {
-                DAT_0219fb00[3] = 0x5000;
-                DAT_0219ff58[0] |= 1;
+            if (!(DAT_overlay_20__0219ff58[0] & 1)) {
+                DAT_overlay_20__0219fb00[3] = 0x5000;
+                DAT_overlay_20__0219ff58[0] |= 1;
             }
-            FUN_02083a70(&back, DAT_0219fb00[3]);
+            FUN_02083a70(&back, DAT_overlay_20__0219fb00[3]);
             FUN_0203647c(&end, &flat, &back);
             factor = 0xccd;
             end_x = end.x;
@@ -161,7 +161,7 @@ void FUN_overlay_20__0219b574(void *self)
     if (I(self, 0x14) == 1) {
         I(self, 0x3c) -= 4096;
         if (((I(self, 0x3c) <= DAT_020fc988) ? E1 : E0) != 0) {
-            I(self, 0x3c) = DAT_0219fb00[6];
+            I(self, 0x3c) = DAT_overlay_20__0219fb00[6];
             effect = FUN_02075040(owner, FUN_02074e9c(owner, 12, 0, 0));
             if (effect) {
                 index = (H(owner, 0x44) >> 4) * 2;
@@ -171,13 +171,13 @@ void FUN_overlay_20__0219b574(void *self)
                 FUN_02083a70(&trail, 0xa000);
                 FUN_0203647c(&tmp2, &V(owner, 0x38), &trail);
                 V(effect, 0x5c) = tmp2;
-                if (!(DAT_0219ff58[3] & 1)) {
-                    DAT_0219fb00[18] = 8192;
-                    DAT_0219fb00[19] = 8192;
-                    DAT_0219fb00[20] = 8192;
-                    DAT_0219ff58[3] |= 1;
+                if (!(DAT_overlay_20__0219ff58[3] & 1)) {
+                    DAT_overlay_20__0219fb00[18] = 8192;
+                    DAT_overlay_20__0219fb00[19] = 8192;
+                    DAT_overlay_20__0219fb00[20] = 8192;
+                    DAT_overlay_20__0219ff58[3] |= 1;
                 }
-                V(effect, 0x50) = DAT_0219fb48;
+                V(effect, 0x50) = DAT_overlay_20__0219fb48;
             }
         }
     }

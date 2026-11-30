@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern int DAT_0219c5c0[];
+extern int DAT_overlay_31__0219c5c0[];
 extern int FUN_02074f94(void *);
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_31__02198440(void *, void *, int *, int, int);
@@ -11,7 +11,7 @@ void FUN_overlay_31__0219a128(int *self, int value) {
         if (p) {
             int idx = self[54];
             int id = self[3];
-            p = FUN_overlay_31__02198440(p, self + 14, &id, value, DAT_0219c5c0[idx]);
+            p = FUN_overlay_31__02198440(p, self + 14, &id, value, DAT_overlay_31__0219c5c0[idx]);
         }
         FUN_02074fc4(self, p, slot, 0);
     }

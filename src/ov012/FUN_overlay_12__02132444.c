@@ -6,5 +6,5 @@
  * Clear two fields across four optional global records.
  * Field identities remain provisional.
  */
-extern char * D_0213f2dc;
-void FUN_overlay_12__02132444(void) {char *p=D_0213f2dc;int i;if(p)for(i=0;i<4;i++){*(unsigned int *)(p+i*0xfac+0x1068)=0;*(unsigned int *)(p+i*0xfac+0x106c)=0;}}
+extern char * DAT_overlay_12__0213f2dc;
+void FUN_overlay_12__02132444(void) {char *p=DAT_overlay_12__0213f2dc;int i;if(p)for(i=0;i<4;i++){*(unsigned int *)(p+i*0xfac+0x1068)=0;*(unsigned int *)(p+i*0xfac+0x106c)=0;}}

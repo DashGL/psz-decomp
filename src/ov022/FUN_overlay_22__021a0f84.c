@@ -20,17 +20,17 @@ struct Big {
     struct Pair pec;
 };
 extern struct Pair DAT_020ebb98;
-extern struct Big DAT_021a1270;
+extern struct Big DAT_overlay_22__021a1270;
 void FUN_overlay_22__021a0f84(void) {
     struct Pair pair = DAT_020ebb98;
-    DAT_021a1270.p04 = pair;
-    DAT_021a1270.p0c = pair;
-    DAT_021a1270.p14 = pair;
-    DAT_021a1270.p44 = pair;
-    DAT_021a1270.p4c = pair;
-    DAT_021a1270.p60 = pair;
-    DAT_021a1270.p7c = pair;
-    DAT_021a1270.pb4 = pair;
-    DAT_021a1270.pd0 = pair;
-    DAT_021a1270.pec = pair;
+    DAT_overlay_22__021a1270.p04 = pair;
+    DAT_overlay_22__021a1270.p0c = pair;
+    DAT_overlay_22__021a1270.p14 = pair;
+    DAT_overlay_22__021a1270.p44 = pair;
+    DAT_overlay_22__021a1270.p4c = pair;
+    DAT_overlay_22__021a1270.p60 = pair;
+    DAT_overlay_22__021a1270.p7c = pair;
+    DAT_overlay_22__021a1270.pb4 = pair;
+    DAT_overlay_22__021a1270.pd0 = pair;
+    DAT_overlay_22__021a1270.pec = pair;
 }

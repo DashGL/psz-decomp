@@ -2,7 +2,7 @@
 #pragma always_inline on
 typedef struct { unsigned char b[4]; } ID;
 typedef struct { int x, y; } Pair;
-extern int DAT_0212e48c[];
+extern int DAT_overlay_4__0212e48c[];
 extern void FUN_overlay_4__0212b06c(void *);
 extern void FUN_overlay_4__0212b884(void *, char *, int, int);
 extern void FUN_020c3788(void *, const void *, int, int, int);
@@ -77,7 +77,7 @@ void FUN_overlay_4__0212b480(char *self, unsigned char *entry)
                 FUN_0209178c(&icon);
             }
         } else {
-            xy = *(const Pair *)(DAT_0212e48c + 7);
+            xy = *(const Pair *)(DAT_overlay_4__0212e48c + 7);
             FUN_0209178c(&icon);
             count = FUN_overlay_4__0212b664(self, entry);
             if (count) {

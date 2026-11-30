@@ -7,6 +7,7 @@
  * Read global output flag and clear compact input state when inactive.
  * Field identities remain provisional.
  */
+extern struct { unsigned char f[256]; } DAT_overlay_15__0213e86c;
 extern void *FUN_overlay_15__021318ac(void);
 extern void FUN_overlay_15__02127e24(unsigned int *,unsigned int *);
-void FUN_overlay_15__0212cf0c(void) {unsigned int state;unsigned char *p=(unsigned char *)0x0213e86c;FUN_overlay_15__021318ac();FUN_overlay_15__02127e24(0,&state);if(!state){*(unsigned short *)(p+4)=0;p[0]=0;p[2]=0;}}
+void FUN_overlay_15__0212cf0c(void) {unsigned int state;FUN_overlay_15__021318ac();FUN_overlay_15__02127e24(0,&state);if(!state){*(unsigned short *)(DAT_overlay_15__0213e86c.f+4)=0;DAT_overlay_15__0213e86c.f[0]=0;DAT_overlay_15__0213e86c.f[2]=0;}}

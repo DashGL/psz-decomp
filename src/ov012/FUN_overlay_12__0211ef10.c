@@ -7,7 +7,7 @@ typedef struct {
     unsigned char pad1c[0x2a0];
     int items[16];
 } Menu;
-extern const int data_02137b8c[];
+extern const int DAT_overlay_12__02137b8c[];
 extern int FUN_overlay_12__02120570(void *, int), FUN_overlay_12__0212058c(void *, int), FUN_overlay_12__021205ec(void *, int), FUN_overlay_12__0212d3b8(void *, int, int);
 extern void *FUN_02031a74(void), *FUN_02031c98(void *), *FUN_020a0ce8(void);
 extern const char *FUN_02032208(void *, int, int, int, int);
@@ -72,8 +72,8 @@ void FUN_overlay_12__0211ef10(int *self, int mode)
         }
         for (draw_index = 0; draw_index < 3; draw_index++) {
             FUN_02090b44(&draw);
-            draw.x = data_02137b8c[2 * draw_index];
-            draw.y = data_02137b8c[2 * draw_index + 1];
+            draw.x = DAT_overlay_12__02137b8c[2 * draw_index];
+            draw.y = DAT_overlay_12__02137b8c[2 * draw_index + 1];
             switch (draw_index) {
             case 0:
                 draw.glyph = *(unsigned short *)((char *)self + 22);

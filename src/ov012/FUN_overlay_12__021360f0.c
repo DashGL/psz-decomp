@@ -7,8 +7,9 @@
  * Conditional action/state cleanup; field identities remain provisional.
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch344.md.
  */
+extern char * DAT_overlay_12__0213f324;
 extern int FUN_overlay_12__0213617c(void *);
 extern void FUN_overlay_12__021351e0(void *);
 extern void FUN_overlay_12__02132410(void);
 extern void FUN_overlay_12__02135e7c(void *);
-void FUN_overlay_12__021360f0(void) { char *self=*(char **)0x0213f324;if(self && !FUN_overlay_12__0213617c(self)){FUN_overlay_12__021351e0(self+12);FUN_overlay_12__02132410();FUN_overlay_12__02135e7c(self);} }
+void FUN_overlay_12__021360f0(void) { char *self=DAT_overlay_12__0213f324;if(self && !FUN_overlay_12__0213617c(self)){FUN_overlay_12__021351e0(self+12);FUN_overlay_12__02132410();FUN_overlay_12__02135e7c(self);} }

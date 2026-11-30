@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec3;
 extern void *DAT_02108cf4, *DAT_02108d04;
-extern int DAT_021a1a18;
+extern int DAT_overlay_21__021a1a18;
 extern short DAT_020ed83c[];
 extern void *FUN_020352a4(void *, int), *FUN_02039200(void *), *FUN_02075040(void *, int);
 extern int FUN_0203bf3c(void *), FUN_0203ae60(void *), FUN_02090c20(void), FUN_02074e9c(void *, int, int, int), FUN_02040d2c(void *, int), FUN_0208546c(void);
@@ -30,7 +30,7 @@ void FUN_overlay_21__0219fb3c(void *self) {
                 index = (H(actor, 0x44) >> 4) * 2;
                 x = DAT_020ed83c[index];
                 z = DAT_020ed83c[index + 1];
-                speed = DAT_021a1a18;
+                speed = DAT_overlay_21__021a1a18;
                 I(self, 0x10) += (int)(((long long)x * speed + 0x800) >> 12);
                 I(self, 0x18) += (int)(((long long)z * speed + 0x800) >> 12);
             } else if (I(self, 0x24) == 30) {

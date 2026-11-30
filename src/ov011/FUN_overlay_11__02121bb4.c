@@ -7,8 +7,9 @@
  * Clear background memory and configure display rectangle from five inputs.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_11__02123904[];
 extern void *FUN_0205e0c4(void);
 extern void FUN_0206557c(int,void *,unsigned int);
 extern void FUN_020c35d4(void *,void *);
 extern void FUN_020c38f0(void *,int);
-void FUN_overlay_11__02121bb4(char *p,int x,int y,int width,int height) {struct T {int w[8];} t;FUN_0206557c(0,FUN_0205e0c4(),2048);t=*(struct T *)0x02123904;t.w[1]=x;t.w[2]=y;t.w[3]=width;t.w[4]=height;FUN_020c35d4(p+8,&t);FUN_020c38f0(p+8,0);}
+void FUN_overlay_11__02121bb4(char *p,int x,int y,int width,int height) {struct T {int w[8];} t;FUN_0206557c(0,FUN_0205e0c4(),2048);t=*(struct T *)((unsigned int)DAT_overlay_11__02123904);t.w[1]=x;t.w[2]=y;t.w[3]=width;t.w[4]=height;FUN_020c35d4(p+8,&t);FUN_020c38f0(p+8,0);}

@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef unsigned char u8;
 typedef struct { u8 b[4]; } Id_12;
-extern char *DAT_0213f324;
+extern char *DAT_overlay_12__0213f324;
 extern int FUN_overlay_12__0213602c(Id_12 *, unsigned, int *, Id_12 *);
 extern void *FUN_02045990(void *, const void *);
 extern const char *FUN_overlay_12__021352a8(void *, int, int);
@@ -14,7 +14,7 @@ int FUN_overlay_12__02135f78(Id_12 *input) {
     char name[24];
     int price;
     Id_12 result, header, nameHeader;
-    char *self = DAT_0213f324;
+    char *self = DAT_overlay_12__0213f324;
     if (self) {
         unsigned unused;
         Id_12 *hp;

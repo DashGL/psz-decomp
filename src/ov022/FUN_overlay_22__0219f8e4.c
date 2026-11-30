@@ -11,7 +11,7 @@ extern void FUN_0204bf88(void *);
 extern void FUN_02037214(void *,int,int,const Vec3 *,int);
 extern int FUN_02072650(void *,int,int,int);
 extern void FUN_02072750(void *,int,const Vec3 *);
-extern const Entry DAT_021a0e6c[];
+extern const Entry DAT_overlay_22__021a0e6c[];
 void FUN_overlay_22__0219f8e4(unsigned char *self,void *actor)
 {
     Vec3 direction,horizontal,scale;
@@ -30,7 +30,7 @@ void FUN_overlay_22__0219f8e4(unsigned char *self,void *actor)
         horizontal.x = d->x;
         pitch = (unsigned short)(0x10000 - FUN_0205c9e4(d->y, FUN_0205c86c(&horizontal)));
     }
-    *(int *)(self+0x44)=FUN_02074e9c(actor,DAT_021a0e6c[index].a,1,0);
+    *(int *)(self+0x44)=FUN_02074e9c(actor,DAT_overlay_22__021a0e6c[index].a,1,0);
     effect=FUN_02075040(actor,*(int *)(self+0x44));
     if (effect!=0) {
         *(Vec3 *)(effect+0x5c)=*(const Vec3 *)(self+0x20);
@@ -41,7 +41,7 @@ void FUN_overlay_22__0219f8e4(unsigned char *self,void *actor)
         *(unsigned int *)(effect+0xe4)|=0x4000;
         FUN_02037214(actor,27,8,(const Vec3 *)(self+8),1);
     }
-    *(int *)(self+0x40)=FUN_02074e9c(actor,DAT_021a0e6c[index].b,1,0);
+    *(int *)(self+0x40)=FUN_02074e9c(actor,DAT_overlay_22__021a0e6c[index].b,1,0);
     effect=FUN_02075040(actor,*(int *)(self+0x40));
     if (effect!=0) {
         scale.x=0x1000;scale.y=0x1000;scale.z=0;

@@ -6,7 +6,8 @@
  * static descriptor initialization or parent slot attachment.
  * ABI/behavior: notes/sessions/coverage-overlays-2026-11-05-batch391.md.
  */
-extern char G_021A13F8[]; extern char G_021A140C[]; extern char G_021A1788[];
+extern unsigned char DAT_overlay_22__021a0e40[];
+extern char DAT_overlay_22__021a13f8[]; extern char DAT_overlay_22__021a140c[]; extern char DAT_overlay_22__021a1788[];
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_22__0219c940(void *,void *,void *,void *);
-void * FUN_overlay_22__0219c8b0(void *owner,void *data) { void *p;int flags=*(int *)G_021A1788;if(!(flags&1)){((int *)G_021A13F8)[5]=0;((int *)G_021A13F8)[6]=3;((int *)G_021A13F8)[7]=0x021a0e40;((int *)G_021A13F8)[8]=0;*(int *)G_021A1788=flags|1;}p=FUN_020ba894(228);if(p)p=FUN_overlay_22__0219c940(p,owner,data,(void *)G_021A140C);return p; }
+void * FUN_overlay_22__0219c8b0(void *owner,void *data) { void *p;int flags=*(int *)DAT_overlay_22__021a1788;if(!(flags&1)){((int *)DAT_overlay_22__021a13f8)[5]=0;((int *)DAT_overlay_22__021a13f8)[6]=3;((int *)DAT_overlay_22__021a13f8)[7]=((unsigned int)DAT_overlay_22__021a0e40);((int *)DAT_overlay_22__021a13f8)[8]=0;*(int *)DAT_overlay_22__021a1788=flags|1;}p=FUN_020ba894(228);if(p)p=FUN_overlay_22__0219c940(p,owner,data,(void *)DAT_overlay_22__021a140c);return p; }

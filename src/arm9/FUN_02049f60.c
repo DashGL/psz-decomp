@@ -7,5 +7,6 @@
  * Install dispatch table then cleanup derived and base receiver; return receiver.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b7/02049f60.txt.
  */
+extern unsigned char DAT_020f8fd4[];
 extern void FUN_02047930(void *),FUN_0204b130(void *);
-void *FUN_02049f60(unsigned int *self) { self[0]=0x020f8fd4; FUN_02047930(self); FUN_0204b130(self); return self; }
+void *FUN_02049f60(unsigned int *self) { self[0]=((unsigned int)DAT_020f8fd4); FUN_02047930(self); FUN_0204b130(self); return self; }

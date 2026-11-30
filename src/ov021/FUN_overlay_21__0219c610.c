@@ -5,7 +5,7 @@ typedef struct {int x,y,z;} Vec;
 #define P(p,o) (*(void **)((char *)(p)+(o)))
 #define H(p,o) (*(unsigned short *)((char *)(p)+(o)))
 #define V(p,o) (*(Vec *)((char *)(p)+(o)))
-extern int DAT_021a14c8;extern short DAT_020ed83c[];
+extern int DAT_overlay_21__021a14c8;extern short DAT_020ed83c[];
 extern int FUN_overlay_21__0219b25c(void *,Vec *),FUN_overlay_21__0219b424(void *),FUN_overlay_21__0219b56c(void *,unsigned short),FUN_overlay_21__0219b5e4(void *);
 extern unsigned short FUN_overlay_21__0219b65c(void *),FUN_0205c9e4(int,int);
 extern void FUN_02036348(Vec *,const Vec *,const Vec *),FUN_02036368(Vec *),FUN_02035408(Vec *,int,int,int),FUN_02040c0c(void *,int,int,int,int),FUN_02072724(void *,int),FUN_02090f74(short *,void *,const Vec *,int),FUN_020c193c(int,int,int,int,int),FUN_02072750(void *,int,const Vec *);
@@ -31,7 +31,7 @@ void FUN_overlay_21__0219c610(void *self){
   if(I(self,0x34)==12||I(self,0x34)==23){
    int index; int scale; Vec speed; short screen[2];
    if(I(self,0x18)!=-1){FUN_02072724(owner,I(self,0x18));I(self,0x18)=-1;}
-   index=(FUN_overlay_21__0219b65c(part)>>4)*2;V(self,0x1c)=V(part,0x60);scale=DAT_021a14c8;
+   index=(FUN_overlay_21__0219b65c(part)>>4)*2;V(self,0x1c)=V(part,0x60);scale=DAT_overlay_21__021a14c8;
    {int s=DAT_020ed83c[index]; int c=DAT_020ed83c[index+1];
    FUN_02035408(&speed,(int)(((long long)s*scale+2048)>>12),0,(int)(((long long)c*scale+2048)>>12));V(self,0x28)=speed;}
    I(self,0x18)=FUN_02072650(owner,4,0,0);FUN_02090f74(screen,FUN_02090c20(),&V(self,0x1c),0);FUN_020c193c(0x1a,7,screen[0],screen[1],4);

@@ -17,13 +17,13 @@ struct Owner {
     unsigned flags;
 };
 extern "C" {
-extern void *DAT_0219d33c[];
+extern void *DAT_overlay_19__0219d33c[];
 extern Owner *DAT_02108d04;
 extern int FUN_0203ae60(void *);
 extern void FUN_02094848(void *);
 }
 extern "C" void *FUN_overlay_19__02199a80(unsigned *self) {
-    self[0] = (unsigned)DAT_0219d33c;
+    self[0] = (unsigned)DAT_overlay_19__0219d33c;
     if (self[23] == 1) {
         Owner *owner = DAT_02108d04;
         if (owner) {

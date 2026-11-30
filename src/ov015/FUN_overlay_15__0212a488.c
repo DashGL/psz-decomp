@@ -6,9 +6,10 @@
  * Stop operation, select new mode, clear shared field and install raw callback.
  * Field identities remain provisional.
  */
-extern unsigned char data_0213e848[];
+extern unsigned char DAT_overlay_15__0212a369[];
+extern unsigned char DAT_overlay_15__0213e848[];
 extern void FUN_overlay_15__021321d4(void);
 extern void FUN_overlay_15__02132190(int);
 extern void FUN_overlay_15__02128050(int);
 extern void FUN_overlay_15__02127de4(void *);
-void FUN_overlay_15__0212a488(int mode) {FUN_overlay_15__021321d4();if(!mode){*data_0213e848=1;FUN_overlay_15__02132190(16);}else{*data_0213e848=2;FUN_overlay_15__02132190(18);}FUN_overlay_15__02128050(0);FUN_overlay_15__02127de4((void *)0x0212a369);}
+void FUN_overlay_15__0212a488(int mode) {FUN_overlay_15__021321d4();if(!mode){*DAT_overlay_15__0213e848=1;FUN_overlay_15__02132190(16);}else{*DAT_overlay_15__0213e848=2;FUN_overlay_15__02132190(18);}FUN_overlay_15__02128050(0);FUN_overlay_15__02127de4((void *)((unsigned int)DAT_overlay_15__0212a369));}

@@ -7,5 +7,6 @@
  * Refresh optional global receiver in state one and return current state.
  * Field identities remain provisional.
  */
+extern unsigned int * DAT_overlay_12__0213f2f8;
 extern void FUN_overlay_12__02134238(void *);
-unsigned int FUN_overlay_12__02134214(void) {unsigned int *p=*(unsigned int **)0x0213f2f8;if(p){if(p[0]==1)FUN_overlay_12__02134238(p);return p[0];}return 0;}
+unsigned int FUN_overlay_12__02134214(void) {unsigned int *p=DAT_overlay_12__0213f2f8;if(p){if(p[0]==1)FUN_overlay_12__02134238(p);return p[0];}return 0;}

@@ -3,11 +3,11 @@ typedef struct {
     unsigned w[8];
 } Config;
 
-extern void *DAT_0213d56c;
-extern void *DAT_02137ce0;
-extern void *DAT_02137d40[];
-extern void *DAT_02137d00[];
-extern Config DAT_02137d90;
+extern void *DAT_overlay_12__0213d56c;
+extern void *DAT_overlay_12__02137ce0;
+extern void *DAT_overlay_12__02137d40[];
+extern void *DAT_overlay_12__02137d00[];
+extern Config DAT_overlay_12__02137d90;
 
 extern void FUN_020c2b84(void *, const void *, unsigned, unsigned, unsigned);
 extern void *FUN_020c1fc8(void);
@@ -36,18 +36,18 @@ void FUN_overlay_12__02123e80(char *self) {
     *(volatile unsigned *)0x04000000 = (*(volatile unsigned *)0x04000000 & 0xffffe0ff) | ((bits | 8) << 8);
     *(volatile unsigned short *)0x0400100e = (unsigned short)((b << 2) | ((a << 8) | (0x80 | (*(volatile unsigned short *)0x0400100e & 0x43))));
 
-    { void *q = self + 0xac; void *p = DAT_0213d56c; FUN_020c2b84(q, p, 7, 4, 4); }
-    resource = DAT_02137ce0;
+    { void *q = self + 0xac; void *p = DAT_overlay_12__0213d56c; FUN_020c2b84(q, p, 7, 4, 4); }
+    resource = DAT_overlay_12__02137ce0;
     i = 0;
     do {
         int off;
         int handle;
         if (*(unsigned *)self == 1) {
             off = i << 2;
-            handle = FUN_020c2438(FUN_020c1fc8(), *(void **)((char *)DAT_02137d40 + off), resource, 2);
+            handle = FUN_020c2438(FUN_020c1fc8(), *(void **)((char *)DAT_overlay_12__02137d40 + off), resource, 2);
         } else {
             off = i << 2;
-            handle = FUN_020c2438(FUN_020c1fc8(), *(void **)((char *)DAT_02137d00 + off), resource, 2);
+            handle = FUN_020c2438(FUN_020c1fc8(), *(void **)((char *)DAT_overlay_12__02137d00 + off), resource, 2);
         }
         *(int *)(self + off + 0xec) = handle;
         i++;
@@ -55,7 +55,7 @@ void FUN_overlay_12__02123e80(char *self) {
     FUN_0206557c(0, FUN_0205e0c4(), 0x800);
 
     width = *(unsigned *)(self + 0x90) * 10 + 8;
-    cfg = DAT_02137d90;
+    cfg = DAT_overlay_12__02137d90;
     cfg.w[1] = width;
     cfg.w[3] = FUN_overlay_12__02123c24(self) + 90;
     FUN_020c35d4(self + 0xb0, &cfg);

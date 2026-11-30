@@ -7,10 +7,11 @@
  * Install global self, allocate and initialize two owned objects of sizes 4 and 2b4.
  * Object identities are provisional. Evidence: scratch/coverage-low-game/02034ba8.txt.
  */
+extern void ** DAT_02108cf0;
 extern void *FUN_020ba894(unsigned int),*FUN_02037a10(void *),*FUN_02035028(void *);
 void *FUN_02034ba8(void **self) {
     void *object;
-    self[0]=0; self[1]=0; *(void ***)0x02108cf0=self;
+    self[0]=0; self[1]=0; DAT_02108cf0=self;
     object=FUN_020ba894(4); if(object) object=FUN_02037a10(object); self[0]=object;
     object=FUN_020ba894(0x2b4); if(object) object=FUN_02035028(object); self[1]=object;
     return self;

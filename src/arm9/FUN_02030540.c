@@ -7,5 +7,6 @@
  * Map input and query optional global manager; absent manager returns zero.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b9/02030540.txt.
  */
+extern void * DAT_0210e240;
 extern unsigned int FUN_020304f8(void *),FUN_020508ac(void *,unsigned int);
-unsigned int FUN_02030540(void *self) { void *manager=*(void **)0x0210e240; if(manager) return FUN_020508ac(manager,FUN_020304f8(self)); return 0; }
+unsigned int FUN_02030540(void *self) { void *manager=DAT_0210e240; if(manager) return FUN_020508ac(manager,FUN_020304f8(self)); return 0; }

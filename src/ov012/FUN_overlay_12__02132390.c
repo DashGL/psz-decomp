@@ -7,4 +7,5 @@
  * Check optional global object state.
  * Field identities remain provisional.
  */
-int FUN_overlay_12__02132390(void) {unsigned int *p=*(unsigned int **)0x213f2dc;if(p)return p[23]!=0;return 0;}
+extern unsigned int * DAT_overlay_12__0213f2dc;
+int FUN_overlay_12__02132390(void) {unsigned int *p=DAT_overlay_12__0213f2dc;if(p)return p[23]!=0;return 0;}

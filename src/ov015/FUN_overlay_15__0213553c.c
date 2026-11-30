@@ -1,8 +1,8 @@
 // FUN_overlay_15__0213553c - full bytes and relocation targets verified by tools/match.py (2.0/sp2p3).
 // Overlay 15 resource file load/decompression; reconstructed from USA ROM.
 // check: 2.0/sp2p3 target=0xa4 candidate=0xa4 words=0 exact_bytes=0 bad_relocs=0
-extern char *data_0213e8ec;
-extern const char data_0213c264[];
+extern char *DAT_overlay_15__0213e8ec;
+extern const char DAT_overlay_15__0213c264[];
 extern void *FUN_overlay_15__02135bd0(void *);
 extern void FUN_02059cd4(void *);
 extern int FUN_02059fb4(void *, const char *);
@@ -18,12 +18,12 @@ void *FUN_overlay_15__0213553c(const char *path, unsigned int *size_out, int ali
     void *data, *decoded;
     unsigned int size;
     int load_alignment;
-    FUN_overlay_15__02135bd0(*(void **)(data_0213e8ec + 0x84));
+    FUN_overlay_15__02135bd0(*(void **)(DAT_overlay_15__0213e8ec + 0x84));
     FUN_02059cd4(file);
     if (!FUN_02059fb4(file, path)) FUN_02068728();
     size = file[10] - file[9];
     if (size_out) *size_out = size;
-    if (FUN_overlay_15__02135604(path, data_0213c264, 2)) load_alignment = -4;
+    if (FUN_overlay_15__02135604(path, DAT_overlay_15__0213c264, 2)) load_alignment = -4;
     else load_alignment = alignment;
     data = FUN_overlay_15__021366c4(size, load_alignment);
     FUN_0205a150(file, data, size);

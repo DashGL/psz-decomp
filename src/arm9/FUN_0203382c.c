@@ -7,4 +7,5 @@
  * Test global flag bit zero.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b3/0203382c.txt.
  */
-int FUN_0203382c(void) { return (*(unsigned int *)0x02108c6c & 1)!=0; }
+extern unsigned int DAT_02108c6c;
+int FUN_0203382c(void) { return (DAT_02108c6c & 1)!=0; }

@@ -16,21 +16,21 @@ extern void FUN_overlay_15__02135aac(int, int, int);
 extern void FUN_overlay_15__0213596c(void *, int, int, int);
 extern void FUN_overlay_15__02135a10(void *, int, int);
 
-extern struct S0213e8d8 *data_0213e8d8;
-extern unsigned char data_0213a762[][2];
-extern unsigned char data_0213a74e[][2];
-extern struct Pair data_0213a7c8[][2];
+extern struct S0213e8d8 *DAT_overlay_15__0213e8d8;
+extern unsigned char DAT_overlay_15__0213a762[][2];
+extern unsigned char DAT_overlay_15__0213a74e[][2];
+extern struct Pair DAT_overlay_15__0213a7c8[][2];
 
 void FUN_overlay_15__0213338c(int slot) {
     int k;
-    int v = FUN_overlay_15__0213587c(data_0213e8d8->arr[slot], 0);
-    FUN_overlay_15__02135aac(0, data_0213a762[data_0213e8d8->idx][slot] + 1, v);
-    k = data_0213a74e[data_0213e8d8->idx][slot];
+    int v = FUN_overlay_15__0213587c(DAT_overlay_15__0213e8d8->arr[slot], 0);
+    FUN_overlay_15__02135aac(0, DAT_overlay_15__0213a762[DAT_overlay_15__0213e8d8->idx][slot] + 1, v);
+    k = DAT_overlay_15__0213a74e[DAT_overlay_15__0213e8d8->idx][slot];
     FUN_overlay_15__0213596c(
-        data_0213e8d8->arr[slot],
+        DAT_overlay_15__0213e8d8->arr[slot],
         -1,
-        data_0213a7c8[data_0213e8d8->idx][k].x,
-        data_0213a7c8[data_0213e8d8->idx][k].y
+        DAT_overlay_15__0213a7c8[DAT_overlay_15__0213e8d8->idx][k].x,
+        DAT_overlay_15__0213a7c8[DAT_overlay_15__0213e8d8->idx][k].y
     );
-    FUN_overlay_15__02135a10(data_0213e8d8->arr[slot], -1, 0);
+    FUN_overlay_15__02135a10(DAT_overlay_15__0213e8d8->arr[slot], -1, 0);
 }

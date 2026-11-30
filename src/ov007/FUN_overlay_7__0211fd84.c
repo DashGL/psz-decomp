@@ -6,7 +6,7 @@
  * Construct global receiver and register raw exit callback address.
  * Field identities remain provisional.
  */
-extern char G_0211EE95[]; extern char G_0211FECC[]; extern char G_0211FED8[];
+extern char DAT_overlay_7__0211ee95[]; extern char DAT_overlay_7__0211fecc[]; extern char DAT_overlay_7__0211fed8[];
 extern void *FUN_overlay_7__0211ee58(void *);
 extern void FUN_0200c594(void *,void *,void *);
-void FUN_overlay_7__0211fd84(void) {FUN_overlay_7__0211ee58((void *)G_0211FED8);FUN_0200c594((void *)G_0211FED8,(void *)G_0211EE95,(void *)G_0211FECC);}
+void FUN_overlay_7__0211fd84(void) {FUN_overlay_7__0211ee58((void *)DAT_overlay_7__0211fed8);FUN_0200c594((void *)DAT_overlay_7__0211fed8,(void *)DAT_overlay_7__0211ee95,(void *)DAT_overlay_7__0211fecc);}

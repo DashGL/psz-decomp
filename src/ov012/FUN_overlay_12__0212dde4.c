@@ -4,14 +4,14 @@ typedef struct {
     unsigned short a, b, c, pad;
     int x, y;
 } D_12;
-extern int DAT_0213e20c;
+extern int DAT_overlay_12__0213e20c;
 extern int FUN_overlay_12__02131ad0(int);
 extern void FUN_020c32b4(void *, int);
 extern void FUN_overlay_12__0212c8f8(const char *, int, int, int);
 extern const char *FUN_overlay_12__0212d268(unsigned int, unsigned int);
 
 void FUN_overlay_12__0212dde4(int *self) {
-    if ((DAT_0213e20c == self[2]) ? E1 : E0) {
+    if ((DAT_overlay_12__0213e20c == self[2]) ? E1 : E0) {
         D_12 d;
         volatile D_12 *vd = &d;
         int i;

@@ -8,5 +8,6 @@
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch353.md.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213f2d4[];
 extern void *FUN_020ba918(unsigned int);extern int *FUN_overlay_12__021312d0(void *,void *);
-int FUN_overlay_12__0213129c(void *owner) { int *p;if(!*(void **)0x0213f2d4){p=FUN_020ba918(508);if(p)p=FUN_overlay_12__021312d0(p,owner);*(int **)0x0213f2d4=p;if(p)return p[2];}return -1; }
+int FUN_overlay_12__0213129c(void *owner) { int *p;if(!*(void * *)DAT_overlay_12__0213f2d4){p=FUN_020ba918(508);if(p)p=FUN_overlay_12__021312d0(p,owner);*(int * *)DAT_overlay_12__0213f2d4=p;if(p)return p[2];}return -1; }

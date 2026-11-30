@@ -7,5 +7,6 @@
  * Test global active handle against records reachable from global receiver; forwards live second argument.
  * Field identities remain provisional.
  */
+extern unsigned int * DAT_overlay_12__0213ec98;
 extern int FUN_overlay_12__021367f4(unsigned int,void *);
-int FUN_overlay_12__02121f78(void) {unsigned int *p=*(unsigned int **)0x0213ec98;if(p){unsigned int handle=p[810];if(handle!=-1u)return FUN_overlay_12__021367f4(handle,p);}return 0;}
+int FUN_overlay_12__02121f78(void) {unsigned int *p=DAT_overlay_12__0213ec98;if(p){unsigned int handle=p[810];if(handle!=-1u)return FUN_overlay_12__021367f4(handle,p);}return 0;}

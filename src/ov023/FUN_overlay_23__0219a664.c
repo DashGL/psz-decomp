@@ -2,9 +2,9 @@
 #pragma opt_common_subs off
 typedef struct { int x, y, z; } Vec3;
 typedef struct { int v[9]; } Mat33;
-extern int DAT_0219d918[];
-extern unsigned DAT_0219dc04;
-extern Vec3 DAT_0219d924;
+extern int DAT_overlay_23__0219d918[];
+extern unsigned DAT_overlay_23__0219dc04;
+extern Vec3 DAT_overlay_23__0219d924;
 extern int FUN_overlay_23__0219a808(void *, Vec3 *, Mat33 *, int);
 extern void *FUN_overlay_23__0219a628(void *);
 #pragma thumb off
@@ -31,7 +31,7 @@ void FUN_overlay_23__0219a664(void *actor, int index)
     axis.x = 0; axis.y = 0; axis.z = 0x1000;
     V(entry, 0) = axis;
     FUN_0205b0f0(&V(entry, 0), &rotation, &V(entry, 0));
-    speed = DAT_0219d918[1];
+    speed = DAT_overlay_23__0219d918[1];
     I(entry, 0) = (int)(((long long)I(entry, 0) * speed + 0x800) >> 12);
     {
         long long s = speed;
@@ -54,13 +54,13 @@ void FUN_overlay_23__0219a664(void *actor, int index)
     effect = FUN_02075040(actor, handle);
     if (effect) {
         V(effect, 0x5c) = position;
-        if (!(DAT_0219dc04 & 1)) {
-            DAT_0219d918[3] = 0xc00;
-            DAT_0219d918[4] = 0xc00;
-            DAT_0219d918[5] = 0xc00;
-            DAT_0219dc04 |= 1;
+        if (!(DAT_overlay_23__0219dc04 & 1)) {
+            DAT_overlay_23__0219d918[3] = 0xc00;
+            DAT_overlay_23__0219d918[4] = 0xc00;
+            DAT_overlay_23__0219d918[5] = 0xc00;
+            DAT_overlay_23__0219dc04 |= 1;
         }
-        V(effect, 0x50) = DAT_0219d924;
+        V(effect, 0x50) = DAT_overlay_23__0219d924;
         I(effect, 0xe4) |= 0x10000;
     }
     FUN_02090f74(screen, FUN_02090c20(), &position, 0);

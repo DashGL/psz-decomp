@@ -11,7 +11,7 @@ typedef struct {
     void *owner;
 } Self;
 
-extern int DAT_0219b114, DAT_0219b11c;
+extern int DAT_overlay_30__0219b114, DAT_overlay_30__0219b11c;
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(Actor *);
 extern int FUN_overlay_30__02199ab4(void *, Vec3 *);
@@ -70,11 +70,11 @@ void FUN_overlay_30__0219a90c(Self *self) {
     }
     actor->yaw = desired;
     {
-        int far = !(distance <= DAT_0219b114);
+        int far = !(distance <= DAT_overlay_30__0219b114);
         if (far != 0) {
             Vec3 *p;
             int dx, dz;
-            FUN_020bc5cc(&speed, &DAT_0219b11c, &delta);
+            FUN_020bc5cc(&speed, &DAT_overlay_30__0219b11c, &delta);
             index = (desired >> 4) * 2;
             dx = FxMul(DAT_020ed83c[index], speed);
             dz = FxMul(DAT_020ed83c[index + 1], speed);

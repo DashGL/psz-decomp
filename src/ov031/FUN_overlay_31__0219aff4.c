@@ -7,4 +7,5 @@
  * Release a manager slot, clear shared embedded state, and destroy the actor base.
  * Field identities remain provisional.
  */
-extern void *FUN_02034b78(void);extern void FUN_02035144(void *,int);extern void FUN_overlay_31__0219a768(void *);extern void *FUN_02035518(void *);extern void FUN_020ba8ac(void *);void *FUN_overlay_31__0219aff4(unsigned char *p) {void *manager;*(unsigned int *)p=0x0219cfb0;manager=FUN_02034b78();if(manager){FUN_02035144(manager,*(int *)(p+320));*(int *)(p+320)=-1;}FUN_overlay_31__0219a768(p+216);FUN_02035518(p);return p;}
+extern unsigned char DAT_overlay_31__0219cfb0[];
+extern void *FUN_02034b78(void);extern void FUN_02035144(void *,int);extern void FUN_overlay_31__0219a768(void *);extern void *FUN_02035518(void *);extern void FUN_020ba8ac(void *);void *FUN_overlay_31__0219aff4(unsigned char *p) {void *manager;*(unsigned int *)p=((unsigned int)DAT_overlay_31__0219cfb0);manager=FUN_02034b78();if(manager){FUN_02035144(manager,*(int *)(p+320));*(int *)(p+320)=-1;}FUN_overlay_31__0219a768(p+216);FUN_02035518(p);return p;}

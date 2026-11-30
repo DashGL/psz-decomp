@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec3;
-extern int DAT_020fc98c, DAT_0219c2f8;
+extern int DAT_020fc98c, DAT_overlay_24__0219c2f8;
 extern int DAT_0219c2f4[];
 extern int DAT_overlay_24__0219c2f4[];
 extern Vec3 DAT_020fc958;
@@ -26,7 +26,7 @@ void FUN_overlay_24__02198770(void *self) {
         if (FUN_overlay_24__021983a0(owner, &target) == 1) {
             target_velocity = DAT_020fc958;
             FUN_overlay_24__021983ac(owner, &target_velocity);
-            FUN_02091cc0(&prediction, &target_velocity, &DAT_0219c2f8);
+            FUN_02091cc0(&prediction, &target_velocity, &DAT_overlay_24__0219c2f8);
             target.x += prediction.x;
             target.y += prediction.y;
             target.z += prediction.z;
@@ -34,7 +34,7 @@ void FUN_overlay_24__02198770(void *self) {
             distance = FUN_0205c86c(&difference);
             if (((distance < DAT_0219c2f4[4]) ? E1 : E0) != 0) distance = DAT_0219c2f4[2];
             if (((distance > DAT_0219c2f4[3]) ? E1 : E0) != 0) distance = *(volatile int *)&DAT_0219c2f4[3];
-            FUN_020bc610(&speed, &distance, &DAT_0219c2f8);
+            FUN_020bc610(&speed, &distance, &DAT_overlay_24__0219c2f8);
             I(self, 0xc) = speed;
             FUN_overlay_24__02198e70(actor, &target, 0x1c00, 0);
         }

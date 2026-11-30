@@ -20,7 +20,7 @@ struct Vec3 {
 
 extern "C" {
 extern short DAT_020ed83c[];
-extern int DAT_0219d804;
+extern int DAT_overlay_23__0219d804;
 extern int FUN_overlay_23__0219933c(void *, Vec3 *);
 extern void FUN_overlay_23__02198e38(void *, Vec3 *, int);
 extern int FUN_02036c34(void *);
@@ -53,7 +53,7 @@ void FUN_overlay_23__021997b4(void *self) {
         FUN_02035408(&difference, ((volatile Vec3 *)&target)->x - current.x, ((volatile Vec3 *)&target)->y - current.y, ((volatile Vec3 *)&target)->z - current.z);
         int distance = difference.len_sq();
         if (FUN_02040d2c(actor, 0)) {
-            if (I(self, 0xc) > 0x3c000 || ((distance < DAT_0219d804) ? 1 : 0)) {
+            if (I(self, 0xc) > 0x3c000 || ((distance < DAT_overlay_23__0219d804) ? 1 : 0)) {
                 finish = 1;
             } else {
                 FUN_02040c0c(actor, 0, 3, 0x1000, 0);

@@ -7,4 +7,5 @@
  * Write default packet or consume shared special event.
  * Field identities remain provisional.
  */
-int FUN_overlay_18__0211e808(void *p,unsigned short *out) {signed char *state=(signed char *)0x0211a208;out[0]=5;out[1]=0;if(state[1]==1){out[0]=12;out[1]=3;state[0]=2;state[1]=0;}return 1;}
+extern struct { signed char f[256]; } DAT_0211a208;
+int FUN_overlay_18__0211e808(void *p,unsigned short *out) {out[0]=5;out[1]=0;if(DAT_0211a208.f[1]==1){out[0]=12;out[1]=3;DAT_0211a208.f[0]=2;DAT_0211a208.f[1]=0;}return 1;}

@@ -6,8 +6,10 @@
  * Release optional slots zero, two, one through configured callbacks; slots are not cleared.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b2/02050de0.txt.
  */
+extern unsigned char DAT_020f6940[];
+extern unsigned char DAT_020f6938[];
 void FUN_02050de0(void **self) {
-    if(self[0]) (*(void (**)(void *))0x020f6940)(self[0]);
-    if(self[2]) (*(void (**)(void *))0x020f6938)(self[2]);
-    if(self[1]) (*(void (**)(void *))0x020f6938)(self[1]);
+    if(self[0]) (*(void (**)(void *))((unsigned int)DAT_020f6940))(self[0]);
+    if(self[2]) (*(void (**)(void *))((unsigned int)DAT_020f6938))(self[2]);
+    if(self[1]) (*(void (**)(void *))((unsigned int)DAT_020f6938))(self[1]);
 }

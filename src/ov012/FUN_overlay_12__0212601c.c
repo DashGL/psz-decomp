@@ -1,6 +1,6 @@
 // flags: -O4,s
 extern void FUN_020c32b4(void *, int);
-extern const int DAT_02138114[];
+extern const int DAT_overlay_12__02138114[];
 
 struct Draw {
     unsigned short a, b, c, pad;
@@ -25,9 +25,9 @@ void FUN_overlay_12__0212601c(int *p) {
         if (p[16] == 1) {
             d.y = 0x79 << 12;
         } else if (p[16] == 2) {
-            d.y = (DAT_02138114[p[22] + 2] - 1) << 12;
+            d.y = (DAT_overlay_12__02138114[p[22] + 2] - 1) << 12;
         } else {
-            d.y = (DAT_02138114[p[22]] - 1) << 12;
+            d.y = (DAT_overlay_12__02138114[p[22]] - 1) << 12;
         }
         d.a = ((unsigned short *)p)[180];
         FUN_020c32b4(&d, handle);

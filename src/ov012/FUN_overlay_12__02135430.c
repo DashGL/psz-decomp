@@ -7,6 +7,7 @@
  * Initialize optional global singleton using allocation and receiver constructor.
  * Field identities remain provisional.
  */
+extern struct { void * f[256]; } DAT_overlay_12__0213f318;
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_12__02134bac(void *);
-void FUN_overlay_12__02135430(void) {void **global=(void **)0x0213f318;if(!*global){void *p=FUN_020ba894(40);if(p)p=FUN_overlay_12__02134bac(p);*global=p;}}
+void FUN_overlay_12__02135430(void) {if(!*DAT_overlay_12__0213f318.f){void *p=FUN_020ba894(40);if(p)p=FUN_overlay_12__02134bac(p);*DAT_overlay_12__0213f318.f=p;}}

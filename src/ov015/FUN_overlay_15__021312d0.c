@@ -18,9 +18,9 @@ struct ScrollBar {
     unsigned char b1c;
     unsigned char b1d;
 };
-extern struct ScrollBar *data_0213e8bc;
-extern const unsigned char data_0213a81c[];
-extern const unsigned char data_0213a658[];
+extern struct ScrollBar *DAT_overlay_15__0213e8bc;
+extern const unsigned char DAT_overlay_15__0213a81c[];
+extern const unsigned char DAT_overlay_15__0213a658[];
 extern int FUN_overlay_15__02136a08(const void *);
 extern void FUN_overlay_15__02136bc8(unsigned short *);
 extern void FUN_overlay_15__02131350(int);
@@ -31,25 +31,25 @@ void FUN_overlay_15__021312d0(void)
 {
     unsigned short pos[2];
 
-    if (FUN_overlay_15__02136a08(data_0213a81c)) {
+    if (FUN_overlay_15__02136a08(DAT_overlay_15__0213a81c)) {
         FUN_overlay_15__02136bc8(pos);
-        if (pos[0] >= data_0213e8bc->u10 - 30) {
-            int val = data_0213e8bc->b18 + (pos[1] - data_0213e8bc->u16);
+        if (pos[0] >= DAT_overlay_15__0213e8bc->u10 - 30) {
+            int val = DAT_overlay_15__0213e8bc->b18 + (pos[1] - DAT_overlay_15__0213e8bc->u16);
             if (val < 0) {
                 val = 0;
             } else {
-                int max = data_0213e8bc->b19 - data_0213a658[data_0213e8bc->b1b];
+                int max = DAT_overlay_15__0213e8bc->b19 - DAT_overlay_15__0213a658[DAT_overlay_15__0213e8bc->b1b];
                 if (val >= max) {
                     val = max;
                 }
             }
             FUN_overlay_15__02131350(val);
             FUN_overlay_15__02131518(val);
-            data_0213e8bc->b1d = 2;
+            DAT_overlay_15__0213e8bc->b1d = 2;
             return;
         }
     }
     FUN_overlay_15__021321d4();
-    data_0213e8bc->b1c = 0;
-    data_0213e8bc->b1d = 3;
+    DAT_overlay_15__0213e8bc->b1c = 0;
+    DAT_overlay_15__0213e8bc->b1d = 3;
 }

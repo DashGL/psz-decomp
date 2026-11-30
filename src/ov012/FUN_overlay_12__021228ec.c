@@ -6,5 +6,5 @@
  * Compare signed owner byte +4 against signed module threshold.
  * Field identities and high-level API contracts remain provisional.
  */
-extern int D_0213ec9c[];
-int FUN_overlay_12__021228ec(signed char *self) { return self[4]>=D_0213ec9c[1]; }
+extern int DAT_overlay_12__0213ec9c[];
+int FUN_overlay_12__021228ec(signed char *self) { return self[4]>=DAT_overlay_12__0213ec9c[1]; }

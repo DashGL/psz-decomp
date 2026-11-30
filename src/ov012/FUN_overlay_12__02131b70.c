@@ -7,6 +7,7 @@
  * Allocate absent singleton and construct receiver with supplied option.
  * Field identities remain provisional.
  */
+extern struct { void * f[256]; } DAT_overlay_12__0213f2d8;
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_12__02131bbc(void *,unsigned int);
-void FUN_overlay_12__02131b70(unsigned int value) {void **g=(void **)0x0213f2d8;if(!*g){void *p=FUN_020ba894(40);if(p)p=FUN_overlay_12__02131bbc(p,value);*g=p;}}
+void FUN_overlay_12__02131b70(unsigned int value) {if(!*DAT_overlay_12__0213f2d8.f){void *p=FUN_020ba894(40);if(p)p=FUN_overlay_12__02131bbc(p,value);*DAT_overlay_12__0213f2d8.f=p;}}

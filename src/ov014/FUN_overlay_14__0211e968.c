@@ -7,5 +7,6 @@
  * Lazily initialize singleton using default descriptor and return stored pointer.
  * Field identities remain provisional.
  */
+extern struct { void * f[256]; } DAT_overlay_14__02122160;
 extern void FUN_overlay_14__0211e640(const int *);
-void *FUN_overlay_14__0211e968(void) {void **g=(void **)0x02122160;if(!g[2]){int defaults[2];defaults[0]=0;defaults[1]=-1;FUN_overlay_14__0211e640(defaults);}return g[2];}
+void *FUN_overlay_14__0211e968(void) {if(!DAT_overlay_14__02122160.f[2]){int defaults[2];defaults[0]=0;defaults[1]=-1;FUN_overlay_14__0211e640(defaults);}return DAT_overlay_14__02122160.f[2];}

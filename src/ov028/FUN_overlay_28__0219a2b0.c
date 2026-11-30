@@ -7,5 +7,6 @@
  * Initialize receiver-only base, install dispatch and clear four fields.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_28__0219c2d4[];
 extern void FUN_overlay_28__021988f4(void *);
-void *FUN_overlay_28__0219a2b0(unsigned int *p) { FUN_overlay_28__021988f4(p); p[0]=0x0219c2d4; p[3]=0; p[4]=0; p[5]=0; p[6]=0; return p; }
+void *FUN_overlay_28__0219a2b0(unsigned int *p) { FUN_overlay_28__021988f4(p); p[0]=((unsigned int)DAT_overlay_28__0219c2d4); p[3]=0; p[4]=0; p[5]=0; p[6]=0; return p; }

@@ -7,5 +7,6 @@
  * Construct base receiver using all three incoming inputs and initialize six handle fields.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_21__021a1524[];
 extern void *FUN_overlay_21__0219b6c4(void *,unsigned int,unsigned int);
-void *FUN_overlay_21__0219c900(unsigned int *p,unsigned int a,unsigned int b) {FUN_overlay_21__0219b6c4(p,a,b);p[0]=0x021a1524;p[3]=-1u;p[4]=-1u;p[5]=-1u;p[6]=0;p[7]=-1u;p[8]=-1u;p[9]=-1u;return p;}
+void *FUN_overlay_21__0219c900(unsigned int *p,unsigned int a,unsigned int b) {FUN_overlay_21__0219b6c4(p,a,b);p[0]=((unsigned int)DAT_overlay_21__021a1524);p[3]=-1u;p[4]=-1u;p[5]=-1u;p[6]=0;p[7]=-1u;p[8]=-1u;p[9]=-1u;return p;}

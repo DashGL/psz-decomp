@@ -6,5 +6,11 @@
  * Load display resources through established concrete hardware-copy callbacks and assign background priorities.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_15__0213b5bc[];
+extern void FUN_0205f29c(void);
+extern unsigned char DAT_overlay_15__0213b5d4[];
+extern void FUN_0205eb64(void);
+extern unsigned char DAT_overlay_15__0213b5ec[];
+extern void FUN_0205ef9c(void);
 typedef void (*Copy)(void *,unsigned int,unsigned int);extern void FUN_overlay_15__021252f8(void *,Copy);
-unsigned int FUN_overlay_15__02130bd8(void){volatile unsigned short *sub=(volatile unsigned short *)0x04001008,*main=(volatile unsigned short *)0x04000008;unsigned int value;FUN_overlay_15__021252f8((void *)0x0213b5bc,(Copy)0x0205f29c);FUN_overlay_15__021252f8((void *)0x0213b5d4,(Copy)0x0205eb64);FUN_overlay_15__021252f8((void *)0x0213b5ec,(Copy)0x0205ef9c);sub[0]=(sub[0]&~3)|3;sub[1]=(sub[1]&~3)|3;main[0]=(main[0]&~3)|3;main[1]=(main[1]&~3)|3;value=(main[2]&~3)|3;main[2]=value;return value;}
+unsigned int FUN_overlay_15__02130bd8(void){volatile unsigned short *sub=(volatile unsigned short *)0x04001008,*main=(volatile unsigned short *)0x04000008;unsigned int value;FUN_overlay_15__021252f8((void *)((unsigned int)DAT_overlay_15__0213b5bc),(Copy)((unsigned int)FUN_0205f29c));FUN_overlay_15__021252f8((void *)((unsigned int)DAT_overlay_15__0213b5d4),(Copy)((unsigned int)FUN_0205eb64));FUN_overlay_15__021252f8((void *)((unsigned int)DAT_overlay_15__0213b5ec),(Copy)((unsigned int)FUN_0205ef9c));sub[0]=(sub[0]&~3)|3;sub[1]=(sub[1]&~3)|3;main[0]=(main[0]&~3)|3;main[1]=(main[1]&~3)|3;value=(main[2]&~3)|3;main[2]=value;return value;}

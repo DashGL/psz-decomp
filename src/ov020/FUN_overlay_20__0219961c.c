@@ -7,5 +7,6 @@
  * Call module base initializer, install derived dispatch table and return self.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_20__0219fc9c[];
 extern void FUN_overlay_20__021995a8(void *);
-void *FUN_overlay_20__0219961c(unsigned int *self) { FUN_overlay_20__021995a8(self); self[0]=0x0219fc9c; return self; }
+void *FUN_overlay_20__0219961c(unsigned int *self) { FUN_overlay_20__021995a8(self); self[0]=((unsigned int)DAT_overlay_20__0219fc9c); return self; }

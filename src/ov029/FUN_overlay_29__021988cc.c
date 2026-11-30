@@ -1,8 +1,8 @@
 // flags: -O4,s
 enum { E0 = 0, E1 = 1 };
 typedef struct Vec { int x, y, z; } Vec;
-extern int DAT_0219bc38[];
-extern int data_0219bc38[];
+extern int DAT_overlay_29__0219bc38[];
+extern int data_overlay_29__0219bc38[];
 extern int FUN_02036c34(void *);
 extern void FUN_02037254(void *, int, int, const Vec *, int);
 extern void FUN_02092654(Vec *, const int *);
@@ -25,7 +25,7 @@ void FUN_overlay_29__021988cc(char *self) {
     Vec position;
     Vec *cur;
     sum = (int)(volatile int)sum;
-    if ((DAT_0219bc38[1] < sum) ? E1 : E0) {
+    if ((DAT_overlay_29__0219bc38[1] < sum) ? E1 : E0) {
         FUN_02037254(self, 14, 1, (Vec *)(self + 0x38), 0);
     }
     delta = FUN_02036c34(self);
@@ -34,7 +34,7 @@ void FUN_overlay_29__021988cc(char *self) {
     cur = (Vec *)(self + 0x38);
     FUN_02035408(&position, cur->x + velocity.x, cur->y + velocity.y, cur->z + velocity.z);
     FUN_02036384(self, &position);
-    FUN_02092654((Vec *)(self + 0xdc), data_0219bc38);
+    FUN_02092654((Vec *)(self + 0xdc), data_overlay_29__0219bc38);
     FUN_overlay_29__02198a80(self);
     *(int *)(self + 0xd8) -= delta;
 }

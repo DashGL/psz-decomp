@@ -7,8 +7,9 @@
  * Configure optional display using local template and clear state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_4__0212e4b8[];
 typedef struct {int a[8];} T;
 extern void FUN_020c35ac(void *,int);
 extern void FUN_020c35d4(void *,void *);
 extern void FUN_020c38f0(void *,int);
-void FUN_overlay_4__0212b030(int *p) {T t;if(p[0]){FUN_020c35ac((void *)p[0],1);t=*(T *)0x0212e4b8;FUN_020c35d4((void *)p[0],&t);FUN_020c38f0((void *)p[0],0);p[1]=0;}}
+void FUN_overlay_4__0212b030(int *p) {T t;if(p[0]){FUN_020c35ac((void *)p[0],1);t=*(T *)((unsigned int)DAT_overlay_4__0212e4b8);FUN_020c35d4((void *)p[0],&t);FUN_020c38f0((void *)p[0],0);p[1]=0;}}

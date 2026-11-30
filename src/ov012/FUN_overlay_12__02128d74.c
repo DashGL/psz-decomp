@@ -7,4 +7,5 @@
  * Install dispatch table and four invalid sentinel fields; return self.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_12__02128d74(unsigned int *self) { self[0]=0x0213dfb4; self[1]=~0u; self[2]=~0u; self[3]=~0u; self[4]=~0u; return self; }
+extern unsigned char DAT_overlay_12__0213dfb4[];
+void *FUN_overlay_12__02128d74(unsigned int *self) { self[0]=((unsigned int)DAT_overlay_12__0213dfb4); self[1]=~0u; self[2]=~0u; self[3]=~0u; self[4]=~0u; return self; }

@@ -3,6 +3,9 @@
 // at 0x2123f82, verified against this function ROM extent.
 // check: 2.0/sp2p3 exact_bytes=0 bad_relocs=0
 //cpp
+extern "C" {
+extern const char DAT_overlay_17__02126a80[];
+}
 class Scope_overlay_17__02123f6c {public: virtual void unused0(void);virtual void unused1(void);virtual void invoke(int condition,const char *message);};
 // FUN_overlay_17__02123f6c @ 0x02123f6c (code 0x88, full extent 0x8c, thumb)
 // flags: -O4,s
@@ -16,6 +19,6 @@ extern "C" void *FUN_020ba8bc(unsigned,unsigned);
 extern "C" void *FUN_02003d54(void *,const void *,unsigned);
 extern "C" void FUN_020ba8c4(void *);
 extern "C" int FUN_overlay_17__02123f6c(State *self,char *out,int capacity) { char *text;int length;
- ((Scope_overlay_17__02123f6c *)self)->invoke(self->count<=0,(const char *)0x02126a80);
+ ((Scope_overlay_17__02123f6c *)self)->invoke(self->count<=0,DAT_overlay_17__02126a80);
  if(self->count<=0)return 0;self->count--;text=self->strings[self->count];length=FUN_02003c70(text)+1;if(length>=capacity)length=capacity;
  FUN_02003d54(out,text,length);FUN_020ba8c4(self->strings[self->count]);self->strings[self->count]=0;return length; }

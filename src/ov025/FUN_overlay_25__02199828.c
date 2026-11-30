@@ -7,13 +7,14 @@
  * Initialize the derived entity vectors, sentinels, and kind-relative selector.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_25__0219ae34[];
 typedef struct { int x,y,z; } Vec;
 extern void *FUN_020352dc(void *,int,int);
 
 extern struct { Vec field_0; } DAT_020fc958;
 void *FUN_overlay_25__02199828(unsigned char *self,int id,int kind){
  FUN_020352dc(self,id,kind);
- *(unsigned int *)self=0x0219ae34;
+ *(unsigned int *)self=((unsigned int)DAT_overlay_25__0219ae34);
  *(Vec *)(self+212)=DAT_020fc958.field_0;
  *(int *)(self+228)=-1;*(int *)(self+232)=-1;
  *(Vec *)(self+236)=DAT_020fc958.field_0;

@@ -4,6 +4,7 @@
 // check: 2.0/sp2p3 target=0x1c candidate=0x1c words=0 exact_bytes=0 bad_relocs=0
 // flags: -O4,s
 #pragma thumb off
+extern char * DAT_overlay_15__0213e8c4;
 extern void FUN_02065774(const void *,void *,unsigned);
 #pragma thumb on
-void FUN_overlay_15__02131a9c(void *out){FUN_02065774(*(char **)0x0213e8c4+1088,out,32);}
+void FUN_overlay_15__02131a9c(void *out){FUN_02065774(DAT_overlay_15__0213e8c4+1088,out,32);}

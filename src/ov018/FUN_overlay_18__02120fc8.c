@@ -7,6 +7,7 @@
  * Allocate absent singleton and construct with supplied descriptor.
  * Field identities remain provisional.
  */
+extern struct { void * f[256]; } DAT_overlay_18__02156620;
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_18__02121040(void *,const void *);
-void FUN_overlay_18__02120fc8(const void *descriptor) {void **g=(void **)0x02156620;if(!g[1]){void *p=FUN_020ba894(260);if(p)p=FUN_overlay_18__02121040(p,descriptor);g[1]=p;}}
+void FUN_overlay_18__02120fc8(const void *descriptor) {if(!DAT_overlay_18__02156620.f[1]){void *p=FUN_020ba894(260);if(p)p=FUN_overlay_18__02121040(p,descriptor);DAT_overlay_18__02156620.f[1]=p;}}

@@ -5,8 +5,8 @@ typedef struct { int x, y, z; } Vec;
 #define H(p,o) (*(unsigned short *)((char *)(p)+(o)))
 #define V(p,o) (*(Vec *)((char *)(p)+(o)))
 
-extern int DAT_0219d170[];
-extern int DAT_0219d1e0;
+extern int DAT_overlay_19__0219d170[];
+extern int DAT_overlay_19__0219d1e0;
 extern int DAT_020fc988;
 extern Vec DAT_020fc958;
 extern short DAT_020ed83c[];
@@ -64,7 +64,7 @@ void FUN_overlay_19__02199d20(void *self, void *owner)
         FUN_0203647c(&pred2, &V(self, 0xc), &V(self, 0x40));
         pred2.y = 0;
         FUN_02037390(&dist2a, &pred2);
-        flag = !(dist2a < DAT_0219d170[24]);
+        flag = !(dist2a < DAT_overlay_19__0219d170[24]);
         if (flag != 0) {
             cand2a = V(self, 0x40);
             cand2a.y = 0;
@@ -80,7 +80,7 @@ void FUN_overlay_19__02199d20(void *self, void *owner)
             own2.y = 0;
             FUN_02036348(&diff2, &pred2, &own2);
             FUN_02037390(&dist2b, &diff2);
-            flag = !(dist2b > DAT_0219d170[23]);
+            flag = !(dist2b > DAT_overlay_19__0219d170[23]);
             if (flag != 0) {
                 cand2b = V(self, 0x40);
                 cand2b.y = 0;
@@ -97,7 +97,7 @@ void FUN_overlay_19__02199d20(void *self, void *owner)
         FUN_0203647c(&pred4, &V(self, 0xc), &V(self, 0x40));
         pred4.y = 0;
         FUN_02037390(&dist4a, &pred4);
-        flag = !(dist4a < DAT_0219d170[24]);
+        flag = !(dist4a < DAT_overlay_19__0219d170[24]);
         if (flag != 0) {
             cand4a = V(self, 0x40);
             cand4a.y = 0;
@@ -115,7 +115,7 @@ void FUN_overlay_19__02199d20(void *self, void *owner)
             own4.y = 0;
             FUN_02036348(&diff4, &pred4, &own4);
             FUN_02037390(&dist4b, &diff4);
-            flag = !(dist4b > DAT_0219d170[23]);
+            flag = !(dist4b > DAT_overlay_19__0219d170[23]);
             if (flag != 0) {
                 cand4b = V(self, 0x40);
                 cand4b.y = 0;
@@ -132,20 +132,20 @@ void FUN_overlay_19__02199d20(void *self, void *owner)
         if (I(self, 0x6c) > 8) {
             I(self, 0x24) = 3;
         } else {
-            flag = !(pos4.y > DAT_0219d170[20]);
+            flag = !(pos4.y > DAT_overlay_19__0219d170[20]);
             if (flag != 0) {
                 flag = !(I(self, 0x44) >= DAT_020fc988);
                 if (flag != 0) {
-                    I(self, 0x44) = DAT_0219d170[22];
+                    I(self, 0x44) = DAT_overlay_19__0219d170[22];
                     I(self, 0x6c)++;
                 }
             }
         }
-        I(self, 0x44) += DAT_0219d170[21];
+        I(self, 0x44) += DAT_overlay_19__0219d170[21];
         FUN_02036848(&V(self, 0xc), &V(self, 0x40));
         break;
     case 1:
-        FUN_020bc5cc(&rad1, &DAT_0219d1e0, &rate);
+        FUN_020bc5cc(&rad1, &DAT_overlay_19__0219d1e0, &rate);
         fwd1.x = 0;
         fwd1.y = 0;
         fwd1.z = 4096;
@@ -212,7 +212,7 @@ void FUN_overlay_19__02199d20(void *self, void *owner)
     scale = 0;
     switch (I(self, 0x24)) {
     case 3:
-        scale = I(self, 0x50) - DAT_0219d170[25];
+        scale = I(self, 0x50) - DAT_overlay_19__0219d170[25];
         scale = (scale > 0) ? scale : 0;
         flag = !(scale > DAT_020fc988);
         if (flag != 0) {
@@ -221,11 +221,11 @@ void FUN_overlay_19__02199d20(void *self, void *owner)
         break;
     case 5:
     case 6:
-        scale = I(self, 0x50) + DAT_0219d170[25];
+        scale = I(self, 0x50) + DAT_overlay_19__0219d170[25];
         scale = (scale < 6144) ? scale : 6144;
         break;
     default:
-        scale = I(self, 0x50) + DAT_0219d170[25];
+        scale = I(self, 0x50) + DAT_overlay_19__0219d170[25];
         scale = (scale < 4096) ? scale : 4096;
         break;
     }

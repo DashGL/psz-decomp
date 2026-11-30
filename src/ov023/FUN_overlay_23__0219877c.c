@@ -36,9 +36,9 @@ struct Self {
 };
 extern "C" {
 extern Fixed DAT_020fc988;
-extern int DAT_0219d638[];
+extern int DAT_overlay_23__0219d638[];
 }
-namespace ns { extern "C" int DAT_0219d638[]; }
+namespace ns { extern "C" int DAT_overlay_23__0219d638[]; }
 extern "C" {
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(void *);
@@ -84,7 +84,7 @@ extern "C" void FUN_overlay_23__0219877c(Self *self) {
         if (FUN_02040d2c(actor, 0)) {
             int index;
             int s;
-            self->timer.v = DAT_0219d638[1];
+            self->timer.v = DAT_overlay_23__0219d638[1];
             FUN_02040c0c(actor, 0, 3, 0x2400, 0);
             self->state = 3;
             self->desired = (unsigned short)FUN_02035b60(0x10000);
@@ -93,7 +93,7 @@ extern "C" void FUN_overlay_23__0219877c(Self *self) {
             direction.y = 0;
             direction.z = DAT_020ed83c[index + 1];
             self->dir = direction;
-            FUN_020bc5cc(&speed, ns::DAT_0219d638, &delta);
+            FUN_020bc5cc(&speed, ns::DAT_overlay_23__0219d638, &delta);
             s = speed;
             self->dir.x = fx_mul(self->dir.x, s);
             self->dir.y = fx_mul(self->dir.y, s);

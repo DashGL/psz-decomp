@@ -7,5 +7,15 @@
  * Initialize ten shared fixed-point tuning constants.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_21__021a1594[];
+extern unsigned char DAT_overlay_21__021a1590[];
+extern unsigned char DAT_overlay_21__021a158c[];
+extern unsigned char DAT_overlay_21__021a1588[];
+extern unsigned char DAT_overlay_21__021a1584[];
+extern unsigned char DAT_overlay_21__021a1580[];
+extern unsigned char DAT_overlay_21__021a157c[];
+extern unsigned char DAT_overlay_21__021a1578[];
+extern unsigned char DAT_overlay_21__021a1574[];
+extern unsigned char DAT_overlay_21__021a1570[];
 extern void FUN_02042960(void *,int);
-void FUN_overlay_21__021a0778(void) {FUN_02042960((void *)0x021a1594,28672);FUN_02042960((void *)0x021a1590,122880);FUN_02042960((void *)0x021a158c,28672);FUN_02042960((void *)0x021a1588,69632);FUN_02042960((void *)0x021a1584,2048);FUN_02042960((void *)0x021a1580,102400);FUN_02042960((void *)0x021a157c,-8192);FUN_02042960((void *)0x021a1578,22528);FUN_02042960((void *)0x021a1574,819);FUN_02042960((void *)0x021a1570,2048);}
+void FUN_overlay_21__021a0778(void) {FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1594),28672);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1590),122880);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a158c),28672);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1588),69632);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1584),2048);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1580),102400);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a157c),-8192);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1578),22528);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1574),819);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1570),2048);}

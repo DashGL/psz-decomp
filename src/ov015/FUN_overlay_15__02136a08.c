@@ -5,14 +5,14 @@ typedef struct {
     unsigned char pad2[12];
     unsigned char active : 1;
 } Touch_02136a08;
-extern Touch_02136a08 *DAT_0213e908[];
+extern Touch_02136a08 *DAT_overlay_15__0213e908[];
 int FUN_overlay_15__02136a08(const unsigned short *rect) {
     Touch_02136a08 *input;
     unsigned int x, y;
     if ((*(volatile unsigned short *)0x027fffa8 & 0x8000) >> 15) {
         return 0;
     }
-    input = DAT_0213e908[1];
+    input = DAT_overlay_15__0213e908[1];
     if (!input->active) {
         return 0;
     }

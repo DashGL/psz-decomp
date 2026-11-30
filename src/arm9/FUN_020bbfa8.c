@@ -8,4 +8,5 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/020bbfa8.txt.
  */
-int FUN_020bbfa8(unsigned int mask) { if(mask&*(unsigned short *)((char *)0x0211b330+0)) return 1; return 0; }
+extern char DAT_0211b330[];
+int FUN_020bbfa8(unsigned int mask) { if(mask&*(unsigned short *)(DAT_0211b330+0)) return 1; return 0; }

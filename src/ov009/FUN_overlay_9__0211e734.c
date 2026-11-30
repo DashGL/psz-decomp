@@ -7,7 +7,7 @@
 // flags: -O4,s
 extern void FUN_020a4420(void);
 extern void FUN_020b2234(void *, void *);
-extern void *data_02120bec;
+extern void *DAT_overlay_9__02120bec;
 
 struct VTable0211e734 {
     int pad[5];
@@ -30,6 +30,6 @@ void FUN_overlay_9__0211e734(struct Obj0211e734 *self) {
         }
         self->f4 = 0;
     }
-    FUN_020b2234(&self->f8, &data_02120bec);
+    FUN_020b2234(&self->f8, &DAT_overlay_9__02120bec);
     self->f10 = 0;
 }

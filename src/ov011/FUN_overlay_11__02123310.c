@@ -7,5 +7,6 @@
  * Install dispatch pointer then run input-free module singleton cleanup; return self.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_11__02124a20[];
 extern void FUN_overlay_11__0211e964(void);
-void *FUN_overlay_11__02123310(unsigned int *self) { self[0]=0x02124a20; FUN_overlay_11__0211e964(); return self; }
+void *FUN_overlay_11__02123310(unsigned int *self) { self[0]=((unsigned int)DAT_overlay_11__02124a20); FUN_overlay_11__0211e964(); return self; }

@@ -7,5 +7,5 @@
  * Field identities remain provisional.
  */
 extern void FUN_02042960(void *,unsigned int),FUN_020bc5cc(void *,void *,void *);
-extern char D_0219ad38[], D_0219ad3c[];
-void FUN_overlay_25__0219aa50(void) { FUN_02042960(D_0219ad38,0x4000); FUN_020bc5cc(D_0219ad3c,D_0219ad38,D_0219ad38); }
+extern char DAT_overlay_25__0219ad38[], DAT_overlay_25__0219ad3c[];
+void FUN_overlay_25__0219aa50(void) { FUN_02042960(DAT_overlay_25__0219ad38,0x4000); FUN_020bc5cc(DAT_overlay_25__0219ad3c,DAT_overlay_25__0219ad38,DAT_overlay_25__0219ad38); }

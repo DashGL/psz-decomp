@@ -7,6 +7,7 @@
  * Full semantics and ABI evidence: coverage-overlays-2026-11-05-batch342.md.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_12__0213f2dc;
 extern void FUN_overlay_12__0212c214(int,void *);
 extern void *FUN_0209e294(void *,unsigned int,unsigned int);
 extern int FUN_overlay_12__0212c224(void *,const void *);
@@ -17,5 +18,5 @@ FUN_overlay_12__0212c214(*(int *)(self+0x58),self);
 resource=FUN_0209e294(self+0x5c,0,index);
 FUN_0200c938(config,24);
 config[1]=(unsigned int)resource;config[2]=mode;config[3]=value;config[4]=(unsigned int)first;config[5]=(unsigned int)second;
-owner=*(void **)0x0213f2dc;if(!owner)owner=self;
+owner=DAT_overlay_12__0213f2dc;if(!owner)owner=self;
 *(int *)(self+0x58)=FUN_overlay_12__0212c224(owner,config); }

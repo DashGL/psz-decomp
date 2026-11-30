@@ -7,7 +7,7 @@ extern void *FUN_020ba894(unsigned);
 extern void *FUN_overlay_12__0211eb70(void *, const void *, int);
 extern void FUN_overlay_12__0211eb48(void *, void *, int);
 extern char *FUN_overlay_12__0211ece8(void *, const void *, int);
-extern const unsigned char data_02137b38[];
+extern const unsigned char DAT_overlay_12__02137b38[];
 }
 struct Cipher {
     virtual ~Cipher();
@@ -43,7 +43,7 @@ extern "C" char *FUN_overlay_12__0211ebe4(void *self, const unsigned char *input
         unsigned tmp = value;
         int i = 0;
         do {
-            key[i] = data_02137b38[tmp & 0xf];
+            key[i] = DAT_overlay_12__02137b38[tmp & 0xf];
             tmp >>= 4;
             i++;
         } while (i < 8);

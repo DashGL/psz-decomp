@@ -10,8 +10,8 @@ typedef struct ExchangeEntry {
     unsigned price;
 } ExchangeEntry;
 
-extern const Rec24 DAT_0213be8c;
-extern const ExchangeEntry DAT_0213bec0[];
+extern const Rec24 DAT_overlay_12__0213be8c;
+extern const ExchangeEntry DAT_overlay_12__0213bec0[];
 extern char *FUN_02086e3c(void);
 extern void FUN_overlay_12__02135f68(u8 *, int);
 extern int FUN_020b04f4(void *, void *);
@@ -35,7 +35,7 @@ void FUN_overlay_12__02135e7c(char *self) {
     int capacity;
 
     i = 0;
-    tmpl = DAT_0213be8c;
+    tmpl = DAT_overlay_12__0213be8c;
     for (; i < 17; i++) {
         int index;
         FUN_overlay_12__02135f68(header, i);
@@ -45,7 +45,7 @@ void FUN_overlay_12__02135e7c(char *self) {
             if (FUN_020849d4(item) > 0) {
                 record = tmpl;
                 record.w[0] = (unsigned)index;
-                record.w[5] = DAT_0213bec0[i].price;
+                record.w[5] = DAT_overlay_12__0213bec0[i].price;
                 FUN_overlay_12__021323b0(item, &record);
                 count++;
             }

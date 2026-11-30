@@ -17,7 +17,7 @@ extern void *FUN_02086e3c(void);
 extern void *FUN_02086ff0(void *);
 extern signed char *FUN_020870c4(void *);
 extern signed char *FUN_0208724c(void *);
-extern const char *DAT_0213dc88[];
+extern const char *DAT_overlay_12__0213dc88[];
 void FUN_overlay_12__021259d0(int *self);
 }
 
@@ -89,23 +89,23 @@ void FUN_overlay_12__021259d0(int *self) {
             if (self[18]) {
                 FUN_02001540((void *)self[18], 0, size);
                 count = FUN_02003c70(encoded);
-                pos = 0; groups = 0; column = 0; ((char *)self[18])[pos++] = DAT_0213dc88[5][0]; newline = DAT_0213dc88[5]; 
+                pos = 0; groups = 0; column = 0; ((char *)self[18])[pos++] = DAT_overlay_12__0213dc88[5][0]; newline = DAT_overlay_12__0213dc88[5]; 
                 for (int j = 0; j < 6; j++) {
-                    ((char *)self[18])[pos++] = DAT_0213dc88[4][0];
+                    ((char *)self[18])[pos++] = DAT_overlay_12__0213dc88[4][0];
                 }
                 for (int i = 0; i < count; i++) {
                     ((char *)self[18])[pos++] = encoded[i];
                     groups++;
                     column++;
                     if (groups % 3 == 0) {
-                        ((char *)self[18])[pos++] = DAT_0213dc88[4][0];
-                        ((char *)self[18])[pos++] = DAT_0213dc88[4][0];
+                        ((char *)self[18])[pos++] = DAT_overlay_12__0213dc88[4][0];
+                        ((char *)self[18])[pos++] = DAT_overlay_12__0213dc88[4][0];
                         column++;
                     }
                     if (column % 16 == 0) {
                         ((char *)self[18])[pos++] = newline[0];
                         for (int j = 0; j < 6; j++) {
-                            ((char *)self[18])[pos++] = DAT_0213dc88[4][0];
+                            ((char *)self[18])[pos++] = DAT_overlay_12__0213dc88[4][0];
                         }
                     }
                 }

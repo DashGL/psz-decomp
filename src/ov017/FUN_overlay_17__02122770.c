@@ -1,4 +1,5 @@
 // flags: -O4,s
+extern const char DAT_overlay_17__02126624[];
 extern int FUN_020038ec(char *, unsigned int, const char *, ...);
 struct Self_02122770 {
     unsigned char pad0[0x9d14];
@@ -25,5 +26,5 @@ void FUN_overlay_17__02122770(struct Self_02122770 *self, int enabled, const cha
         p++;
     }
     self->end[-1] = 0;
-    FUN_020038ec(self->buf, 1024, (const char *)0x02126624, number, line, message);
+    FUN_020038ec(self->buf, 1024, DAT_overlay_17__02126624, number, line, message);
 }

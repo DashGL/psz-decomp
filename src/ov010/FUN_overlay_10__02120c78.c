@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern int DAT_02122c8c[];
+extern int DAT_overlay_10__02122c8c[];
 extern void FUN_overlay_10__0211e93c(int *);
 extern void FUN_overlay_10__0211ed1c(void *, void *, int);
 extern void FUN_overlay_10__02120ef4(void *);
@@ -9,7 +9,7 @@ extern void *FUN_overlay_10__0211ec64(void);
 void *FUN_overlay_10__02120c78(int *self, int mode, int index) {
     int config[2];
     char *text;
-    self[0] = (int)DAT_02122c8c;
+    self[0] = (int)DAT_overlay_10__02122c8c;
     self[1] = 0;
     self[2] = 0;
     self[3] = index;

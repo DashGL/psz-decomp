@@ -9,9 +9,10 @@
  * Evidence: extracted/arm9/arm9.bin at the named address; inventory code
  * extent above, literal pools resolved directly from PC-relative loads.
  */
+extern char * DAT_0211b280;
 extern void FUN_020ba730(void *);
 int FUN_020ba4d8(unsigned int key) {
-    char *manager=*(char **)0x0211b280;
+    char *manager=DAT_0211b280;
     int found=0;
     if(manager) {
         char *node=*(char **)(manager+28);

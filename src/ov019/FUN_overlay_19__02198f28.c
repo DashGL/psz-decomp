@@ -7,6 +7,7 @@
  * Release two valid handles and optional third parent-owned resource.
  * Field identities remain provisional.
  */
+extern int DAT_020ed0a0;
 extern void FUN_02075068(void *,int);
 extern void FUN_02072724(void *,int);
-void FUN_overlay_19__02198f28(int *p,void *owner) {if(p[12]!=-1){FUN_02075068(owner,p[12]);p[12]=-1;}if(p[13]!=-1){FUN_02075068(owner,p[13]);p[13]=-1;}if(p[14]!=*(int *)0x020ed0a0)FUN_02072724(owner,p[14]);}
+void FUN_overlay_19__02198f28(int *p,void *owner) {if(p[12]!=-1){FUN_02075068(owner,p[12]);p[12]=-1;}if(p[13]!=-1){FUN_02075068(owner,p[13]);p[13]=-1;}if(p[14]!=DAT_020ed0a0)FUN_02072724(owner,p[14]);}

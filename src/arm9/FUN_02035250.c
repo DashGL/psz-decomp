@@ -7,5 +7,6 @@
  * Free optional global object and clear its slot after call.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b7/02035250.txt.
  */
+extern void * DAT_02108cf4;
 extern void FUN_020ba8ac(void *);
-void FUN_02035250(void) { void *object=*(void **)0x02108cf4; if(object) { FUN_020ba8ac(object); *(void **)0x02108cf4=0; } }
+void FUN_02035250(void) { void *object=DAT_02108cf4; if(object) { FUN_020ba8ac(object); DAT_02108cf4=0; } }

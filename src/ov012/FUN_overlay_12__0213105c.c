@@ -2,7 +2,7 @@
 // near: Full semantics; parked for draw/loop register allocation and scheduling.
 // check: 2.0/sp2p3 target=0x194 candidate=0x1ac words=999 exact_bytes=999 bad_relocs=3
 typedef struct {short glyph,a,b,pad;int x,y;} Draw;
-extern int DAT_0213e20c[];
+extern int DAT_overlay_12__0213e20c[];
 extern void FUN_overlay_12__02131c58(void),FUN_overlay_12__0212c9a0(void);
 extern void FUN_overlay_12__0212d488(void *,int),FUN_overlay_12__0212d570(int,int,int,int);
 extern int FUN_overlay_12__02131ad0(int),FUN_overlay_12__021311f0(void *,int);
@@ -15,7 +15,7 @@ void FUN_overlay_12__0213105c(int *self)
     Draw draw;
     int handle,index,row,id,style;
     const char *text;
-    if(((DAT_0213e20c[0]==self[2])?E1:E0)==0)return;
+    if(((DAT_overlay_12__0213e20c[0]==self[2])?E1:E0)==0)return;
     FUN_overlay_12__02131c58();
     FUN_overlay_12__0212d488(self+220,0);
     draw.glyph=0;draw.a=0;draw.b=0;

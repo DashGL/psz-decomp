@@ -3,5 +3,6 @@
 // flags: -O4,s -noThumb
 // check: 2.0/sp2p3 target=0x3c candidate=0x3c words=0 exact_bytes=0 bad_relocs=0
 // USA record and vector operations; alias-sensitive load/store order retained.
+extern unsigned int DAT_0211a140;
 extern void FUN_020673d4(unsigned int,unsigned int);
-int FUN_0206a1d4(unsigned int index){FUN_020673d4(*(unsigned int *)0x0211a140+608+index*2,2);return *(short *)(*(unsigned int *)0x0211a140+index*2+608);}
+int FUN_0206a1d4(unsigned int index){FUN_020673d4(DAT_0211a140+608+index*2,2);return *(short *)(DAT_0211a140+index*2+608);}

@@ -7,7 +7,8 @@
  * Restore table and clear, reset and destroy embedded display.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_14__021220ec[];
 extern void FUN_020c38f0(void *,int);
 extern void FUN_020c3588(void *);
 extern void *FUN_020c3578(void *);
-void *FUN_overlay_14__02120a74(unsigned int *p) {p[0]=0x021220ec;FUN_020c38f0(p+5,0);FUN_020c3588(p+5);FUN_020c3578(p+5);return p;}
+void *FUN_overlay_14__02120a74(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_14__021220ec);FUN_020c38f0(p+5,0);FUN_020c3588(p+5);FUN_020c3578(p+5);return p;}

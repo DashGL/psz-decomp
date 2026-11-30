@@ -7,5 +7,6 @@
  * Lazily allocate one byte for optional resident global; return current/new pointer.
  * Field identities and high-level API contracts remain provisional.
  */
+extern void * DAT_0211a9a4;
 extern void *FUN_020ba894(unsigned int);
-void *FUN_overlay_12__0212a43c(void) { void *object=*(void **)0x0211a9a4; if(!object) { object=FUN_020ba894(1); *(void **)0x0211a9a4=object; } return object; }
+void *FUN_overlay_12__0212a43c(void) { void *object=DAT_0211a9a4; if(!object) { object=FUN_020ba894(1); DAT_0211a9a4=object; } return object; }

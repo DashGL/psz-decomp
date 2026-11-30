@@ -5,5 +5,6 @@
 /* USA ROM disassembly reconstruction, 2026-11-04, low-game batch 156.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b156/02056cdc.txt.
  */
+extern void FUN_02056d08(void);
 extern unsigned int data_02111f00[];
-extern void FUN_02068744(void),FUN_02068850(int,void *);void FUN_02056cdc(void){FUN_02068744();FUN_02068850(14,(void *)0x02056d08);data_02111f00[1]=0;}
+extern void FUN_02068744(void),FUN_02068850(int,void *);void FUN_02056cdc(void){FUN_02068744();FUN_02068850(14,(void *)((unsigned int)FUN_02056d08));data_02111f00[1]=0;}

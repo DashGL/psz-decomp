@@ -7,5 +7,6 @@
  * Configure four child entries and reset timed state.
  * Field identities remain provisional.
  */
+extern int DAT_020fc988;
 extern void FUN_02044570(void *,int,int);
-void FUN_overlay_21__0219ed3c(int *p) {int *child=(int *)p[1];char *entries=(char *)child[59];int i;for(i=0;i<4;i++)*(int *)(entries+i*188+24)=3;FUN_02044570(child,0,0);FUN_02044570(child,1,0);p[3]=0;p[4]=*(int *)0x020fc988;p[5]=0;}
+void FUN_overlay_21__0219ed3c(int *p) {int *child=(int *)p[1];char *entries=(char *)child[59];int i;for(i=0;i<4;i++)*(int *)(entries+i*188+24)=3;FUN_02044570(child,0,0);FUN_02044570(child,1,0);p[3]=0;p[4]=DAT_020fc988;p[5]=0;}

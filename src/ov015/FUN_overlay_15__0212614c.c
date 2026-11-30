@@ -7,5 +7,6 @@
  * Enable new selected entry, disable previous entry and store selected byte.
  * Field identities remain provisional.
  */
+extern signed char * DAT_overlay_15__0213e7dc;
 extern void FUN_overlay_15__0212650c(int,int);
-void FUN_overlay_15__0212614c(int value) {if(value!=(*(signed char **)0x0213e7dc)[287]){FUN_overlay_15__0212650c(value,1);FUN_overlay_15__0212650c((*(signed char **)0x0213e7dc)[287],0);(*(signed char **)0x0213e7dc)[287]=value;}}
+void FUN_overlay_15__0212614c(int value) {if(value!=(DAT_overlay_15__0213e7dc)[287]){FUN_overlay_15__0212650c(value,1);FUN_overlay_15__0212650c((DAT_overlay_15__0213e7dc)[287],0);(DAT_overlay_15__0213e7dc)[287]=value;}}

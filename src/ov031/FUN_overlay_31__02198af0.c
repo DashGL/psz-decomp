@@ -7,6 +7,7 @@
  * Start indexed animation zero and reset vector and counters.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_020fc958[];
 typedef struct Vector {int x,y,z;} Vector;
 extern void FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_31__02198af0(int *p) {int *c=(int *)p[1];FUN_02040c0c(c,c[56],0,4096,0);p[3]=0;*(Vector *)(p+4)=*(const Vector *)0x020fc958;p[7]=0;p[8]=0;}
+void FUN_overlay_31__02198af0(int *p) {int *c=(int *)p[1];FUN_02040c0c(c,c[56],0,4096,0);p[3]=0;*(Vector *)(p+4)=*(const Vector *)((unsigned int)DAT_020fc958);p[7]=0;p[8]=0;}

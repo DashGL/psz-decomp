@@ -7,6 +7,7 @@
  * Install cleanup dispatch table, run input-free singleton cleanup, deallocate self and return original pointer.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_10__02122c8c[];
 extern void FUN_overlay_10__0211e964(void);
 extern void FUN_020ba8ac(void *);
-void *FUN_overlay_10__02120d00(unsigned int *self) { self[0]=0x02122c8c; FUN_overlay_10__0211e964(); FUN_020ba8ac(self); return self; }
+void *FUN_overlay_10__02120d00(unsigned int *self) { self[0]=((unsigned int)DAT_overlay_10__02122c8c); FUN_overlay_10__0211e964(); FUN_020ba8ac(self); return self; }

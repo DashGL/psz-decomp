@@ -37,7 +37,7 @@ extern void FUN_overlay_14__02120d68(void *, const void *);
 extern void *FUN_0209081c(void);
 extern void FUN_overlay_14__02120840(void);
 extern void FUN_overlay_14__02120860(void);
-extern unsigned char data_0212210c[];
+extern unsigned char DAT_overlay_14__0212210c[];
 
 void *FUN_overlay_14__02120dc4(Self14 *self) {
     Item stk[3];
@@ -45,7 +45,7 @@ void *FUN_overlay_14__02120dc4(Self14 *self) {
     int i;
 
     FUN_020af01c(self, 5, 1);
-    self->vtable = (unsigned int)data_0212210c;
+    self->vtable = (unsigned int)DAT_overlay_14__0212210c;
     FUN_0200c394(self->subs, 3, 0x48, (void *)FUN_overlay_14__02120840, (void *)FUN_overlay_14__02120860);
     self->fe8 = -1;
     ctx = FUN_overlay_14__02120078();

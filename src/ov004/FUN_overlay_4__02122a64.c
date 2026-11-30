@@ -6,6 +6,8 @@
  * Draw copied static descriptor entries and position selection marker.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_4__0212d7c8[];
+extern unsigned char DAT_overlay_4__0212d798[];
 extern void FUN_02071d0c(void *);
 extern void FUN_020c32b4(void *,int);
-void FUN_overlay_4__02122a64(int *p,int count) {struct E {int x,y;unsigned short kind,pad;};struct A {struct E e[4];} entries=*(struct A *)0x0212d7c8;struct B {int x[4];} positions=*(struct B *)0x0212d798;struct D {unsigned short a,b,c,pad;int x,y;} d;int i;FUN_02071d0c(&d);for(i=0;i<count;i++){d.a=entries.e[i].kind;d.x=entries.e[i].x;d.y=entries.e[i].y;FUN_020c32b4(&d,p[29]);}d.a=2;d.x=positions.x[p[23]];d.y=entries.e[p[23]].y-4096;FUN_020c32b4(&d,p[29]);}
+void FUN_overlay_4__02122a64(int *p,int count) {struct E {int x,y;unsigned short kind,pad;};struct A {struct E e[4];} entries=*(struct A *)((unsigned int)DAT_overlay_4__0212d7c8);struct B {int x[4];} positions=*(struct B *)((unsigned int)DAT_overlay_4__0212d798);struct D {unsigned short a,b,c,pad;int x,y;} d;int i;FUN_02071d0c(&d);for(i=0;i<count;i++){d.a=entries.e[i].kind;d.x=entries.e[i].x;d.y=entries.e[i].y;FUN_020c32b4(&d,p[29]);}d.a=2;d.x=positions.x[p[23]];d.y=entries.e[p[23]].y-4096;FUN_020c32b4(&d,p[29]);}

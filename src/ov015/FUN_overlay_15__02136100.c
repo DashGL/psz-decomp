@@ -7,8 +7,9 @@
  * Release task, clear configured graphics area and free surface storage.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_15__0213e900;
 extern void FUN_overlay_15__02137458(int,void *);
 extern void *FUN_0205e2d4(void);
 extern void FUN_020654b4(int,void *,int);
 extern void FUN_overlay_15__021366dc(void *);
-void FUN_overlay_15__02136100(char *p) {FUN_overlay_15__02137458(1,*(void **)(p+44));if(p==*(char **)0x0213e900+0x610)FUN_020654b4(0,FUN_0205e2d4(),0x6000);else FUN_020654b4(0,FUN_0205e2d4(),0x3000);FUN_overlay_15__021366dc(p+40);}
+void FUN_overlay_15__02136100(char *p) {FUN_overlay_15__02137458(1,*(void **)(p+44));if(p==DAT_overlay_15__0213e900+0x610)FUN_020654b4(0,FUN_0205e2d4(),0x6000);else FUN_020654b4(0,FUN_0205e2d4(),0x3000);FUN_overlay_15__021366dc(p+40);}

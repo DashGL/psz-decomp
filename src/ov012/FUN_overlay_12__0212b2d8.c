@@ -7,5 +7,6 @@
  * Validate signed record identifiers against singleton and mark pending change.
  * Field identities remain provisional.
  */
+extern int * DAT_overlay_12__0213f2c0;
 extern int FUN_overlay_12__0212b4c0(void *,int,int);
-void FUN_overlay_12__0212b2d8(const short *record) {int *p=*(int **)0x0213f2c0;if(p&&FUN_overlay_12__0212b4c0(p,record[3],record[2]))p[113]=1;}
+void FUN_overlay_12__0212b2d8(const short *record) {int *p=DAT_overlay_12__0213f2c0;if(p&&FUN_overlay_12__0212b4c0(p,record[3],record[2]))p[113]=1;}

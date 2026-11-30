@@ -7,4 +7,5 @@
  * Install dispatch table and initialize payload, reference bytes and invalid halfword.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b6/02050c24.txt.
  */
-void *FUN_02050c24(char *self) { *(unsigned int *)self=0x020f93cc; *(unsigned int *)(self+4)=0; *(unsigned int *)(self+8)=0; self[12]=0; self[13]=0; *(unsigned short *)(self+14)=0xffff; return self; }
+extern unsigned char DAT_020f93cc[];
+void *FUN_02050c24(char *self) { *(unsigned int *)self=((unsigned int)DAT_020f93cc); *(unsigned int *)(self+4)=0; *(unsigned int *)(self+8)=0; self[12]=0; self[13]=0; *(unsigned short *)(self+14)=0xffff; return self; }

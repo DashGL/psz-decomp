@@ -7,5 +7,6 @@
  * Request state update on optional module global object.
  * Field identities and high-level API contracts remain provisional.
  */
+extern void * DAT_overlay_12__0213f2bc;
 extern void FUN_overlay_12__02129d04(void *);
-void FUN_overlay_12__021298f4(void) { void *object=*(void **)0x0213f2bc; if(object) FUN_overlay_12__02129d04(object); }
+void FUN_overlay_12__021298f4(void) { void *object=DAT_overlay_12__0213f2bc; if(object) FUN_overlay_12__02129d04(object); }

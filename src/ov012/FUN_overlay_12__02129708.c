@@ -1,5 +1,6 @@
 // Verified 2026-11-12: pinned 2.0/sp2p3, full extent 0xe0, exact bytes and relocation targets.
 // flags: -O4,s
+extern int DAT_overlay_12__0213f2e0;
 extern unsigned int FUN_overlay_12__0212947c(void *);
 extern void *FUN_02086e3c(void);
 extern int FUN_0208728c(void *), FUN_02087254(void *), FUN_020872c4(void *);
@@ -8,7 +9,7 @@ extern int FUN_overlay_12__02125fd8(void *);
 
 int FUN_overlay_12__02129708(int *self)
 {
-    int ready = (*(int *)0x0213f2e0 == 0) ? 1 : 0;
+    int ready = (DAT_overlay_12__0213f2e0 == 0) ? 1 : 0;
 
     switch (self[3]) {
     case 0:

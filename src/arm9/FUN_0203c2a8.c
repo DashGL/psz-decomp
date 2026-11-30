@@ -7,4 +7,5 @@
  * Destroy optional global receiver through dispatch +4 and clear global, retaining nested guards.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b10/0203c2a8.txt.
  */
-void FUN_0203c2a8(void) { void *object=*(void **)0x02108d04; if(object) { if(object) { if(object) { void (**table)(void *)=*(void (***)(void *))object; table[1](object); } *(void **)0x02108d04=0; } } }
+extern void * DAT_02108d04;
+void FUN_0203c2a8(void) { void *object=DAT_02108d04; if(object) { if(object) { if(object) { void (**table)(void *)=*(void (***)(void *))object; table[1](object); } DAT_02108d04=0; } } }

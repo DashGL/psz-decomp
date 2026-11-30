@@ -9,7 +9,7 @@ typedef struct {
     int z;
 } Vec3;
 
-extern int DAT_0219c340;
+extern int DAT_overlay_24__0219c340;
 extern int DAT_020fc988;
 
 extern int FUN_overlay_24__021983a0(void *state, Vec3 *out_pos);
@@ -41,7 +41,7 @@ void FUN_overlay_24__02198a08(char *self) {
         diff.z = target_pos.z - owner_pos.z;
 
         ang_diff = FUN_overlay_24__02198e20(owner, &diff);
-        FUN_020bc5cc(&thresh, &DAT_0219c340, &DAT_0219c340);
+        FUN_020bc5cc(&thresh, &DAT_overlay_24__0219c340, &DAT_overlay_24__0219c340);
 
         dy = diff.y;
         dx = diff.x;

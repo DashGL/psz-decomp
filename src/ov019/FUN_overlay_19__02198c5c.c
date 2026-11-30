@@ -7,5 +7,6 @@
  * Initialize receiver table, vector, counters and sentinel handles.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_19__0219d2ac[];
 extern void FUN_02035408(void *,int,int,int);
-int *FUN_overlay_19__02198c5c(int *p) {p[0]=0x0219d2ac;p[1]=-1;p[2]=0;FUN_02035408(p+3,0,0,0);*(short *)(p+6)=0;p[7]=0;p[8]=0;p[9]=0;p[10]=-1;p[11]=-1;return p;}
+int *FUN_overlay_19__02198c5c(int *p) {p[0]=((unsigned int)DAT_overlay_19__0219d2ac);p[1]=-1;p[2]=0;FUN_02035408(p+3,0,0,0);*(short *)(p+6)=0;p[7]=0;p[8]=0;p[9]=0;p[10]=-1;p[11]=-1;return p;}

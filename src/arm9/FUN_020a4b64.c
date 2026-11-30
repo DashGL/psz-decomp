@@ -8,4 +8,5 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/020a4b64.txt.
  */
-extern char *FUN_0200d16c(void);extern void *FUN_020ba894(unsigned int),*FUN_020a9734(void *,int);extern void FUN_020a5978(void),FUN_020a65c8(void);void FUN_020a4b64(void){char *g=(char *)0x0211a664;if(!*(void **)(g+16) && *(int *)(FUN_0200d16c()+12)==1){void *p=FUN_020ba894(32);if(p)p=FUN_020a9734(p,16);*(void **)(g+16)=p;}*(int *)(g+12)=0;FUN_020a5978();FUN_020a65c8();*(int *)(g+4)=0;*(int *)(g+8)=0;}
+extern struct { char f[256]; } DAT_0211a664;
+extern char *FUN_0200d16c(void);extern void *FUN_020ba894(unsigned int),*FUN_020a9734(void *,int);extern void FUN_020a5978(void),FUN_020a65c8(void);void FUN_020a4b64(void){if(!*(void **)(DAT_0211a664.f+16) && *(int *)(FUN_0200d16c()+12)==1){void *p=FUN_020ba894(32);if(p)p=FUN_020a9734(p,16);*(void **)(DAT_0211a664.f+16)=p;}*(int *)(DAT_0211a664.f+12)=0;FUN_020a5978();FUN_020a65c8();*(int *)(DAT_0211a664.f+4)=0;*(int *)(DAT_0211a664.f+8)=0;}

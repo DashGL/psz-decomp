@@ -6,8 +6,8 @@ extern void FUN_overlay_15__0211f204(int);
 extern int FUN_overlay_15__0211f9d0(void *, void *);
 extern unsigned int FUN_overlay_15__0211fdfc(unsigned short);
 
-extern unsigned char data_0213c300[];
-extern unsigned int data_0213c2c0;
+extern unsigned char DAT_overlay_15__0213c300[];
+extern unsigned int DAT_overlay_15__0213c2c0;
 
 int FUN_overlay_15__0211f5f4(int state, unsigned char *pkt, int *err_cnt, unsigned char *ctx) {
     unsigned char *hdr;
@@ -42,7 +42,7 @@ int FUN_overlay_15__0211f5f4(int state, unsigned char *pkt, int *err_cnt, unsign
         (*err_cnt)++;
         return state;
     }
-    res = FUN_overlay_15__0211f9d0(sub + 4, data_0213c300);
+    res = FUN_overlay_15__0211f9d0(sub + 4, DAT_overlay_15__0213c300);
     if (res < 0) {
         if (res == -2) {
             FUN_overlay_15__0211f204(0x16);
@@ -51,7 +51,7 @@ int FUN_overlay_15__0211f5f4(int state, unsigned char *pkt, int *err_cnt, unsign
         (*err_cnt)++;
         return state;
     }
-    data_0213c2c0 = FUN_overlay_15__0211fdfc(FUN_overlay_15__021207dc(*(unsigned short *)(hdr + 0xc)));
+    DAT_overlay_15__0213c2c0 = FUN_overlay_15__0211fdfc(FUN_overlay_15__021207dc(*(unsigned short *)(hdr + 0xc)));
     *err_cnt = 0;
     return 1;
 }

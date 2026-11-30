@@ -7,7 +7,8 @@
  * Allocate child resource and copy supplied vector when handle resolves.
  * Field identities remain provisional.
  */
+extern int DAT_020ed09c;
 typedef struct Vector {int x,y,z;} Vector;
 extern int FUN_02074e9c(void *,int,int,int);
 extern char *FUN_02075040(void *,int);
-int FUN_overlay_22__0219ae68(void **p,int id,int mode,const Vector *v) {int h=FUN_02074e9c(p[1],id,mode,0);if(h!=*(int *)0x020ed09c){char *r=FUN_02075040(p[1],h);if(r)*(Vector *)(r+92)=*v;}return h;}
+int FUN_overlay_22__0219ae68(void **p,int id,int mode,const Vector *v) {int h=FUN_02074e9c(p[1],id,mode,0);if(h!=DAT_020ed09c){char *r=FUN_02075040(p[1],h);if(r)*(Vector *)(r+92)=*v;}return h;}

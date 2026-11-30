@@ -7,6 +7,7 @@
  * Update or create a text panel from the default parameter block and supplied fields.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ba04[];
 typedef struct {int v[9];} Params;
 extern void FUN_overlay_12__02136818(int,void *,const Params *);extern int FUN_overlay_12__0213682c(void *,const Params *);
-void FUN_overlay_12__02131668(unsigned char *self,int text,int a,int b,int c,int d){Params p=*(Params *)0x0213ba04;p.v[0]=text;p.v[2]=a;p.v[3]=b;p.v[4]=c;p.v[5]=d;if(*(int *)(self+472)!=-1)FUN_overlay_12__02136818(*(int *)(self+472),self,&p);else *(int *)(self+472)=FUN_overlay_12__0213682c(self,&p);}
+void FUN_overlay_12__02131668(unsigned char *self,int text,int a,int b,int c,int d){Params p=*(Params *)((unsigned int)DAT_overlay_12__0213ba04);p.v[0]=text;p.v[2]=a;p.v[3]=b;p.v[4]=c;p.v[5]=d;if(*(int *)(self+472)!=-1)FUN_overlay_12__02136818(*(int *)(self+472),self,&p);else *(int *)(self+472)=FUN_overlay_12__0213682c(self,&p);}

@@ -8,11 +8,15 @@
  * Full operand decoding admits only constant construction and these calls;
  * all argument registers are forgotten after each call. Global names pending.
  */
+extern unsigned char DAT_overlay_29__0219be7c[];
+extern unsigned char DAT_overlay_29__0219be88[];
+extern unsigned char DAT_overlay_29__0219be78[];
+extern unsigned char DAT_overlay_29__0219be74[];
 extern void FUN_02035408(void *,unsigned int,unsigned int,unsigned int);
 extern void FUN_02042960(void *,unsigned int);
 void FUN_overlay_29__0219ba6c(void) {
-    FUN_02035408((void *)0x0219be7c,0x0,0x333,0x0);
-    FUN_02035408((void *)0x0219be88,0x0,0x600,0xfffff800);
-    FUN_02042960((void *)0x0219be78,0x222);
-    FUN_02042960((void *)0x0219be74,0x333);
+    FUN_02035408((void *)((unsigned int)DAT_overlay_29__0219be7c),0x0,0x333,0x0);
+    FUN_02035408((void *)((unsigned int)DAT_overlay_29__0219be88),0x0,0x600,0xfffff800);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219be78),0x222);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219be74),0x333);
 }

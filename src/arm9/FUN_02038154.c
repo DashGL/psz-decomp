@@ -7,9 +7,10 @@
  * If manager and child exist, release identifier, clear child setting, release child and clear slot.
  * Object identities are provisional. Evidence: scratch/coverage-low-game/02038154.txt.
  */
+extern void * DAT_02108c84;
 extern void FUN_02033fcc(void *,unsigned int),FUN_02042358(void *,int),FUN_02033db0(void *,void *);
 void FUN_02038154(char *self) {
-    void *manager=*(void **)0x02108c84;
+    void *manager=DAT_02108c84;
     if(manager && *(void **)(self+0x8c)) {
         FUN_02033fcc(manager,*(unsigned short *)(self+0x94));
         FUN_02042358(*(void **)(self+0x8c),0);

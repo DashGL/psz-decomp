@@ -2,8 +2,8 @@
 typedef struct {
     unsigned short w[4];
 } Row4_0211ea40;
-extern const Row4_0211ea40 DAT_0212329c;
-extern const int DAT_021232a4[];
+extern const Row4_0211ea40 DAT_overlay_18__0212329c;
+extern const int DAT_overlay_18__021232a4[];
 extern void FUN_overlay_18__0211eb04(void *);
 extern void FUN_overlay_18__0211ebbc(void *, void *);
 extern void FUN_020c38f0(void *, int);
@@ -20,7 +20,7 @@ void FUN_overlay_18__0211ea40(char *self, void *arg) {
         return;
     }
     FUN_020c38f0(self + 8, 0);
-    for (i = 0, base = DAT_0212329c; i < *(int *)(self + 92); i++) {
+    for (i = 0, base = DAT_overlay_18__0212329c; i < *(int *)(self + 92); i++) {
         unsigned val = *FUN_overlay_18__0211e6f4(self + 72, i);
         if (i == 4 && val > 7) {
             void *msg = FUN_02093c1c(0, 2, 1);
@@ -28,7 +28,7 @@ void FUN_overlay_18__0211ea40(char *self, void *arg) {
         } else {
             text = base;
             text.w[0] += val + 1;
-            text.w[2] += DAT_021232a4[i] + 1;
+            text.w[2] += DAT_overlay_18__021232a4[i] + 1;
             FUN_020c3864(self + 8, &text, 15, 24 * i, 1);
         }
     }

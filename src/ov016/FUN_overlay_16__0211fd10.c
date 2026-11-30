@@ -7,4 +7,5 @@
  * Set global buffer and aligned size, reset three state words.
  * ARM mode confirmed from USA instruction stream.
  */
-void FUN_overlay_16__0211fd10(unsigned int buffer,unsigned int size) {unsigned int *p=(unsigned int *)0x0212dfa0;size&=~3U;p[4]=buffer;p[3]=size;p[1]=0;p[0]=0;p[8]=0;}
+extern unsigned int DAT_overlay_16__0212dfa0[];
+void FUN_overlay_16__0211fd10(unsigned int buffer,unsigned int size) {unsigned int *p=DAT_overlay_16__0212dfa0;size&=~3U;p[4]=buffer;p[3]=size;p[1]=0;p[0]=0;p[8]=0;}

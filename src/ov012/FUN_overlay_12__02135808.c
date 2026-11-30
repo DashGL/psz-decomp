@@ -8,7 +8,7 @@ struct Global_0213be28 {
     int pad[6];
     struct Pos pos;
 };
-extern struct Global_0213be28 DAT_0213be28;
+extern struct Global_0213be28 DAT_overlay_12__0213be28;
 struct Draw {
     short a, b, c, pad;
     int x, y;
@@ -26,8 +26,8 @@ void FUN_overlay_12__02135808(int *p) {
         ((volatile struct Draw *)&d)->b = 0;
         ((volatile struct Draw *)&d)->c = 0;
         ((volatile struct Draw *)&d)->y = 0;
-        x = ((volatile struct Global_0213be28 *)&DAT_0213be28)->pos.x;
-        y = ((volatile struct Global_0213be28 *)&DAT_0213be28)->pos.y;
+        x = ((volatile struct Global_0213be28 *)&DAT_overlay_12__0213be28)->pos.x;
+        y = ((volatile struct Global_0213be28 *)&DAT_overlay_12__0213be28)->pos.y;
         ((volatile struct Draw *)&d)->x = 0;
         pos.x = x;
         pos.y = y;

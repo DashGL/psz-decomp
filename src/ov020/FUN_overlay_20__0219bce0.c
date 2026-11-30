@@ -6,10 +6,10 @@ typedef union { struct { int x, y, z; }; int v[3]; } Vec;
 typedef struct { int m[9]; } Mat;
 
 extern const int DAT_020ed0a0;
-extern int DAT_0219fbe8[];
+extern int DAT_overlay_20__0219fbe8[];
 extern int DAT_020fc988;
 extern const short DAT_020ed83c[];
-extern unsigned int DAT_0219ff74;
+extern unsigned int DAT_overlay_20__0219ff74;
 extern Vec DAT_020fc958;
 
 extern void FUN_020bc658(int *, int *);
@@ -82,8 +82,8 @@ void FUN_overlay_20__0219bce0(char *self)
                     
                     if (W(record, 52) != 0) {
                         int cond = 1;
-                        if (!fx_gt(fx_abs(W(record, 20)), DAT_0219fbe8[12] + DAT_0219fbe8[2])) {
-                            if (!fx_gt(fx_abs(W(record, 12)), DAT_0219fbe8[11] + DAT_0219fbe8[2])) {
+                        if (!fx_gt(fx_abs(W(record, 20)), DAT_overlay_20__0219fbe8[12] + DAT_overlay_20__0219fbe8[2])) {
+                            if (!fx_gt(fx_abs(W(record, 12)), DAT_overlay_20__0219fbe8[11] + DAT_overlay_20__0219fbe8[2])) {
                                 cond = 0;
                             }
                         }
@@ -154,11 +154,11 @@ void FUN_overlay_20__0219bce0(char *self)
                                 W(record, 32) = FX(W(record, 32), speed);
                             }
                         }
-                        if (!(DAT_0219ff74 & 1)) {
-                            DAT_0219fbe8[0] = 8192;
-                            DAT_0219ff74 |= 1;
+                        if (!(DAT_overlay_20__0219ff74 & 1)) {
+                            DAT_overlay_20__0219fbe8[0] = 8192;
+                            DAT_overlay_20__0219ff74 |= 1;
                         }
-                        if (fx_le(W(record, 16), DAT_0219fbe8[0])) {
+                        if (fx_le(W(record, 16), DAT_overlay_20__0219fbe8[0])) {
                             if (W(record, 0) == sentinel) {
                                 W(record, 0) = FUN_02072650(self, (W(record, 64) == 1 ? 1 : 0) ? 3 : 2, 0, 0);
                             }
@@ -203,8 +203,8 @@ void FUN_overlay_20__0219bce0(char *self)
                             FUN_0205aed0(&pitch, &yaw, &pitch);
                             *(Mat *)(effect + 112) = pitch;
                         }
-                        if (fx_lt(W(record, 68), DAT_0219fbe8[5])) {
-                            W(record, 68) += DAT_0219fbe8[6];
+                        if (fx_lt(W(record, 68), DAT_overlay_20__0219fbe8[5])) {
+                            W(record, 68) += DAT_overlay_20__0219fbe8[6];
                         }
                     }
                 }

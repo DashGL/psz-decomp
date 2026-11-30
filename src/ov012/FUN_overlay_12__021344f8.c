@@ -7,5 +7,6 @@
  * Query global receiver when initialized, otherwise return zero.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_12__0213f2f8;
 extern int FUN_overlay_12__02134514(void *,unsigned int);
-int FUN_overlay_12__021344f8(unsigned int selector) {void *p=*(void **)0x0213f2f8;if(p)return FUN_overlay_12__02134514(p,selector);return 0;}
+int FUN_overlay_12__021344f8(unsigned int selector) {void *p=DAT_overlay_12__0213f2f8;if(p)return FUN_overlay_12__02134514(p,selector);return 0;}

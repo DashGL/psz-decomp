@@ -7,7 +7,8 @@
  * Register operation callback; report status two as success and forward other status to error recorder.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_15__0213418d[];
 extern void FUN_overlay_15__02133d2c(unsigned int);
 extern int FUN_02053f94(void *);
 extern void FUN_overlay_15__02133d7c(int);
-int FUN_overlay_15__02134170(void) {int status;status=FUN_02053f94((void *)0x0213418d);if(status!=2){FUN_overlay_15__02133d7c(status);return 0;}return 1;}
+int FUN_overlay_15__02134170(void) {int status;status=FUN_02053f94((void *)((unsigned int)DAT_overlay_15__0213418d));if(status!=2){FUN_overlay_15__02133d7c(status);return 0;}return 1;}

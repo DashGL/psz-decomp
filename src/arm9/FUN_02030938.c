@@ -1,5 +1,6 @@
 // flags: -O4,s
 extern unsigned char DAT_02108c50[];
+extern unsigned char DAT_alias_02108c50[];
 struct Table { char *base; int count; int kind; int check_kind; };
 void *FUN_02030938(struct Table *s, signed char *key) {
     int invalid = 0;
@@ -17,7 +18,7 @@ void *FUN_02030938(struct Table *s, signed char *key) {
     if (column >= 41) invalid = 1;
     if (invalid != 0) {
         DAT_02108c50[0] = 0;
-        return (void *)0x02108c50;
+        return DAT_alias_02108c50;
     }
     return base + (column + 41 * index);
 }

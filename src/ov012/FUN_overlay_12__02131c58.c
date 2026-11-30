@@ -7,8 +7,9 @@
  * If record-four handle is ready apply six resource descriptors.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ba3c[];
 extern int FUN_overlay_12__02131ad0(int);
 extern void *FUN_020c1fc8(void);
 extern int FUN_020c2608(void *,int);
 extern void FUN_overlay_12__02131c80(void *,int);
-void FUN_overlay_12__02131c58(void) {int handle=FUN_overlay_12__02131ad0(4);if(FUN_020c2608(FUN_020c1fc8(),handle))FUN_overlay_12__02131c80((void *)0x0213ba3c,6);}
+void FUN_overlay_12__02131c58(void) {int handle=FUN_overlay_12__02131ad0(4);if(FUN_020c2608(FUN_020c1fc8(),handle))FUN_overlay_12__02131c80((void *)((unsigned int)DAT_overlay_12__0213ba3c),6);}

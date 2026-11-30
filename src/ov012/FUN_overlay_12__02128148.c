@@ -7,4 +7,5 @@
  * Initialize dispatch pointer and clear word +4; return self.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_12__02128148(void **self) { self[0]=(void *)0x0213df30; self[1]=0; return self; }
+extern unsigned char DAT_overlay_12__0213df30[];
+void *FUN_overlay_12__02128148(void **self) { self[0]=(void *)((unsigned int)DAT_overlay_12__0213df30); self[1]=0; return self; }

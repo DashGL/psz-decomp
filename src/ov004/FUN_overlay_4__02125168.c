@@ -6,5 +6,5 @@
  * Refresh grouped inventory, select the current item, and transition to state three.
  * Field identities remain provisional.
  */
-extern unsigned char data_021965d0[];
-extern int FUN_overlay_4__02125b5c(void *);extern void *FUN_02088c7c(void);extern void FUN_02088e10(void *,const void *,int,int);extern void FUN_overlay_4__0212512c(void *,int);void FUN_overlay_4__02125168(unsigned char *self){int group;void *manager;if(FUN_overlay_4__02125b5c(self)==1){group=*(int *)(self+100);manager=FUN_02088c7c();FUN_02088e10(manager,data_021965d0+group*1600+*(int *)(self+56+group*4)*20,0,-1);*(unsigned int *)(self+188)&=~4u;FUN_overlay_4__0212512c(self,3);}}
+extern unsigned char DAT_overlay_4__021965d0[];
+extern int FUN_overlay_4__02125b5c(void *);extern void *FUN_02088c7c(void);extern void FUN_02088e10(void *,const void *,int,int);extern void FUN_overlay_4__0212512c(void *,int);void FUN_overlay_4__02125168(unsigned char *self){int group;void *manager;if(FUN_overlay_4__02125b5c(self)==1){group=*(int *)(self+100);manager=FUN_02088c7c();FUN_02088e10(manager,DAT_overlay_4__021965d0+group*1600+*(int *)(self+56+group*4)*20,0,-1);*(unsigned int *)(self+188)&=~4u;FUN_overlay_4__0212512c(self,3);}}

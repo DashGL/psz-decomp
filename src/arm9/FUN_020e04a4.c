@@ -3,4 +3,5 @@
 // flags: -O4,s
 // check: 2.0/sp2p3 target=0x14 candidate=0x14 words=0 exact_bytes=0 bad_relocs=0
 // USA instruction-derived state/runtime leaf.
-unsigned int FUN_020e04a4(unsigned int *out){unsigned int *g=(unsigned int *)0x0211dc8c;if(out)*out=g[1];return g[0];}
+extern struct { unsigned int f[256]; } DAT_0211dc8c;
+unsigned int FUN_020e04a4(unsigned int *out){if(out)*out=DAT_0211dc8c.f[1];return DAT_0211dc8c.f[0];}

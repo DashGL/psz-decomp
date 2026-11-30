@@ -7,5 +7,6 @@
  * Initialize base and install derived dispatch table; return self.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213d37c[];
 extern void FUN_overlay_12__021209d8(void *);
-void *FUN_overlay_12__02120938(unsigned int *self) { FUN_overlay_12__021209d8(self); self[0]=0x0213d37c; return self; }
+void *FUN_overlay_12__02120938(unsigned int *self) { FUN_overlay_12__021209d8(self); self[0]=((unsigned int)DAT_overlay_12__0213d37c); return self; }

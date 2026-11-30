@@ -8,8 +8,8 @@ extern void FUN_0205c8cc(void *, void *);
 #pragma thumb on
 extern void FUN_02091cc0(void *, void *, const void *);
 extern void FUN_02040c0c(void *, int, int, int, int);
-extern const int DAT_0219b80c;
-extern const int DAT_0219b810;
+extern const int DAT_overlay_26__0219b80c;
+extern const int DAT_overlay_26__0219b810;
 
 void FUN_overlay_26__0219adbc(int *self) {
     Frame_adbc f;
@@ -22,9 +22,9 @@ void FUN_overlay_26__0219adbc(int *self) {
     if (f.direction.x || f.direction.y || f.direction.z) {
         FUN_0205c8cc(&f.direction, &f.direction);
     }
-    FUN_02091cc0(&f.second, &f.direction, &DAT_0219b80c);
+    FUN_02091cc0(&f.second, &f.direction, &DAT_overlay_26__0219b80c);
     *(Vec_adbc *)(self + 6) = f.second;
-    FUN_02091cc0(&f.first, &f.direction, &DAT_0219b810);
+    FUN_02091cc0(&f.first, &f.direction, &DAT_overlay_26__0219b810);
     *(Vec_adbc *)(self + 3) = f.first;
     {
         int animation = 5;

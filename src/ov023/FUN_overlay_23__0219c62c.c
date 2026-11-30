@@ -8,10 +8,14 @@
  * Field identities remain provisional.
  */
 typedef struct{int x,y,z;}Vec;
+extern struct { int f[32]; } DAT_overlay_23__0219db0c;
+extern struct { int v; } DAT_020fc988;
+extern Vec DAT_020fc958;
 extern int FUN_02040cd4(void *,int);
 extern void FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_23__0219c62c(int *self){void *owner=(void *)self[1];int *cfg=(int *)0x0219db0c;int *unit=(int *)0x020fc988;
+void FUN_overlay_23__0219c62c(int *self){void *owner=(void *)self[1];
 if(FUN_02040cd4(owner,0)!=1)FUN_02040c0c(owner,0,1,4096,0);
-*(Vec *)(self+3)=*(Vec *)0x020fc958;
+*(Vec *)(self+3)=DAT_020fc958;
+{int *cfg=DAT_overlay_23__0219db0c.f;int *unit=&DAT_020fc988.v;
 self[6]=*unit;self[7]=*unit;self[8]=cfg[1];self[12]=0;self[9]=cfg[0];self[10]=0;self[11]=0;
-self[13]=cfg[20];self[14]=*unit;self[15]=cfg[18];self[16]=cfg[18];self[17]=cfg[16];self[18]=cfg[15];self[19]=0;self[20]=*unit;self[21]=cfg[13];self[22]=cfg[13];self[23]=cfg[9];self[24]=cfg[8];}
+self[13]=cfg[20];self[14]=*unit;self[15]=cfg[18];self[16]=cfg[18];self[17]=cfg[16];self[18]=cfg[15];self[19]=0;self[20]=*unit;self[21]=cfg[13];self[22]=cfg[13];self[23]=cfg[9];self[24]=cfg[8];}}

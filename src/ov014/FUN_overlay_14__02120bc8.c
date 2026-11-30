@@ -20,7 +20,7 @@ extern void FUN_02090b44(void *);
 extern void FUN_02090b54(void *, void *, int);
 extern void FUN_02014714(void);
 extern void FUN_02090a28(void *);
-extern const unsigned short data_02121954[];
+extern const unsigned short DAT_overlay_14__02121954[];
 
 int FUN_overlay_14__02120bc8(int *self)
 {
@@ -63,7 +63,7 @@ int FUN_overlay_14__02120bc8(int *self)
         for (i = 0; i < 2; i++) {
             FUN_02071d0c(sp10);
             FUN_02090b44(sp10);
-            sp10[0] = data_02121954[i];
+            sp10[0] = DAT_overlay_14__02121954[i];
             if (i == self[1]) {
                 sp10[0]++;
             }

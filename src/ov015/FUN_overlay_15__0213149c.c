@@ -6,6 +6,6 @@
  * Fill rectangle bounds for selected shared sprite region.
  * Field identities remain provisional.
  */
-extern unsigned char data_0213a658[];
-extern unsigned char * data_0213e8bc[];
-void FUN_overlay_15__0213149c(unsigned int region,unsigned short *out) {unsigned char **g=data_0213e8bc;out[0]=*(unsigned short *)(*g+16);out[2]=out[0]+12;switch(region){case 1:out[1]=*(unsigned short *)(*g+18)+(*g)[26];out[3]=out[1]+data_0213a658[(*g)[27]];break;case 2:out[1]=*(unsigned short *)(*g+18)-13;out[3]=*(unsigned short *)(*g+18);break;case 3:out[1]=*(unsigned short *)(*g+18)+(*g)[25];out[3]=out[1]+13;break;case 4:out[1]=*(unsigned short *)(*g+18);out[3]=out[1]+(*g)[25];break;}}
+extern unsigned char DAT_overlay_15__0213a658[];
+extern unsigned char * DAT_overlay_15__0213e8bc[];
+void FUN_overlay_15__0213149c(unsigned int region,unsigned short *out) {unsigned char **g=DAT_overlay_15__0213e8bc;out[0]=*(unsigned short *)(*g+16);out[2]=out[0]+12;switch(region){case 1:out[1]=*(unsigned short *)(*g+18)+(*g)[26];out[3]=out[1]+DAT_overlay_15__0213a658[(*g)[27]];break;case 2:out[1]=*(unsigned short *)(*g+18)-13;out[3]=*(unsigned short *)(*g+18);break;case 3:out[1]=*(unsigned short *)(*g+18)+(*g)[25];out[3]=out[1]+13;break;case 4:out[1]=*(unsigned short *)(*g+18);out[3]=out[1]+(*g)[25];break;}}

@@ -7,7 +7,9 @@
  * Enable two model parts and release handles differing from shared defaults.
  * Field identities remain provisional.
  */
+extern int DAT_020ed0a0;
+extern int DAT_020ed09c;
 extern void FUN_02044570(void *,int,int);
 extern void FUN_02072724(void *,int);
 extern void FUN_02075068(void *,int);
-void FUN_overlay_21__0219bf44(int *p) {void *c=(void *)p[1];int *s=(int *)p[2];int d;s[7]=0;FUN_02044570(c,s[11],1);FUN_02044570(c,s[12],1);d=*(int *)0x020ed0a0;if(p[9]!=d){FUN_02072724(c,p[9]);p[9]=d;}d=*(int *)0x020ed09c;if(p[10]!=d){FUN_02075068(c,p[10]);p[10]=d;}}
+void FUN_overlay_21__0219bf44(int *p) {void *c=(void *)p[1];int *s=(int *)p[2];int d;s[7]=0;FUN_02044570(c,s[11],1);FUN_02044570(c,s[12],1);d=DAT_020ed0a0;if(p[9]!=d){FUN_02072724(c,p[9]);p[9]=d;}d=DAT_020ed09c;if(p[10]!=d){FUN_02075068(c,p[10]);p[10]=d;}}

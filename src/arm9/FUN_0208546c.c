@@ -9,8 +9,9 @@
  * Evidence: extracted/arm9/arm9.bin at the named address; PC-relative
  * literal values read directly from that image.
  */
+extern char * DAT_0211a52c;
 unsigned int FUN_0208546c(void) {
-    char *manager=*(char **)0x0211a52c;
+    char *manager=DAT_0211a52c;
     if(manager) return *(unsigned int *)(manager+0x254);
     return ~0u;
 }

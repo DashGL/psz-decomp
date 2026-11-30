@@ -9,6 +9,7 @@
  * 0208546c (no extra register inputs). Send wrapper accepts only this message.
  * Subject truncation to 16 bits is intentional. Field identities provisional.
  */
+extern unsigned char DAT_0211a51c[];
 typedef struct { unsigned int header; short sender, subject; int opcode; } Message;
 extern Message *FUN_overlay_12__02129d60(Message *);
 extern int FUN_02084cc0(void *);
@@ -16,7 +17,7 @@ extern unsigned int FUN_020bce3c(Message *);
 void FUN_overlay_12__02129f04(const unsigned char *self) {
     Message message;
     FUN_overlay_12__02129d60(&message);
-    message.sender = FUN_02084cc0((void *)0x0211a51c);
+    message.sender = FUN_02084cc0((void *)((unsigned int)DAT_0211a51c));
     message.subject = *(const int *)(self + 0x1bc);
     message.opcode = 5;
     FUN_020bce3c(&message);

@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern unsigned char DAT_02123a4c[];
+extern unsigned char DAT_overlay_18__02123a4c[];
 extern signed char DAT_0211a208[];
 typedef struct Desc {
     unsigned char pad[0x24];
@@ -10,8 +10,8 @@ typedef struct Manager {
     void *children[9];
     int index;
 } Manager;
-extern Desc DAT_02124544;
-extern unsigned int DAT_021239e0;
+extern Desc DAT_overlay_18__02124544;
+extern unsigned int DAT_overlay_18__021239e0;
 extern Manager *DAT_02108c84;
 
 extern void *FUN_020c2b50(void *);
@@ -28,7 +28,7 @@ extern void FUN_overlay_18__02122d88(void *);
 void *FUN_overlay_18__0211e878(int *self) {
     Desc *descriptor;
     void *session;
-    self[0] = (int)DAT_02123a4c;
+    self[0] = (int)DAT_overlay_18__02123a4c;
     FUN_020c2b50(self + 1);
     FUN_020c3564(self + 2);
     self[17] = -1;
@@ -36,14 +36,14 @@ void *FUN_overlay_18__0211e878(int *self) {
     self[21] = 0;
     self[22] = 1;
     self[23] = 6;
-    descriptor = &DAT_02124544;
+    descriptor = &DAT_overlay_18__02124544;
     if (DAT_0211a208[1] != 1) {
         unsigned int value = descriptor->f24;
-        if (DAT_021239e0 != value) {
+        if (DAT_overlay_18__021239e0 != value) {
             Manager *manager;
             FUN_overlay_18__0211eee4(descriptor);
             descriptor->f24 = value;
-            DAT_021239e0 = descriptor->f24;
+            DAT_overlay_18__021239e0 = descriptor->f24;
             manager = DAT_02108c84;
             if (manager != 0) {
                 void *child = manager->children[manager->index];

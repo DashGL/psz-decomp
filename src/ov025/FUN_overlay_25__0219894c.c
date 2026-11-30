@@ -7,6 +7,7 @@
  * Start animation zero, disable component and copy shared timer.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_overlay_25__0219ac74;
 extern void FUN_02040c0c(void *,int,int,int,int);
 extern void FUN_020445a8(void *,int,int);
-void FUN_overlay_25__0219894c(unsigned int *p) {void *child=(void *)p[1];FUN_02040c0c(child,0,0,4096,0);FUN_020445a8(child,0,0);p[3]=*(unsigned int *)0x0219ac74;}
+void FUN_overlay_25__0219894c(unsigned int *p) {void *child=(void *)p[1];FUN_02040c0c(child,0,0,4096,0);FUN_020445a8(child,0,0);p[3]=DAT_overlay_25__0219ac74;}

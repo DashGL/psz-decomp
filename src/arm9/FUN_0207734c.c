@@ -8,8 +8,9 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/0207734c.txt.
  */
+extern unsigned char DAT_020fc958[];
 typedef struct Vec { unsigned int x,y,z; } Vec;
 void *FUN_0207734c(char *self) {
     *(int *)self=0; *(int *)(self+4)=-1; *(int *)(self+8)=-1;
-    *(Vec *)(self+12)=*(Vec *)0x020fc958; return self;
+    *(Vec *)(self+12)=*(Vec *)((unsigned int)DAT_020fc958); return self;
 }

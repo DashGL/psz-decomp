@@ -7,6 +7,7 @@
  * independently nullable owned components; preserve allocation/store order.
  * Full behavior and ABI: notes/sessions/coverage-overlays-2026-11-05-batch367.md.
  */
+extern unsigned char DAT_overlay_29__0219bd68[];
 extern void FUN_02037760(void *);
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_29__021996b8(void *);
@@ -20,7 +21,7 @@ extern void *FUN_overlay_29__02199730(void *);
 void *FUN_overlay_29__02199610(int *self) {
     void *p;
     FUN_02037760(self);
-    self[0]=0x0219bd68;
+    self[0]=((unsigned int)DAT_overlay_29__0219bd68);
     self[12]=0;
     self[13]=0;
     self[14]=0;

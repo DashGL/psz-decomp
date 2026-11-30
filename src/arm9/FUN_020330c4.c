@@ -7,4 +7,5 @@
  * Test global halfword bit 3.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b4/020330c4.txt.
  */
-int FUN_020330c4(void) { return (*(unsigned short *)0x0211a3b8 & 8)!=0; }
+extern unsigned short DAT_0211a3b8;
+int FUN_020330c4(void) { return (DAT_0211a3b8 & 8)!=0; }

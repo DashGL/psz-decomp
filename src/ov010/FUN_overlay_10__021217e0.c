@@ -7,5 +7,6 @@
  * Construct common receiver with mode zero, install table and set sentinel.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_10__02122cac[];
 extern void *FUN_020aef80(void *,unsigned int,unsigned int);
-void *FUN_overlay_10__021217e0(unsigned int *p,unsigned int value) {FUN_020aef80(p,0,value);p[0]=0x02122cac;p[30]=~0U;return p;}
+void *FUN_overlay_10__021217e0(unsigned int *p,unsigned int value) {FUN_020aef80(p,0,value);p[0]=((unsigned int)DAT_overlay_10__02122cac);p[30]=~0U;return p;}

@@ -7,4 +7,5 @@
  * Store all-ones sentinel in global word.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b3/02051c60.txt.
  */
-void FUN_02051c60(void) { *(unsigned int *)0x020f93d4=~0u; }
+extern unsigned int DAT_020f93d4;
+void FUN_02051c60(void) { DAT_020f93d4=~0u; }

@@ -1,7 +1,7 @@
 // flags: -O4,s
-extern const int DAT_0213b208[3][7];
+extern const int DAT_overlay_12__0213b208[3][7];
 extern const short DAT_020f4c4c[];
-extern void *DAT_0213e344[];
+extern void *DAT_overlay_12__0213e344[];
 extern void *FUN_overlay_12__02131d80(void *, void *, int), *FUN_overlay_12__0212eb48(void *);
 extern void FUN_0200c938(void *, unsigned int), FUN_overlay_12__0211f17c(void *), FUN_overlay_12__0212e73c(void *), FUN_overlay_12__02131fd0(void *, int);
 extern char *FUN_020a0ce8(void);
@@ -30,7 +30,7 @@ void *FUN_overlay_12__0212e550(ObjE550 *self, void *owner) {
     int cat, i, j, total;
 
     FUN_overlay_12__02131d80(self, owner, 0);
-    self->vtbl = DAT_0213e344;
+    self->vtbl = DAT_overlay_12__0213e344;
     self->f40 = 0;
     self->f44 = -1;
     FUN_0200c938(self->active, 20);
@@ -47,10 +47,10 @@ void *FUN_overlay_12__0212e550(ObjE550 *self, void *owner) {
         self->counts[cat] = 0;
         reached = *(unsigned short *)(progress + 188 + cat * 2);
         for (i = 0; i < 7; i++) {
-            if (reached < DAT_0213b208[cat][i])
+            if (reached < DAT_overlay_12__0213b208[cat][i])
                 break;
             self->rows[cat][i][0] = 0;
-            self->rows[cat][i][1] = DAT_0213b208[cat][i];
+            self->rows[cat][i][1] = DAT_overlay_12__0213b208[cat][i];
             self->counts[cat]++;
         }
     }

@@ -2,6 +2,7 @@
 // FUN_overlay_15__02130248 @ 0x02130248 (thumb)
 // check: 2.0/sp2p3 target=0x6c candidate=0x6c words=0 exact_bytes=0 bad_relocs=0
 // flags: -O4,s
+extern unsigned char DAT_overlay_15__0213a63c[];
 typedef struct Config{void *(*allocate)(unsigned,unsigned);void (*release)(unsigned,void *,unsigned);unsigned char p[4];} Config;
 extern unsigned char *FUN_overlay_15__021318ac(void);
 extern void FUN_overlay_15__02127e24(unsigned *,unsigned *),FUN_020dab44(unsigned,const void *),FUN_overlay_15__021303e0(void *,unsigned);
@@ -14,7 +15,7 @@ void FUN_overlay_15__02130248(void){
     Config config;
     unsigned mode;
     unsigned char *state=FUN_overlay_15__021318ac();
-    FUN_0206552c((void *)0x0213a63c,&config,12);
+    FUN_0206552c((void *)((unsigned int)DAT_overlay_15__0213a63c),&config,12);
     FUN_overlay_15__02127e24(0,&mode);
     if(mode==2)config.p[2]=4;else config.p[2]=(unsigned char)(state[244]+1);
     if(!FUN_020da80c(&config))FUN_02068728();

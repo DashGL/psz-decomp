@@ -7,6 +7,7 @@
  * Release two valid handles and restore optional resource sentinel.
  * Field identities remain provisional.
  */
+extern int DAT_020ed0a0;
 extern void FUN_02075068(void *,int);
 extern void FUN_02072724(void *,int);
-void FUN_overlay_19__0219976c(int *p,void *owner) {int sentinel;if(p[12]!=-1){FUN_02075068(owner,p[12]);p[12]=-1;}if(p[13]!=-1){FUN_02075068(owner,p[13]);p[13]=-1;}sentinel=*(int *)0x020ed0a0;if(p[14]!=sentinel){FUN_02072724(owner,p[14]);p[14]=sentinel;}}
+void FUN_overlay_19__0219976c(int *p,void *owner) {int sentinel;if(p[12]!=-1){FUN_02075068(owner,p[12]);p[12]=-1;}if(p[13]!=-1){FUN_02075068(owner,p[13]);p[13]=-1;}sentinel=DAT_020ed0a0;if(p[14]!=sentinel){FUN_02072724(owner,p[14]);p[14]=sentinel;}}

@@ -7,6 +7,7 @@
  * Resolve shared resource subindex one when receiver and handle are available.
  * Field identities remain provisional.
  */
+extern int * DAT_overlay_12__0213f320;
 extern void *FUN_0208f068(void);
 extern void *FUN_0208efa8(void *,int,int,int);
-void *FUN_overlay_12__02135c50(int index) {int *p=*(int **)0x0213f320;if(p){if(p[3]!=-1){void *m=FUN_0208f068();if(m)return FUN_0208efa8(m,p[3],1,index);}return 0;}return 0;}
+void *FUN_overlay_12__02135c50(int index) {int *p=DAT_overlay_12__0213f320;if(p){if(p[3]!=-1){void *m=FUN_0208f068();if(m)return FUN_0208efa8(m,p[3],1,index);}return 0;}return 0;}

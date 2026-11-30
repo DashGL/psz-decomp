@@ -7,5 +7,7 @@
  * Install cleanup dispatch and conditionally unregister stored handle.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_22__021a1798;
+extern unsigned char DAT_overlay_22__021a1698[];
 extern void FUN_overlay_22__0219f65c(void *,unsigned int);
-void *FUN_overlay_22__0219f73c(unsigned int *p) { void *registry; p[0]=0x021a1698; registry=*(void **)0x021a1798; if(registry)FUN_overlay_22__0219f65c(registry,p[5]); return p; }
+void *FUN_overlay_22__0219f73c(unsigned int *p) { void *registry; p[0]=((unsigned int)DAT_overlay_22__021a1698); registry=DAT_overlay_22__021a1798; if(registry)FUN_overlay_22__0219f65c(registry,p[5]); return p; }

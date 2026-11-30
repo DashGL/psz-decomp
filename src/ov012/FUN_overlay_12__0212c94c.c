@@ -7,5 +7,6 @@
  * Draw optional text through shared display with coordinates and mode.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_12__0213f2c8;
 extern void FUN_020c3864(void *,const void *,int,int,int);
-void FUN_overlay_12__0212c94c(const void *text,int x,int y,int mode) {char *p=*(char **)0x0213f2c8;if(p&&text)FUN_020c3864(p+4,text,x,y,mode);}
+void FUN_overlay_12__0212c94c(const void *text,int x,int y,int mode) {char *p=DAT_overlay_12__0213f2c8;if(p&&text)FUN_020c3864(p+4,text,x,y,mode);}

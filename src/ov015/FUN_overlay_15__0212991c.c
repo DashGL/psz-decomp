@@ -7,7 +7,8 @@
  * When pending selector is zero, set mode six and register next callback address.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_15__02129939[];
 extern int FUN_overlay_15__02124eb4(void);
 extern void FUN_overlay_15__02132190(unsigned int);
 extern void FUN_overlay_15__02127de4(void *);
-void FUN_overlay_15__0212991c(void) {if(!FUN_overlay_15__02124eb4()){FUN_overlay_15__02132190(6);FUN_overlay_15__02127de4((void *)0x02129939);}}
+void FUN_overlay_15__0212991c(void) {if(!FUN_overlay_15__02124eb4()){FUN_overlay_15__02132190(6);FUN_overlay_15__02127de4((void *)((unsigned int)DAT_overlay_15__02129939));}}

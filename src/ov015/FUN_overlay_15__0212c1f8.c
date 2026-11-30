@@ -1,7 +1,7 @@
 // Verified 2026-11-12: pinned 2.0/sp2p3, full extent 0x1f0, exact bytes and relocation targets.
 // check: 2.0/sp2p3 exact_bytes=0 bad_relocs=0
 // Global member widths and offsets follow the ROM accesses at its literal-pool base.
-extern struct { unsigned char * field_0; } DAT_0213e864;
+extern struct { unsigned char * field_0; } DAT_overlay_15__0213e864;
 // FUN_overlay_15__0212c1f8 @ 0x0212c1f8 (full extent 0x1f0, thumb)
 #pragma thumb off
 extern void FUN_020656b8(void *, int, unsigned int);
@@ -18,7 +18,7 @@ extern void FUN_overlay_15__0212c5dc(void);
 extern void FUN_overlay_15__0212c6c0(void);
 extern int FUN_overlay_15__0212c3e8(int);
 extern void FUN_overlay_15__0212c55c(void);
-#define OWNER (DAT_0213e864.field_0)
+#define OWNER (DAT_overlay_15__0213e864.field_0)
 void FUN_overlay_15__0212c1f8(void)
 {
     int key = FUN_overlay_15__02126d74();

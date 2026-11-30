@@ -3,7 +3,7 @@
 typedef struct Object Object;
 struct Object {void (**vtable)(Object *);};
 typedef struct {void *pointer;int other;} Buffer;
-extern char DAT_0219f99c[];
+extern char DAT_overlay_20__0219f99c[];
 extern void FUN_020ba8b4(void *),FUN_020ba8ac(void *),FUN_02037848(void *);
 #define P(o) (*(Object **)((char *)self+(o)))
 #define B (*(Buffer **)((char *)self+0x11c))
@@ -11,7 +11,7 @@ static inline void destroy(Object *p){if(p)p->vtable[4](p);}
 void *FUN_overlay_20__021999a0(void *self)
 {
  int i;
- *(void **)self=DAT_0219f99c;
+ *(void **)self=DAT_overlay_20__0219f99c;
  if(B){
   for(i=0;i<*(int *)((char *)self+0x120);i++)if(B[i].pointer){FUN_020ba8b4(B[i].pointer);B[i].pointer=0;}
   if(B){FUN_020ba8b4(B);B=0;}

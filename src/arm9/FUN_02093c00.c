@@ -9,7 +9,8 @@
  * Evidence: extracted/arm9/arm9.bin at the named address; PC-relative
  * literal values read directly from that image.
  */
+extern void ** DAT_0211a5c0;
 void *FUN_02093c00(int index) {
-    if(index<2) { void **slots=*(void ***)0x0211a5c0; if(slots) return slots[index]; }
+    if(index<2) { void **slots=DAT_0211a5c0; if(slots) return slots[index]; }
     return 0;
 }

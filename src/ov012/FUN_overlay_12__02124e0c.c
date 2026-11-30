@@ -7,6 +7,8 @@
  * Lazily construct small singleton and return shared instance.
  * Field identities remain provisional.
  */
+extern unsigned int *DAT_overlay_12__0213ed00;
+extern unsigned int DAT_overlay_12__0213dc6c[];
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_12__021209d8(void *);
-void *FUN_overlay_12__02124e0c(void) {unsigned int **slot=(unsigned int **)0x0213ed00;if(!*slot) {unsigned int *p=FUN_020ba894(12);if(p) {FUN_overlay_12__021209d8(p);p[0]=0x0213dc6c;p[1]=0;p[2]=0;}*slot=p;}return *slot;}
+void *FUN_overlay_12__02124e0c(void) {if(!DAT_overlay_12__0213ed00) {unsigned int *p=FUN_020ba894(12);if(p) {FUN_overlay_12__021209d8(p);p[0]=(unsigned int)DAT_overlay_12__0213dc6c;p[1]=0;p[2]=0;}DAT_overlay_12__0213ed00=p;}return DAT_overlay_12__0213ed00;}

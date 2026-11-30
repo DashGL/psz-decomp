@@ -7,5 +7,6 @@
  * Forward two base arguments then install derived dispatch and three sentinel fields.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_21__021a15d4[];
 extern void FUN_overlay_21__0219b6c4(void *,unsigned int,unsigned int);
-void *FUN_overlay_21__0219d3a0(unsigned int *p,unsigned int a,unsigned int b) { FUN_overlay_21__0219b6c4(p,a,b); p[0]=0x021a15d4; p[3]=~0U; p[4]=~0U; p[5]=~0U; return p; }
+void *FUN_overlay_21__0219d3a0(unsigned int *p,unsigned int a,unsigned int b) { FUN_overlay_21__0219b6c4(p,a,b); p[0]=((unsigned int)DAT_overlay_21__021a15d4); p[3]=~0U; p[4]=~0U; p[5]=~0U; return p; }

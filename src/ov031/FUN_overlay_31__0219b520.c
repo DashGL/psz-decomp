@@ -6,6 +6,6 @@
  * Mark three board cells using the configured coordinate pairs.
  * Field identities remain provisional.
  */
-extern char G_0219CF0C[]; extern char G_0219CF0D[]; extern char G_0219CF0E[]; extern char G_0219CF0F[]; extern char G_0219CF10[]; extern char G_0219CF11[];
+extern char DAT_overlay_31__0219cf0c[]; extern char DAT_overlay_31__0219cf0d[]; extern char DAT_overlay_31__0219cf0e[]; extern char DAT_overlay_31__0219cf0f[]; extern char DAT_overlay_31__0219cf10[]; extern char DAT_overlay_31__0219cf11[];
 extern int FUN_overlay_31__0219a914(void *,const signed char *,const signed char *);extern void FUN_overlay_31__0219a828(void *,signed char *);
-void FUN_overlay_31__0219b520(unsigned char *self){signed char a,b,c;a=FUN_overlay_31__0219a914(self+216,(signed char *)G_0219CF11,(signed char *)G_0219CF0D);FUN_overlay_31__0219a828(self+216,&a);b=FUN_overlay_31__0219a914(self+216,(signed char *)G_0219CF0E,(signed char *)G_0219CF10);FUN_overlay_31__0219a828(self+216,&b);c=FUN_overlay_31__0219a914(self+216,(signed char *)G_0219CF0F,(signed char *)G_0219CF0C);FUN_overlay_31__0219a828(self+216,&c);}
+void FUN_overlay_31__0219b520(unsigned char *self){signed char a,b,c;a=FUN_overlay_31__0219a914(self+216,(signed char *)DAT_overlay_31__0219cf11,(signed char *)DAT_overlay_31__0219cf0d);FUN_overlay_31__0219a828(self+216,&a);b=FUN_overlay_31__0219a914(self+216,(signed char *)DAT_overlay_31__0219cf0e,(signed char *)DAT_overlay_31__0219cf10);FUN_overlay_31__0219a828(self+216,&b);c=FUN_overlay_31__0219a914(self+216,(signed char *)DAT_overlay_31__0219cf0f,(signed char *)DAT_overlay_31__0219cf0c);FUN_overlay_31__0219a828(self+216,&c);}

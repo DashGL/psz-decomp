@@ -7,5 +7,6 @@
  * Release owner handle then restore default global handle.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed09c;
 extern void FUN_02075068(void *,unsigned int);
-void FUN_overlay_23__0219b5ec(unsigned int *p) { FUN_02075068((void *)p[1],p[6]); p[6]=*(unsigned int *)0x020ed09c; }
+void FUN_overlay_23__0219b5ec(unsigned int *p) { FUN_02075068((void *)p[1],p[6]); p[6]=DAT_020ed09c; }

@@ -6,7 +6,7 @@ extern int FUN_020612ac(void *);
 extern int FUN_0206132c(void *, void *, int);
 extern int FUN_0206181c(void *, void *);
 
-extern unsigned char *data_0213e8dc;
+extern unsigned char *DAT_overlay_15__0213e8dc;
 
 int FUN_overlay_15__02133644(const void **arg0) {
     unsigned char file[0x48];
@@ -23,10 +23,10 @@ int FUN_overlay_15__02133644(const void **arg0) {
         fp = file;
     }
     if (FUN_020612ac(fp)) {
-        *(void **)(data_0213e8dc + 0x1b144) = data_0213e8dc + 0x2c;
-        if (*(void **)(data_0213e8dc + 0x1b144) != 0) {
-            if (FUN_0206132c(fp, *(void **)(data_0213e8dc + 0x1b144), 0x10000)) {
-                if (FUN_0206181c(arg0, *(void **)(data_0213e8dc + 0x1b144))) {
+        *(void **)(DAT_overlay_15__0213e8dc + 0x1b144) = DAT_overlay_15__0213e8dc + 0x2c;
+        if (*(void **)(DAT_overlay_15__0213e8dc + 0x1b144) != 0) {
+            if (FUN_0206132c(fp, *(void **)(DAT_overlay_15__0213e8dc + 0x1b144), 0x10000)) {
+                if (FUN_0206181c(arg0, *(void **)(DAT_overlay_15__0213e8dc + 0x1b144))) {
                     ok = 1;
                 }
             }

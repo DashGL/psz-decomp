@@ -7,4 +7,5 @@
  * Install dispatch pointer, parameters and two cleared counters; return self.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_12__02122e00(unsigned int *self,unsigned int a,unsigned int b) { self[0]=0x0213d5d4; self[1]=a; self[2]=b; self[3]=0; self[4]=0; return self; }
+extern unsigned char DAT_overlay_12__0213d5d4[];
+void *FUN_overlay_12__02122e00(unsigned int *self,unsigned int a,unsigned int b) { self[0]=((unsigned int)DAT_overlay_12__0213d5d4); self[1]=a; self[2]=b; self[3]=0; self[4]=0; return self; }

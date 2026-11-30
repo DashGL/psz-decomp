@@ -7,7 +7,8 @@
  * Start child animation three, refresh child and set parent fixed-point tuning.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_31__0219cc74[];
 extern void FUN_02040c0c(void *,int,int,int,int);
 extern void FUN_overlay_31__0219a0ec(void *);
 extern void FUN_overlay_31__0219a714(void *,const void *);
-void FUN_overlay_31__02198ec4(unsigned int *p) {unsigned int *c=(unsigned int *)p[1];FUN_02040c0c(c,c[56],3,4096,0);FUN_overlay_31__0219a0ec(c);FUN_overlay_31__0219a714((void *)p[2],(void *)0x0219cc74);}
+void FUN_overlay_31__02198ec4(unsigned int *p) {unsigned int *c=(unsigned int *)p[1];FUN_02040c0c(c,c[56],3,4096,0);FUN_overlay_31__0219a0ec(c);FUN_overlay_31__0219a714((void *)p[2],(void *)((unsigned int)DAT_overlay_31__0219cc74));}

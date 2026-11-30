@@ -9,7 +9,7 @@ struct Vec {
 
 extern "C" {
 extern void *DAT_02108cf4;
-extern int DAT_0219c4dc[2];
+extern int DAT_overlay_27__0219c4dc[2];
 extern void *FUN_020352a4(void *, int);
 extern unsigned char *FUN_02039200(void *);
 extern unsigned short FUN_overlay_27__02199a94(void *, Vec *);
@@ -29,10 +29,10 @@ void FUN_overlay_27__0219a0b8(unsigned char *self, unsigned int unused, int *pac
             Vec origin = *(Vec *)(owner + 0x38);
             Vec delta(tp->x - origin.x, tp->y - origin.y, tp->z - origin.z);
             unsigned short angle = FUN_overlay_27__02199a94(owner, &delta);
-            if (angle <= 0x4000 && ((FUN_0205c86c(&delta) < DAT_0219c4dc[0]) ? 1 : 0)) {
+            if (angle <= 0x4000 && ((FUN_0205c86c(&delta) < DAT_overlay_27__0219c4dc[0]) ? 1 : 0)) {
                 *(unsigned int *)(self + 0x5c) |= 1;
                 FUN_02037910(self, *(int *)(self + 0x40));
-            } else if (angle <= 0x4000 && ((FUN_0205c86c(&delta) < DAT_0219c4dc[1]) ? 1 : 0)) {
+            } else if (angle <= 0x4000 && ((FUN_0205c86c(&delta) < DAT_overlay_27__0219c4dc[1]) ? 1 : 0)) {
                 *(unsigned int *)(self + 0x5c) |= 1;
                 FUN_02037910(self, *(int *)(self + 0x44));
             } else {

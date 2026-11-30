@@ -5,6 +5,7 @@
 // flags: -noThumb
 /* Return the runtime binary32 NaN converted to binary64. No incoming
  * arguments are consumed; the previous integer-pointer twin was invalid. */
+extern unsigned char DAT_020f6220[];
 typedef unsigned long long u64;
 extern u64 FUN_02009bcc(unsigned);
-u64 FUN_02000e44(void) {return FUN_02009bcc(*(const unsigned *)0x020f6220);}
+u64 FUN_02000e44(void) {return FUN_02009bcc(*(const unsigned *)((unsigned int)DAT_020f6220));}

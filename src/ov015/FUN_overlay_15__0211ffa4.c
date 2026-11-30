@@ -1,5 +1,5 @@
-extern unsigned int data_0213c2c0[];
-extern const unsigned char data_0213a8b0[];
+extern unsigned int DAT_overlay_15__0213c2c0[];
+extern const unsigned char DAT_overlay_15__0213a8b0[];
 extern void FUN_overlay_15__021206d0(void *, int, int);
 extern void FUN_overlay_15__021206c0(void *, const void *, int);
 extern unsigned short FUN_overlay_15__0212079c(unsigned short);
@@ -17,18 +17,18 @@ int FUN_overlay_15__0211ffa4(void *unused, const unsigned char *input, int socke
     h.checksum = 0;
     h.length = 0;
     h.flags = 0;
-    packet = (unsigned char *)data_0213c2c0[5];
+    packet = (unsigned char *)DAT_overlay_15__0213c2c0[5];
     FUN_overlay_15__021206d0(&payload, 0, 8);
     FUN_overlay_15__021206d0(packet, 0, 1500);
     payload.family = 2;
     payload.pad = 0;
     payload.port = FUN_overlay_15__0212079c(4);
-    payload.address = data_0213c2c0[11];
+    payload.address = DAT_overlay_15__0213c2c0[11];
     payload.address = FUN_overlay_15__02120774(payload.address);
     h.length = 8;
-    FUN_overlay_15__02120178(data_0213c2c0[0], packet + 24, &payload, &h.length, &h.flags, &h.checksum);
+    FUN_overlay_15__02120178(DAT_overlay_15__0213c2c0[0], packet + 24, &payload, &h.length, &h.flags, &h.checksum);
     FUN_overlay_15__021206c0(token, input + 8, 8);
-    if (FUN_overlay_15__021204f8(token, 8, data_0213a8b0, 6) != 0) {
+    if (FUN_overlay_15__021204f8(token, 8, DAT_overlay_15__0213a8b0, 6) != 0) {
         FUN_overlay_15__0211f204(2);
         return -1;
     }

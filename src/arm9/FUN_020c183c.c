@@ -8,12 +8,13 @@
  * Evidence: scratch/coverage-root/batch1/020c183c.txt.
  * Object identities and helper return contracts remain provisional.
  */
+extern unsigned char DAT_0211c85c[];
 extern int FUN_0200f314(void *);
 extern void FUN_0200f240(void *,int);
 void FUN_020c183c(int request) {
     char *manager;
-    if(request>FUN_0200f314((*(void ***)0x0211c85c)[2])) return;
-    manager=*(char **)0x0211c85c;
+    if(request>FUN_0200f314((*(void ** *)DAT_0211c85c)[2])) return;
+    manager=*(char * *)DAT_0211c85c;
     if(request<*(int *)(manager+24)) FUN_0200f240(*(void **)(manager+8),*(int *)(manager+24));
     else FUN_0200f240(*(void **)(manager+8),request);
 }

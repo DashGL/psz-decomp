@@ -1,8 +1,8 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec3;
 extern int FUN_020370b8(void *, int, Vec3 *);
-extern const int DAT_0219c700[], DAT_overlay_27__0219c700, DAT_0219c708;
-extern const unsigned short DAT_0219bf20[2][3];
+extern const int DAT_0219c700[], DAT_overlay_27__0219c700, DAT_overlay_27__0219c708;
+extern const unsigned short DAT_overlay_27__0219bf20[2][3];
 extern int FUN_02037208(void *, int);
 extern void FUN_020bbfbc(Vec3 *, unsigned short);
 extern void FUN_0205c8cc(const Vec3 *, Vec3 *);
@@ -22,11 +22,11 @@ void FUN_overlay_27__0219b138(unsigned char *self) {
         yy = (int)(((long long)direction.y * direction.y + 0x800) >> 12);
         far = ((zz + (xx + yy) >= DAT_0219c700[1] ? E1 : E0) != 0) ? 1 : 0;
         index = FUN_02037208(actor, 3);
-        FUN_020bbfbc(&direction, DAT_0219bf20[far][index]);
+        FUN_020bbfbc(&direction, DAT_overlay_27__0219bf20[far][index]);
         if (direction.x != 0 || direction.y != 0 || direction.z != 0) FUN_0205c8cc(&direction, &direction);
         FUN_02091cc0(&velocity, &direction, &DAT_overlay_27__0219c700);
         *(Vec3 *)(self + 0x18) = velocity;
-        FUN_02091cc0(&acceleration, &direction, &DAT_0219c708);
+        FUN_02091cc0(&acceleration, &direction, &DAT_overlay_27__0219c708);
         *(Vec3 *)(self + 0x24) = acceleration;
     } else {
         zero1.x = 0; zero1.y = 0; zero1.z = 0;

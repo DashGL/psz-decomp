@@ -7,5 +7,6 @@
  * Emit feedback for nonnegative identifier and alternate signed channel remainder.
  * Field identities remain provisional.
  */
+extern int DAT_overlay_11__02124b0c;
 extern void FUN_020c193c(int,int,int,int,int);
-void FUN_overlay_11__02121c08(void *unused,int id) {if(id>=0){FUN_020c193c(id,*(int *)0x02124b0c,0,0,-1);*(int *)0x02124b0c=(*(int *)0x02124b0c+1)%2;}}
+void FUN_overlay_11__02121c08(void *unused,int id) {if(id>=0){FUN_020c193c(id,DAT_overlay_11__02124b0c,0,0,-1);DAT_overlay_11__02124b0c=(DAT_overlay_11__02124b0c+1)%2;}}

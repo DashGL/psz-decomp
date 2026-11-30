@@ -7,6 +7,7 @@
  * Initialize handle to missing then request category-eleven resource when manager exists.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_12__0213eb08;
 extern void *FUN_0208f068(void);
 extern int FUN_0208ef48(void *,void *,int);
-void *FUN_overlay_12__02134b68(int *p) {void *manager;*p=-1;manager=FUN_0208f068();if(manager)*p=FUN_0208ef48(manager,*(void **)0x0213eb08,11);return p;}
+void *FUN_overlay_12__02134b68(int *p) {void *manager;*p=-1;manager=FUN_0208f068();if(manager)*p=FUN_0208ef48(manager,DAT_overlay_12__0213eb08,11);return p;}

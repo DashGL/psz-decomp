@@ -7,5 +7,6 @@
  * Free optional resident-global allocation and clear pointer.
  * Field identities and high-level API contracts remain provisional.
  */
+extern void * DAT_0211a9a4;
 extern void FUN_020ba8ac(void *);
-void FUN_overlay_12__0212a458(void) { void *object=*(void **)0x0211a9a4; if(object) { FUN_020ba8ac(object); *(void **)0x0211a9a4=0; } }
+void FUN_overlay_12__0212a458(void) { void *object=DAT_0211a9a4; if(object) { FUN_020ba8ac(object); DAT_0211a9a4=0; } }

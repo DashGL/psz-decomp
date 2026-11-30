@@ -1,4 +1,5 @@
 // flags: -O4,s
+extern unsigned char DAT_overlay_12__0213bfc8[];
 extern void *FUN_020014d4(void *, const void *, unsigned int);
 extern void FUN_overlay_12__02131c80(const void *, int);
 void FUN_overlay_12__0213689c(unsigned char *self, const int *params) {
@@ -26,5 +27,5 @@ void FUN_overlay_12__0213689c(unsigned char *self, const int *params) {
             }
         }
     }
-    if (params[1] == 1) FUN_overlay_12__02131c80((const void *)0x0213bfc8, 28);
+    if (params[1] == 1) FUN_overlay_12__02131c80((const void *)DAT_overlay_12__0213bfc8, 28);
 }

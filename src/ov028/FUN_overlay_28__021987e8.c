@@ -6,11 +6,11 @@
 // Concrete table records and original/native source proof are in the session record.
 class Scope_overlay_28__021987e8 {};
 typedef void (Scope_overlay_28__021987e8::*Action)(const signed char *);
-extern "C" Action DAT_0219bef8[];
+extern "C" Action DAT_overlay_28__0219bef8[];
 extern "C" void FUN_overlay_28__021987e8(Scope_overlay_28__021987e8 *self,const signed char *packet) {
  int kind=packet[8]; Action action;
  if(kind<0 || kind>=1)return;
- action=DAT_0219bef8[kind];
+ action=DAT_overlay_28__0219bef8[kind];
  if(!action)return;
  (self->*action)(packet);
 }

@@ -35,8 +35,8 @@ typedef struct {
     int count;
 } Menu;
 
-extern const Kinds DAT_0212d858;
-extern const int DAT_0212d840[];
+extern const Kinds DAT_overlay_4__0212d858;
+extern const int DAT_overlay_4__0212d840[];
 extern void *FUN_0208f068(void);
 extern void *FUN_02077930(void);
 extern void *FUN_02088c7c(void);
@@ -92,7 +92,7 @@ void FUN_overlay_4__0212452c(Menu *self)
     }
     {
         Item item;
-        Kinds kinds = DAT_0212d858;
+        Kinds kinds = DAT_overlay_4__0212d858;
         Pair pos;
         Key4 key;
         Pair origin;
@@ -100,8 +100,8 @@ void FUN_overlay_4__0212452c(Menu *self)
 
         i = 0;
         y2 = 0;
-        origin.x = DAT_0212d840[8];
-        origin.y = DAT_0212d840[9];
+        origin.x = DAT_overlay_4__0212d840[8];
+        origin.y = DAT_overlay_4__0212d840[9];
         for (; i < 5; i++) {
             int index = i + self->scroll;
             if (index < self->count) {

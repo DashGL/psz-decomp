@@ -6,8 +6,8 @@
  * Atomically advance shared network state seven to four when SDK reports state three.
  * Field identities remain provisional.
  */
-extern int data_0213d200[];
+extern int DAT_overlay_15__0213d200[];
 extern unsigned int FUN_020683d4(void);
 extern unsigned int FUN_020683e8(unsigned int);
 extern int FUN_0202e02c(void);
-int FUN_overlay_15__021212fc(void) {unsigned int irq=FUN_020683d4();if(data_0213d200[6]==7 && FUN_0202e02c()==3){data_0213d200[6]=4;FUN_020683e8(irq);return 1;}FUN_020683e8(irq);return 0;}
+int FUN_overlay_15__021212fc(void) {unsigned int irq=FUN_020683d4();if(DAT_overlay_15__0213d200[6]==7 && FUN_0202e02c()==3){DAT_overlay_15__0213d200[6]=4;FUN_020683e8(irq);return 1;}FUN_020683e8(irq);return 0;}

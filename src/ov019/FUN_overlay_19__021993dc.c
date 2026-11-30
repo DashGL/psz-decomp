@@ -7,8 +7,8 @@ typedef struct { int m[9]; } Mat33;
 #define H(p, o) (*(unsigned short *)((char *)(p) + (o)))
 #define V(p, o) (*(Vec *)((char *)(p) + (o)))
 
-extern Vec DAT_0219cd4c;
-extern int DAT_0219d174, DAT_020fc988, DAT_020ed0a0, DAT_0219d1e8, DAT_0219d1ec;
+extern Vec DAT_overlay_19__0219cd4c;
+extern int DAT_overlay_19__0219d174, DAT_020fc988, DAT_020ed0a0, DAT_overlay_19__0219d1e8, DAT_overlay_19__0219d1ec;
 extern void *FUN_02036c88(void *, int);
 extern void *FUN_02075040(void *, int);
 extern int FUN_0204260c(void *, int, Mat43 *, Mat33 *);
@@ -81,7 +81,7 @@ void FUN_overlay_19__021993dc(void *self, void *owner)
             }
             FUN_0200c938(&local, 12);
             FUN_0205b960(&local, &matrix, &local);
-            axis = DAT_0219cd4c;
+            axis = DAT_overlay_19__0219cd4c;
             FUN_0205b0f0(&axis, &rotation, &axis);
             if (I(self, 0x74) == 1) {
                 FUN_020345f0(&copy_start, &local);
@@ -102,7 +102,7 @@ void FUN_overlay_19__021993dc(void *self, void *owner)
         FUN_02036348(&delta1, &end, &start);
         length = FUN_0205c86c(&delta1);
         time = I(self, 0x20);
-        FUN_020bc5cc((int *)&travel, &time, &DAT_0219d174);
+        FUN_020bc5cc((int *)&travel, &time, &DAT_overlay_19__0219d174);
         { int flg = (travel >= length); if (flg != 0) {
             travel = length;
         } }
@@ -166,9 +166,9 @@ void FUN_overlay_19__021993dc(void *self, void *owner)
                 I(self, 0x38) = FUN_02072650(owner, I(self, 0x64), 0, 0);
             }
             z_tmp = scale.z;
-            FUN_020bc5cc(&depth, &DAT_0219d1e8, &z_tmp);
+            FUN_020bc5cc(&depth, &DAT_overlay_19__0219d1e8, &z_tmp);
             x_tmp = scale.x;
-            FUN_020bc5cc(&width, &DAT_0219d1ec, &x_tmp);
+            FUN_020bc5cc(&width, &DAT_overlay_19__0219d1ec, &x_tmp);
             half.x = 0;
             half.y = 0;
             half.z = depth / 2;

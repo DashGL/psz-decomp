@@ -7,4 +7,5 @@
  * Install dispatch word, store input word and clear final word; preserve receiver.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b3/02030d74.txt.
  */
-void *FUN_02030d74(unsigned int *self,unsigned int value) { self[0]=0x020f6c1c; self[1]=value; self[2]=0; return self; }
+extern unsigned char DAT_020f6c1c[];
+void *FUN_02030d74(unsigned int *self,unsigned int value) { self[0]=((unsigned int)DAT_020f6c1c); self[1]=value; self[2]=0; return self; }

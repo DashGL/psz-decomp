@@ -6,8 +6,8 @@
  * Initialize fixed-point constants, copied value and difference.
  * Field identities remain provisional.
  */
-extern char G_0219D9C4[]; extern char G_0219D9C8[]; extern char G_0219D9CC[]; extern char G_0219D9D0[]; extern char G_0219D9D4[];
+extern char DAT_overlay_23__0219d9c4[]; extern char DAT_overlay_23__0219d9c8[]; extern char DAT_overlay_23__0219d9cc[]; extern char DAT_overlay_23__0219d9d0[]; extern char DAT_overlay_23__0219d9d4[];
 extern void FUN_02042960(int *,int);
 extern void FUN_overlay_23__0219b400(int *,const int *);
 extern void FUN_overlay_23__0219b3e0(int *,const int *,const int *);
-void FUN_overlay_23__0219d1d8(void) {FUN_02042960((int *)G_0219D9D4,102400);FUN_02042960((int *)G_0219D9D0,163840);FUN_overlay_23__0219b400((int *)G_0219D9CC,(int *)G_0219D9D4);FUN_overlay_23__0219b3e0((int *)G_0219D9C8,(int *)G_0219D9D0,(int *)G_0219D9D4);FUN_02042960((int *)G_0219D9C4,8192);}
+void FUN_overlay_23__0219d1d8(void) {FUN_02042960((int *)DAT_overlay_23__0219d9d4,102400);FUN_02042960((int *)DAT_overlay_23__0219d9d0,163840);FUN_overlay_23__0219b400((int *)DAT_overlay_23__0219d9cc,(int *)DAT_overlay_23__0219d9d4);FUN_overlay_23__0219b3e0((int *)DAT_overlay_23__0219d9c8,(int *)DAT_overlay_23__0219d9d0,(int *)DAT_overlay_23__0219d9d4);FUN_02042960((int *)DAT_overlay_23__0219d9c4,8192);}

@@ -7,6 +7,7 @@
  * Initialize base object, three sentinel fields and zero vector.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_28__0219c32c[];
 extern void *FUN_020352dc(void *,int,int);
 extern void FUN_02035408(void *,int,int,int);
-int *FUN_overlay_28__0219aacc(int *p,int id,int kind) {FUN_020352dc(p,id,kind);p[0]=0x0219c32c;p[53]=-1;p[54]=-1;p[55]=-1;FUN_02035408(p+56,0,0,0);return p;}
+int *FUN_overlay_28__0219aacc(int *p,int id,int kind) {FUN_020352dc(p,id,kind);p[0]=((unsigned int)DAT_overlay_28__0219c32c);p[53]=-1;p[54]=-1;p[55]=-1;FUN_02035408(p+56,0,0,0);return p;}

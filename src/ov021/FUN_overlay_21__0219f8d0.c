@@ -6,5 +6,6 @@
 /* USA ROM reconstruction, 2026-11-05. Complete lifecycle/cleanup logic.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch412.md.
  */
+extern void * DAT_02108cf4;
 typedef struct {int x,y,z;} Vec;extern void FUN_02040c0c(void *,int,int,int,int);extern void *FUN_020352a4(void *,int);extern int *FUN_02039200(void *);extern void FUN_02037ff0(void *,void *);
-void FUN_overlay_21__0219f8d0(int *self) { int *data=(int *)self[2];int *entity;FUN_02040c0c((void *)self[1],0,20,4096,0);self[7]=data[42];*(Vec *)(self+4)=*(Vec *)(data+43);entity=FUN_02039200(FUN_020352a4(*(void **)0x02108cf4,self[7]));if(entity){entity[62]&=~2;FUN_02037ff0(entity,self+4);}self[3]=0;self[8]=0; }
+void FUN_overlay_21__0219f8d0(int *self) { int *data=(int *)self[2];int *entity;FUN_02040c0c((void *)self[1],0,20,4096,0);self[7]=data[42];*(Vec *)(self+4)=*(Vec *)(data+43);entity=FUN_02039200(FUN_020352a4(DAT_02108cf4,self[7]));if(entity){entity[62]&=~2;FUN_02037ff0(entity,self+4);}self[3]=0;self[8]=0; }

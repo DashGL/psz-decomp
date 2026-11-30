@@ -3,4 +3,5 @@
 // flags: -O4,s
 // check: 2.0/sp2p3 target=0x10 candidate=0x10 words=0 exact_bytes=0 bad_relocs=0
 // USA instruction-derived runtime/protocol leaf.
-unsigned int FUN_020e9bd4(unsigned int index){return *(unsigned int *)0x0211e5e4+index*48;}
+extern unsigned int DAT_0211e5e4;
+unsigned int FUN_020e9bd4(unsigned int index){return DAT_0211e5e4+index*48;}

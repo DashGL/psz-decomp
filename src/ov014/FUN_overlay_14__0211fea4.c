@@ -7,7 +7,8 @@
  * Restore table, release global child, ensure singleton, then release receiver storage.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_14__021220b0[];
 extern void FUN_overlay_14__0211e668(void);
 extern void FUN_020907d4(void);
 extern void FUN_020ba8ac(void *);
-void *FUN_overlay_14__0211fea4(unsigned int *p) {p[0]=0x021220b0;FUN_overlay_14__0211e668();FUN_020907d4();FUN_020ba8ac(p);return p;}
+void *FUN_overlay_14__0211fea4(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_14__021220b0);FUN_overlay_14__0211e668();FUN_020907d4();FUN_020ba8ac(p);return p;}

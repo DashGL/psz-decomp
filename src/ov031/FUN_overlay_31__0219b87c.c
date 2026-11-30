@@ -26,9 +26,9 @@ extern void *FUN_020ba894(unsigned int);
 extern void *FUN_overlay_31__0219bffc(void *, void *, Vec_b87c *, int *, int *, int);
 extern int FUN_02074fc4(void *, void *, int, int);
 extern short DAT_020ed83c[];
-extern int DAT_0219cf18;
-extern Fx DAT_0219cf20;
-extern int DAT_0219cf0c[];
+extern int DAT_overlay_31__0219cf18;
+extern Fx DAT_overlay_31__0219cf20;
+extern int DAT_overlay_31__0219cf0c[];
 extern void FUN_02092654(Vec_b87c *, int *);
 extern Fx FUN_020bc5cc(const Fx &, const int &);
 extern void FUN_overlay_31__0219b9b0(void *, Vec_b87c *, Vec_b87c *, int);
@@ -67,16 +67,16 @@ void FUN_overlay_31__0219b87c(char *self, int *player)
     offset.x = DAT_020ed83c[angle * 2];
     offset.y = 0;
     offset.z = DAT_020ed83c[angle * 2 + 1];
-    FUN_02092654(&offset, &DAT_0219cf18);
+    FUN_02092654(&offset, &DAT_overlay_31__0219cf18);
     {
         Vec_b87c *sp_ = (Vec_b87c *)(self + 0x38);
         offset.x += sp_->x;
         offset.y += sp_->y;
         offset.z += sp_->z;
     }
-    offset.y -= FUN_020bc5cc(DAT_0219cf20, (int)(rate > 0 ? (0.5f + (float)(rate << 12)) : ((float)(rate << 12) - 0.5f))).val();
+    offset.y -= FUN_020bc5cc(DAT_overlay_31__0219cf20, (int)(rate > 0 ? (0.5f + (float)(rate << 12)) : ((float)(rate << 12) - 0.5f))).val();
     velocity.x = 0;
-    velocity.y = DAT_0219cf0c[5];
+    velocity.y = DAT_overlay_31__0219cf0c[5];
     velocity.z = 0;
     FUN_overlay_31__0219b9b0(self, &offset, &velocity, 50);
 }

@@ -7,5 +7,6 @@
  * Construct base and initialize derived mode offset and state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_26__0219b594[];
 extern void FUN_020352dc(void *,unsigned int,unsigned int);
-void *FUN_overlay_26__021996e0(unsigned int *p,unsigned int owner,unsigned int mode) {FUN_020352dc(p,owner,mode);p[0]=0x0219b594;p[54]=0;p[53]=mode-19;return p;}
+void *FUN_overlay_26__021996e0(unsigned int *p,unsigned int owner,unsigned int mode) {FUN_020352dc(p,owner,mode);p[0]=((unsigned int)DAT_overlay_26__0219b594);p[54]=0;p[53]=mode-19;return p;}

@@ -1,0 +1,1258 @@
+/* Real C implementations of Ghidra-missed Slot-0 GameState entry/update/exit
+ * callbacks (from g_GameStateTable[19] @ 0x020ebbbc).
+ */
+#include "port_host_api.h"
+
+/* ---- State 14: ov005 (Boot / Warning / Sega Logo) ---- */
+extern void FUN_overlay_5__0211e7b0(void *);
+extern void *FUN_0200d16c(void);
+extern int FUN_0200d3a4(void *, int, int);
+extern void FUN_020c2d94(int, int, int);
+extern void *FUN_0205e1dc(void);
+extern void *FUN_0205e40c(void);
+extern void *FUN_0205e260(void);
+extern void *FUN_0205e464(void);
+extern void FUN_0206557c(u32, void *, s32);
+extern void *FUN_020c1fc8(void);
+extern void FUN_020c212c(void *, int);
+extern u8 DAT_overlay_5__0211eaac[];
+extern s32 DAT_overlay_5__0211e9b4[];
+
+int FUN_overlay_5__0211e6e8(u8 *self) {
+    int i;
+    for (i = 0; i < 2; i++) {
+        *(s32 *)(self + 16 + i * 8) = 0;
+        *(s32 *)(self + 20 + i * 8) = 0;
+        *(s32 *)(self + 32 + i * 4) = 0;
+        *(s32 *)(self + 8  + i * 4) = 0;
+    }
+    for (i = 0; i < 2; i++) {
+        s32 idx = *(s32 *)(self + 32 + i * 4);
+        s32 val = DAT_overlay_5__0211e9b4[i * 3 + idx];
+        *(s32 *)(self + 16 + i * 8) = val;
+        *(s32 *)(self + 20 + i * 8) = val >> 31;
+    }
+    *(s32 *)(self + 40) = 1;
+    *(s32 *)(self + 44) = 1;
+    FUN_020c2d94(1, 2, 0);
+    FUN_020c2d94(2, 2, 0);
+    return 1;
+}
+
+void FUN_overlay_5__0211e74c(u8 *self) {
+    u8 *a = *(u8 **)(self + 0);
+    u8 *b = *(u8 **)(self + 4);
+    if (a) {
+        FUN_0206557c(0, FUN_0205e1dc(), *(s32 *)(a + 0x50));
+        FUN_0206557c(0, FUN_0205e40c(), *(s32 *)(a + 0x54));
+    }
+    if (b) {
+        FUN_0206557c(0, FUN_0205e260(), *(s32 *)(b + 0x50));
+        FUN_0206557c(0, FUN_0205e464(), *(s32 *)(b + 0x54));
+    }
+    FUN_020c212c(FUN_020c1fc8(), 1);
+    FUN_020c212c(FUN_020c1fc8(), 2);
+}
+
+void FUN_overlay_5__0211e640(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 14: ov005] ENTER");
+    if (FUN_overlay_5__0211e6e8(DAT_overlay_5__0211eaac) == 0) {
+        FUN_0200d3a4(FUN_0200d16c(), 0, 1);
+    }
+}
+
+void FUN_overlay_5__0211e660(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 14: ov005] EXIT");
+    FUN_overlay_5__0211e74c(DAT_overlay_5__0211eaac);
+}
+
+void FUN_overlay_5__0211e670(void) {
+    FUN_overlay_5__0211e7b0(DAT_overlay_5__0211eaac);
+}
+
+/* ---- State 7: ov016 (Mobiclip FMV -> skip cleanly via FUN_02079308(1)!) ---- */
+extern void FUN_02079308(int);
+void FUN_overlay_16__0211ff04(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 7: ov016 Movie] ENTER -> skipping via FUN_02079308(1)");
+    FUN_02079308(1);
+}
+
+void FUN_overlay_16__02120000(void) {
+    /* Mobiclip decoder skipped on native host; transition already queued */
+}
+
+void FUN_overlay_16__02120074(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 7: ov016 Intro Movie] EXIT");
+}
+
+/* ---- State 13: ov006 (Ending & Staff Roll -> hand off cleanly via FUN_02079308(0)) ---- */
+void FUN_overlay_6__0211f2d4(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 13: ov006 Ending/Credits] ENTER -> handing off to ending.zbb via FUN_02079308(0)");
+    FUN_02079308(0);
+}
+
+void FUN_overlay_6__0211f2fc(void) {
+    /* Ending/Credits skipped cleanly on native host; transition to ov017 ending.zbb already queued */
+}
+
+void FUN_overlay_6__0211f2ec(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 13: ov006 Ending/Credits] EXIT");
+}
+
+/* ---- State 18: ov002 (Quit-to-Title / Safe Exit -> redirect cleanly to Title GS[0]) ---- */
+void FUN_overlay_2__0211e690(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 18: ov002 QuitToTitle] ENTER -> redirecting to Title GS[0]");
+    FUN_0200d3a4(FUN_0200d16c(), 0, 1);
+}
+
+void FUN_overlay_2__0211e720(void) {
+}
+
+void FUN_overlay_2__0211e6fc(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 18: ov002 QuitToTitle] EXIT");
+}
+
+/* ---- State 6: ov008 (Disconnect / Save -> redirect cleanly to Title GS[0]) ---- */
+void FUN_overlay_8__0211eb5c(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 6: ov008 Disconnect] ENTER -> redirecting to Title GS[0]");
+    FUN_0200d3a4(FUN_0200d16c(), 0, 1);
+}
+
+void FUN_overlay_8__0211ebe8(void) {
+}
+
+void FUN_overlay_8__0211ebc4(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 6: ov008 Disconnect] EXIT");
+}
+
+/* ---- State 0: ov000 (Title Screen) ---- */
+extern void FUN_02090ba8(void);
+extern void FUN_020c1aac(int, int);
+extern void FUN_020c18d8(int, int);
+extern void *FUN_02086e3c(void);
+extern void FUN_02087458(void *);
+extern void FUN_0200cfd8(void);
+extern void FUN_02084bc4(void *);
+extern void FUN_020c11e4(void);
+extern void FUN_02090bd4(void);
+extern void FUN_02090c20(void);
+extern void FUN_02090c2c(void);
+extern void FUN_020c2b84(void *, const char *, int, int, int);
+extern int  FUN_020c2438(void *, u32, const char *, int);
+extern void FUN_020c20ec(void *);
+extern void FUN_020c1ef8(int);
+extern void FUN_020c193c(int, int, int, int, int);
+extern void FUN_020c32b4(void *, int);
+extern int  FUN_020bbf6c(u32);
+extern void FUN_02033b9c(void *);
+extern void FUN_02033be0(void *);
+extern void *FUN_02033d60(void *, u16, int, u16);
+extern void FUN_02033db0(void *, void *);
+extern void FUN_02033dec(void *, void *, u16);
+extern void FUN_02033f30(void *, u16, u16);
+extern u16  FUN_02037adc(void *, void *, int);
+extern void FUN_02037b88(void *, u16);
+extern u16  FUN_02037bd0(void *, void *);
+extern void FUN_02037c5c(void *, u16);
+extern u16  FUN_02037c88(void *, void *, int, int);
+extern void FUN_02037d20(void *, u16);
+extern void FUN_02042540(void *, int);
+extern void *FUN_020ba374(const char *, u32 *, int);
+extern void FUN_020ba8c4(void *);
+extern void FUN_0205e4ac(void *, int, int, int, int);
+extern void FUN_0205ce8c(int, int, int);
+extern u64  FUN_02067e0c(void);
+extern u64  FUN_0200d058(void);
+extern void FUN_overlay_0__0211ea78(int);
+extern void FUN_overlay_0__0211efd0(u32 *, const void *, u64, u64 *);
+
+extern u8  DAT_0211a51c[];
+extern u32 DAT_020fcb20;
+extern u8  DAT_02108c84[];
+extern u8  DAT_0211a208[];
+extern u8  DAT_overlay_0__0211f76c[];
+extern u8  DAT_overlay_0__0211f0cc[];
+extern u8  DAT_overlay_0__0211f0f0[];
+extern u8  DAT_overlay_0__0211f0f8[];
+extern u8  DAT_overlay_0__0211f100[];
+extern u8  DAT_overlay_0__0211f108[];
+extern u8  DAT_overlay_0__0211f110[];
+extern u8  DAT_overlay_0__0211f11c[];
+extern u8  DAT_overlay_0__0211f130[];
+extern u8  DAT_overlay_0__0211f148[];
+extern u8  DAT_overlay_0__0211f2a8[];
+extern u8  DAT_overlay_0__0211f520[];
+
+static void *ov0_load_file(const char *path) {
+    u32 out_sz = 0;
+    if (!path) return (void *)0;
+    void *p = FUN_020ba374(path, &out_sz, 16);
+    return p;
+}
+
+static void ov0_tick_star(u8 *p, u64 now_ms) {
+    u64 next_ms = *(u64 *)(p + 16);
+    if (now_ms < next_ms) return;
+    s32 frame = *(s32 *)(p + 24) + *(s32 *)(p + 28);
+    *(s32 *)(p + 24) = frame;
+    if (frame >= 5) {
+        *(s32 *)(p + 24) = 4;
+        *(s32 *)(p + 28) = -*(s32 *)(p + 28);
+        return;
+    }
+    if (frame < 0) {
+        *(s32 *)(p + 24) = 0;
+        *(s32 *)(p + 28) = 1;
+        *(u64 *)(p + 16) = now_ms + (u64)(*(u32 *)(p + 12));
+    }
+}
+
+int FUN_overlay_0__0211e77c(u8 *self) {
+    int i;
+    const char **paths = (const char **)DAT_overlay_0__0211f0cc;
+    u32 *ids_top = (u32 *)DAT_overlay_0__0211f11c;
+    u32 *ids_sub = (u32 *)DAT_overlay_0__0211f110;
+
+    for (i = 0; i < 8; i++) {
+        *(s32 *)(self + 12 + i * 4) = -1;
+    }
+    *(s32 *)(self + 72) = 0;
+    *(u64 *)(self + 60) = 3000ULL;
+    *(s32 *)(self + 76) = 0x60000;
+    *(s32 *)(self + 0) = 0;
+    *(s32 *)(self + 80) = 0;
+    *(s32 *)(self + 104) = 0;
+    *(s32 *)(self + 84) = 0;
+    *(s32 *)(self + 92) = 0;
+    *(s32 *)(self + 88) = 0;
+    *(s32 *)(self + 68) = -1;
+    *(u16 *)(self + 96) = 0xffff;
+    *(u16 *)(self + 98) = 0xffff;
+    *(u16 *)(self + 102) = 0xffff;
+    *(u16 *)(self + 100) = 0xffff;
+    *(u64 *)(self + 44) = 0;
+    *(u64 *)(self + 52) = 0;
+
+    FUN_020c2b84(self + 4, paths[5], 7, 4, 4);
+    FUN_020c2b84(self + 8, paths[8], 3, 0, 1);
+
+    for (i = 0; i < 5; i++) {
+        *(s32 *)(self + 12 + i * 4) = FUN_020c2438(FUN_020c1fc8(), ids_top[i], paths[3], 2);
+    }
+    for (i = 0; i < 3; i++) {
+        *(s32 *)(self + 32 + i * 4) = FUN_020c2438(FUN_020c1fc8(), ids_sub[i], paths[4], 1);
+    }
+
+    {
+        u32 cfg[6];
+        const u32 *src = (const u32 *)DAT_overlay_0__0211f130;
+        for (i = 0; i < 6; i++) cfg[i] = src[i];
+        FUN_02033b9c(cfg);
+    }
+
+    {
+        u8 *mgr3d = *(u8 **)DAT_02108c84;
+        if (mgr3d) {
+            u32 idx = *(u32 *)(mgr3d + 100);
+            void *sub = *(void **)(mgr3d + 64 + idx * 4);
+            if (sub) {
+                void (**vtbl)(void *) = *(void (***)(void *))sub;
+                if (vtbl && vtbl[28]) vtbl[28](sub);
+            }
+            *(void **)(self + 80) = ov0_load_file(paths[7]);
+            *(void **)(self + 84) = ov0_load_file(paths[6]);
+            *(void **)(self + 92) = ov0_load_file(paths[1]);
+            *(void **)(self + 88) = ov0_load_file(paths[2]);
+            if (*(void **)(self + 80) && *(void **)(self + 84) && *(void **)(self + 88)) {
+                u16 h0 = FUN_02037adc(mgr3d, *(void **)(self + 80), 0);
+                u16 h1 = FUN_02037c88(mgr3d, *(void **)(self + 84), 0, 0);
+                u16 h2 = FUN_02037c88(mgr3d, *(void **)(self + 88), 4, 0);
+                u16 h3 = FUN_02037bd0(mgr3d, *(void **)(self + 92));
+                *(u16 *)(self + 96) = h0;
+                *(u16 *)(self + 98) = h1;
+                *(u16 *)(self + 100) = h2;
+                *(u16 *)(self + 102) = h3;
+                u8 *obj = (u8 *)FUN_02033d60(mgr3d, h0, 1, h1);
+                *(u8 **)(self + 104) = obj;
+                if (obj) {
+                    FUN_02033dec(mgr3d, obj, h2);
+                    FUN_02033f30(mgr3d, h0, h3);
+                    *(u32 *)(obj + 24) |= 1u;
+                    *(u32 *)(obj + 108) = 0;
+                    *(u32 *)(obj + 112) = 0;
+                    *(u32 *)(obj + 116) = 0;
+                    FUN_02042540(obj, 0);
+                    FUN_02042540(obj, 4);
+                }
+            }
+        }
+    }
+
+    FUN_0205e4ac((void *)0x04000050, 1, 40, 0, 0);
+    *(volatile u32 *)0x04000540 = 2u;
+    FUN_0205ce8c(1, 0, 1);
+    FUN_overlay_0__0211ea78(0);
+    *(volatile u32 *)0x04000000 = (*(volatile u32 *)0x04000000 & 0xffffe0ffu) | 0x1900u;
+    *(volatile u32 *)0x04001000 = (*(volatile u32 *)0x04001000 & 0xffffe0ffu) | 0x1900u;
+    FUN_020c1ef8(-1);
+
+    {
+        u64 now_ms = (FUN_02067e0c() << 6) / 33514ULL;
+        u64 rng[3];
+        *(u64 *)(self + 44) = now_ms;
+        *(u64 *)(self + 60) = now_ms + 3000ULL;
+        rng[0] = now_ms;
+        rng[1] = 0x5d588b656c078965ULL;
+        rng[2] = 0x0000000000269ec3ULL;
+        for (i = 0; i < 31; i++) {
+            FUN_overlay_0__0211efd0((u32 *)(self + 108 + i * 32), DAT_overlay_0__0211f2a8 + i * 16, now_ms, rng);
+        }
+        for (i = 0; i < 22; i++) {
+            FUN_overlay_0__0211efd0((u32 *)(self + 0x44c + i * 32), DAT_overlay_0__0211f148 + i * 16, now_ms, rng);
+        }
+    }
+    return 1;
+}
+
+void FUN_overlay_0__0211ea90(u8 *self) {
+    u8 *bg_top = *(u8 **)(self + 4);
+    u8 *bg_sub = *(u8 **)(self + 8);
+    if (bg_top) {
+        FUN_0206557c(0, FUN_0205e1dc(), *(s32 *)(bg_top + 80));
+        FUN_0206557c(0, FUN_0205e40c(), *(s32 *)(bg_top + 84));
+    }
+    if (bg_sub) {
+        FUN_0206557c(0, FUN_0205e260(), *(s32 *)(bg_sub + 80));
+        FUN_0206557c(0, FUN_0205e464(), *(s32 *)(bg_sub + 84));
+    }
+    FUN_020c20ec(FUN_020c1fc8());
+
+    if (*(void **)(self + 104)) {
+        u8 *mgr3d = *(u8 **)DAT_02108c84;
+        FUN_02033db0(mgr3d, *(void **)(self + 104));
+        if (mgr3d) {
+            FUN_02037d20(mgr3d, *(u16 *)(self + 98));
+            FUN_02037d20(mgr3d, *(u16 *)(self + 100));
+            FUN_02037c5c(mgr3d, *(u16 *)(self + 102));
+            FUN_02037b88(mgr3d, *(u16 *)(self + 96));
+        }
+    }
+    if (*(void **)(self + 84)) { FUN_020ba8c4(*(void **)(self + 84)); *(void **)(self + 84) = (void *)0; }
+    if (*(void **)(self + 88)) { FUN_020ba8c4(*(void **)(self + 88)); *(void **)(self + 88) = (void *)0; }
+    if (*(void **)(self + 92)) { FUN_020ba8c4(*(void **)(self + 92)); *(void **)(self + 92) = (void *)0; }
+    if (*(void **)(self + 80)) { FUN_020ba8c4(*(void **)(self + 80)); *(void **)(self + 80) = (void *)0; }
+
+    {
+        u8 *mgr3d = *(u8 **)DAT_02108c84;
+        if (mgr3d) {
+            u32 idx = *(u32 *)(mgr3d + 100);
+            void *sub = *(void **)(mgr3d + 64 + idx * 4);
+            if (sub) {
+                void (**vtbl)(void *) = *(void (***)(void *))sub;
+                if (vtbl && vtbl[29]) vtbl[29](sub);
+            }
+            FUN_02033be0(mgr3d);
+        }
+    }
+
+    *(volatile u16 *)0x04000050 = 0;
+    FUN_overlay_0__0211ea78(1);
+    *(volatile u32 *)0x04000000 = (*(volatile u32 *)0x04000000 & 0xffffe0ffu) | 0x1b00u;
+    *(volatile u32 *)0x04001000 = (*(volatile u32 *)0x04001000 & 0xffffe0ffu) | 0x1b00u;
+}
+
+void FUN_overlay_0__0211ebb8(u8 *self) {
+    int i;
+    u64 now_ms = (FUN_02067e0c() << 6) / 33514ULL;
+    u64 delta_ms = (FUN_0200d058() << 6) / 33514ULL;
+    *(u64 *)(self + 52) += delta_ms;
+    u64 elapsed = now_ms - *(u64 *)(self + 52);
+
+    if (elapsed >= *(u64 *)(self + 44) + 0x16954ULL) {
+        FUN_0200d3a4(FUN_0200d16c(), 7, 1);
+    }
+
+    if (*(s32 *)(self + 0) == 0 && FUN_020bbf6c(9) != 0) {
+        *(s32 *)(self + 0) = 1;
+        FUN_020c193c(0, 3, 0, 0, -1);
+    }
+
+    if (*(s32 *)(self + 0) == 2) {
+        DAT_0211a208[0] = 0;
+        DAT_0211a208[1] = 0;
+        DAT_0211a208[2] = 0;
+        DAT_0211a208[3] = 0;
+        FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+        return;
+    }
+
+    if (*(s32 *)(self + 68) != -1) {
+        if (*(s32 *)(self + 68) == 0) {
+            *(s32 *)(self + 72) = -0x1000;
+        }
+        s32 v = *(s32 *)(self + 72) + *(s32 *)(self + 68);
+        *(s32 *)(self + 72) = v;
+        if (v >= 0x8000) {
+            *(s32 *)(self + 72) = 0x7000;
+            *(s32 *)(self + 68) = -*(s32 *)(self + 68);
+        } else if (v < 0) {
+            *(s32 *)(self + 72) = 0;
+            *(s32 *)(self + 68) = -1;
+            *(u64 *)(self + 60) = elapsed + 10000ULL;
+        }
+    } else if (*(u64 *)(self + 60) < elapsed) {
+        *(s32 *)(self + 68) = *(s32 *)(DAT_overlay_0__0211f520 + 0);
+    }
+
+    for (i = 0; i < 31; i++) {
+        ov0_tick_star(self + 108 + i * 32, elapsed);
+    }
+
+    if (*(s32 *)(self + 0) == 1) {
+        s32 y = *(s32 *)(self + 76) - *(s32 *)(DAT_overlay_0__0211f520 + 4);
+        *(s32 *)(self + 76) = y;
+        if (y < -0xa000) {
+            *(s32 *)(self + 0) = 2;
+        }
+    }
+
+    for (i = 0; i < 22; i++) {
+        ov0_tick_star(self + 0x44c + i * 32, elapsed);
+    }
+}
+
+void FUN_overlay_0__0211ed80(u8 *self) {
+    struct {
+        u16 cell;
+        u16 flags;
+        u16 z;
+        u16 pad;
+        s32 x;
+        s32 y;
+    } draw;
+    int i;
+    const s32 *x_logo = (const s32 *)DAT_overlay_0__0211f0f8;
+    const s32 *y_logo = (const s32 *)DAT_overlay_0__0211f100;
+    const s32 *x_sub  = (const s32 *)DAT_overlay_0__0211f108;
+    const s32 *y_sub  = (const s32 *)DAT_overlay_0__0211f0f0;
+
+    draw.cell = 0;
+    draw.flags = 0;
+    draw.z = 0;
+    draw.pad = 0;
+
+    for (i = 0; i < 2; i++) {
+        if (*(s32 *)(self + 12 + i * 4) != -1) {
+            draw.cell = (u16)(*(s32 *)(self + 72) >> 12);
+            draw.x = x_logo[i] << 12;
+            draw.y = y_logo[i] << 12;
+            FUN_020c32b4(&draw, i);
+        }
+    }
+
+    for (i = 0; i < 31; i++) {
+        u8 *p = self + 108 + i * 32;
+        draw.cell = (u16)(*(s32 *)(p + 24));
+        draw.x = (*(s32 *)(p + 4)) << 12;
+        draw.y = ((*(s32 *)(p + 8)) + 192) << 12;
+        s32 h = *(s32 *)(p + 0) + 2;
+        if (h != -1) {
+            FUN_020c32b4(&draw, h);
+        }
+    }
+
+    for (i = 0; i < 2; i++) {
+        if (*(s32 *)(self + 12 + i * 4) != -1) {
+            draw.cell = (u16)i;
+            draw.x = x_sub[i] << 12;
+            draw.y = (i == 0) ? *(s32 *)(self + 76) : (y_sub[i] << 12);
+            FUN_020c32b4(&draw, 5);
+        }
+    }
+
+    for (i = 0; i < 22; i++) {
+        u8 *p = self + 0x44c + i * 32;
+        draw.cell = (u16)(*(s32 *)(p + 24));
+        draw.x = (*(s32 *)(p + 4)) << 12;
+        draw.y = (*(s32 *)(p + 8)) << 12;
+        s32 h = *(s32 *)(p + 0) + 6;
+        if (h != -1) {
+            FUN_020c32b4(&draw, h);
+        }
+    }
+}
+
+void FUN_overlay_0__0211e640(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 0: ov000 Title] ENTER");
+    FUN_02090ba8();
+    FUN_020c1aac(30, 5);
+    FUN_020c18d8(30, 5);
+    FUN_02087458(FUN_02086e3c());
+    FUN_0200cfd8();
+    FUN_02084bc4(DAT_0211a51c);
+    FUN_020c11e4();
+    DAT_020fcb20 = 1;
+    FUN_overlay_0__0211e77c(DAT_overlay_0__0211f76c);
+    FUN_020c2d94(0, 1, 0);
+}
+
+void FUN_overlay_0__0211e690(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 0: ov000 Title] EXIT");
+    FUN_02090bd4();
+    FUN_overlay_0__0211ea90(DAT_overlay_0__0211f76c);
+}
+
+void FUN_overlay_0__0211e6a4(void) {
+    FUN_overlay_0__0211ebb8(DAT_overlay_0__0211f76c);
+    FUN_overlay_0__0211ed80(DAT_overlay_0__0211f76c);
+    FUN_02090c20();
+    FUN_02090c2c();
+}
+
+void *FUN_overlay_0__0211e6c0(void *self) {
+    return self;
+}
+
+void FUN_overlay_0__0211efc0(u32 *p) {
+    p[4] = 0;
+    p[5] = 0;
+    p[6] = 0;
+    p[7] = 1;
+}
+
+/* ---- State 3: ov014 (Main Menu / Save Select / New Game) ---- */
+extern void *FUN_020ba894(u32);
+extern void FUN_020841d0(void *, int);
+extern void FUN_020c0734(void);
+extern void FUN_0203e6d8(int);
+extern void FUN_0203e70c(void);
+extern void FUN_020afe0c(void *, void *, u32);
+extern void FUN_020afe88(void *);
+extern void FUN_02093b50(void);
+extern void FUN_02093b74(void);
+extern void FUN_020907d4(void);
+extern void FUN_020907f8(void);
+extern void FUN_020c1988(int);
+extern void FUN_0200d0e4(int);
+extern int  FUN_02087138(void *);
+extern void *FUN_020870c4(void *);
+extern void FUN_020c4434(void *);
+extern void FUN_020b2234(void *, void *);
+extern int  FUN_020bbf94(u32);
+extern int  FUN_020c2e38(void);
+extern int  FUN_02084be8(void *);
+extern int  FUN_020940dc(void);
+
+extern void *FUN_overlay_14__02120a04(void *, int);
+extern void *FUN_overlay_14__0211fe40(void *);
+extern void *FUN_overlay_14__02120084(void *);
+extern void FUN_overlay_14__02120050(void);
+extern void *FUN_overlay_14__02120078(void);
+extern void FUN_overlay_14__021204ec(void *, u32, void *);
+extern void FUN_overlay_14__02120574(void *);
+extern void FUN_overlay_14__02120654(void *);
+extern void FUN_overlay_14__02120764(void *, void *);
+
+extern u8 DAT_0211a9c4[];
+extern u8 DAT_overlay_14__0212198c[];
+extern u8 DAT_overlay_14__021219a0[];
+extern u8 DAT_overlay_14__021219a8[];
+extern u8 DAT_overlay_14__02122184[];
+extern u8 DAT_overlay_14__0212218c[];
+extern u8 DAT_overlay_14__02122198[];
+extern u8 DAT_overlay_14__021221a0[];
+extern u8 DAT_overlay_14__021221ac[];
+
+void FUN_overlay_14__0212002c(void) {
+    if (*(void **)DAT_overlay_14__02122184 == (void *)0) {
+        void *p = FUN_020ba894(0x98);
+        if (p) p = FUN_overlay_14__02120084(p);
+        *(void **)DAT_overlay_14__02122184 = p;
+    }
+}
+
+void *FUN_overlay_14__021211e0(void) {
+    void *p = FUN_020ba894(80);
+    if (p) FUN_overlay_14__02120a04(p, 1);
+    return p;
+}
+
+void *FUN_overlay_14__021211f4(void) {
+    void *p = FUN_020ba894(8);
+    if (p) FUN_overlay_14__0211fe40(p);
+    return p;
+}
+
+void *FUN_overlay_14__02121220(void) {
+    void *p = FUN_020ba894(80);
+    if (p) FUN_overlay_14__02120a04(p, 0);
+    return p;
+}
+
+static void *ov14_create_page(s32 page_id, u32 param) {
+    typedef void *(*FactoryFn)(u32);
+    FactoryFn *tbl = (FactoryFn *)DAT_overlay_14__0212198c;
+    if (page_id >= 0 && page_id < 5 && tbl[page_id]) {
+        return tbl[page_id](param);
+    }
+    return (void *)0;
+}
+
+static void ov14_clear_disp_plane(u32 mask) {
+    volatile u32 *dc = (volatile u32 *)0x04000000;
+    u32 cur = (*dc >> 8) & 0x1fu;
+    cur &= ~mask;
+    *dc = (*dc & 0xffffe0ffu) | (cur << 8);
+}
+
+static int ov14_can_accept_input(u8 *st) {
+    s16 s = *(s16 *)(st + 8);
+    return (s == 0 || s == 4) ? 1 : 0;
+}
+
+void FUN_overlay_14__02121414(u8 *st) {
+    FUN_overlay_14__02120050();
+    void *page = *(void **)(st + 4);
+    if (page) {
+        void (**vtbl)(void *) = *(void (***)(void *))page;
+        if (vtbl && vtbl[5]) vtbl[5](page);
+        *(void **)(st + 4) = (void *)0;
+    }
+    FUN_020b2234(st + 8, DAT_overlay_14__021219a0);
+    *(u32 *)(st + 16) = 0;
+}
+
+void *FUN_overlay_14__02121770(u8 *st) {
+    const u32 *d = (const u32 *)DAT_overlay_14__021219a0;
+    *(u32 *)(st + 0) = 0;
+    *(u32 *)(st + 4) = 0;
+    *(u32 *)(st + 8) = d[0];
+    *(u32 *)(st + 12) = d[1];
+    *(u32 *)(st + 16) = 0;
+    FUN_overlay_14__02121414(st);
+    return st;
+}
+
+void FUN_overlay_14__02121268(void) {
+    int i;
+    psz_host_log((u32)(unsigned long)"[GameState 3: ov014 Main Menu] ENTER");
+    ov14_clear_disp_plane(1);
+    ov14_clear_disp_plane(2);
+    ov14_clear_disp_plane(4);
+    ov14_clear_disp_plane(8);
+    FUN_02084bc4(DAT_0211a51c);
+    {
+        u32 cfg[6];
+        const u32 *src = (const u32 *)DAT_overlay_14__021219a8;
+        for (i = 0; i < 6; i++) cfg[i] = src[i];
+        FUN_02033b9c(cfg);
+    }
+    {
+        u8 *mgr3d = *(u8 **)DAT_02108c84;
+        if (mgr3d) {
+            void *sub = *(void **)(mgr3d + 64 + (*(u32 *)(mgr3d + 100)) * 4);
+            if (sub) FUN_020841d0(sub, 2);
+        }
+    }
+    FUN_020c0734();
+    FUN_0203e6d8(0);
+    FUN_020afe0c(DAT_0211a9c4, DAT_overlay_14__021221ac, 50u << 12);
+    FUN_02090ba8();
+    FUN_020c1aac(23, 5);
+    FUN_020c18d8(23, 5);
+    FUN_02093b50();
+    FUN_020907d4();
+    FUN_overlay_14__02121414(DAT_overlay_14__02122198);
+
+    {
+        s8 mode = (s8)DAT_0211a208[0];
+        if (mode == 2) {
+            *(s32 *)(DAT_overlay_14__0212218c + 12) = 2;
+        } else {
+            *(s32 *)(DAT_overlay_14__0212218c + 12) = 0;
+        }
+        DAT_0211a208[0] = 0;
+    }
+    FUN_overlay_14__0212002c();
+    FUN_0200d0e4(0);
+
+    if (*(s32 *)(DAT_overlay_14__0212218c + 12) != 0) {
+        void *char_view = FUN_overlay_14__02120078();
+        if (char_view && FUN_02087138(FUN_02086e3c()) != 0) {
+            void *slot = FUN_020870c4(FUN_02086e3c());
+            u8 tmp[64];
+            FUN_020c4434(tmp + 8);
+            FUN_020c4434(tmp + 24);
+            FUN_overlay_14__02120764(tmp, slot);
+            if (tmp[3] != 0) {
+                u8 *save_mgr = (u8 *)FUN_02086e3c();
+                FUN_overlay_14__021204ec(char_view, *(u32 *)(save_mgr + 56), tmp);
+            } else {
+                FUN_overlay_14__02120574(char_view);
+            }
+        }
+    }
+
+    *(u32 *)(DAT_overlay_14__0212218c + 28) = 0;
+    if (*(void **)(DAT_overlay_14__0212218c + 16) == (void *)0) {
+        s32 pid = *(s32 *)(DAT_overlay_14__0212218c + 12);
+        *(void **)(DAT_overlay_14__0212218c + 16) = ov14_create_page(pid, 0);
+    }
+
+    {
+        u8 *gsm = (u8 *)FUN_0200d16c();
+        s32 prev = *(s32 *)(gsm + 16);
+        if (prev == 0 || prev == 9) {
+            *(s16 *)(DAT_overlay_14__0212218c + 20) = 1;
+        } else {
+            *(s16 *)(DAT_overlay_14__0212218c + 20) = 2;
+            FUN_020c2d94(*(s32 *)(DAT_overlay_14__0212218c + 28), 1, 2);
+        }
+    }
+}
+
+void FUN_overlay_14__02121444(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 3: ov014 Main Menu] EXIT");
+    FUN_overlay_14__02121414(DAT_overlay_14__02122198);
+    FUN_020907f8();
+    FUN_02093b74();
+    FUN_020afe88(DAT_0211a9c4);
+    FUN_020c1988(0);
+    FUN_02090bd4();
+    FUN_0203e70c();
+    {
+        u8 *mgr3d = *(u8 **)DAT_02108c84;
+        if (mgr3d) FUN_02033be0(mgr3d);
+    }
+}
+
+void FUN_overlay_14__02121484(void) {
+    u32 trans[2];
+    const u32 *def = (const u32 *)DAT_overlay_14__021219a0;
+    u8 *g = DAT_overlay_14__0212218c;
+    FUN_0200d0e4(0);
+    trans[0] = def[0];
+    trans[1] = def[1];
+
+    void *page = *(void **)(g + 16);
+    if (page) {
+        if (ov14_can_accept_input(DAT_overlay_14__02122198)) {
+            typedef int (*BtnFn)(void *, void *);
+            typedef int (*DirFn)(void *, void *, int);
+            void **vt = *(void ***)page;
+            if (FUN_020bbf6c(1)) {
+                if (vt[0] && ((BtnFn)vt[0])(page, trans)) FUN_020c193c(0, 0, 0, 0, -1);
+            } else if (FUN_020bbf6c(2)) {
+                if (vt[1] && ((BtnFn)vt[1])(page, trans)) FUN_020c193c(0, 1, 0, 0, -1);
+            } else if (FUN_020bbf94(64)) {
+                if (vt[2] && ((DirFn)vt[2])(page, trans, 0)) FUN_020c193c(0, 2, 0, 0, -1);
+            } else if (FUN_020bbf94(128)) {
+                if (vt[2] && ((DirFn)vt[2])(page, trans, 1)) FUN_020c193c(0, 2, 0, 0, -1);
+            } else if (FUN_020bbf94(32)) {
+                if (vt[2] && ((DirFn)vt[2])(page, trans, 2)) FUN_020c193c(0, 2, 0, 0, -1);
+            } else if (FUN_020bbf94(16)) {
+                if (vt[2] && ((DirFn)vt[2])(page, trans, 3)) FUN_020c193c(0, 2, 0, 0, -1);
+            }
+        }
+        {
+            typedef void (*TickFn)(void *, void *);
+            void **vt = *(void ***)page;
+            if (vt[3]) ((TickFn)vt[3])(page, trans);
+        }
+        if (ov14_can_accept_input(DAT_overlay_14__02122198)) {
+            FUN_020b2234(DAT_overlay_14__021221a0, trans);
+        }
+    }
+
+    {
+        void *cv = FUN_overlay_14__02120078();
+        if (cv) FUN_overlay_14__02120654(cv);
+    }
+
+    s16 state = *(s16 *)(g + 20);
+    s16 tcmd = *(s16 *)trans;
+    switch (state) {
+    case 1:
+        *(s16 *)(g + 20) = 2;
+        FUN_020c2d94(*(s32 *)(g + 28), 1, 2);
+        break;
+    case 2:
+        if (FUN_020c2e38() == 0) {
+            *(s16 *)(g + 20) = 3;
+        }
+        break;
+    case 3:
+        FUN_020b2234(DAT_overlay_14__021221a0, DAT_overlay_14__021219a0);
+        break;
+    case 4: {
+        s32 next_page = *(s16 *)(g + 22);
+        void *old = *(void **)(g + 16);
+        if (old) {
+            void (**vt)(void *) = *(void (***)(void *))old;
+            if (vt && vt[5]) vt[5](old);
+            *(void **)(g + 16) = (void *)0;
+        }
+        *(void **)(g + 16) = ov14_create_page(next_page, *(u32 *)(g + 24));
+        *(s32 *)(g + 12) = next_page;
+        FUN_020b2234(DAT_overlay_14__021221a0, DAT_overlay_14__021219a0);
+        break;
+    }
+    case 5:
+    case 6:
+    case 7:
+        if (tcmd >= 5 && tcmd <= 7) {
+            s32 sc = tcmd - 5;
+            if (sc >= 0 && sc < 3) *(s32 *)(g + 28) = sc;
+            FUN_020c2d94(*(s32 *)(g + 28), 2, 2);
+        }
+        if (FUN_020c2e38() == 0) {
+            s32 next_page = *(s16 *)(g + 22);
+            void *old = *(void **)(g + 16);
+            if (old) {
+                void (**vt)(void *) = *(void (***)(void *))old;
+                if (vt && vt[5]) vt[5](old);
+                *(void **)(g + 16) = (void *)0;
+            }
+            *(void **)(g + 16) = ov14_create_page(next_page, *(u32 *)(g + 24));
+            *(s32 *)(g + 12) = next_page;
+            *(s16 *)(g + 20) = 2;
+            FUN_020c2d94(*(s32 *)(g + 28), 1, 2);
+        }
+        break;
+    case 11:
+        if (tcmd == 11) {
+            *(s32 *)(g + 28) = 0;
+            FUN_020c2d94(0, 2, 2);
+        }
+        if (FUN_020c2e38() == 0) {
+            s32 next_st = *(s16 *)(g + 22);
+            if (FUN_02084be8(DAT_0211a51c) != 0 && next_st == 1 && FUN_020940dc() != 0) {
+                FUN_overlay_14__02120050();
+            } else {
+                FUN_0200d3a4(FUN_0200d16c(), next_st, 0);
+            }
+        }
+        break;
+    case 12:
+        *(s16 *)(g + 20) = 11;
+        *(s32 *)(g + 28) = 0;
+        FUN_020c2d94(0, 2, 2);
+        break;
+    default:
+        break;
+    }
+}
+
+/* ============================================================================
+ * Shared ARM9 helper: FUN_020afe88 (0x020afe88, clears 28-int array)
+ * ============================================================================ */
+void FUN_020afe88(void *p) {
+    u32 *arr = (u32 *)p;
+    int i;
+    for (i = 0; i < 28; i++) arr[i] = 0;
+}
+
+extern void *DAT_0211a59c;
+extern u8    DAT_020faec8[];
+extern void  FUN_020c183c(u32);
+extern void  FUN_020c189c(int, int);
+extern void  FUN_020c1a08(void *, int);
+void FUN_02090bd4(void) {
+    int i;
+    FUN_020c1988(0);
+    if (DAT_0211a59c) {
+        FUN_020c183c(((u32 *)DAT_0211a59c)[4]);
+    }
+    for (i = 0; i < 6; i++) {
+        FUN_020c189c(0, i);
+    }
+    FUN_020c1a08(DAT_020faec8, 5);
+    if (DAT_0211a59c) {
+        void (**vt)(void *) = *(void (***)(void *))DAT_0211a59c;
+        if (vt && vt[1]) vt[1](DAT_0211a59c);
+        DAT_0211a59c = (void *)0;
+    }
+}
+
+/* ============================================================================
+ * GameState 9: ov011 (Character Creation)
+ *   Enter  = FUN_overlay_11__02122008
+ *   Exit   = FUN_overlay_11__0212219c
+ *   Update = FUN_overlay_11__021221fc
+ * ============================================================================ */
+extern void FUN_02033b9c(void *);
+extern void FUN_02033be0(void *);
+extern void FUN_0204f298(void);
+extern void FUN_0204f2d4(void);
+extern int  FUN_020870e8(void *, void *);
+extern void FUN_020c1ec4(int, int);
+extern u32  FUN_020c1814(void);
+extern void FUN_0206e8c0(void *);
+extern void FUN_020c193c(int, int, int, int, int);
+
+extern void FUN_overlay_11__0212135c(int);
+extern void FUN_overlay_11__02122fc8(void *);
+extern void FUN_overlay_11__02123058(void *);
+extern int  FUN_overlay_11__021229e8(void *, void *);
+extern void FUN_overlay_11__02122a38(void *, void *);
+extern void FUN_overlay_11__02122c14(void *);
+extern void FUN_overlay_11__02122c54(void *, void *);
+extern void FUN_overlay_11__02122d2c(void *, void *);
+extern void FUN_0204644c(void);
+extern void *FUN_0204a580(void);
+extern void FUN_0204a794(void *);
+extern void FUN_0204adbc(void *);
+extern void FUN_020c2b68(void *);
+extern void FUN_020ba8ac(void *);
+
+extern u8 DAT_overlay_11__0212498c[];
+
+extern u8 DAT_02108c84[];
+extern u8 DAT_0211a1f4[];
+extern u8 DAT_overlay_11__021238a8[];
+extern u8 DAT_overlay_11__021238b8[];
+extern u8 DAT_overlay_11__021238c8[];
+extern u8 DAT_overlay_11__0212395c[];
+extern u8 DAT_overlay_11__02123964[];
+extern u8 DAT_overlay_11__02124b10[];
+extern u8 DAT_overlay_11__02124b1c[];
+extern u8 DAT_overlay_11__02124b24[];
+extern u8 DAT_overlay_11__02124b30[];
+extern u8 DAT_overlay_11__02156b38[];
+extern u8 DAT_overlay_11__02156b48[];
+extern u8 DAT_overlay_11__02156b58[];
+
+void *FUN_overlay_11__02121324(int idx, int arg) {
+    if (idx < 0 || idx >= 4) return (void *)0;
+    void *(*fn)(int) = ((void *(**)(int))DAT_overlay_11__021238b8)[idx];
+    return fn ? fn(arg) : (void *)0;
+}
+
+void FUN_overlay_11__0211e7c8(void *p) { (void)p; }
+void FUN_overlay_11__0211e9b0(void *p) { (void)p; }
+void FUN_overlay_11__021211a0(void *p) { (void)p; }
+void FUN_overlay_11__021213b8(u32 *p) { if (p) { p[0] = 0; p[1] = 0; } }
+
+void *FUN_overlay_11__02122afc(u8 *self) {
+    int i;
+    *(void **)(self + 0) = DAT_overlay_11__0212498c;
+    for (i = 0; i < 5; i++) {
+        void *e = *(void **)(self + 24 + i * 4);
+        if (e) FUN_0204adbc(e);
+    }
+    FUN_0204644c();
+    {
+        void *cam = *(void **)(self + 20);
+        if (cam) {
+            void (**vt)(void *) = *(void (***)(void *))cam;
+            if (vt && vt[1]) vt[1](cam);
+            *(void **)(self + 20) = (void *)0;
+        }
+    }
+    FUN_overlay_11__02122c14(self);
+    FUN_020c2b68(self + 4);
+    return self;
+}
+
+void *FUN_overlay_11__02122b44(u8 *self) {
+    FUN_overlay_11__02122afc(self);
+    FUN_020ba8ac(self);
+    return self;
+}
+
+void FUN_overlay_11__02122f00(u8 *self) {
+    u8 *app = DAT_overlay_11__02156b38;
+    void *ef = FUN_0204a580();
+    if (ef) FUN_0204a794(ef);
+    if (FUN_overlay_11__021229e8(self + 8, app) == 0) {
+        FUN_overlay_11__02122c54(self, app);
+        FUN_overlay_11__02122a38(self + 8, app);
+        return;
+    }
+    if (app[44] != self[16] || (*(u32 *)(self + 48) & 1u) != 0) {
+        FUN_overlay_11__02122d2c(self, app);
+        FUN_overlay_11__02122a38(self + 8, app);
+    }
+}
+
+void FUN_overlay_11__02121344(int idx) {
+    if (idx < 0 || idx >= 4) return;
+    void (*fn)(void) = ((void (**)(void))DAT_overlay_11__021238a8)[idx];
+    if (fn) fn();
+}
+
+void *FUN_overlay_11__02121374(int idx) {
+    if (idx < 0 || idx >= 4) return (void *)0;
+    void *(*fn)(void) = ((void *(**)(void))DAT_overlay_11__021238c8)[idx];
+    return fn ? fn() : (void *)0;
+}
+
+int FUN_overlay_11__02121390(int a, int b) {
+    if (a < 0 || a >= 4 || b < 0 || b >= 4) return 0;
+    u32 *tbl = (u32 *)DAT_overlay_11__021238a8;
+    return (tbl[a] != tbl[b]) ? 1 : 0;
+}
+
+void FUN_overlay_11__02122f98(u8 *d) {
+    d[36] = 0xff;
+    d[37] = 0;
+    d[38] = 0;
+    d[39] = 0;
+    d[40] = 0;
+    d[41] = 0xfe;
+    d[44] = 0;
+}
+
+void FUN_overlay_11__02122f68(u8 *d) {
+    FUN_0206557c(0, d, 36);
+    d[32] = 0;
+    d[34] = 0;
+    d[33] = 0;
+    FUN_overlay_11__02122f98(d);
+    *(u32 *)(d + 48) = 0;
+}
+
+void *FUN_overlay_11__021232b8(u8 *p) {
+    FUN_020c4434(p);
+    FUN_020c4434(p + 16);
+    return p;
+}
+
+int FUN_overlay_11__02122560(u8 *ctx) {
+    s16 st = *(s16 *)(ctx + 8);
+    return (st == 0 || st == 4) ? 1 : 0;
+}
+
+void FUN_overlay_11__0212216c(u8 *ctx) {
+    FUN_overlay_11__0212135c(*(s32 *)(ctx + 0));
+    {
+        void *page = *(void **)(ctx + 4);
+        if (page) {
+            void (**vt)(void *) = *(void (***)(void *))page;
+            if (vt && vt[5]) vt[5](page);
+            *(void **)(ctx + 4) = (void *)0;
+        }
+    }
+    FUN_020b2234(ctx + 8, DAT_overlay_11__0212395c);
+    *(u32 *)(ctx + 16) = 0;
+}
+
+void FUN_overlay_11__02122008(void) {
+    u32 cfg[6];
+    int i;
+    psz_host_log((u32)(unsigned long)"[GameState 9: ov011 CharCreate] ENTER");
+    for (i = 0; i < 6; i++) cfg[i] = ((u32 *)DAT_overlay_11__02123964)[i];
+    FUN_02033b9c(cfg);
+    FUN_0203e6d8(0);
+    FUN_0204f298();
+    FUN_020afe0c(DAT_0211a9c4, DAT_overlay_11__02124b30, 50u << 12);
+    FUN_overlay_11__02122f68(DAT_overlay_11__02156b38);
+
+    if ((s8)DAT_0211a208[1] == 1 && FUN_02087138(FUN_02086e3c()) == 1) {
+        u8 tmp[96];
+        FUN_020c4434(tmp + 0);
+        FUN_020c4434(tmp + 16);
+        if (FUN_020870e8(FUN_02086e3c(), tmp) == 1) {
+            for (i = 0; i < 8; i++) {
+                ((u16 *)DAT_overlay_11__02156b38)[i] = ((u16 *)(tmp + 0))[i];
+                ((u16 *)DAT_overlay_11__02156b48)[i] = ((u16 *)(tmp + 16))[i];
+            }
+            for (i = 0; i < 12; i++) {
+                DAT_overlay_11__02156b58[i] = tmp[32 + i];
+            }
+            FUN_overlay_11__02122fc8(DAT_overlay_11__02156b38);
+        }
+    }
+
+    FUN_02090ba8();
+    FUN_020c1aac(21, 5);
+    FUN_020c18d8(21, 5);
+    FUN_02093b50();
+    FUN_overlay_11__0212216c(DAT_overlay_11__02124b1c);
+
+    {
+        u8 *g = DAT_overlay_11__02124b10;
+        *(s32 *)(g + 12) = 0;
+        *(s32 *)(g + 28) = 0;
+        if ((s8)DAT_0211a208[1] == 1) *(s32 *)(g + 12) = 1;
+        FUN_overlay_11__02121344(*(s32 *)(g + 12));
+        if (*(void **)(g + 16) == (void *)0) {
+            *(void **)(g + 16) = FUN_overlay_11__02121324(*(s32 *)(g + 12), 0);
+        }
+        *(s16 *)(g + 20) = 1;
+    }
+    FUN_020c1ec4(25, 0);
+    *(u32 *)(DAT_overlay_11__02156b38 + 48) = FUN_020c1814();
+    if ((s8)DAT_0211a208[1] == 1) {
+        FUN_overlay_11__02123058(DAT_overlay_11__02156b38);
+    }
+}
+
+void FUN_overlay_11__0212219c(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 9: ov011 CharCreate] EXIT");
+    FUN_overlay_11__0212216c(DAT_overlay_11__02124b1c);
+    FUN_02093b74();
+    FUN_020c1ec4(25, 0);
+    FUN_020c1988(0);
+    FUN_02090bd4();
+    FUN_020afe88((u32 *)DAT_0211a9c4);
+    FUN_0204f2d4();
+    if (*(void **)DAT_0211a1f4) FUN_0206e8c0(*(void **)DAT_0211a1f4);
+    FUN_0203e70c();
+    if (*(void **)DAT_02108c84) FUN_02033be0(*(void **)DAT_02108c84);
+    DAT_0211a208[1] = 0;
+}
+
+void FUN_overlay_11__021221fc(void) {
+    u32 trans[2];
+    u32 dummy[2];
+    u8 *g = DAT_overlay_11__02124b10;
+    s16 st;
+    s16 tcmd;
+    void *page;
+
+    FUN_0200d0e4(0);
+    dummy[0] = trans[0] = ((u32 *)DAT_overlay_11__0212395c)[0];
+    dummy[1] = trans[1] = ((u32 *)DAT_overlay_11__0212395c)[1];
+
+    page = *(void **)(g + 16);
+    if (page) {
+        if (FUN_overlay_11__02122560(DAT_overlay_11__02124b1c) != 0) {
+            if (FUN_020bbf6c(1)) {
+                int (**vt)(void *, void *) = *(int (***)(void *, void *))page;
+                if (vt && vt[0] && vt[0](page, trans)) FUN_020c193c(0, 0, 0, 0, -1);
+            } else if (FUN_020bbf6c(2)) {
+                int (**vt)(void *, void *) = *(int (***)(void *, void *))page;
+                if (vt && vt[1] && vt[1](page, trans)) FUN_020c193c(0, 1, 0, 0, -1);
+            } else if (FUN_020bbf94(0x40)) {
+                int (**vt)(void *, void *, int) = *(int (***)(void *, void *, int))page;
+                if (vt && vt[2] && vt[2](page, trans, 0)) FUN_020c193c(0, 2, 0, 0, -1);
+            } else if (FUN_020bbf94(0x80)) {
+                int (**vt)(void *, void *, int) = *(int (***)(void *, void *, int))page;
+                if (vt && vt[2] && vt[2](page, trans, 1)) FUN_020c193c(0, 2, 0, 0, -1);
+            } else if (FUN_020bbf94(0x20)) {
+                int (**vt)(void *, void *, int) = *(int (***)(void *, void *, int))page;
+                if (vt && vt[2] && vt[2](page, trans, 2)) FUN_020c193c(0, 2, 0, 0, -1);
+            } else if (FUN_020bbf94(0x10)) {
+                int (**vt)(void *, void *, int) = *(int (***)(void *, void *, int))page;
+                if (vt && vt[2] && vt[2](page, trans, 3)) FUN_020c193c(0, 2, 0, 0, -1);
+            }
+        }
+        {
+            void (**vt)(void *, void *) = *(void (***)(void *, void *))page;
+            if (vt && vt[3]) vt[3](page, trans);
+        }
+        if (FUN_overlay_11__02122560(DAT_overlay_11__02124b1c) != 0) {
+            FUN_020b2234(DAT_overlay_11__02124b24, trans);
+        }
+    }
+
+    {
+        void *sub = FUN_overlay_11__02121374(*(s32 *)(g + 12));
+        if (sub) {
+            void (**vt)(void *) = *(void (***)(void *))sub;
+            if (vt && vt[0]) vt[0](sub);
+        }
+    }
+
+    st = *(s16 *)(g + 20);
+    tcmd = (s16)(trans[0] & 0xffffu);
+    switch (st) {
+    case 1:
+        page = *(void **)(g + 16);
+        if (page) {
+            void (**vt)(void *, void *) = *(void (***)(void *, void *))page;
+            if (vt && vt[3]) vt[3](page, dummy);
+        }
+        *(s16 *)(g + 20) = 2;
+        FUN_020c2d94(*(s32 *)(g + 28), 1, 2);
+        if (FUN_020c2e38() == 0) {
+            FUN_020b2234(DAT_overlay_11__02124b24, DAT_overlay_11__0212395c);
+        }
+        break;
+    case 2:
+        if (FUN_020c2e38() == 0) {
+            FUN_020b2234(DAT_overlay_11__02124b24, DAT_overlay_11__0212395c);
+        }
+        break;
+    case 3:
+        FUN_020b2234(DAT_overlay_11__02124b24, DAT_overlay_11__0212395c);
+        break;
+    case 4: {
+        s32 next_page = *(s16 *)(g + 22);
+        int differ = FUN_overlay_11__02121390(*(s32 *)(g + 12), next_page);
+        void *old = *(void **)(g + 16);
+        if (old) {
+            void (**vt)(void *) = *(void (***)(void *))old;
+            if (vt && vt[5]) vt[5](old);
+            *(void **)(g + 16) = (void *)0;
+        }
+        if (differ) FUN_overlay_11__0212135c(*(s32 *)(g + 12));
+        if (differ) FUN_overlay_11__02121344(next_page);
+        *(void **)(g + 16) = FUN_overlay_11__02121324(next_page, *(s32 *)(g + 24));
+        *(s32 *)(g + 12) = next_page;
+        break;
+    }
+    case 5:
+    case 6:
+    case 7:
+        if (tcmd >= 5 && tcmd <= 7) {
+            s32 sc = tcmd - 5;
+            if (sc >= 0 && sc < 3) *(s32 *)(g + 28) = sc;
+            FUN_020c2d94(*(s32 *)(g + 28), 2, 2);
+        }
+        if (FUN_020c2e38() == 0) {
+            s32 next_page = *(s16 *)(g + 22);
+            int differ = FUN_overlay_11__02121390(*(s32 *)(g + 12), next_page);
+            void *old = *(void **)(g + 16);
+            if (old) {
+                void (**vt)(void *) = *(void (***)(void *))old;
+                if (vt && vt[5]) vt[5](old);
+                *(void **)(g + 16) = (void *)0;
+            }
+            if (differ) FUN_overlay_11__0212135c(*(s32 *)(g + 12));
+            if (differ) FUN_overlay_11__02121344(next_page);
+            *(void **)(g + 16) = FUN_overlay_11__02121324(next_page, *(s32 *)(g + 24));
+            *(s32 *)(g + 12) = next_page;
+            if ((u32)next_page <= 1u) {
+                *(s16 *)(g + 20) = 1;
+            } else {
+                *(s16 *)(g + 20) = 2;
+                FUN_020c2d94(*(s32 *)(g + 28), 1, 2);
+            }
+        }
+        break;
+    case 11:
+        if (tcmd == 11) {
+            *(s32 *)(g + 28) = 0;
+            FUN_020c2d94(0, 2, 2);
+        }
+        if (FUN_020c2e38() == 0) {
+            s32 next_st = *(s16 *)(g + 22);
+            FUN_0200d3a4(FUN_0200d16c(), next_st, 0);
+            /* Disable BG0 3D layer bit in DISPCNT_A (0x04000000) */
+            {
+                volatile u32 *dispcnt = (volatile u32 *)0x04000000u;
+                u32 v = *dispcnt;
+                u32 layers = ((v >> 8) & 0x1fu) & ~1u;
+                *dispcnt = (v & 0xffffe0ffu) | (layers << 8);
+            }
+        }
+        break;
+    case 12:
+        *(s16 *)(g + 20) = 11;
+        *(s32 *)(g + 28) = 0;
+        FUN_020c2d94(0, 2, 2);
+        break;
+    default:
+        break;
+    }
+
+    {
+        s8 race = (s8)DAT_overlay_11__02156b58[0];
+        int bgm_arg = 0;
+        if (race == 1) bgm_arg = 1;
+        else if (race == 2) bgm_arg = 2;
+        FUN_020c1ec4(24, bgm_arg);
+    }
+}

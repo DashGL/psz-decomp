@@ -7,7 +7,8 @@
  * Construct base and initialize two embedded record arrays.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_29__0219be9c[];
 extern void *FUN_020352dc(void *,int,int);
 extern void *FUN_overlay_29__0219a4dc(void *);
 extern void *FUN_overlay_29__0219a4fc(void *);
-char *FUN_overlay_29__0219a52c(char *p,int id,int kind) {char *a,*end;FUN_020352dc(p,id,kind);*(int *)p=0x0219be9c;a=p+212;end=p+284;do{FUN_overlay_29__0219a4dc(a);a+=24;}while(a<end);a=end;end=p+324;do{FUN_overlay_29__0219a4fc(a);a+=40;}while(a<end);return p;}
+char *FUN_overlay_29__0219a52c(char *p,int id,int kind) {char *a,*end;FUN_020352dc(p,id,kind);*(int *)p=((unsigned int)DAT_overlay_29__0219be9c);a=p+212;end=p+284;do{FUN_overlay_29__0219a4dc(a);a+=24;}while(a<end);a=end;end=p+324;do{FUN_overlay_29__0219a4fc(a);a+=40;}while(a<end);return p;}

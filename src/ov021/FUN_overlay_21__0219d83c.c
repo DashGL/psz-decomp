@@ -30,8 +30,8 @@ struct Comp {
 
 extern "C" {
 extern char *DAT_02108c84;
-extern unsigned short DAT_021a00a0[];
-extern int DAT_021a1650[];
+extern unsigned short DAT_overlay_21__021a00a0[];
+extern int DAT_overlay_21__021a1650[];
 extern void FUN_overlay_21__0219afc4(void *, int);
 extern void FUN_02040c0c(void *, int, int, int, int);
 extern void FUN_02043ea4(void *, int, int);
@@ -45,9 +45,9 @@ void FUN_overlay_21__0219d83c(char *self)
 
     for (i = 0; i < 4; i++) {
         char *record = records + 188 * i;
-        *(unsigned short *)(record + 0x4e) = DAT_021a00a0[i];
+        *(unsigned short *)(record + 0x4e) = DAT_overlay_21__021a00a0[i];
         *(unsigned short *)(record + 0x4c) = *(volatile unsigned short *)(record + 0x4e);
-        *(int *)(record + 0x44) = DAT_021a1650[5];
+        *(int *)(record + 0x44) = DAT_overlay_21__021a1650[5];
         if (i < 2) {
             FUN_overlay_21__0219afc4(record, 1);
             *(int *)(record + 0x18) = 0;

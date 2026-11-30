@@ -7,4 +7,5 @@
  * Compare module state words +8 and zero.
  * Field identities and high-level API contracts remain provisional.
  */
-int FUN_overlay_12__021228d4(void) { unsigned int *state=(unsigned int *)0x0213ec9c; return state[2]==state[0]; }
+extern unsigned int DAT_overlay_12__0213ec9c[];
+int FUN_overlay_12__021228d4(void) { unsigned int *state=DAT_overlay_12__0213ec9c; return state[2]==state[0]; }

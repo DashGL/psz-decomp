@@ -7,4 +7,6 @@
  * Set mode-dependent four-field receiver configuration.
  * Field identities remain provisional.
  */
-void FUN_overlay_21__0219b68c(unsigned int *p,int mode) {if(mode==0){p[13]=7;p[14]=7;p[15]=2;p[16]=*(unsigned int *)0x021a1318;}else if(mode==1){p[13]=10;p[14]=6;p[15]=2;p[16]=*(unsigned int *)0x020fc988;}}
+extern unsigned int DAT_overlay_21__021a1318;
+extern unsigned int DAT_020fc988;
+void FUN_overlay_21__0219b68c(unsigned int *p,int mode) {if(mode==0){p[13]=7;p[14]=7;p[15]=2;p[16]=DAT_overlay_21__021a1318;}else if(mode==1){p[13]=10;p[14]=6;p[15]=2;p[16]=DAT_020fc988;}}

@@ -1,5 +1,8 @@
 //cpp
 // flags: -O4,s
+extern "C" {
+extern const int DAT_overlay_29__0219bef8[];
+}
 typedef struct { int x, y, z; } Vec;
 extern "C" {
 extern void FUN_020b78d0(Vec *, const Vec *);
@@ -20,7 +23,7 @@ extern "C" int FUN_overlay_29__0219b32c(int *self, const Vec *delta) {
     FUN_02036f7c(owner, &forward);
     dot = FUN_0205c7ac(&forward, &normalized);
     negative = -4096;
-    FUN_020bc5cc(&threshold, (const int *)0x0219bef8, &negative);
+    FUN_020bc5cc(&threshold, DAT_overlay_29__0219bef8, &negative);
     if ((dot > threshold ? 1 : 0) != 0) return 0;
     return FUN_02037208(owner, 2) == 0;
 }

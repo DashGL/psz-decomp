@@ -29,13 +29,13 @@ struct Camera {
 
 extern "C" {
 extern short DAT_020ed83c[];
-extern int DAT_021a16ec[];
-extern int UNK_021a16ec;
-extern int DAT_021a16f0;
-extern int DAT_021a16f4;
-extern int DAT_021a16fc;
-extern int DAT_021a1700;
-extern int DAT_021a1704;
+extern int DAT_overlay_21__021a16ec[];
+extern int UNK_overlay_21__021a16ec;
+extern int DAT_overlay_21__021a16f0;
+extern int DAT_overlay_21__021a16f4;
+extern int DAT_overlay_21__021a16fc;
+extern int DAT_overlay_21__021a1700;
+extern int DAT_overlay_21__021a1704;
 extern char *DAT_02108d04;
 extern Vec DAT_020fc958;
 extern int DAT_020ed09c;
@@ -144,9 +144,9 @@ void FUN_overlay_21__0219dc6c(char *self)
             position3 = V(owner, 252);
             angle = H(owner, 264);
             FWD(forward3, angle);
-            FUN_02091cc0(&scaled3, &forward3, &DAT_021a16f4);
+            FUN_02091cc0(&scaled3, &forward3, &DAT_overlay_21__021a16f4);
             FUN_02036848(&position3, &scaled3);
-            position3.y = DAT_021a16ec[3];
+            position3.y = DAT_overlay_21__021a16ec[3];
             effect = FUN_02075040(owner, W(self, 32));
             if (effect) {
                 V(effect, 92) = position3;
@@ -180,7 +180,7 @@ void FUN_overlay_21__0219dc6c(char *self)
                 if (delta.x || delta.y || delta.z) {
                     FUN_0205c8cc(&delta, &delta);
                 }
-                FUN_02092654(&delta, &UNK_021a16ec);
+                FUN_02092654(&delta, &UNK_overlay_21__021a16ec);
                 ((Actor *)actor)->v42(&delta);
             }
             FUN_02090f74(screen3, FUN_02090c20(), &position3, 0);
@@ -205,7 +205,7 @@ void FUN_overlay_21__0219dc6c(char *self)
             FUN_020c1d7c(26, 4, 0, screen6a[1], 4);
         }
         if (U(self, 28) >= 20 && U(self, 28) < 35) {
-            FUN_02091cc0(&scaled6b, (Vec *)(self + 16), &DAT_021a1704);
+            FUN_02091cc0(&scaled6b, (Vec *)(self + 16), &DAT_overlay_21__021a1704);
             FUN_0203647c(&move6b, (Vec *)(owner + 56), &scaled6b);
             FUN_02036384(owner, &move6b);
         }
@@ -217,7 +217,7 @@ void FUN_overlay_21__0219dc6c(char *self)
             FUN_020c193c(26, 14, screen6c[0], screen6c[1], 4);
             W(self, 36) = FUN_02074e9c(owner, 14, 0, 0);
             if (W(self, 36) != DAT_020ed09c) {
-                FUN_02091cc0(&scaled6c, (Vec *)(self + 16), &DAT_021a16f0);
+                FUN_02091cc0(&scaled6c, (Vec *)(self + 16), &DAT_overlay_21__021a16f0);
                 FUN_0203647c(&move6c, &position6c, &scaled6c);
                 effect = FUN_02075040(owner, W(self, 36));
                 if (effect) {
@@ -239,7 +239,7 @@ void FUN_overlay_21__0219dc6c(char *self)
             W(context, 128) = 1;
             FUN_02037924(context);
         } else {
-            FUN_02091cc0(&scaled10, (Vec *)(self + 16), &DAT_021a1700);
+            FUN_02091cc0(&scaled10, (Vec *)(self + 16), &DAT_overlay_21__021a1700);
             FUN_0203647c(&move10, (Vec *)(owner + 56), &scaled10);
             FUN_02036384(owner, &move10);
         }
@@ -255,9 +255,9 @@ void FUN_overlay_21__0219dc6c(char *self)
             position_sw2 = V(owner, 56);
             angle = H(owner, 68);
             FWD(forward_sw2, angle);
-            FUN_02091cc0(&scaled_sw2, &forward_sw2, &DAT_021a16f4);
+            FUN_02091cc0(&scaled_sw2, &forward_sw2, &DAT_overlay_21__021a16f4);
             FUN_02036848(&position_sw2, &scaled_sw2);
-            position_sw2.y = DAT_021a16ec[3];
+            position_sw2.y = DAT_overlay_21__021a16ec[3];
             effect = FUN_02075040(owner, W(self, 32));
             if (effect) {
                 V(effect, 92) = position_sw2;
@@ -265,7 +265,7 @@ void FUN_overlay_21__0219dc6c(char *self)
                 FUN_0204bf88(effect);
                 U(effect, 228) |= 2;
                 velocity_sw2 = V(effect, 80);
-                FUN_02092654(&velocity_sw2, &DAT_021a16fc);
+                FUN_02092654(&velocity_sw2, &DAT_overlay_21__021a16fc);
                 V(effect, 80) = velocity_sw2;
             }
             W(self, 12) = 3;

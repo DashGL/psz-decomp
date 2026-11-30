@@ -1,6 +1,6 @@
 // flags: -O4,s
 struct Entry { int a; int b; };
-extern struct Entry DAT_0213bae0[];
+extern struct Entry DAT_overlay_12__0213bae0[];
 int FUN_overlay_12__021320d4(unsigned char *p) {
     switch (p[0]) {
     case 0: {
@@ -12,7 +12,7 @@ int FUN_overlay_12__021320d4(unsigned char *p) {
             valid = 1;
         } while (0);
         if (valid) {
-            return DAT_0213bae0[x].a;
+            return DAT_overlay_12__0213bae0[x].a;
         }
         break;
     }

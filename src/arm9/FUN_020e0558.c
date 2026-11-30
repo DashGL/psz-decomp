@@ -3,4 +3,5 @@
 // flags: -O4,s
 // check: 2.0/sp2p3 target=0x14 candidate=0x14 words=0 exact_bytes=0 bad_relocs=0
 // USA instruction-derived state/runtime leaf.
-int FUN_020e0558(void){return *(unsigned int *)0x0211dc8c!=0;}
+extern unsigned int DAT_0211dc8c;
+int FUN_020e0558(void){return DAT_0211dc8c!=0;}

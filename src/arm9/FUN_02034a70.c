@@ -6,6 +6,7 @@ struct Fallback02034a70 {
 };
 extern unsigned int DAT_02108cec;
 extern struct Fallback02034a70 DAT_020f6d64;
+extern struct Fallback02034a70 DAT_alias_020f6d64;
 extern void *DAT_020f6d6c[40];
 void *FUN_02034a70(int index) {
     if (!(DAT_02108cec & 1)) {
@@ -16,10 +17,10 @@ void *FUN_02034a70(int index) {
         DAT_020f6d64.f7 = 0;
         DAT_02108cec |= 1;
     }
-    if (index < 0 || index >= 40) return (void *)0x020f6d64;
+    if (index < 0 || index >= 40) return &DAT_alias_020f6d64;
     {
         void *record = DAT_020f6d6c[index];
-        if (!record) record = (void *)0x020f6d64;
+        if (!record) record = &DAT_alias_020f6d64;
         return record;
     }
 }

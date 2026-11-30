@@ -7,5 +7,5 @@
  * Semantic field identities remain provisional; register-preserving return
  * types express observed ABI behavior where callers have not established intent.
  */
-extern unsigned int * data_0213e8e0[];
-unsigned int FUN_overlay_15__021342dc(void) { unsigned int *context=data_0213e8e0[1]; return context[16]; }
+extern unsigned int * DAT_overlay_15__0213e8e0[];
+unsigned int FUN_overlay_15__021342dc(void) { unsigned int *context=DAT_overlay_15__0213e8e0[1]; return context[16]; }

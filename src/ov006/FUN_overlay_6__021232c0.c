@@ -6,8 +6,9 @@
  * Initialize shared vector and object, then register its raw exit callback.
  * Field identities remain provisional.
  */
-extern char G_02123430[]; extern char G_021237E0[]; extern char G_021237EC[];
+extern void FUN_overlay_6__02120424(void);
+extern char DAT_overlay_6__02123430[]; extern char DAT_overlay_6__021237e0[]; extern char DAT_overlay_6__021237ec[];
 extern void FUN_02035408(void *,int,int,int);
 extern void *FUN_overlay_6__0211f30c(void *);
 extern void FUN_0200c594(void *,unsigned int,void *);
-void FUN_overlay_6__021232c0(void) {FUN_02035408((void *)G_02123430,2048,6144,0);FUN_overlay_6__0211f30c((void *)G_021237EC);FUN_0200c594((void *)G_021237EC,0x02120425,(void *)G_021237E0);}
+void FUN_overlay_6__021232c0(void) {FUN_02035408((void *)DAT_overlay_6__02123430,2048,6144,0);FUN_overlay_6__0211f30c((void *)DAT_overlay_6__021237ec);FUN_0200c594((void *)DAT_overlay_6__021237ec,((unsigned int)FUN_overlay_6__02120424),(void *)DAT_overlay_6__021237e0);}

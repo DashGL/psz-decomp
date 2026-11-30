@@ -7,4 +7,5 @@
  * Read optional global pointer; target retains an explicit null branch.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_12__02135cac(void) { void *value=*(void **)0x0213f320; if(value) return value; return 0; }
+extern void * DAT_overlay_12__0213f320;
+void *FUN_overlay_12__02135cac(void) { void *value=DAT_overlay_12__0213f320; if(value) return value; return 0; }

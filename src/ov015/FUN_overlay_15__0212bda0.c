@@ -5,11 +5,11 @@ struct S_0212bda0 {
     unsigned char pad8[0x21];
     unsigned char code;
 };
-extern struct S_0212bda0 *DAT_0213e860;
-extern unsigned char DAT_0213a334[];
-extern unsigned char DAT_0213a330[];
+extern struct S_0212bda0 *DAT_overlay_15__0213e860;
+extern unsigned char DAT_overlay_15__0213a334[];
+extern unsigned char DAT_overlay_15__0213a330[];
 void FUN_overlay_15__0212bda0(void) {
-    struct S_0212bda0 *p = DAT_0213e860;
+    struct S_0212bda0 *p = DAT_overlay_15__0213e860;
     int code = p->code;
     int col = code & 0xF;
     int row = code >> 4;
@@ -17,5 +17,5 @@ void FUN_overlay_15__0212bda0(void) {
         col = 0xF;
         row = 1;
     }
-    *p->word = (*p->word & 0xfe00ff00U) | DAT_0213a330[row] | ((DAT_0213a334[col] & 0x1ffU) << 16);
+    *p->word = (*p->word & 0xfe00ff00U) | DAT_overlay_15__0213a330[row] | ((DAT_overlay_15__0213a334[col] & 0x1ffU) << 16);
 }

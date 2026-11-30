@@ -7,6 +7,7 @@
  * Lazily allocate0x1a4 singleton and retain constructor result; null failure returned.
  * Evidence: scratch/coverage-root/batch12/0206e9ac.txt.
  */
+extern void * DAT_0211a1f4;
 extern void *FUN_020ba894(unsigned int);
 extern void *FUN_0206e9fc(void *);
-void *FUN_0206e9ac(void){if(!*(void **)0x0211a1f4){void *p=FUN_020ba894(0x1a4);if(p)p=FUN_0206e9fc(p);*(void **)0x0211a1f4=p;if(!p)return 0;}return *(void **)0x0211a1f4;}
+void *FUN_0206e9ac(void){if(!DAT_0211a1f4){void *p=FUN_020ba894(0x1a4);if(p)p=FUN_0206e9fc(p);DAT_0211a1f4=p;if(!p)return 0;}return DAT_0211a1f4;}

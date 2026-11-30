@@ -17,9 +17,9 @@ typedef struct {
     int map[3];
     Item items[8];
 } Self;
-extern const Seven DAT_02137c5c;
-extern const Three DAT_02137bf8;
-extern const char DAT_0213d2fc[];
+extern const Seven DAT_overlay_12__02137c5c;
+extern const Three DAT_overlay_12__02137bf8;
+extern const char DAT_overlay_12__0213d2fc[];
 extern const char *FUN_overlay_12__02121fc8(int, int);
 extern void FUN_overlay_12__0211f7fc(void *, int, const char *, int, Pair, int);
 extern void FUN_overlay_12__0212c8f8(const char *, int, int, int);
@@ -27,15 +27,15 @@ extern void FUN_overlay_12__0212c8f8(const char *, int, int, int);
 void FUN_overlay_12__0211f9f8(Self *self, int count)
 {
     int added = 0;
-    Seven labels = DAT_02137c5c;
-    Three difficulties = DAT_02137bf8;
+    Seven labels = DAT_overlay_12__02137c5c;
+    Three difficulties = DAT_overlay_12__02137bf8;
     int row;
     int index;
     for (row = 0; row < self->f10; row++) {
         Pair pos;
         pos.x = row * (20 << 12) + (7 << 12);
         pos.y = row * (17 << 12) + (29 << 12);
-        FUN_overlay_12__0211f7fc(&self->items[row], 0, DAT_0213d2fc, row, pos, 0);
+        FUN_overlay_12__0211f7fc(&self->items[row], 0, DAT_overlay_12__0213d2fc, row, pos, 0);
         FUN_overlay_12__0212c8f8(FUN_overlay_12__02121fc8(0, labels.v[self->f14]), 20 * row + 11, 17 * row + 32, 2);
     }
     for (index = self->f10; index < count + self->f10; index++) {

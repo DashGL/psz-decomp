@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec3;
-extern int DAT_0219aed0;
+extern int DAT_overlay_30__0219aed0;
 extern const short DAT_020ed83c[];
 extern const Vec3 DAT_020fc958;
 extern int FUN_overlay_30__02199454(void *state, Vec3 *out_pos);
@@ -23,7 +23,7 @@ void FUN_overlay_30__02198d68(char *self) {
         Vec3 dir;
         FUN_02036348(&diff, &target_pos, &owner_pos);
         ang = FUN_0205c9e4(diff.x, diff.z);
-        FUN_020bc5cc(&thresh, &DAT_0219aed0, &DAT_0219aed0);
+        FUN_020bc5cc(&thresh, &DAT_overlay_30__0219aed0, &DAT_overlay_30__0219aed0);
         dy = diff.y; dx = diff.x; dz = diff.z;
         dz2 = (int)((dz * dz + 0x800) >> 12);
         dx2 = (int)((dx * dx + 0x800) >> 12);

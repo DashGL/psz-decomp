@@ -1,15 +1,15 @@
 // flags: -O4,s
 extern void FUN_overlay_15__02127674(void);
 extern void FUN_overlay_15__02132190(int);
-extern unsigned char *DAT_0213e7e0;
-extern const signed char DAT_0213a19e[][4];
+extern unsigned char *DAT_overlay_15__0213e7e0;
+extern const signed char DAT_overlay_15__0213a19e[][4];
 
 void FUN_overlay_15__021276d4(int direction) {
-    unsigned char *state = DAT_0213e7e0;
+    unsigned char *state = DAT_overlay_15__0213e7e0;
     int previous = *(signed char *)(state + 99);
     int current;
-    state[99] = DAT_0213a19e[previous][direction];
-    state = DAT_0213e7e0;
+    state[99] = DAT_overlay_15__0213a19e[previous][direction];
+    state = DAT_overlay_15__0213e7e0;
     current = *(signed char *)(state + 99);
     if (current == 13 && (direction == 1 || direction == 3)) {
         state[100] = (unsigned char)previous;

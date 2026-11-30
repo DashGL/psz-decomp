@@ -7,5 +7,6 @@
  * Install cleanup dispatch, reset input-free module singleton and clean base; return self.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213e6d0[];
 extern void FUN_overlay_12__0212c9a0(void),FUN_overlay_12__02131dd4(void *);
-void *FUN_overlay_12__02130f50(unsigned int *self) { self[0]=0x0213e6d0; FUN_overlay_12__0212c9a0(); FUN_overlay_12__02131dd4(self); return self; }
+void *FUN_overlay_12__02130f50(unsigned int *self) { self[0]=((unsigned int)DAT_overlay_12__0213e6d0); FUN_overlay_12__0212c9a0(); FUN_overlay_12__02131dd4(self); return self; }

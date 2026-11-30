@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern int DAT_0219c230;
+extern int DAT_overlay_28__0219c230;
 extern int FUN_02036f7c(void *, void *);
 #pragma thumb off
 extern int FUN_0205c7ac(void *, void *);
@@ -22,7 +22,7 @@ int FUN_overlay_28__0219a5c4(int *p, int *v)
     x = v[0];
     z = v[2];
     sum = (int)((z * z + 2048) >> 12) + ((int)((x * x + 2048) >> 12) + (int)((y * y + 2048) >> 12));
-    flag = !(sum <= DAT_0219c230);
+    flag = !(sum <= DAT_overlay_28__0219c230);
     if (flag != 0) {
         return 0;
     }

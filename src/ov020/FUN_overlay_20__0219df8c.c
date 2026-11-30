@@ -3,7 +3,7 @@
 struct Vec3 { int x, y, z; };
 extern "C" {
 extern int DAT_020fc988;
-extern int DAT_0219fe20[];
+extern int DAT_overlay_20__0219fe20[];
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(void *);
 extern int FUN_020866b4(int, Vec3 *);
@@ -78,7 +78,7 @@ void FUN_overlay_20__0219df8c(void *actor) {
     I(state, 0) += velocity.x;
     I(state, 4) += velocity.y;
     I(state, 8) += velocity.z;
-    if (((I(state, 0x18) >= DAT_0219fe20[3]) ? 1 : 0) || !FUN_02034b8c(&V(state, 0), 0x100)) {
+    if (((I(state, 0x18) >= DAT_overlay_20__0219fe20[3]) ? 1 : 0) || !FUN_02034b8c(&V(state, 0), 0x100)) {
         FUN_overlay_20__0219df38(state);
     }
 }

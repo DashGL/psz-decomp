@@ -3,6 +3,7 @@
 // FUN_overlay_18__0212301c @ 0x0212301c, extent 0xd4.
 // Build descriptor from two UTF16 records, four flags and eight selector bytes;
 // create a display object if absent, otherwise refresh the existing object.
+extern unsigned char DAT_0211a9c4[];
 typedef struct { unsigned short v[8]; } Text;
 typedef struct {Text a,b;signed char flags[4];unsigned char select[8];unsigned char tail[56];} Desc;
 extern void *FUN_020c4434(void *);
@@ -20,8 +21,8 @@ void FUN_overlay_18__0212301c(void **self,Desc *in){
  if(!self[5]){
  self[5]=FUN_02078dac(&d,0,1);
  ((unsigned *)self)[12]|=1;
- FUN_02078f48(self[5],0,FUN_020afe98((void *)0x0211a9c4,in->select[0]*2));
- FUN_02078f48(self[5],1,FUN_020afe98((void *)0x0211a9c4,in->select[0]*2+1));
+ FUN_02078f48(self[5],0,FUN_020afe98((void *)DAT_0211a9c4,in->select[0]*2));
+ FUN_02078f48(self[5],1,FUN_020afe98((void *)DAT_0211a9c4,in->select[0]*2+1));
  FUN_02078f88(self[5],0);FUN_overlay_18__021231fc(self);
  }else{FUN_020381d0(self[5],&d);FUN_02078f88(self[5],0);FUN_overlay_18__021231fc(self);}
 }

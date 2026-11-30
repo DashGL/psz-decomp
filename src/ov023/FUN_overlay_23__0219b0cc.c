@@ -4,8 +4,8 @@ typedef struct {
 } Vec;
 
 extern const short DAT_020ed83c[];
-extern int DAT_0219d9c4;
-extern int G_0219d9c4[];
+extern int DAT_overlay_23__0219d9c4;
+extern int G_overlay_23__0219d9c4[];
 extern int DAT_020fc988;
 
 extern void FUN_02040c0c(void *, int, int, int, int);
@@ -49,15 +49,15 @@ void FUN_overlay_23__0219b0cc(char *self) {
         offset.x = DAT_020ed83c[idx];
         offset.y = 0;
         offset.z = DAT_020ed83c[idx + 1];
-        FUN_02092654(&offset, &DAT_0219d9c4);
+        FUN_02092654(&offset, &DAT_overlay_23__0219d9c4);
         FUN_0203647c(&result, &target, &offset);
         *(Vec *)(self + 0x24) = result;
-        *(int *)(self + 0x34) = G_0219d9c4[2];
+        *(int *)(self + 0x34) = G_overlay_23__0219d9c4[2];
         *(int *)(self + 0x38) = DAT_020fc988;
     } else {
         *(Vec *)(self + 0x24) = *(Vec *)(self + 0x14);
         *(unsigned short *)(self + 0x30) = *(unsigned short *)(self + 0x20);
-        *(int *)(self + 0x34) = G_0219d9c4[2];
+        *(int *)(self + 0x34) = G_overlay_23__0219d9c4[2];
         *(int *)(self + 0x38) = DAT_020fc988;
     }
 }

@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct Draw { unsigned short glyph, b, c, pad; int x, y; } Draw;
-extern const unsigned short DAT_0211f97c[];
+extern const unsigned short DAT_overlay_13__0211f97c[];
 extern void *FUN_0209081c(void);
 extern void FUN_02090b44(Draw *), FUN_02090b54(void *, Draw *, int), FUN_02090a28(void *), FUN_overlay_13__0211efbc(int);
 #pragma thumb off
@@ -18,7 +18,7 @@ int FUN_overlay_13__0211ea54(int *self) {
         d.glyph = 15; d.x = 262144; d.y = y + 8192;
         FUN_02090b54(renderer, &d, 3);
         FUN_02090b44(&d);
-        d.x = 524288; d.y = y; d.glyph = DAT_0211f97c[i];
+        d.x = 524288; d.y = y; d.glyph = DAT_overlay_13__0211f97c[i];
         if (i == self[1]) d.glyph++;
         FUN_02090b54(renderer, &d, 3);
     }

@@ -8,5 +8,6 @@
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch358.md.
  * Full CFG extent used even where inventory truncates a switch.
  */
+extern unsigned char DAT_overlay_31__0219cbd8[];
 extern void *FUN_020be450(void);extern void FUN_020bed1c(void *,int);extern void *FUN_02047434(void *);
-void * FUN_overlay_31__02198250(int *self) { int handle;self[0]=0x0219cbd8;handle=self[88];if(handle!=-1){FUN_020bed1c(FUN_020be450(),handle);self[88]=-1;}FUN_02047434(self);return self; }
+void * FUN_overlay_31__02198250(int *self) { int handle;self[0]=((unsigned int)DAT_overlay_31__0219cbd8);handle=self[88];if(handle!=-1){FUN_020bed1c(FUN_020be450(),handle);self[88]=-1;}FUN_02047434(self);return self; }

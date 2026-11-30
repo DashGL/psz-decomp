@@ -7,8 +7,10 @@
  * Begin pending transition when both local and external states are idle.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_15__0213e8ac;
+extern unsigned char DAT_overlay_15__02130d19[];
 extern int FUN_overlay_15__02124eb4(void);
 extern void FUN_overlay_15__021321d4(void);
 extern void FUN_overlay_15__02132190(int);
 extern void FUN_overlay_15__02127de4(unsigned int);
-void FUN_overlay_15__02130ce4(void) {if(!*(unsigned char *)0x0213e8ac&&!FUN_overlay_15__02124eb4()) {*(unsigned char *)0x0213e8ac=2;FUN_overlay_15__021321d4();FUN_overlay_15__02132190(7);FUN_overlay_15__02127de4(0x02130d19);}}
+void FUN_overlay_15__02130ce4(void) {if(!DAT_overlay_15__0213e8ac&&!FUN_overlay_15__02124eb4()) {DAT_overlay_15__0213e8ac=2;FUN_overlay_15__021321d4();FUN_overlay_15__02132190(7);FUN_overlay_15__02127de4(((unsigned int)DAT_overlay_15__02130d19));}}

@@ -7,6 +7,8 @@
  * from position/id and resource prefix; initialize derived game object.
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch375.md.
  */
+extern void * DAT_02108d5c;
+extern unsigned char DAT_overlay_31__0219cbb8[];
 typedef struct {int x,y,z;} Vec;
 extern void *FUN_0204734c(void *);
 extern void *FUN_0203ffe8(void *,int,int);
@@ -14,4 +16,4 @@ extern void *FUN_0203666c(void *);
 extern void FUN_0204b268(void *,void *);
 extern void FUN_020473e8(void *,void *,int);
 extern void FUN_overlay_31__02198528(void *,void *);
-void *FUN_overlay_31__021983b4(int *self,Vec *position,int *id) { int request[25];void *resource;FUN_0204734c(self);self[0]=0x0219cbb8;resource=FUN_0203ffe8(*(void **)0x02108d5c,67,5);FUN_0203666c(request);request[22]=*id;*(Vec *)(request+8)=*position;FUN_0204b268(request,resource);request[7]&=~2;request[7]|=0x10000;FUN_020473e8(self,request,0);return self; }
+void *FUN_overlay_31__021983b4(int *self,Vec *position,int *id) { int request[25];void *resource;FUN_0204734c(self);self[0]=((unsigned int)DAT_overlay_31__0219cbb8);resource=FUN_0203ffe8(DAT_02108d5c,67,5);FUN_0203666c(request);request[22]=*id;*(Vec *)(request+8)=*position;FUN_0204b268(request,resource);request[7]&=~2;request[7]|=0x10000;FUN_020473e8(self,request,0);return self; }

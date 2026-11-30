@@ -7,5 +7,6 @@
  * Compare valid player and selection identifiers against current context.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern int FUN_02084cc0(void *);
-int FUN_overlay_12__0212b4c0(int *p,int player,int selection) {if(player!=-1 && selection!=-1 && player==FUN_02084cc0((void *)0x0211a51c) && selection==p[111])return 1;return 0;}
+int FUN_overlay_12__0212b4c0(int *p,int player,int selection) {if(player!=-1 && selection!=-1 && player==FUN_02084cc0((void *)((unsigned int)DAT_0211a51c)) && selection==p[111])return 1;return 0;}

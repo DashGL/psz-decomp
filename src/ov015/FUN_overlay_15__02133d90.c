@@ -6,8 +6,9 @@
  * Start asynchronous request with raw callback, record immediate failure and report pending.
  * Field identities remain provisional.
  */
-extern void * data_0213e8e0[];
+extern unsigned char DAT_overlay_15__02133dc1[];
+extern void * DAT_overlay_15__0213e8e0[];
 extern void FUN_overlay_15__02133d2c(int);
 extern int FUN_02053dfc(unsigned int,void *);
 extern void FUN_overlay_15__02133d7c(int);
-int FUN_overlay_15__02133d90(void) {int status;FUN_overlay_15__02133d2c(3);status=FUN_02053dfc(0x02133dc1,data_0213e8e0[1]);if(status!=2) {FUN_overlay_15__02133d7c(status);FUN_overlay_15__02133d2c(9);return 0;}return 1;}
+int FUN_overlay_15__02133d90(void) {int status;FUN_overlay_15__02133d2c(3);status=FUN_02053dfc(((unsigned int)DAT_overlay_15__02133dc1),DAT_overlay_15__0213e8e0[1]);if(status!=2) {FUN_overlay_15__02133d7c(status);FUN_overlay_15__02133d2c(9);return 0;}return 1;}

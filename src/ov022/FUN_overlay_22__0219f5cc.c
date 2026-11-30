@@ -6,5 +6,6 @@
 /* USA ROM reconstruction, 2026-11-05. Complete effect pool dispatch and allocation.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch557.md.
  */
+extern unsigned char DAT_overlay_22__021a1798[];
 typedef void (*Update)(void *,void *);extern void FUN_overlay_22__0219f6cc(void *,unsigned);
-void FUN_overlay_22__0219f5cc(void *payload) { int i;if(*(void **)0x021a1798&&payload){for(i=0;i<20;i++){int *object=(*(int ***)0x021a1798)[i];if(object)((Update)(*(unsigned **)object)[0])(object,payload);}for(i=0;i<20;i++){int *object=(*(int ***)0x021a1798)[i];if(object&&object[1]==1){FUN_overlay_22__0219f6cc(payload,(unsigned)object[5]);(*(int ***)0x021a1798)[i]=0;}}} }
+void FUN_overlay_22__0219f5cc(void *payload) { int i;if(*(void * *)DAT_overlay_22__021a1798&&payload){for(i=0;i<20;i++){int *object=(*(int ** *)DAT_overlay_22__021a1798)[i];if(object)((Update)(*(unsigned **)object)[0])(object,payload);}for(i=0;i<20;i++){int *object=(*(int ** *)DAT_overlay_22__021a1798)[i];if(object&&object[1]==1){FUN_overlay_22__0219f6cc(payload,(unsigned)object[5]);(*(int ** *)DAT_overlay_22__021a1798)[i]=0;}}} }

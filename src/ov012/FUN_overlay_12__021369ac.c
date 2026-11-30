@@ -24,8 +24,8 @@ struct Draw : DrawBase {
 };
 
 extern "C" {
-extern Table24 DAT_0213bf68[];
-extern Table8 DAT_0213bf50[];
+extern Table24 DAT_overlay_12__0213bf68[];
+extern Table8 DAT_overlay_12__0213bf50[];
 extern void FUN_overlay_12__0212c978(int, int, int, int);
 extern void FUN_overlay_12__02136ba0(int *, int *, const char *);
 extern void FUN_overlay_12__0212c8f8(const void *, int, int, int);
@@ -66,14 +66,14 @@ extern "C" void FUN_overlay_12__021369ac(Dialog *self) {
         FUN_overlay_12__0212c978(40, 53, 177, 89);
         int x = 44;
         int y = 63;
-        if (DAT_0213bf68[self->m_50].f0) {
+        if (DAT_overlay_12__0213bf68[self->m_50].f0) {
             int width, height;
             FUN_overlay_12__02136ba0(&width, &height, self->text);
             x = 126 - width / 2;
             y = 98 - height / 2;
-            if (DAT_0213bf68[self->m_50].f10) {
+            if (DAT_overlay_12__0213bf68[self->m_50].f10) {
                 y -= 5;
-            } else if (DAT_0213bf68[self->m_50].f14) {
+            } else if (DAT_overlay_12__0213bf68[self->m_50].f14) {
                 y -= 10;
             }
         } else {
@@ -84,11 +84,11 @@ extern "C" void FUN_overlay_12__021369ac(Dialog *self) {
             }
         }
         FUN_overlay_12__0212c8f8(self->text, x, y, 2);
-        if (DAT_0213bf68[self->m_50].f10) {
+        if (DAT_overlay_12__0213bf68[self->m_50].f10) {
             const void *first = FUN_overlay_12__021362c4(2, 2);
             int width = FUN_overlay_12__02129c70(first);
             FUN_overlay_12__0212c8f8(first, 126 - width / 2, 122, 2);
-        } else if (DAT_0213bf68[self->m_50].f14) {
+        } else if (DAT_overlay_12__0213bf68[self->m_50].f14) {
             const void *first = FUN_overlay_12__021362c4(2, 0);
             const void *second = FUN_overlay_12__021362c4(2, 1);
             int width = FUN_overlay_12__02129c70(first);
@@ -97,22 +97,22 @@ extern "C" void FUN_overlay_12__021369ac(Dialog *self) {
             FUN_overlay_12__0212c8f8(second, 126 - width / 2, 122, 2);
         }
     }
-    int handle = FUN_overlay_12__02131ad0(DAT_0213bf50[self->m_4c].id);
+    int handle = FUN_overlay_12__02131ad0(DAT_overlay_12__0213bf50[self->m_4c].id);
     Draw d;
     d.a = 0; d.b = 0; d.c = 0;
     d.a = 0; d.b = 0; d.c = 0;
     d.y = 0; d.x = 0;
     d.x = 41U << 12;
-    d.a = DAT_0213bf50[self->m_4c].a1;
-    if (DAT_0213bf68[self->m_50].f10) {
+    d.a = DAT_overlay_12__0213bf50[self->m_4c].a1;
+    if (DAT_overlay_12__0213bf68[self->m_50].f10) {
         d.y = 121U << 12;
         FUN_020c32b4(&d, handle);
-    } else if (DAT_0213bf68[self->m_50].f14) {
+    } else if (DAT_overlay_12__0213bf68[self->m_50].f14) {
         d.y = ((u32)self->m_40 * 12 + 109) << 12;
         FUN_020c32b4(&d, handle);
     }
     d.x = 40U << 12;
     d.y = 49U << 12;
-    d.a = DAT_0213bf50[self->m_4c].a0;
+    d.a = DAT_overlay_12__0213bf50[self->m_4c].a0;
     FUN_020c32b4(&d, handle);
 }

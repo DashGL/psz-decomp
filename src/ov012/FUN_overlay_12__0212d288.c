@@ -7,6 +7,7 @@
  * Resolve special selector63 from overlay table, otherwise from resident global owner.
  * Field identities remain provisional.
  */
+extern void * DAT_02108d5c;
 extern void *FUN_overlay_12__0212d268(unsigned int,unsigned int);
 extern void *FUN_02040340(void *,unsigned int);
-void *FUN_overlay_12__0212d288(unsigned int selector) {if(selector==63)return FUN_overlay_12__0212d268(0,22);return FUN_02040340(*(void **)0x02108d5c,selector);}
+void *FUN_overlay_12__0212d288(unsigned int selector) {if(selector==63)return FUN_overlay_12__0212d268(0,22);return FUN_02040340(DAT_02108d5c,selector);}

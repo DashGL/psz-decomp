@@ -11,7 +11,7 @@ struct ResEntry_2718 {
     const void *b;
     const void *c;
 };
-extern const struct ResEntry_2718 DAT_02123988[];
+extern const struct ResEntry_2718 DAT_overlay_11__02123988[];
 
 void FUN_overlay_11__02122718(char *self, signed char *appearance) {
     int category, frame;
@@ -28,7 +28,7 @@ void FUN_overlay_11__02122718(char *self, signed char *appearance) {
     category = -1;
     frame = 0;
     FUN_overlay_11__021228c8(self, &category, &frame, appearance);
-    handle = FUN_overlay_11__0211fe2c(0x1000, 0x400, DAT_02123988[category].a, DAT_02123988[category].b, DAT_02123988[category].c, 0);
+    handle = FUN_overlay_11__0211fe2c(0x1000, 0x400, DAT_overlay_11__02123988[category].a, DAT_overlay_11__02123988[category].b, DAT_overlay_11__02123988[category].c, 0);
     *(unsigned int *)(self + 16) = handle;
     anim = FUN_overlay_11__0211ff28(handle);
     if (anim) {

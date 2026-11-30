@@ -8,15 +8,23 @@
  * Full operand decoding admits only constant construction and these calls;
  * all argument registers are forgotten after each call. Global names pending.
  */
+extern unsigned char DAT_overlay_21__021a1a50[];
+extern unsigned char DAT_overlay_21__021a1a68[];
+extern unsigned char DAT_overlay_21__021a1a64[];
+extern unsigned char DAT_overlay_21__021a1a60[];
+extern unsigned char DAT_overlay_21__021a1a5c[];
+extern unsigned char DAT_overlay_21__021a1a58[];
+extern unsigned char DAT_overlay_21__021a1a54[];
+extern unsigned char DAT_overlay_21__021a1a6c[];
 extern void FUN_02035408(void *,unsigned int,unsigned int,unsigned int);
 extern void FUN_02042960(void *,unsigned int);
 void FUN_overlay_21__021a1090(void) {
-    FUN_02042960((void *)0x021a1a50,0x7000);
-    FUN_02042960((void *)0x021a1a68,0x1e000);
-    FUN_02042960((void *)0x021a1a64,0x7000);
-    FUN_02042960((void *)0x021a1a60,0x11000);
-    FUN_02042960((void *)0x021a1a5c,0x800);
-    FUN_02042960((void *)0x021a1a58,0x19000);
-    FUN_02042960((void *)0x021a1a54,0x155);
-    FUN_02035408((void *)0x021a1a6c,0x5c76,0x4c7b,0x175f1);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1a50),0x7000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1a68),0x1e000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1a64),0x7000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1a60),0x11000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1a5c),0x800);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1a58),0x19000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1a54),0x155);
+    FUN_02035408((void *)((unsigned int)DAT_overlay_21__021a1a6c),0x5c76,0x4c7b,0x175f1);
 }

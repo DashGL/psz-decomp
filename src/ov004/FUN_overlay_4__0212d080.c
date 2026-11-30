@@ -7,7 +7,8 @@
  * Configure display from copied 32-byte template and reset display word.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_4__0212e618[];
 extern void FUN_020c35ac(void *,int);
 extern void FUN_020c35d4(void *,const void *);
 extern void FUN_020c38f0(void *,int);
-void FUN_overlay_4__0212d080(int *p) {struct Template {int v[8];} t;FUN_020c35ac(p+1,1);t=*(const struct Template *)0x0212e618;FUN_020c35d4(p+1,&t);FUN_020c38f0(p+1,0);}
+void FUN_overlay_4__0212d080(int *p) {struct Template {int v[8];} t;FUN_020c35ac(p+1,1);t=*(const struct Template *)((unsigned int)DAT_overlay_4__0212e618);FUN_020c35d4(p+1,&t);FUN_020c38f0(p+1,0);}

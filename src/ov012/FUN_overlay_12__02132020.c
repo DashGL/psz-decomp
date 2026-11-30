@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern int DAT_0213e838;
+extern int DAT_overlay_12__0213e838;
 extern int FUN_020ba028(void *, int);
 void *FUN_overlay_12__02132020(int id, void **p) {
     if (p) {
@@ -7,7 +7,7 @@ void *FUN_overlay_12__02132020(int id, void **p) {
         while (root) {
             void **node = root;
             while (node) {
-                if (FUN_020ba028(node, DAT_0213e838) && id == (int)node[2]) return node;
+                if (FUN_020ba028(node, DAT_overlay_12__0213e838) && id == (int)node[2]) return node;
                 node = node[5];
             }
             root = root[7];

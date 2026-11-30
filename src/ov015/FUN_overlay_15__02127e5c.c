@@ -6,5 +6,5 @@
  * Test caller mask against state word shifted right four.
  * Field identities and high-level API contracts remain provisional.
  */
-extern char G_0213E7EC[];
-int FUN_overlay_15__02127e5c(unsigned int mask) { return (mask&(((unsigned int *)G_0213E7EC)[2]>>4))!=0; }
+extern char DAT_overlay_15__0213e7ec[];
+int FUN_overlay_15__02127e5c(unsigned int mask) { return (mask&(((unsigned int *)DAT_overlay_15__0213e7ec)[2]>>4))!=0; }

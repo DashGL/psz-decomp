@@ -7,5 +7,6 @@
  * Reset graphics state, load module table, initialize receiver record.
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch355.md.
  */
+extern unsigned char DAT_overlay_17__02124d00[];
 extern void FUN_0205e534(const void *);extern void FUN_overlay_17__0211ea08(void *,void *);
-void FUN_overlay_17__0211f91c(char *self) {volatile unsigned int *regs=(volatile unsigned int *)0x04000440;regs[0]=0;regs[1]=0;FUN_0205e534((const void *)0x02124d00);regs[0]=1;regs[5]=0;regs[33]=0;*(void *volatile *)(self+0x384)=self+4;FUN_overlay_17__0211ea08(self,*(void *volatile *)(self+0x384));}
+void FUN_overlay_17__0211f91c(char *self) {volatile unsigned int *regs=(volatile unsigned int *)0x04000440;regs[0]=0;regs[1]=0;FUN_0205e534((const void *)DAT_overlay_17__02124d00);regs[0]=1;regs[5]=0;regs[33]=0;*(void *volatile *)(self+0x384)=self+4;FUN_overlay_17__0211ea08(self,*(void *volatile *)(self+0x384));}

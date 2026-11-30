@@ -3,6 +3,7 @@
 // FUN_overlay_12__02135cfc @ 0x02135cfc (thumb)
 // check: 2.0/sp2p3 target=0xa8 candidate=0xa8 words=0 exact_bytes=0 bad_relocs=0
 // flags: -O4,s
+extern unsigned char DAT_overlay_12__0213bea4[];
 typedef struct {unsigned words[7];} Config;
 extern void *FUN_overlay_12__02134a14(void *),*FUN_overlay_12__02134b68(void *);
 extern void FUN_02045848(void *),FUN_0203955c(void *),FUN_overlay_12__02134a34(void *,int);
@@ -24,7 +25,7 @@ void *FUN_overlay_12__02135cfc(unsigned *self,void *parent){
     FUN_overlay_12__0212c824(0);FUN_overlay_12__02131b70(0);
     FUN_overlay_12__02135140();FUN_02079120();
     FUN_overlay_12__02133744(parent,2);
-    config=*(const Config *)0x0213bea4;
+    config=*(const Config *)((unsigned int)DAT_overlay_12__0213bea4);
     FUN_overlay_12__0213248c(parent,&config,1,1,1);
     FUN_overlay_12__021262f8();FUN_overlay_12__02135e7c(self);
     FUN_overlay_12__02135084(FUN_overlay_12__02135118(self+2,10));

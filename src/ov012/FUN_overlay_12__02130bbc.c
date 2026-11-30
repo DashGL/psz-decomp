@@ -2,7 +2,7 @@
 typedef struct {short glyph,a,b,pad;int x,y;} Draw;
 typedef struct {int x,y;} Point;
 typedef struct {unsigned val : 31; unsigned flag : 1;} Rec;
-extern const int DAT_0213b9dc[];
+extern const int DAT_overlay_12__0213b9dc[];
 extern void FUN_overlay_12__02130a88(void *),FUN_overlay_12__0212d488(void *,int),FUN_overlay_12__0212d51c(void *,int),FUN_02071d0c(void *),FUN_02090b44(void *),FUN_020c32b4(void *,int);
 extern int FUN_overlay_12__02131ad0(int);
 extern void *FUN_020a0ce8(void),*FUN_02079114(void),*FUN_020c0788(void),*FUN_020c1190(unsigned,int);
@@ -25,8 +25,8 @@ void FUN_overlay_12__02130bbc(int *self)
     draw.x=7<<12;draw.y=29<<12;draw.glyph=16;
     FUN_020c32b4(&draw,FUN_overlay_12__02131ad0(4));
     index=self[36];
-    number_base=*(const Point *)(DAT_0213b9dc+4);
-    value_base=*(const Point *)(DAT_0213b9dc+2);
+    number_base=*(const Point *)(DAT_overlay_12__0213b9dc+4);
+    value_base=*(const Point *)(DAT_overlay_12__0213b9dc+2);
     for(row=0;row<5;row++,index++){
         rank=index+1;
         if(rank==1){

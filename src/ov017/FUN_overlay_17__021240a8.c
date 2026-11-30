@@ -7,5 +7,6 @@
  * Restore table and free sixteen optional owned buffers.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_17__021269ac[];
 extern void FUN_020ba8c4(void *);
-void *FUN_overlay_17__021240a8(unsigned int *p) {int i;p[0]=0x021269ac;for(i=0;i<16;i++)if(p[35+i]) {FUN_020ba8c4((void *)p[35+i]);p[35+i]=0;}return p;}
+void *FUN_overlay_17__021240a8(unsigned int *p) {int i;p[0]=((unsigned int)DAT_overlay_17__021269ac);for(i=0;i<16;i++)if(p[35+i]) {FUN_020ba8c4((void *)p[35+i]);p[35+i]=0;}return p;}

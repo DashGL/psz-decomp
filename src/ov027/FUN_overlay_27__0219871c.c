@@ -7,5 +7,6 @@
  * Set owner vector then apply mode.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_020fc958[];
 extern void FUN_02043f30(void *,int,void *),FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_27__0219871c(void **p) {void *owner=p[1];FUN_02043f30(owner,0,(void *)0x020fc958);FUN_02040c0c(owner,0,4,0x1000,0);}
+void FUN_overlay_27__0219871c(void **p) {void *owner=p[1];FUN_02043f30(owner,0,(void *)((unsigned int)DAT_020fc958));FUN_02040c0c(owner,0,4,0x1000,0);}

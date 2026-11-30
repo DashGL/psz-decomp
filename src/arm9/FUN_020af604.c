@@ -9,10 +9,11 @@
  * Evidence: extracted/arm9/arm9.bin at the named address; PC-relative
  * literal values read directly from that image.
  */
+extern unsigned char DAT_020fc578[];
 extern void FUN_0204734c(void *);
 void *FUN_020af604(unsigned int *self) {
     FUN_0204734c(self);
-    self[0]=0x020fc578;
+    self[0]=((unsigned int)DAT_020fc578);
     self[65]=0;
     self[66]=1;
     self[67]=0;

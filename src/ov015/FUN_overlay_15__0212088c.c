@@ -3,7 +3,7 @@ typedef struct { unsigned short mask; unsigned char value, padding; } Flag_088c;
 #pragma thumb off
 extern void FUN_020654dc(const void *, void *, unsigned int);
 #pragma thumb on
-extern const Flag_088c DAT_0213a8b8[];
+extern const Flag_088c DAT_overlay_15__0213a8b8[];
 
 void FUN_overlay_15__0212088c(const unsigned char *source, unsigned char *out) {
     int i, count, mode;
@@ -13,9 +13,9 @@ void FUN_overlay_15__0212088c(const unsigned char *source, unsigned char *out) {
     FUN_020654dc(source + 4, out + 48, 6);
     count = 0;
     for (i = 0; i < 12; i++) {
-        if (*(const unsigned short *)(source + 48) & DAT_0213a8b8[i].mask) {
-            out[60 + count] = DAT_0213a8b8[i].value;
-            if (*(const unsigned short *)(source + 46) & DAT_0213a8b8[i].mask) {
+        if (*(const unsigned short *)(source + 48) & DAT_overlay_15__0213a8b8[i].mask) {
+            out[60 + count] = DAT_overlay_15__0213a8b8[i].value;
+            if (*(const unsigned short *)(source + 46) & DAT_overlay_15__0213a8b8[i].mask) {
                 out[60 + count] |= 128;
             }
             count++;

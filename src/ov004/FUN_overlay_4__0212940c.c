@@ -7,4 +7,7 @@
  * Enable the shared manager flag and lazily configure a global resource holder.
  * Field identities remain provisional.
  */
-extern void *FUN_020ba894(unsigned int),*FUN_020c2b50(void *);extern void FUN_020c2c4c(void *),FUN_020c2bfc(void *,const void *,int,int,int);void FUN_overlay_4__0212940c(void){unsigned char *manager=*(unsigned char **)0x02108d04;unsigned char *g=(unsigned char *)0x02197f18;void *p;if(manager)*(unsigned int *)(manager+592)|=1;*(int *)g=0;if(!*(void **)(g+4)){p=FUN_020ba894(4);if(p)p=FUN_020c2b50(p);*(void **)(g+4)=p;}FUN_020c2c4c(*(void **)(g+4));FUN_020c2bfc(*(void **)(g+4),(void *)0x0212eac4,7,3,5);}
+extern struct { unsigned char f[256]; } DAT_overlay_4__02197f18;
+extern unsigned char DAT_02108d04[];
+extern unsigned char DAT_overlay_4__0212eac4[];
+extern void *FUN_020ba894(unsigned int),*FUN_020c2b50(void *);extern void FUN_020c2c4c(void *),FUN_020c2bfc(void *,const void *,int,int,int);void FUN_overlay_4__0212940c(void){unsigned char *manager=*(unsigned char * *)DAT_02108d04;void *p;if(manager)*(unsigned int *)(manager+592)|=1;*(int *)DAT_overlay_4__02197f18.f=0;if(!*(void **)(DAT_overlay_4__02197f18.f+4)){p=FUN_020ba894(4);if(p)p=FUN_020c2b50(p);*(void **)(DAT_overlay_4__02197f18.f+4)=p;}FUN_020c2c4c(*(void **)(DAT_overlay_4__02197f18.f+4));FUN_020c2bfc(*(void **)(DAT_overlay_4__02197f18.f+4),(void *)DAT_overlay_4__0212eac4,7,3,5);}

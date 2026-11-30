@@ -1,6 +1,7 @@
 // flags: -O4,p
 // USA ARM9: initialize render object, fixed-point transforms and callback fields.
 // 02018a84 consumes destination/resource; 0205abac consumes matrix/sine/cosine.
+extern unsigned char DAT_020f9818[];
 extern const short DAT_020ed83c[];
 extern void FUN_02018a84(void *,void *);
 extern void FUN_0205abac(void *,int,int);
@@ -9,7 +10,7 @@ extern void FUN_0205abac(void *,int,int);
 void *FUN_0206e4d0(char *self,void *resource,unsigned int arg2,unsigned int id,unsigned int arg4) {
     unsigned int angle;
     const short *trig=DAT_020ed83c;
-    W(0)=0x020f9818; W(4)=0; W(8)=0; W(12)=0; W(16)=0;
+    W(0)=((unsigned int)DAT_020f9818); W(4)=0; W(8)=0; W(12)=0; W(16)=0;
     H(0x14)=(unsigned short)id; W(0x18)=0; H(0xb4)=0; H(0xb6)=0;
     W(0xb8)=0; W(0xbc)=0; W(0xc0)=0; W(0xc4)=0; W(0xc8)=arg4;
     *(void **)(self+0x1c)=resource; W(0x20)=arg2;

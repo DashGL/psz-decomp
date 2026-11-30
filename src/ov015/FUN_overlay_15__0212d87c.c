@@ -9,7 +9,7 @@ typedef struct {
     unsigned char *owner;
 } Global0213e86c;
 
-extern Global0213e86c DAT_0213e86c;
+extern Global0213e86c DAT_overlay_15__0213e86c;
 
 void FUN_overlay_15__0212d87c(unsigned int item, int row) {
     unsigned char *settings = FUN_overlay_15__021318ac();
@@ -35,10 +35,10 @@ void FUN_overlay_15__0212d87c(unsigned int item, int row) {
             icon = 2;
             other = 3;
         }
-        if (DAT_0213e86c.owner[4]) {
+        if (DAT_overlay_15__0213e86c.owner[4]) {
             state = 1;
         }
-        if (DAT_0213e86c.owner[5]) {
+        if (DAT_overlay_15__0213e86c.owner[5]) {
             second = 1;
         }
         FUN_overlay_15__0212d9cc(other, second, row);
@@ -68,10 +68,10 @@ void FUN_overlay_15__0212d87c(unsigned int item, int row) {
             icon = 2;
             other = 3;
         }
-        if (DAT_0213e86c.owner[6]) {
+        if (DAT_overlay_15__0213e86c.owner[6]) {
             state = 1;
         }
-        if (DAT_0213e86c.owner[7]) {
+        if (DAT_overlay_15__0213e86c.owner[7]) {
             second = 1;
         }
         FUN_overlay_15__0212d9cc(other, second, row);

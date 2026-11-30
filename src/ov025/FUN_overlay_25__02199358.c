@@ -1,7 +1,7 @@
 // flags: -O4,s
 enum { E0 = 0, E1 = 1 };
 typedef struct { int x, y, z; } Vec3;
-extern int DAT_0219ad80;
+extern int DAT_overlay_25__0219ad80;
 extern int FUN_overlay_25__021992c4(void *, Vec3 *), FUN_02036c34(void *);
 extern void FUN_02035408(Vec3 *, int, int, int), FUN_0205c8cc(Vec3 *, Vec3 *),
     FUN_02036384(void *, Vec3 *), FUN_overlay_25__02198d6c(void *, Vec3 *),
@@ -29,7 +29,7 @@ void FUN_overlay_25__02199358(void *self) {
         FUN_02036384(actor, &position);
         FUN_overlay_25__02198d6c(actor, &target);
         distance = FX_MUL(difference.z, difference.z) + (FX_MUL(difference.x, difference.x) + FX_MUL(difference.y, difference.y));
-        if ((distance < DAT_0219ad80 ? E1 : E0) != 0) {
+        if ((distance < DAT_overlay_25__0219ad80 ? E1 : E0) != 0) {
             finish = 1;
         }
     } else {

@@ -7,7 +7,8 @@
  * Reject existing singleton, allocate0x460, forward six constructor arguments and query singleton state.
  * Evidence: scratch/coverage-root/batch11/020c47ec.txt.
  */
+extern void * DAT_0211ceec;
 extern void *FUN_020ba894(unsigned int);
 extern void FUN_020c45bc(void *,unsigned int,unsigned int,unsigned int,unsigned int,unsigned int,unsigned int);
 extern int FUN_020c4848(void);
-int FUN_020c47ec(unsigned int a,unsigned int b,unsigned int c,unsigned int d,unsigned int e,unsigned int f){void *self;if(*(void **)0x0211ceec)return 0;self=FUN_020ba894(0x460);if(self)FUN_020c45bc(self,a,b,c,d,e,f);return FUN_020c4848();}
+int FUN_020c47ec(unsigned int a,unsigned int b,unsigned int c,unsigned int d,unsigned int e,unsigned int f){void *self;if(DAT_0211ceec)return 0;self=FUN_020ba894(0x460);if(self)FUN_020c45bc(self,a,b,c,d,e,f);return FUN_020c4848();}

@@ -11,10 +11,10 @@ extern void FUN_0206557c(int, void *, unsigned int);
 #pragma thumb on
 extern void FUN_020c3578(void *);
 extern void FUN_020c2b68(void *);
-extern void *DAT_02122c50;
+extern void *DAT_overlay_10__02122c50;
 void *FUN_overlay_10__021207a8(int *p) {
     unsigned int size;
-    p[0] = (int)&DAT_02122c50;
+    p[0] = (int)&DAT_overlay_10__02122c50;
     FUN_020c38f0(p + 3, 0);
     FUN_020c3588(p + 3);
     if (p[2] != -1) {

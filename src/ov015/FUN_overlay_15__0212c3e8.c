@@ -1,11 +1,12 @@
 // flags: -O4,p
 #pragma thumb off
+extern unsigned char * DAT_overlay_15__0213e864;
 extern void FUN_02065774(const void *, void *, unsigned);
 extern int FUN_02005898(const char *);
 #pragma thumb on
 int FUN_overlay_15__0212c3e8(int threshold) {
     unsigned char text[4];
-    unsigned char *self = *(unsigned char **)0x0213e864;
+    unsigned char *self = DAT_overlay_15__0213e864;
     unsigned char *field = self + 8 + 3 * self[20];
     int i;
     if (*field != 0 && *field != 32) return 1;

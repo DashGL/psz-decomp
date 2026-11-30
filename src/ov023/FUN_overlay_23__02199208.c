@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int x; int y; int z; } Vec3;
-extern int DAT_0219d714[];
+extern int DAT_overlay_23__0219d714[];
 extern int FUN_02037294(void *owner, const Vec3 *pos);
 extern int FUN_overlay_23__0219933c(void *self, Vec3 *out_pos);
 extern void FUN_02037910(void *self, void *next_state);
@@ -21,13 +21,13 @@ void FUN_overlay_23__02199208(char *self) {
             long long yy = (long long)dy * dy;
             int dist2 = (int)((zz + 0x800) >> 12) + ((int)((xx + 0x800) >> 12) + (int)((yy + 0x800) >> 12));
             int mode = *(int *)(self + 0x4c);
-            if ((unsigned int)(mode - 1) <= 1 && (flag = !(dist2 >= DAT_0219d714[3])) != 0) {
+            if ((unsigned int)(mode - 1) <= 1 && (flag = !(dist2 >= DAT_overlay_23__0219d714[3])) != 0) {
                 *(int *)(self + 0x4c) = 3;
                 FUN_02037910(self, *(void **)(self + 0x3c));
             } else if (mode == 1) {
                 *(int *)(self + 0x4c) = 2;
                 FUN_02037910(self, *(void **)(self + 0x38));
-            } else if (mode == 3 && (flag = !(dist2 >= DAT_0219d714[1])) != 0) {
+            } else if (mode == 3 && (flag = !(dist2 >= DAT_overlay_23__0219d714[1])) != 0) {
                 *(int *)(self + 0x4c) = 4;
                 FUN_02037910(self, *(void **)(self + 0x40));
             } else {

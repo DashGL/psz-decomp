@@ -10,7 +10,7 @@ extern int FUN_020ae500(void *, int, int);
 extern void FUN_020c3864(void *, void *, int, int, int);
 extern void FUN_020656b8(void *, int, int);
 extern int FUN_020ae50c(void *, int, int, int);
-extern const unsigned char data_02121900[0x2c];
+extern const unsigned char DAT_overlay_14__02121900[0x2c];
 
 struct DateBits {
     unsigned int d0 : 7;
@@ -90,7 +90,7 @@ void FUN_overlay_14__0212026c(unsigned char *self, struct Data0212026c *data) {
             } else if (*(int *)(self + 0x94) != 0) {
                 struct Copy2c { unsigned char b[0x2c]; } tmp;
                 FUN_020c38f0(self + 4, 0);
-                tmp = *(const struct Copy2c *)data_02121900;
+                tmp = *(const struct Copy2c *)DAT_overlay_14__02121900;
                 FUN_020c3788(self + 4, &tmp, 0, 0x1e, 2);
             }
         }

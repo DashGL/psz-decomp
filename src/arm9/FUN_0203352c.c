@@ -7,5 +7,7 @@
  * Cleanup optional global object then clear global flags unconditionally.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b6/0203352c.txt.
  */
+extern void * DAT_0210e240;
+extern unsigned int DAT_02108c6c;
 extern void FUN_020507e0(void *);
-void FUN_0203352c(void) { void *object=*(void **)0x0210e240; if(object) FUN_020507e0(object); *(unsigned int *)0x02108c6c=0; }
+void FUN_0203352c(void) { void *object=DAT_0210e240; if(object) FUN_020507e0(object); DAT_02108c6c=0; }

@@ -2,7 +2,7 @@
 // flags: -O4,p
 struct Vec { int x, y, z; };
 extern "C" {
-extern int DAT_0219aff0[];
+extern int DAT_overlay_30__0219aff0[];
 #pragma thumb off
 extern int FUN_02000ec4(int);
 #pragma thumb on
@@ -24,6 +24,6 @@ extern "C" void FUN_overlay_30__021999b8(char *self, const short *amount, const 
     distance = (int)(((long long)d->z * d->z + 0x800) >> 12)
              + ((int)(((long long)d->x * d->x + 0x800) >> 12)
               + (int)(((long long)d->y * d->y + 0x800) >> 12));
-    if ((distance >= DAT_0219aff0[2] ? 1 : 0) != 0) *(int *)(self + 0x74) += increment;
-    if ((distance <= DAT_0219aff0[4] ? 1 : 0) != 0) *(int *)(self + 0x70) += increment;
+    if ((distance >= DAT_overlay_30__0219aff0[2] ? 1 : 0) != 0) *(int *)(self + 0x74) += increment;
+    if ((distance <= DAT_overlay_30__0219aff0[4] ? 1 : 0) != 0) *(int *)(self + 0x70) += increment;
 }

@@ -7,6 +7,7 @@
  * Decrease effect lifetime and release handle and emit event when expired.
  * Field identities remain provisional.
  */
+extern int DAT_020ed0a0;
 extern void FUN_02072724(void *,int);
 extern void FUN_02037214(void *,int,int,void *,int);
-void FUN_overlay_19__02199cdc(int *p,void *owner,int delta) {p[24]-=delta;if(p[24]<=0){int sentinel;p[9]=3;sentinel=*(int *)0x020ed0a0;if(p[14]!=sentinel){FUN_02072724(owner,p[14]);p[14]=sentinel;}FUN_02037214(owner,29,15,p+3,1);}}
+void FUN_overlay_19__02199cdc(int *p,void *owner,int delta) {p[24]-=delta;if(p[24]<=0){int sentinel;p[9]=3;sentinel=DAT_020ed0a0;if(p[14]!=sentinel){FUN_02072724(owner,p[14]);p[14]=sentinel;}FUN_02037214(owner,29,15,p+3,1);}}

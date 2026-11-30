@@ -10,5 +10,6 @@
  * callee, establishing a 64-bit return rather than a lone r0 result.
  * Object identities remain provisional; return contracts follow register flow.
  */
+extern unsigned char DAT_0211b404[];
 extern unsigned long long FUN_020dd878(void *);
-unsigned long long FUN_020c0c68(void) { return FUN_020dd878((void *)0x0211b404); }
+unsigned long long FUN_020c0c68(void) { return FUN_020dd878((void *)((unsigned int)DAT_0211b404)); }

@@ -6,6 +6,6 @@
  * Decode category and index outputs from packed record when category is valid.
  * Field identities remain provisional.
  */
-extern char G_02123910[];
+extern char DAT_overlay_18__02123910[];
 extern int FUN_0209e390(int,int);
-void FUN_overlay_18__021227dc(void *unused,int *category,int *index,unsigned char *record) {int c=(signed char)record[32];if(c>=0&&c<3){if(record[36]==255){*category=0;*index=((int *)G_02123910)[(signed char)record[32]];}else{*category=c+1;*index=FUN_0209e390(record[36],(signed char)record[32]);}}}
+void FUN_overlay_18__021227dc(void *unused,int *category,int *index,unsigned char *record) {int c=(signed char)record[32];if(c>=0&&c<3){if(record[36]==255){*category=0;*index=((int *)DAT_overlay_18__02123910)[(signed char)record[32]];}else{*category=c+1;*index=FUN_0209e390(record[36],(signed char)record[32]);}}}

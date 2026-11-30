@@ -1,4 +1,5 @@
 // flags: -O4,s
+extern void * DAT_0210e24c;
 extern int FUN_0207f770(void *);
 extern int *FUN_02072a14(void *, int, int);
 extern int *FUN_02072a40(void *, int, int);
@@ -9,7 +10,7 @@ void FUN_overlay_29__02198c8c(int *self) {
     int mode;
     int *record, *slot, *other, *state;
     if (embedded && FUN_0207f770((void *)embedded) == 3) return;
-    registry = (char *)*(void **)0x0210e24c + 0x74;
+    registry = (char *)DAT_0210e24c + 0x74;
     record = FUN_02072a14(registry, self[3], 1);
     if (!record) return;
     slot = &record[3];

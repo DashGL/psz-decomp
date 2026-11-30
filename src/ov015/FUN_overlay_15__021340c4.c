@@ -6,8 +6,8 @@
  * Start connection operation and record immediate error unless pending.
  * Field identities remain provisional.
  */
-extern void * D_0213e8e0[];
+extern void * DAT_overlay_15__0213e8e0[];
 extern void FUN_overlay_15__02133d2c(int);
 extern int FUN_02055578(void *,int);
 extern void FUN_overlay_15__02133d7c(int);
-int FUN_overlay_15__021340c4(void) {int status;FUN_overlay_15__02133d2c(6);status=FUN_02055578((char *)D_0213e8e0[1]+0x1e00,13);if(status!=2) {FUN_overlay_15__02133d7c(status);return 0;}return 1;}
+int FUN_overlay_15__021340c4(void) {int status;FUN_overlay_15__02133d2c(6);status=FUN_02055578((char *)DAT_overlay_15__0213e8e0[1]+0x1e00,13);if(status!=2) {FUN_overlay_15__02133d7c(status);return 0;}return 1;}

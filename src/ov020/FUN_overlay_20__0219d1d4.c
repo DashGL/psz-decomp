@@ -25,7 +25,7 @@ typedef struct {
 
 extern "C" {
 extern int DAT_020fc988;
-extern int DAT_0219fce0[];
+extern int DAT_overlay_20__0219fce0[];
 extern short DAT_020ed83c[];
 extern void FUN_02040c0c(Actor *, int, int, int, int);
 extern void FUN_02040c94(Actor *, int, int);
@@ -48,8 +48,8 @@ extern "C" void FUN_overlay_20__0219d1d4(Self *self) {
     case 0:
         if (self->q1 > 0) {
             self->timer = DAT_020fc988;
-            self->start = DAT_0219fce0[3];
-            self->end = DAT_0219fce0[2];
+            self->start = DAT_overlay_20__0219fce0[3];
+            self->end = DAT_overlay_20__0219fce0[2];
             self->duration = self->end - self->start;
             self->elapsed = DAT_020fc988;
             self->speed = 0;
@@ -58,8 +58,8 @@ extern "C" void FUN_overlay_20__0219d1d4(Self *self) {
             self->q1--;
         } else if (self->q2 > 0) {
             self->timer = DAT_020fc988;
-            self->start = DAT_0219fce0[1];
-            self->end = DAT_0219fce0[0];
+            self->start = DAT_overlay_20__0219fce0[1];
+            self->end = DAT_overlay_20__0219fce0[0];
             self->duration = self->end - self->start;
             self->elapsed = DAT_020fc988;
             self->speed = 364;

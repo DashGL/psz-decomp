@@ -7,8 +7,9 @@
  * Destroy embedded resource state, base and aligned allocation.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213e344[];
 extern void FUN_overlay_12__0212c9a0(void);
 extern void *FUN_overlay_12__0212ec70(void *);
 extern void *FUN_overlay_12__02131dd4(void *);
 extern void FUN_020ba940(void *);
-void *FUN_overlay_12__0212e710(unsigned int *p) {p[0]=0x0213e344;FUN_overlay_12__0212c9a0();FUN_overlay_12__0212ec70((char *)p+0x220);FUN_overlay_12__02131dd4(p);FUN_020ba940(p);return p;}
+void *FUN_overlay_12__0212e710(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_12__0213e344);FUN_overlay_12__0212c9a0();FUN_overlay_12__0212ec70((char *)p+0x220);FUN_overlay_12__02131dd4(p);FUN_020ba940(p);return p;}

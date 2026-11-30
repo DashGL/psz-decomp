@@ -7,9 +7,10 @@
  * Draw initialized descriptor when shared display is active.
  * Field identities remain provisional.
  */
+extern int * DAT_overlay_12__0213f2f4;
 typedef struct {short a,b,c,d;int x,y;} D;
 extern int FUN_overlay_12__02134000(void);
 extern void FUN_02071d0c(void *);
 extern void FUN_02090b44(void *);
 extern void FUN_020c32b4(void *,int);
-void FUN_overlay_12__02133fc0(void) {D d;if(FUN_overlay_12__02134000()){FUN_02071d0c(&d);FUN_02090b44(&d);d.x=208896;d.y=1490944;d.a=3;FUN_020c32b4(&d,(*(int **)0x0213f2f4)[17]);}}
+void FUN_overlay_12__02133fc0(void) {D d;if(FUN_overlay_12__02134000()){FUN_02071d0c(&d);FUN_02090b44(&d);d.x=208896;d.y=1490944;d.a=3;FUN_020c32b4(&d,(DAT_overlay_12__0213f2f4)[17]);}}

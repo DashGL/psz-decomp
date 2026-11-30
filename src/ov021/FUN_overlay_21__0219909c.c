@@ -7,6 +7,7 @@
  * Release completed handles in ten-entry array and restore sentinel.
  * Field identities remain provisional.
  */
+extern int DAT_020ed09c;
 extern int FUN_02075054(void *,int);
 extern void FUN_02075068(void *,int);
-void FUN_overlay_21__0219909c(int *p) {int sentinel=*(int *)0x020ed09c,i;for(i=0;i<10;i++){if(p[70+i]!=sentinel&&FUN_02075054(p,p[70+i])){FUN_02075068(p,p[70+i]);p[70+i]=sentinel;}}}
+void FUN_overlay_21__0219909c(int *p) {int sentinel=DAT_020ed09c,i;for(i=0;i<10;i++){if(p[70+i]!=sentinel&&FUN_02075054(p,p[70+i])){FUN_02075068(p,p[70+i]);p[70+i]=sentinel;}}}

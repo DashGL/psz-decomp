@@ -11,6 +11,7 @@
  * Semantic field identities remain provisional; register-preserving return
  * types express observed ABI behavior where callers have not established intent.
  */
+extern unsigned char DAT_overlay_14__021219a0[];
 extern void FUN_overlay_14__02120050(void *);
 extern void FUN_020b2234(void *,const void *);
 void FUN_overlay_14__02121414(void **self) {
@@ -18,5 +19,5 @@ void FUN_overlay_14__02121414(void **self) {
     FUN_overlay_14__02120050(self);
     child=self[1];
     if(child) { if(child) { void *(**table)(void *)=*(void *(***)(void *))child; table[5](child); } self[1]=0; }
-    FUN_020b2234(self+2,(void *)0x021219a0); self[4]=0;
+    FUN_020b2234(self+2,(void *)((unsigned int)DAT_overlay_14__021219a0)); self[4]=0;
 }

@@ -7,13 +7,13 @@ extern void FUN_020b236c(void *, int, Entry *);
 extern void *FUN_02093c00(int);
 extern void *FUN_02093b2c(void *, int, int);
 extern void FUN_020b2330(void *, void *);
-extern char DAT_0212448c[];
+extern char DAT_overlay_18__0212448c[];
 extern signed char DAT_0211a208[];
 void *FUN_overlay_18__02122bec(void *p) {
  Entry a,b;
  void *q;
  FUN_020b1fd8(p,2);
- *(void **)p=DAT_0212448c;
+ *(void **)p=DAT_overlay_18__0212448c;
  *(int *)((char *)p+0x6c)=0;
  a.a=12;a.b=3;
  FUN_020b236c(p,0,&a);

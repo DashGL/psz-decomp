@@ -7,6 +7,7 @@
  * Allocate a14-byte zeroed manager, install global pointer and return one even on failure.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b9/0203522c.txt.
  */
+extern void * DAT_02108cf4;
 extern void *FUN_020ba894(unsigned int);
 extern void FUN_020656b8(void *,int,unsigned int);
-int FUN_0203522c(void) { void *object=FUN_020ba894(0xa14); if(object) FUN_020656b8(object,0,0xa14); *(void **)0x02108cf4=object; return 1; }
+int FUN_0203522c(void) { void *object=FUN_020ba894(0xa14); if(object) FUN_020656b8(object,0,0xa14); DAT_02108cf4=object; return 1; }

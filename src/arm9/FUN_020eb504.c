@@ -3,5 +3,6 @@
 // flags: -O4,s
 // check: 2.0/sp2p3 target=0x10 candidate=0x10 words=0 exact_bytes=0 bad_relocs=0
 // USA game static initialization; constructor calls and scalar returns retained.
+extern unsigned char DAT_0211a42c[];
 extern unsigned int FUN_020793e4(unsigned int);
-unsigned int FUN_020eb504(void){return FUN_020793e4(0x0211a42c);}
+unsigned int FUN_020eb504(void){return FUN_020793e4(((unsigned int)DAT_0211a42c));}

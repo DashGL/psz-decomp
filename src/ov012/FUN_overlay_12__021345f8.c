@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef struct { unsigned char a, b, c, d; } Desc;
 typedef struct { int v[5]; } Table5;
-extern const Table5 data_0213bc78;
+extern const Table5 DAT_overlay_12__0213bc78;
 extern int FUN_overlay_12__0213419c(int);
 extern int FUN_overlay_12__021341a8(int);
 extern int FUN_02089928(const void *, unsigned int);
@@ -34,7 +34,7 @@ int FUN_overlay_12__021345f8(const int *item, int base)
         {
             int v = (item[1] & (7 << 22)) >> 22;
             if (v <= 4) {
-                levels = data_0213bc78;
+                levels = DAT_overlay_12__0213bc78;
                 v = levels.v[v];
             } else {
                 v = 0;

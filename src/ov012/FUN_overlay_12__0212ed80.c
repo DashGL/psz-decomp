@@ -7,5 +7,6 @@
  * Controller state transition/cleanup; deliberate switch fallthrough retained.
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch364.md.
  */
+extern unsigned char DAT_overlay_12__0213e500[];
 extern void FUN_overlay_12__0212f698(void *);extern void FUN_overlay_12__0212ca04(void);extern void *FUN_020c1fc8(void);extern void FUN_020c2624(void *,void *);extern void FUN_020a45a4(int);extern void FUN_overlay_12__0212c9a0(void);extern void *FUN_overlay_12__02131dd4(void *);
-void * FUN_overlay_12__0212ed80(int *self) { self[0]=0x0213e500;if(self[17]==1)FUN_overlay_12__0212f698(self);else if(self[17]==0){FUN_overlay_12__0212ca04();FUN_020c2624(FUN_020c1fc8(),self+61);}FUN_020a45a4(1);FUN_overlay_12__0212c9a0();FUN_overlay_12__02131dd4(self);return self; }
+void * FUN_overlay_12__0212ed80(int *self) { self[0]=((unsigned int)DAT_overlay_12__0213e500);if(self[17]==1)FUN_overlay_12__0212f698(self);else if(self[17]==0){FUN_overlay_12__0212ca04();FUN_020c2624(FUN_020c1fc8(),self+61);}FUN_020a45a4(1);FUN_overlay_12__0212c9a0();FUN_overlay_12__02131dd4(self);return self; }

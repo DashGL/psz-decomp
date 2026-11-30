@@ -9,8 +9,8 @@ typedef struct {
     unsigned short pal : 4;
 } Oam;
 
-extern unsigned char DAT_0213e86c[];
-extern const unsigned char DAT_0213a3ea[][3];
+extern unsigned char DAT_overlay_15__0213e86c[];
+extern const unsigned char DAT_overlay_15__0213a3ea[][3];
 extern int FUN_overlay_15__0212de98(int);
 extern void FUN_overlay_15__02135aac(int, int, void *);
 
@@ -25,15 +25,15 @@ void FUN_overlay_15__0212d9cc(int kind, int mode, int index)
     x[2] = 192;
     x[3] = 143;
     x[4] = 143;
-    slot = (Oam **)(*(unsigned char **)(DAT_0213e86c + 8) + 24 + index * 4);
+    slot = (Oam **)(*(unsigned char **)(DAT_overlay_15__0213e86c + 8) + 24 + index * 4);
     if ((unsigned int)(kind - 1) <= 1) {
         if (FUN_overlay_15__0212de98(index) == 2) {
-            slot = (Oam **)(*(unsigned char **)(DAT_0213e86c + 8) + 44);
+            slot = (Oam **)(*(unsigned char **)(DAT_overlay_15__0213e86c + 8) + 44);
         } else {
-            slot = (Oam **)(*(unsigned char **)(DAT_0213e86c + 8) + 48);
+            slot = (Oam **)(*(unsigned char **)(DAT_overlay_15__0213e86c + 8) + 48);
         }
     }
-    graphic = DAT_0213a3ea[kind][mode];
+    graphic = DAT_overlay_15__0213a3ea[kind][mode];
     if (graphic) {
         unsigned int v;
         unsigned int *dst;

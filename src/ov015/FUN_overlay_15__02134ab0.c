@@ -7,5 +7,6 @@
  * Advance global state five to six and run input-free cleanup.
  * Field identities remain provisional.
  */
+extern unsigned char * DAT_overlay_15__0213e8e8;
 extern void FUN_overlay_15__02133828(void);
-int FUN_overlay_15__02134ab0(void) {unsigned char *p=*(unsigned char **)0x0213e8e8;if(p[2704]==5){p[2704]=6;FUN_overlay_15__02133828();return 1;}return 0;}
+int FUN_overlay_15__02134ab0(void) {unsigned char *p=DAT_overlay_15__0213e8e8;if(p[2704]==5){p[2704]=6;FUN_overlay_15__02133828();return 1;}return 0;}

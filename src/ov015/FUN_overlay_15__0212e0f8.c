@@ -11,7 +11,7 @@ struct State6c {
     unsigned short val;
     unsigned char *owner;
 };
-extern struct State6c data_0213e86c;
+extern struct State6c DAT_overlay_15__0213e86c;
 
 extern unsigned char *FUN_overlay_15__021318ac(void);
 extern void FUN_overlay_15__02132190(int);
@@ -27,7 +27,7 @@ void FUN_overlay_15__0212e0f8(int dir)
 {
     unsigned char *cfg = FUN_overlay_15__021318ac();
     int mode = 0;
-    unsigned char st = data_0213e86c.st;
+    unsigned char st = DAT_overlay_15__0213e86c.st;
 
     if (st == 8 && cfg[0xf5] == 0 && (dir == 0 || dir == 2)) {
         return;
@@ -36,34 +36,34 @@ void FUN_overlay_15__0212e0f8(int dir)
     switch (st) {
     case 0:
         if (dir == 1) {
-            data_0213e86c.st = 11;
+            DAT_overlay_15__0213e86c.st = 11;
         } else if (dir == 3) {
-            data_0213e86c.sub++;
+            DAT_overlay_15__0213e86c.sub++;
         } else {
             mode = 2;
         }
         break;
     case 10:
         if (dir == 1) {
-            data_0213e86c.sub--;
+            DAT_overlay_15__0213e86c.sub--;
         } else if (dir == 3) {
-            data_0213e86c.st = data_0213e86c.owner[0x42];
+            DAT_overlay_15__0213e86c.st = DAT_overlay_15__0213e86c.owner[0x42];
         } else {
             mode = 2;
         }
         break;
     case 11:
         if (dir == 1) {
-            if (data_0213e86c.owner[0x47] != 0) {
+            if (DAT_overlay_15__0213e86c.owner[0x47] != 0) {
                 return;
             }
             FUN_overlay_15__02132190(9);
-            data_0213e86c.owner[0x47] = 1;
+            DAT_overlay_15__0213e86c.owner[0x47] = 1;
             return;
         } else if (dir == 3) {
-            data_0213e86c.st = 0;
-            data_0213e86c.sub = 0;
-            data_0213e86c.val = 0;
+            DAT_overlay_15__0213e86c.st = 0;
+            DAT_overlay_15__0213e86c.sub = 0;
+            DAT_overlay_15__0213e86c.val = 0;
             FUN_overlay_15__0212d6f8();
             FUN_overlay_15__021311b4(0);
         } else {
@@ -72,55 +72,55 @@ void FUN_overlay_15__0212e0f8(int dir)
         break;
     case 12:
     case 13:
-        data_0213e86c.owner[0x42] = st;
+        DAT_overlay_15__0213e86c.owner[0x42] = st;
         if (dir == 1) {
-            data_0213e86c.st = 10;
-            data_0213e86c.sub = 3;
-            data_0213e86c.val = 0x91;
+            DAT_overlay_15__0213e86c.st = 10;
+            DAT_overlay_15__0213e86c.sub = 3;
+            DAT_overlay_15__0213e86c.val = 0x91;
             FUN_overlay_15__0212d6f8();
             FUN_overlay_15__021311b4(0x37);
         } else if (dir == 3) {
-            if (data_0213e86c.owner[0x47] != 0) {
+            if (DAT_overlay_15__0213e86c.owner[0x47] != 0) {
                 return;
             }
             FUN_overlay_15__02132190(9);
-            data_0213e86c.owner[0x47] = 1;
+            DAT_overlay_15__0213e86c.owner[0x47] = 1;
             return;
         } else if (st == 12) {
-            data_0213e86c.st = 13;
+            DAT_overlay_15__0213e86c.st = 13;
         } else {
-            data_0213e86c.st = 12;
+            DAT_overlay_15__0213e86c.st = 12;
         }
         break;
     default:
         if (dir == 1) {
-            if (data_0213e86c.sub != 0) {
-                data_0213e86c.sub--;
+            if (DAT_overlay_15__0213e86c.sub != 0) {
+                DAT_overlay_15__0213e86c.sub--;
             } else {
                 FUN_overlay_15__02132190(0x13);
-                *(void **)(data_0213e86c.owner + 0x38) =
+                *(void **)(DAT_overlay_15__0213e86c.owner + 0x38) =
                     FUN_overlay_15__021373d8(0, FUN_overlay_15__0212deb0, 0, 0x78);
                 return;
             }
         } else if (dir == 3) {
-            if (data_0213e86c.sub < 3) {
-                data_0213e86c.sub++;
+            if (DAT_overlay_15__0213e86c.sub < 3) {
+                DAT_overlay_15__0213e86c.sub++;
             } else {
                 FUN_overlay_15__02132190(0x13);
-                *(void **)(data_0213e86c.owner + 0x38) =
+                *(void **)(DAT_overlay_15__0213e86c.owner + 0x38) =
                     FUN_overlay_15__021373d8(0, FUN_overlay_15__0212df28, 0, 0x78);
                 return;
             }
         } else {
             mode = 2;
             if (st == 2) {
-                data_0213e86c.st = 3;
+                DAT_overlay_15__0213e86c.st = 3;
             } else if (st == 3) {
-                data_0213e86c.st = 2;
+                DAT_overlay_15__0213e86c.st = 2;
             } else if (st == 7) {
-                data_0213e86c.st = 8;
+                DAT_overlay_15__0213e86c.st = 8;
             } else if (st == 8) {
-                data_0213e86c.st = 7;
+                DAT_overlay_15__0213e86c.st = 7;
             } else {
                 break;
             }

@@ -7,6 +7,7 @@
  * Construct the text panel, initialize parameters and clear its text buffer.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ebd0[];
 typedef struct {int v[9];} Params;
 extern void *FUN_overlay_12__02131d80(void *,void *,int);extern void FUN_0200c938(void *,unsigned int);extern void FUN_overlay_12__0213689c(void *,const Params *);
-void *FUN_overlay_12__02136854(unsigned char *self,void *owner,const Params *params){FUN_overlay_12__02131d80(self,owner,0);*(int *)self=0x0213ebd0;*(int *)(self+64)=params->v[3];*(int *)(self+68)=0;*(Params *)(self+72)=*params;FUN_0200c938(self+108,256);FUN_overlay_12__0213689c(self,params);return self;}
+void *FUN_overlay_12__02136854(unsigned char *self,void *owner,const Params *params){FUN_overlay_12__02131d80(self,owner,0);*(int *)self=((unsigned int)DAT_overlay_12__0213ebd0);*(int *)(self+64)=params->v[3];*(int *)(self+68)=0;*(Params *)(self+72)=*params;FUN_0200c938(self+108,256);FUN_overlay_12__0213689c(self,params);return self;}

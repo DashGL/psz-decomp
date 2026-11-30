@@ -7,10 +7,11 @@
  * Reset dispatch table and destroy display, resource and embedded holder state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_11__02124634[];
 extern void FUN_020c38f0(void *,int);
 extern void FUN_020c3588(void *);
 extern void FUN_020c3578(void *);
 extern void FUN_020c2b68(void *);
 extern void FUN_overlay_11__02121b68(void *);
 extern void *FUN_overlay_11__02121404(void *);
-char *FUN_overlay_11__021216b4(char *p) {*(int *)p=0x02124634;FUN_020c38f0(p+8,0);FUN_020c3588(p+8);FUN_overlay_11__02121b68(p);FUN_overlay_11__02121404(p+72);FUN_020c3578(p+8);FUN_020c2b68(p+4);return p;}
+char *FUN_overlay_11__021216b4(char *p) {*(int *)p=((unsigned int)DAT_overlay_11__02124634);FUN_020c38f0(p+8,0);FUN_020c3588(p+8);FUN_overlay_11__02121b68(p);FUN_overlay_11__02121404(p+72);FUN_020c3578(p+8);FUN_020c2b68(p+4);return p;}

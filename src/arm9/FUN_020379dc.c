@@ -6,4 +6,5 @@
  * Install dispatch table and initialize invalid id, null payloads and byte defaults.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b9/020379dc.txt.
  */
-void *FUN_020379dc(char *self) { *(unsigned int *)self=0x020f700c; *(unsigned short *)(self+4)=0xffff; *(unsigned int *)(self+8)=0; *(unsigned int *)(self+12)=0; self[16]=0; ((unsigned char *)self)[17]=255; ((unsigned char *)self)[18]=255; self[19]=0; return self; }
+extern unsigned char DAT_020f700c[];
+void *FUN_020379dc(char *self) { *(unsigned int *)self=((unsigned int)DAT_020f700c); *(unsigned short *)(self+4)=0xffff; *(unsigned int *)(self+8)=0; *(unsigned int *)(self+12)=0; self[16]=0; ((unsigned char *)self)[17]=255; ((unsigned char *)self)[18]=255; self[19]=0; return self; }

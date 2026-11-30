@@ -7,6 +7,7 @@
  * Allocate object, initialize base with forwarded parameters and install module dispatch.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_23__0219d6b8[];
 extern void *FUN_020ba894(unsigned int);
 extern void FUN_020352dc(void *,unsigned int,unsigned int);
-void *FUN_overlay_23__02198e00(unsigned int a,unsigned int b) { unsigned int *p=FUN_020ba894(212); if(p) { FUN_020352dc(p,a,b); p[0]=0x0219d6b8; } return p; }
+void *FUN_overlay_23__02198e00(unsigned int a,unsigned int b) { unsigned int *p=FUN_020ba894(212); if(p) { FUN_020352dc(p,a,b); p[0]=((unsigned int)DAT_overlay_23__0219d6b8); } return p; }

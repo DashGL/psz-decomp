@@ -10,11 +10,12 @@
  * Exact pure-C byte match across all 15 non-dsi builds (1.2/* and 2.0/*) with
  * clean relocation on the +0x0c pool slot.
  */
+extern unsigned char DAT_0211259c[];
 typedef unsigned int u32;
 
 extern unsigned int FUN_0205de00(u32 a0);
 
-unsigned int FUN_0205dfa0(void) { return FUN_0205de00(0x211259c);
+unsigned int FUN_0205dfa0(void) { return FUN_0205de00(((unsigned int)DAT_0211259c));
 }
 
 // Consumed-return ABI evidence: Actualov15:21370c4 stores returnedmask immediately; helper205de00 capturesLDRH originalmask, clears flags, and explicitly MOVr0,r4 before return.

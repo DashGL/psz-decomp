@@ -7,6 +7,7 @@
  * Lazily allocate singleton and update its selected value.
  * Field identities remain provisional.
  */
+extern int *DAT_overlay_4__02197f40;
 extern void *FUN_020ba894(unsigned int);
 extern int *FUN_overlay_4__0212b8f4(void *);
-void FUN_overlay_4__0212b904(int value) {int **slot=(int **)0x02197f40;if(!*slot) {int *p=FUN_020ba894(16);if(p)p=FUN_overlay_4__0212b8f4(p);*slot=p;}if(*slot)(*slot)[0]=value;}
+void FUN_overlay_4__0212b904(int value) {if(!DAT_overlay_4__02197f40) {int *p=FUN_020ba894(16);if(p)p=FUN_overlay_4__0212b8f4(p);DAT_overlay_4__02197f40=p;}if(DAT_overlay_4__02197f40)DAT_overlay_4__02197f40[0]=value;}

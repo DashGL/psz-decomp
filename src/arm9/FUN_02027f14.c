@@ -3,4 +3,5 @@
 // flags: -O4,s -noThumb
 // check: 2.0/sp2p3 target=0x18 candidate=0x18 words=0 exact_bytes=0 bad_relocs=0
 // USA list and record adapters; full ABI/extent evidence in root batch251.
-extern void FUN_02027f2c(void *,void *);void FUN_02027f14(void *p){FUN_02027f2c((void *)0x021088ec,p);}
+extern unsigned char DAT_021088ec[];
+extern void FUN_02027f2c(void *,void *);void FUN_02027f14(void *p){FUN_02027f2c((void *)((unsigned int)DAT_021088ec),p);}

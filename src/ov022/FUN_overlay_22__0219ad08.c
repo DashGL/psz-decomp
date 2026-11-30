@@ -7,5 +7,6 @@
  * Update two slot fields if owner slot is not default; report whether update requested.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed0a0;
 extern void FUN_02072760(void *,unsigned int,unsigned int,unsigned int);
-int FUN_overlay_22__0219ad08(unsigned int *p,unsigned int a,unsigned int b) { if(p[21]!=*(unsigned int *)0x020ed0a0) { FUN_02072760((void *)p[1],p[21],a,b); return 1; } return 0; }
+int FUN_overlay_22__0219ad08(unsigned int *p,unsigned int a,unsigned int b) { if(p[21]!=DAT_020ed0a0) { FUN_02072760((void *)p[1],p[21],a,b); return 1; } return 0; }

@@ -6,5 +6,5 @@
  * Read selected global record byte.
  * Field identities remain provisional.
  */
-extern char * data_0213e8fc[];
-unsigned int FUN_overlay_15__02135c44(int mode) {char *p;if(mode==1)p=*data_0213e8fc;else p=*data_0213e8fc+12;return *(unsigned char *)(p+9);}
+extern char * DAT_overlay_15__0213e8fc[];
+unsigned int FUN_overlay_15__02135c44(int mode) {char *p;if(mode==1)p=*DAT_overlay_15__0213e8fc;else p=*DAT_overlay_15__0213e8fc+12;return *(unsigned char *)(p+9);}

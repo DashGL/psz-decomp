@@ -7,4 +7,5 @@
  * Destroy nine fixed-size array elements using the concrete empty destructor callback.
  * Field identities remain provisional.
  */
-typedef void (*Dtor)(void *);extern void FUN_0200c4d4(void *,int,int,Dtor);void *FUN_overlay_6__0211eaa0(unsigned char *self){FUN_0200c4d4(self+8,9,288,(Dtor)0x0211e68d);return self;}
+extern unsigned char DAT_overlay_6__0211e68d[];
+typedef void (*Dtor)(void *);extern void FUN_0200c4d4(void *,int,int,Dtor);void *FUN_overlay_6__0211eaa0(unsigned char *self){FUN_0200c4d4(self+8,9,288,(Dtor)((unsigned int)DAT_overlay_6__0211e68d));return self;}

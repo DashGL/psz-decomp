@@ -7,5 +7,7 @@
  * Format four configuration bytes as adjacent width-three decimal fields.
  * Field identities remain provisional.
  */
+extern unsigned char * DAT_overlay_15__0213e8c4;
+extern const char DAT_overlay_15__0213b600[];
 extern int FUN_02066274(char *,const char *,...);
-int FUN_overlay_15__02131b10(char *out) {unsigned char *p=*(unsigned char **)0x0213e8c4+1220;return FUN_02066274(out,(const char *)0x0213b600,p[0],p[1],p[2],p[3]);}
+int FUN_overlay_15__02131b10(char *out) {unsigned char *p=DAT_overlay_15__0213e8c4+1220;return FUN_02066274(out,DAT_overlay_15__0213b600,p[0],p[1],p[2],p[3]);}

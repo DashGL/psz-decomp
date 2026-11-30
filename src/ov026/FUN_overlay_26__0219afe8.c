@@ -3,11 +3,11 @@
 // check: 2.0/sp2p3 exact_bytes=0 bad_relocs=0
 // ROM literal-pool bases retained as symbols; field offsets preserve runtime addresses.
 extern unsigned char DAT_02042961[];
-extern unsigned char DAT_0219b300[];
+extern unsigned char DAT_overlay_26__0219b300[];
 // FUN_overlay_26__0219afe8 @ 0x0219afe8 (code 0x8, full extent 0x14, thumb)
 // flags: -O4,s
 /* USA ROM reconstruction, 2026-11-05. Complete static field initializer veneer.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch525.md.
  */
 typedef void (*Call)(unsigned *,unsigned);
-void FUN_overlay_26__0219afe8(void) { ((Call)((unsigned int)DAT_02042961 + 0u))((unsigned *)((unsigned int)DAT_0219b300 + 0u),0x00001666); }
+void FUN_overlay_26__0219afe8(void) { ((Call)((unsigned int)DAT_02042961 + 0u))((unsigned *)((unsigned int)DAT_overlay_26__0219b300 + 0u),0x00001666); }

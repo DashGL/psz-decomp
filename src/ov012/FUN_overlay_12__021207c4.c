@@ -7,6 +7,7 @@
  * Reset receiver display resources then destroy two embedded pointer holders in reverse order.
  * Field identities remain provisional.
  */
+extern void FUN_020c2b68(void);
 extern void FUN_overlay_12__021208c0(void *);
 extern void FUN_0200c4d4(void *,unsigned int,unsigned int,void *);
-void *FUN_overlay_12__021207c4(void *p) {FUN_overlay_12__021208c0(p);FUN_0200c4d4(p,2,4,(void *)0x020c2b69);return p;}
+void *FUN_overlay_12__021207c4(void *p) {FUN_overlay_12__021208c0(p);FUN_0200c4d4(p,2,4,(void *)((unsigned int)FUN_020c2b68));return p;}

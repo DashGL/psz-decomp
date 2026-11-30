@@ -23,10 +23,10 @@ struct Work {
     void *task;
 };
 
-extern struct Work *DAT_0213e8d4;
+extern struct Work *DAT_overlay_15__0213e8d4;
 extern struct Work *DAT_a_0213e8d4;
-extern const struct WlanCfg36 DAT_0213a6f8;
-extern const unsigned char DAT_0213a6ec[];
+extern const struct WlanCfg36 DAT_overlay_15__0213a6f8;
+extern const unsigned char DAT_overlay_15__0213a6ec[];
 extern void *FUN_overlay_15__021366c4(unsigned int, int);
 extern void FUN_overlay_15__02132af8(void *);
 extern int FUN_overlay_15__02132a28(void);
@@ -48,25 +48,25 @@ int FUN_overlay_15__02132918(void *cb)
     unsigned short user[42];
     unsigned long long tick;
 
-    DAT_0213e8d4 = (struct Work *)FUN_overlay_15__021366c4(0x1ba0, 0x20);
-    DAT_0213e8d4->cb = cb;
+    DAT_overlay_15__0213e8d4 = (struct Work *)FUN_overlay_15__021366c4(0x1ba0, 0x20);
+    DAT_overlay_15__0213e8d4->cb = cb;
     tick = FUN_02067e0c();
-    DAT_0213e8d4->tick = tick;
+    DAT_overlay_15__0213e8d4->tick = tick;
 
-    if (FUN_02053d14(*(struct Work * volatile *)&DAT_0213e8d4, FUN_overlay_15__02132af8, 3) == 2) {
+    if (FUN_02053d14(*(struct Work * volatile *)&DAT_overlay_15__0213e8d4, FUN_overlay_15__02132af8, 3) == 2) {
         do {
-            FUN_020535e0(&DAT_0213e8d4->state);
-        } while (DAT_0213e8d4->state != 2);
+            FUN_020535e0(&DAT_overlay_15__0213e8d4->state);
+        } while (DAT_overlay_15__0213e8d4->state != 2);
 
-        DAT_0213e8d4->cfg = DAT_0213a6f8;
-        *(void * volatile *)&DAT_0213e8d4->cfg.buf = DAT_0213e8d4->buf;
-        DAT_0213e8d4->cfg.tgid = FUN_02053980();
+        DAT_overlay_15__0213e8d4->cfg = DAT_overlay_15__0213a6f8;
+        *(void * volatile *)&DAT_overlay_15__0213e8d4->cfg.buf = DAT_overlay_15__0213e8d4->buf;
+        DAT_overlay_15__0213e8d4->cfg.tgid = FUN_02053980();
         FUN_02068510(user);
-        FUN_02065774(DAT_0213a6ec, DAT_0213e8d4->cfg.name, 8);
-        DAT_0213e8d4->cfg.flag = 1;
-        FUN_02065774(&user[2], DAT_0213e8d4->cfg.user, user[13] * 2);
+        FUN_02065774(DAT_overlay_15__0213a6ec, DAT_overlay_15__0213e8d4->cfg.name, 8);
+        DAT_overlay_15__0213e8d4->cfg.flag = 1;
+        FUN_02065774(&user[2], DAT_overlay_15__0213e8d4->cfg.user, user[13] * 2);
         if (FUN_overlay_15__02132a28()) {
-            DAT_0213e8d4->task =
+            DAT_overlay_15__0213e8d4->task =
                 FUN_overlay_15__021373d8(0, FUN_overlay_15__02132d28, 0, 0x78);
             return 1;
         }

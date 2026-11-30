@@ -7,5 +7,5 @@
  * Field identities remain provisional.
  */
 extern void FUN_02037214(void *,unsigned int,unsigned int,void *,unsigned int);
-extern unsigned int data_0219c590[];
-void FUN_overlay_31__021998a4(unsigned int *p) { FUN_02037214(p,28,data_0219c590[p[54]],p+14,1); }
+extern unsigned int DAT_overlay_31__0219c590[];
+void FUN_overlay_31__021998a4(unsigned int *p) { FUN_02037214(p,28,DAT_overlay_31__0219c590[p[54]],p+14,1); }

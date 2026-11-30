@@ -8,4 +8,5 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/020a41a0.txt.
  */
-typedef struct {unsigned int x,y,z;} Position;extern void *FUN_020352a4(void *,unsigned int);extern char *FUN_020a3eb8(void *);extern void FUN_02033658(int,int,void *);void FUN_020a41a0(char *self){if(!((signed char *)self)[12]){void *p=FUN_020352a4(*(void **)0x02108cf4,*(unsigned int *)(self+8));if(p){char *q=FUN_020a3eb8(p);if(q){Position pos=*(Position *)(q+28);FUN_02033658(4,12,&pos);}}}}
+extern void * DAT_02108cf4;
+typedef struct {unsigned int x,y,z;} Position;extern void *FUN_020352a4(void *,unsigned int);extern char *FUN_020a3eb8(void *);extern void FUN_02033658(int,int,void *);void FUN_020a41a0(char *self){if(!((signed char *)self)[12]){void *p=FUN_020352a4(DAT_02108cf4,*(unsigned int *)(self+8));if(p){char *q=FUN_020a3eb8(p);if(q){Position pos=*(Position *)(q+28);FUN_02033658(4,12,&pos);}}}}

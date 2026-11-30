@@ -7,6 +7,7 @@
  * Reset existing global receiver defaults around state-four activation.
  * Field identities remain provisional.
  */
+extern unsigned int * DAT_overlay_12__0213f2c0;
 extern void FUN_overlay_12__0212a934(void *);
 extern void FUN_overlay_12__02131fd0(void *,int);
-void FUN_overlay_12__0212b174(void) {unsigned int *p=*(unsigned int **)0x0213f2c0;if(p){FUN_overlay_12__0212a934(p);p[16]=4;FUN_overlay_12__02131fd0(p,1);FUN_overlay_12__0212a934(p);}}
+void FUN_overlay_12__0212b174(void) {unsigned int *p=DAT_overlay_12__0213f2c0;if(p){FUN_overlay_12__0212a934(p);p[16]=4;FUN_overlay_12__02131fd0(p,1);FUN_overlay_12__0212a934(p);}}

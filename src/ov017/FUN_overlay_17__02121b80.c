@@ -20,7 +20,7 @@ typedef struct {
     int ids[6];
 } Menu17;
 
-extern const Sep DAT_02124ed8;
+extern const Sep DAT_overlay_17__02124ed8;
 extern const char *FUN_overlay_17__021223cc(void *, int);
 extern unsigned FUN_020c3f6c(const char *, unsigned);
 extern int FUN_overlay_17__021223f4(void *, char *, unsigned, const char **, int);
@@ -42,7 +42,7 @@ void FUN_overlay_17__02121b80(Menu17 *self, const int *ids, int count, int selec
     self->f234 = 1;
     self->f244 = 1;
     self->buf[0] = 0;
-    separator = DAT_02124ed8;
+    separator = DAT_overlay_17__02124ed8;
     for (i = 0; i < count; i++) {
         if (i < 6) {
             self->ids[i] = ids[i];

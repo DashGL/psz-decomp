@@ -7,5 +7,6 @@
  * Load global resource using receiver-stored three parameters when initialized.
  * Field identities remain provisional.
  */
+extern unsigned int * DAT_overlay_12__0213f2c4;
 extern void FUN_020c2b84(void *,const void *,unsigned int,unsigned int,unsigned int);
-void FUN_overlay_12__0212c694(const void *resource) {unsigned int *p=*(unsigned int **)0x0213f2c4;if(p)FUN_020c2b84(p,resource,p[1],p[2],p[3]);}
+void FUN_overlay_12__0212c694(const void *resource) {unsigned int *p=DAT_overlay_12__0213f2c4;if(p)FUN_020c2b84(p,resource,p[1],p[2],p[3]);}

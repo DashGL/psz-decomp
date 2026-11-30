@@ -7,4 +7,5 @@
  * Install dispatch table, invoke optional child +10 dispatch slot +10, clear child and return receiver.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b11/020377f0.txt.
  */
-void *FUN_020377f0(void **self) { void *child; self[0]=(void *)0x020f6fe8; child=self[4]; if(child) { if(child) { void (**table)(void *)=*(void (***)(void *))child; table[4](child); } self[4]=0; } return self; }
+extern unsigned char DAT_020f6fe8[];
+void *FUN_020377f0(void **self) { void *child; self[0]=(void *)((unsigned int)DAT_020f6fe8); child=self[4]; if(child) { if(child) { void (**table)(void *)=*(void (***)(void *))child; table[4](child); } self[4]=0; } return self; }

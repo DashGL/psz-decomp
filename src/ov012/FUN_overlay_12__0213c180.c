@@ -7,6 +7,7 @@
  * Construct four eight-byte elements at module address with constructor and null destructor.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ecb4[];
 extern void FUN_overlay_12__021228bc(void *);
 extern void FUN_0200c394(void *,unsigned int,unsigned int,void (*)(void *),void (*)(void *));
-void FUN_overlay_12__0213c180(void) { FUN_0200c394((void *)0x0213ecb4,4,8,FUN_overlay_12__021228bc,0); }
+void FUN_overlay_12__0213c180(void) { FUN_0200c394((void *)((unsigned int)DAT_overlay_12__0213ecb4),4,8,FUN_overlay_12__021228bc,0); }

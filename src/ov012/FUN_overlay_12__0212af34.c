@@ -7,7 +7,8 @@
  * State transition/message orchestration; field roles remain provisional.
  * ABI review in notes/sessions/coverage-overlays-2026-11-05-batch341.md.
  */
+extern int * DAT_overlay_12__0213f2c0;
 extern void FUN_overlay_12__0212a934(void *);
 extern int FUN_overlay_12__02131fd0(void *,int);
 extern void FUN_overlay_12__02129ed4(void *);
-void FUN_overlay_12__0212af34(void) { int *self=*(int **)0x0213f2c0; if(self && self[16]==2){FUN_overlay_12__0212a934(self);self[16]=4;FUN_overlay_12__02131fd0(self,1);FUN_overlay_12__0212a934(self);FUN_overlay_12__02129ed4(self);} }
+void FUN_overlay_12__0212af34(void) { int *self=DAT_overlay_12__0213f2c0; if(self && self[16]==2){FUN_overlay_12__0212a934(self);self[16]=4;FUN_overlay_12__02131fd0(self,1);FUN_overlay_12__0212a934(self);FUN_overlay_12__02129ed4(self);} }

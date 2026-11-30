@@ -7,5 +7,6 @@
  * Forward four rectangle fields to optional singleton display receiver.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_12__0213f2c8;
 extern void FUN_020c3900(void *,unsigned int,unsigned int,unsigned int,unsigned int);
-void FUN_overlay_12__0212c978(unsigned int a,unsigned int b,unsigned int c,unsigned int d) {char *p=*(char **)0x0213f2c8;if(p)FUN_020c3900(p+4,a,b,c,d);}
+void FUN_overlay_12__0212c978(unsigned int a,unsigned int b,unsigned int c,unsigned int d) {char *p=DAT_overlay_12__0213f2c8;if(p)FUN_020c3900(p+4,a,b,c,d);}

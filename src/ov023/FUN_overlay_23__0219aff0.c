@@ -1,7 +1,7 @@
 // flags: -O4,s
 #pragma opt_propagation off
-extern int DAT_0219d9a4;
-extern int UNK_0219d9a4;
+extern int DAT_overlay_23__0219d9a4;
+extern int UNK_overlay_23__0219d9a4;
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(void *);
 extern void FUN_020bc610(int *, const int *, const int *);
@@ -21,10 +21,10 @@ void FUN_overlay_23__0219aff0(int *p) {
     int ok;
 
     p[6] += FUN_02036c34(c);
-    ok = (p[6] <= DAT_0219d9a4);
+    ok = (p[6] <= DAT_overlay_23__0219d9a4);
     if (ok) {
         int *pr;
-        FUN_020bc610(&ratio, p + 6, &UNK_0219d9a4);
+        FUN_020bc610(&ratio, p + 6, &UNK_overlay_23__0219d9a4);
         pr = &ratio;
         start = ((unsigned short *)p)[10];
         angle = (unsigned short)FX_Mul(*pr, 0x4000);

@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec3;
 typedef struct { char pad[0x68]; int thresh; int max_dist; } Ov19Config;
-extern Ov19Config DAT_0219d170;
+extern Ov19Config DAT_overlay_19__0219d170;
 extern int DAT_020ed0a0;
 extern char *FUN_overlay_19__02198c94(void *self, int idx);
 extern void FUN_020345f0(Vec3 *out_pos, void *src);
@@ -19,7 +19,7 @@ void FUN_overlay_19__0219a2f0(char *self, void *owner) {
     int flag = 1;
     if ((unsigned int)(st - 3) <= 3 && ((1 << (st - 3)) & 0xd) != 0) flag = 0;
     if (flag == 1) {
-        int min_dist = DAT_0219d170.max_dist;
+        int min_dist = DAT_overlay_19__0219d170.max_dist;
         if (*(int *)(self + 0x10) < 0x2000) {
             Vec3 self_pos = *(Vec3 *)(self + 0xc);
             int i = 0;
@@ -39,7 +39,7 @@ void FUN_overlay_19__0219a2f0(char *self, void *owner) {
                 i++;
             } while (i <= 3);
         }
-        flag = !(min_dist > DAT_0219d170.thresh);
+        flag = !(min_dist > DAT_overlay_19__0219d170.thresh);
         if (flag != 0) *(int *)(self + 0x64) = 10;
     }
     if (*(int *)(self + 0x64) > 0) {

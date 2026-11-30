@@ -8,4 +8,6 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/0209f498.txt.
  */
-typedef struct {int x,y,z;} V;extern void FUN_0203020c(void *,void *,int);extern int FUN_020834c0(int);void *FUN_0209f498(char *s,void *desc){FUN_0203020c(s,desc,25);*(unsigned int *)s=0x020fb7f4;*(int *)(s+48)=**(int **)(s+4);*(short *)(s+52)=0;*(V *)(s+56)=*(V *)(s+28);*(int *)(s+68)=0;*(int *)(s+68)=*(int *)(*(char **)0x02108c64+28);*(int *)(s+68)=FUN_020834c0(*(int *)(s+68));*(int *)(s+60)+=8192;return s;}
+extern char * DAT_02108c64;
+extern unsigned char DAT_020fb7f4[];
+typedef struct {int x,y,z;} V;extern void FUN_0203020c(void *,void *,int);extern int FUN_020834c0(int);void *FUN_0209f498(char *s,void *desc){FUN_0203020c(s,desc,25);*(unsigned int *)s=((unsigned int)DAT_020fb7f4);*(int *)(s+48)=**(int **)(s+4);*(short *)(s+52)=0;*(V *)(s+56)=*(V *)(s+28);*(int *)(s+68)=0;*(int *)(s+68)=*(int *)(DAT_02108c64+28);*(int *)(s+68)=FUN_020834c0(*(int *)(s+68));*(int *)(s+60)+=8192;return s;}

@@ -7,5 +7,6 @@
  * Update optional embedded object byte.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_15__0213e8c8;
 extern void FUN_0200d7d8(void *,unsigned int);
-void FUN_overlay_15__021321a8(unsigned int value) {FUN_0200d7d8(*(char **)0x0213e8c8+0x94,value);}
+void FUN_overlay_15__021321a8(unsigned int value) {FUN_0200d7d8(DAT_overlay_15__0213e8c8+0x94,value);}

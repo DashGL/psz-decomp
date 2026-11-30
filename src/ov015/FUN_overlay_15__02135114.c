@@ -7,6 +7,7 @@
  * If operation state is ready initiate next operation and set global state one.
  * Field identities remain provisional.
  */
+extern unsigned char * DAT_overlay_15__0213e8e8;
 extern unsigned int FUN_overlay_15__021342dc(void);
 extern int FUN_overlay_15__02134878(void);
-int FUN_overlay_15__02135114(void) {if(FUN_overlay_15__021342dc()==1){FUN_overlay_15__02134878();(*(unsigned char **)0x0213e8e8)[2704]=1;return 1;}return 0;}
+int FUN_overlay_15__02135114(void) {if(FUN_overlay_15__021342dc()==1){FUN_overlay_15__02134878();(DAT_overlay_15__0213e8e8)[2704]=1;return 1;}return 0;}

@@ -1,6 +1,6 @@
 // flags: -O4,s
 extern signed char DAT_0211a3c4[];
-extern signed char DAT_021a0a5c[3][2];
+extern signed char DAT_overlay_22__021a0a5c[3][2];
 extern void FUN_overlay_22__0219f3e4(void *, int);
 extern unsigned int FUN_02035b60(unsigned int);
 extern void FUN_overlay_22__0219f35c(void *, void *);
@@ -30,7 +30,7 @@ int FUN_overlay_22__02198f4c(int *self) {
                 choice = 1;
                 random = FUN_02035b60(2);
                 if (category >= 0 && category < 3 && random < 2) {
-                    choice = DAT_021a0a5c[category][random];
+                    choice = DAT_overlay_22__021a0a5c[category][random];
                 }
                 buf[0] = choice;
                 FUN_overlay_22__0219f35c((void *)self[1], buf);

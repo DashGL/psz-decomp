@@ -6,6 +6,7 @@
  * Forward base arguments, install dispatch and copy module default to extended field.
  * Field identities remain provisional.
  */
-extern unsigned int data_0219abd8[];
+extern unsigned char DAT_overlay_25__0219abfc[];
+extern unsigned int DAT_overlay_25__0219abd8[];
 extern void FUN_020352dc(void *,unsigned int,unsigned int);
-void *FUN_overlay_25__021982e0(unsigned int *p,unsigned int a,unsigned int b) { FUN_020352dc(p,a,b); p[0]=0x0219abfc; p[53]=*data_0219abd8; return p; }
+void *FUN_overlay_25__021982e0(unsigned int *p,unsigned int a,unsigned int b) { FUN_020352dc(p,a,b); p[0]=((unsigned int)DAT_overlay_25__0219abfc); p[53]=*DAT_overlay_25__0219abd8; return p; }

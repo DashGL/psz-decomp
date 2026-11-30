@@ -10,10 +10,10 @@ typedef struct { int head; Body8 body; } Shape9;
 #define H(p,o) (*(unsigned short *)((char *)(p) + (o)))
 #define V(p,o) (*(Vec *)((char *)(p) + (o)))
 
-extern Vec DAT_0219bb60;
-extern Vec DAT_0219c03c;
-extern Vec DAT_0219c030;
-extern Vec UNK_0219c030;
+extern Vec DAT_overlay_28__0219bb60;
+extern Vec DAT_overlay_28__0219c03c;
+extern Vec DAT_overlay_28__0219c030;
+extern Vec UNK_overlay_28__0219c030;
 extern void *DAT_02108d5c;
 
 extern void *FUN_02036c88(void *, int);
@@ -72,14 +72,14 @@ void FUN_overlay_28__02199114(void *self)
     FUN_0205b960(&origin, &matrix, &origin);
     FUN_020345f0(&position, &origin);
 
-    axis = DAT_0219bb60;
+    axis = DAT_overlay_28__0219bb60;
     FUN_0205b0f0(&axis, &basis, &axis);
     axis.y = 0;
     FUN_020345f0(&direction, &axis);
     FUN_02036368(&direction);
     yaw = FUN_0205c9e4(direction.x, direction.z);
 
-    offset = DAT_0219c03c;
+    offset = DAT_overlay_28__0219c03c;
     FUN_020bbfbc(&offset, yaw);
     FUN_02036848(&position, &offset);
     offset.y = 0;
@@ -128,7 +128,7 @@ void FUN_overlay_28__02199114(void *self)
 
     spawn = position;
     {
-        int scale = DAT_0219c030.z;
+        int scale = DAT_overlay_28__0219c030.z;
         long long px = FUN_0200a380((long long)offset.x, (long long)scale);
         long long py = FUN_0200a380((long long)offset.y, (long long)scale);
         long long pz = FUN_0200a380((long long)offset.z, (long long)scale);
@@ -139,7 +139,7 @@ void FUN_overlay_28__02199114(void *self)
     request[22] = I(self, 0xc);
     ((unsigned short *)request)[29] = angle;
     *(Vec *)&request[8] = spawn;
-    *(Vec *)&request[11] = UNK_0219c030;
+    *(Vec *)&request[11] = UNK_overlay_28__0219c030;
     request[20] = 2;
     request[21] = 56;
     request[24] = 2;

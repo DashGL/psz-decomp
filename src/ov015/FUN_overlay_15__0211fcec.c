@@ -1,6 +1,6 @@
 // flags: -O4,p
-extern unsigned char data_0213a840[];
-extern unsigned int data_0213c2c0[];
+extern unsigned char DAT_overlay_15__0213a840[];
+extern unsigned int DAT_overlay_15__0213c2c0[];
 extern unsigned short FUN_overlay_15__021207dc(unsigned short);
 extern int FUN_overlay_15__0211fab0(const void *, void *);
 extern int FUN_overlay_15__0211fc04(const void *, void *);
@@ -13,7 +13,7 @@ int FUN_overlay_15__0211fcec(int index, unsigned char *packet, int remaining,
     if (remaining <= 0) return -2;
     do {
         hdr = packet;
-        if (packet[0] == data_0213a840[index]) goto found;
+        if (packet[0] == DAT_overlay_15__0213a840[index]) goto found;
         amount = FUN_overlay_15__021207dc(*(unsigned short *)(packet + 2)) + 4;
         remaining -= amount;
         packet += amount;
@@ -37,6 +37,6 @@ found:
         inner_len -= amount;
         packet += amount;
     } while (inner_len > 0);
-    data_0213c2c0[12] |= flags;
+    DAT_overlay_15__0213c2c0[12] |= flags;
     return 0;
 }

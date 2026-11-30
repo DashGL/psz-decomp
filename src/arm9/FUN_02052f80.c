@@ -7,4 +7,5 @@
  * Return three when global halfword is zero, otherwise zero.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b2/02052f80.txt.
  */
-int FUN_02052f80(void) { return *(unsigned short *)0x02110b00 ? 0 : 3; }
+extern unsigned short DAT_02110b00;
+int FUN_02052f80(void) { return DAT_02110b00 ? 0 : 3; }

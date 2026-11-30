@@ -5,7 +5,7 @@
 typedef struct {int x,y,z;} Vec;
 #define I(p,o) (*(int *)((char *)(p)+(o)))
 #define P(p,o) (*(void **)((char *)(p)+(o)))
-extern char DAT_021a12fc[];extern Vec DAT_020fc958;
+extern char DAT_overlay_21__021a12fc[];extern Vec DAT_020fc958;
 #pragma thumb off
 extern void FUN_02001540(void *,int,int);
 #pragma thumb on
@@ -31,7 +31,7 @@ extern void *FUN_overlay_21__02199ba0(void *);
 extern void *FUN_overlay_21__02199bb4(void *);
 extern void *FUN_overlay_21__02199bc8(void *);
 extern void *FUN_overlay_21__02199bdc(void *);
-void *FUN_overlay_21__021997a8(void *self){void *child;int i;FUN_02037760(self);P(self,0)=DAT_021a12fc;
+void *FUN_overlay_21__021997a8(void *self){void *child;int i;FUN_02037760(self);P(self,0)=DAT_overlay_21__021a12fc;
 I(self,0x30)=0;I(self,0x34)=0;I(self,0x38)=0;I(self,0x3c)=0;I(self,0x40)=0;I(self,0x44)=0;I(self,0x48)=0;I(self,0x4c)=0;I(self,0x50)=0;I(self,0x54)=0;I(self,0x58)=0;I(self,0x5c)=0;I(self,0x60)=0;I(self,0x64)=0;I(self,0x68)=0;I(self,0x6c)=0;I(self,0x70)=0;I(self,0x74)=0;I(self,0x78)=0;I(self,0x7c)=0;I(self,0x80)=0;
 *(unsigned char *)((char *)self+0x84)=0;I(self,0x88)=0;I(self,0x8c)=-1;I(self,0xa0)=0;I(self,0xa4)=0;I(self,0xa8)=-1;*(Vec *)((char *)self+0xac)=DAT_020fc958;
 I(self,0xb8)=0;I(self,0xbc)=0;I(self,0xc0)=0;I(self,0xc4)=0;I(self,0xc8)=0;I(self,0xcc)=0;I(self,0xd0)=0;I(self,0xd4)=0;I(self,0xd8)=0;I(self,0xdc)=0;I(self,0xe0)=0;I(self,0xf4)=0;I(self,0xf8)=0;

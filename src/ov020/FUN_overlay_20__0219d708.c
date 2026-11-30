@@ -29,7 +29,7 @@ struct Target {
 #define H(p,o) (*(unsigned short *)((char *)(p)+(o)))
 #define V(p,o) (*(Vec3 *)((char *)(p)+(o)))
 extern "C" {
-extern int DAT_0219fd38[], DAT_0219fd3c, DAT_0219fd40;
+extern int DAT_overlay_20__0219fd38[], DAT_overlay_20__0219fd3c, DAT_overlay_20__0219fd40;
 extern Vec3 DAT_020fc958;
 extern void *DAT_02108cf4;
 extern void *FUN_020352a4(void *, int);
@@ -117,9 +117,9 @@ void FUN_overlay_20__0219d708(void *self)
             query.yaw = (unsigned short)yaw;
             query.angle = 0x1aaa;
             query.flags |= 4;
-            query.min = fx_mul(DAT_0219fd38[3], DAT_0219fd38[3]);
+            query.min = fx_mul(DAT_overlay_20__0219fd38[3], DAT_overlay_20__0219fd38[3]);
             query.flags |= 1;
-            query.max = fx_mul(DAT_0219fd38[2], DAT_0219fd38[2]);
+            query.max = fx_mul(DAT_overlay_20__0219fd38[2], DAT_overlay_20__0219fd38[2]);
             query.target = i;
             query.flags |= 2;
             if (!FUN_020865fc(&query)) continue;
@@ -131,11 +131,11 @@ void FUN_overlay_20__0219d708(void *self)
             int distance = FUN_0205c86c(&direction);
             direction.y = 0;
             FUN_02036368(&direction);
-            remaining = DAT_0219fd38[2] - distance;
-            FUN_020bc5cc(&weighted, &DAT_0219fd3c, &remaining);
-            FUN_020bc610(&strength, &weighted, &DAT_0219fd40);
-            int cap = (strength > *(volatile int *)&DAT_0219fd38[0]) ? 1 : 0;
-            if (cap) strength = *(volatile int *)&DAT_0219fd38[0];
+            remaining = DAT_overlay_20__0219fd38[2] - distance;
+            FUN_020bc5cc(&weighted, &DAT_overlay_20__0219fd3c, &remaining);
+            FUN_020bc610(&strength, &weighted, &DAT_overlay_20__0219fd40);
+            int cap = (strength > *(volatile int *)&DAT_overlay_20__0219fd38[0]) ? 1 : 0;
+            if (cap) strength = *(volatile int *)&DAT_overlay_20__0219fd38[0];
             direction.x = fx_mul(direction.x, strength);
             direction.y = fx_mul(direction.y, strength);
             direction.z = fx_mul(direction.z, strength);

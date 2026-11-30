@@ -7,4 +7,5 @@
  * Allocate and initialize the display from its fixed template.
  * Field identities remain provisional.
  */
-typedef struct {unsigned int w[8];} Template;extern void *FUN_020ba894(unsigned int);extern void *FUN_020c3564(void *);extern void FUN_020c35ac(void *,int),FUN_020c35d4(void *,const Template *),FUN_020c38f0(void *,int);void FUN_overlay_4__0211f02c(unsigned char *self){void *p=FUN_020ba894(60);Template config;if(p)p=FUN_020c3564(p);*(void **)(self+136)=p;if(*(void **)(self+136)){FUN_020c35ac(*(void **)(self+136),1);config=*(const Template *)0x0212d4c4;FUN_020c35d4(*(void **)(self+136),&config);FUN_020c38f0(*(void **)(self+136),0);}}
+extern unsigned char DAT_overlay_4__0212d4c4[];
+typedef struct {unsigned int w[8];} Template;extern void *FUN_020ba894(unsigned int);extern void *FUN_020c3564(void *);extern void FUN_020c35ac(void *,int),FUN_020c35d4(void *,const Template *),FUN_020c38f0(void *,int);void FUN_overlay_4__0211f02c(unsigned char *self){void *p=FUN_020ba894(60);Template config;if(p)p=FUN_020c3564(p);*(void **)(self+136)=p;if(*(void **)(self+136)){FUN_020c35ac(*(void **)(self+136),1);config=*(const Template *)((unsigned int)DAT_overlay_4__0212d4c4);FUN_020c35d4(*(void **)(self+136),&config);FUN_020c38f0(*(void **)(self+136),0);}}

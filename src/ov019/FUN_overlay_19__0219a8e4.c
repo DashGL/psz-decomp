@@ -2,8 +2,8 @@
 typedef struct { int x, y, z; } Vec;
 
 extern int DAT_020fc988;
-extern int DAT_0219d170[];
-extern int DAT_0219d1ac;
+extern int DAT_overlay_19__0219d170[];
+extern int DAT_overlay_19__0219d1ac;
 extern int FUN_02036c34(void *);
 extern void FUN_02091cc0(Vec *, const Vec *, const int *);
 extern void FUN_02036848(Vec *, const Vec *);
@@ -53,14 +53,14 @@ void FUN_overlay_19__0219a8e4(char *self, char *owner) {
     radial = V(self, 0xc);
     radial.y = DAT_020fc988;
     FUN_02037390((int *)&length, &radial);
-    flag = (length > DAT_0219d170[14]);
+    flag = (length > DAT_overlay_19__0219d170[14]);
     if (flag != 0) {
         forward.x = 0;
         forward.y = 0;
         forward.z = 0x1000;
-        FUN_02091cc0(&radial2, &forward, &DAT_0219d1ac);
+        FUN_02091cc0(&radial2, &forward, &DAT_overlay_19__0219d1ac);
         FUN_020bbfbc(&radial2, *(unsigned short *)(self + 0x18));
-        radial2.y = DAT_0219d170[12];
+        radial2.y = DAT_overlay_19__0219d170[12];
         V(self, 0xc) = radial2;
         zero.x = 0;
         zero.y = 0;
@@ -70,7 +70,7 @@ void FUN_overlay_19__0219a8e4(char *self, char *owner) {
 
     switch (*(unsigned int *)(self + 0x24)) {
     case 1: {
-        int s = DAT_0219d170[13] + I(self, 0x34);
+        int s = DAT_overlay_19__0219d170[13] + I(self, 0x34);
         if (s >= 0x1000) s = 0x1000;
         scale1.x = s;
         scale1.y = s;
@@ -79,7 +79,7 @@ void FUN_overlay_19__0219a8e4(char *self, char *owner) {
         break;
     }
     case 4: {
-        int s = I(self, 0x34) - DAT_0219d170[13];
+        int s = I(self, 0x34) - DAT_overlay_19__0219d170[13];
         if (s >= 0x1000) s = 0x1000;
         scale4.x = s;
         scale4.y = s;
@@ -101,7 +101,7 @@ void FUN_overlay_19__0219a8e4(char *self, char *owner) {
                 target = fallback;
             }
             FUN_overlay_19__021992f4(desc);
-            desc[0] = DAT_0219d170[11];
+            desc[0] = DAT_overlay_19__0219d170[11];
             V(desc, 0x10) = target;
             desc[13] = 1;
             V(desc, 4) = V(self, 0xc);
@@ -119,7 +119,7 @@ void FUN_overlay_19__0219a8e4(char *self, char *owner) {
             }
             FUN_02037214(owner, 0x1d, 4, &V(self, 0xc), 1);
             I(self, 0x20) = 0;
-            I(self, 0x4c) = DAT_0219d170[11];
+            I(self, 0x4c) = DAT_overlay_19__0219d170[11];
             I(self, 0x24) = 3;
         }
         break;

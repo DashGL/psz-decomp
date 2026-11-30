@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec;
-extern int DAT_0219d448;
+extern int DAT_overlay_19__0219d448;
 extern void FUN_overlay_19__02198a80(void *, int);
 extern void FUN_020bbfbc(void *, int);
 extern int FUN_overlay_19__02198418(void *);
@@ -23,7 +23,7 @@ void FUN_overlay_19__0219c1cc(int *self) {
         unsigned short heading;
         base.x = 0;
         base.y = 0;
-        base.z = DAT_0219d448;
+        base.z = DAT_overlay_19__0219d448;
         rotated = base;
         heading = (unsigned short)(angle + (i << 16) / 4);
         FUN_020bbfbc(&rotated, heading);

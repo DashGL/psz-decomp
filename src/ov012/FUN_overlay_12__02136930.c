@@ -8,7 +8,7 @@ typedef struct {int field[6];} Record_02136930;
  * Toggle selection with feedback only when enabled and cooldown expired.
  * Field identities remain provisional.
  */
-extern Record_02136930 DAT_0213bf6c[];
+extern Record_02136930 DAT_overlay_12__0213bf6c[];
 extern int FUN_020bbf6c(int);
 extern void FUN_020c193c(int,int,int,int,int);
-void FUN_overlay_12__02136930(int *p) {if(p[9]&&p[24]<=0&&DAT_0213bf6c[p[20]].field[0]){if(FUN_020bbf6c(128)){if(!p[16]){FUN_020c193c(0,2,0,0,-1);p[16]++;}}else if(FUN_020bbf6c(64)){if(p[16]){FUN_020c193c(0,2,0,0,-1);p[16]=0;}}}}
+void FUN_overlay_12__02136930(int *p) {if(p[9]&&p[24]<=0&&DAT_overlay_12__0213bf6c[p[20]].field[0]){if(FUN_020bbf6c(128)){if(!p[16]){FUN_020c193c(0,2,0,0,-1);p[16]++;}}else if(FUN_020bbf6c(64)){if(p[16]){FUN_020c193c(0,2,0,0,-1);p[16]=0;}}}}

@@ -8,7 +8,7 @@ struct Fx {
     inline int operator>(const Fx &o) const { return (v > o.v) ? 1 : 0; }
 };
 extern "C" {
-extern int DAT_0219be50, DAT_0219be54, DAT_0219be4c;
+extern int DAT_overlay_29__0219be50, DAT_overlay_29__0219be54, DAT_overlay_29__0219be4c;
 extern int FUN_020370b8(void *, int, Vec3 *);
 extern void FUN_02037924(void *);
 extern void FUN_02036f7c(void *, Vec3 *);
@@ -54,11 +54,11 @@ extern "C" void FUN_overlay_29__0219a304(Self *self)
     FUN_02036f7c(actor, &heading);
     {
         int dot = FUN_0205c7ac(&target, &heading);
-        int threshold = (self->state == 1) ? DAT_0219be50 : DAT_0219be54;
+        int threshold = (self->state == 1) ? DAT_overlay_29__0219be50 : DAT_overlay_29__0219be54;
         self->state = (dot > threshold) ? 1 : 0;
     }
     if (self->state == 1) {
-        int speed = DAT_0219be4c;
+        int speed = DAT_overlay_29__0219be4c;
         scaled.x = (int)(((long long)heading.x * speed + 0x800) >> 12);
         scaled.y = (int)(((long long)heading.y * speed + 0x800) >> 12);
         scaled.z = (int)(((long long)heading.z * speed + 0x800) >> 12);

@@ -21,8 +21,8 @@ typedef struct {
 } Task;
 
 extern VecFx32 DAT_020fc958;
-extern unsigned int DAT_0219ff84;
-extern int DAT_0219fe34;
+extern unsigned int DAT_overlay_20__0219ff84;
+extern int DAT_overlay_20__0219fe34;
 extern unsigned char DAT_0211a51c[];
 
 extern void *FUN_02036c88(void *, int);
@@ -69,11 +69,11 @@ void FUN_overlay_20__0219e27c(Task *self) {
             if (dir.x != 0 || dir.y != 0 || dir.z != 0) {
                 FUN_0205c8cc(&dir, &dir);
             }
-            if ((DAT_0219ff84 & 1) == 0) {
-                DAT_0219fe34 = 0x1400;
-                DAT_0219ff84 |= 1;
+            if ((DAT_overlay_20__0219ff84 & 1) == 0) {
+                DAT_overlay_20__0219fe34 = 0x1400;
+                DAT_overlay_20__0219ff84 |= 1;
             }
-            spd = DAT_0219fe34;
+            spd = DAT_overlay_20__0219fe34;
             dir.x = FX_Mul(dir.x, spd);
             dir.y = FX_Mul(dir.y, spd);
             dir.z = FX_Mul(dir.z, spd);

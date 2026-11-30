@@ -6,7 +6,7 @@
  * Initialize two shared fixed-point constants and their rounded squares.
  * Field identities remain provisional.
  */
-extern char G_0219BF40[]; extern char G_0219BF44[]; extern char G_0219BF48[]; extern char G_0219BF4C[];
+extern char DAT_overlay_28__0219bf40[]; extern char DAT_overlay_28__0219bf44[]; extern char DAT_overlay_28__0219bf48[]; extern char DAT_overlay_28__0219bf4c[];
 extern void FUN_02042960(int *,int);
 extern void FUN_020bc5cc(int *,const int *,const int *);
-void FUN_overlay_28__0219bbf8(void) {FUN_02042960((int *)G_0219BF4C,32768);FUN_020bc5cc((int *)G_0219BF48,(int *)G_0219BF4C,(int *)G_0219BF4C);FUN_02042960((int *)G_0219BF44,20480);FUN_020bc5cc((int *)G_0219BF40,(int *)G_0219BF44,(int *)G_0219BF44);}
+void FUN_overlay_28__0219bbf8(void) {FUN_02042960((int *)DAT_overlay_28__0219bf4c,32768);FUN_020bc5cc((int *)DAT_overlay_28__0219bf48,(int *)DAT_overlay_28__0219bf4c,(int *)DAT_overlay_28__0219bf4c);FUN_02042960((int *)DAT_overlay_28__0219bf44,20480);FUN_020bc5cc((int *)DAT_overlay_28__0219bf40,(int *)DAT_overlay_28__0219bf44,(int *)DAT_overlay_28__0219bf44);}

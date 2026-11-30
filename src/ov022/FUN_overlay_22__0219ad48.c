@@ -7,4 +7,5 @@
  * Compare owner word with global default.
  * Field identities remain provisional.
  */
-int FUN_overlay_22__0219ad48(unsigned int *p) { return p[21]!=*(unsigned int *)0x020ed0a0; }
+extern unsigned int DAT_020ed0a0;
+int FUN_overlay_22__0219ad48(unsigned int *p) { return p[21]!=DAT_020ed0a0; }

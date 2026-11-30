@@ -3,4 +3,5 @@
 // flags: -O4,s
 // check: 2.0/sp2p3 target=0x8 candidate=0x8 words=0 exact_bytes=0 bad_relocs=0
 // USA instruction-derived network/container leaf.
-void *FUN_020c7e54(void){return (void *)0x0211d048;}
+extern unsigned char DAT_0211d048[];
+void *FUN_020c7e54(void){return (void *)((unsigned int)DAT_0211d048);}

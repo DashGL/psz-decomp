@@ -7,5 +7,6 @@
  * Consume global activation flag after cleaning display record one.
  * Field identities remain provisional.
  */
+extern struct { unsigned char f[256]; } DAT_overlay_15__0213e78c;
 extern void FUN_overlay_15__0213614c(unsigned int);
-int FUN_overlay_15__02125298(void) {unsigned char *p=(unsigned char *)0x0213e78c;if(!*p)return 0;FUN_overlay_15__0213614c(1);*p=0;return 1;}
+int FUN_overlay_15__02125298(void) {if(!*DAT_overlay_15__0213e78c.f)return 0;FUN_overlay_15__0213614c(1);*DAT_overlay_15__0213e78c.f=0;return 1;}

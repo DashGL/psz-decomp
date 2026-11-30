@@ -7,5 +7,6 @@
  * Release stored owner handle and base, free receiver, retain receiver result.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_29__0219bc48[];
 extern void FUN_02075068(void *,unsigned int),FUN_02035518(void *),FUN_020ba8ac(void *);
-void *FUN_overlay_29__02198824(unsigned int *p) {p[0]=0x0219bc48;FUN_02075068(p,p[53]);FUN_02035518(p);FUN_020ba8ac(p);return p;}
+void *FUN_overlay_29__02198824(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_29__0219bc48);FUN_02075068(p,p[53]);FUN_02035518(p);FUN_020ba8ac(p);return p;}

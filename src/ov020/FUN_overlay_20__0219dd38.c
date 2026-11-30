@@ -11,9 +11,9 @@ typedef struct {
     unsigned char *state;
 } Self;
 
-extern unsigned DAT_0219ff80;
-extern int DAT_0219fde0[];
-extern int DAT_0219fdf0;
+extern unsigned DAT_overlay_20__0219ff80;
+extern int DAT_overlay_20__0219fde0[];
+extern int DAT_overlay_20__0219fdf0;
 extern short DAT_020ed83c[];
 extern int FUN_020866b4(int, Vec3 *);
 extern int FUN_02036c34(Actor *);
@@ -56,15 +56,15 @@ void FUN_overlay_20__0219dd38(Self *self) {
             positive = 0;
         }
         turn = (unsigned short)(((long long)delta * 91 + 0x800) >> 12);
-        if (!(DAT_0219ff80 & 1)) {
-            DAT_0219fde0[4] = 0x7800;
-            DAT_0219ff80 |= 1;
+        if (!(DAT_overlay_20__0219ff80 & 1)) {
+            DAT_overlay_20__0219fde0[4] = 0x7800;
+            DAT_overlay_20__0219ff80 |= 1;
         }
         index = (yaw >> 4) * 2;
         probe.x = DAT_020ed83c[index];
         probe.y = 0;
         probe.z = DAT_020ed83c[index + 1];
-        FUN_02092654(&probe, &DAT_0219fdf0);
+        FUN_02092654(&probe, &DAT_overlay_20__0219fdf0);
         probe.x += actorpos->x;
         probe.y += actorpos->y;
         probe.z += actorpos->z;
@@ -85,7 +85,7 @@ void FUN_overlay_20__0219dd38(Self *self) {
         velocity.x = DAT_020ed83c[index];
         velocity.y = 0;
         velocity.z = DAT_020ed83c[index + 1];
-        FUN_020bc5cc(&speed, &DAT_0219fdf0 - 4, &delta);
+        FUN_020bc5cc(&speed, &DAT_overlay_20__0219fdf0 - 4, &delta);
         FUN_02092654(&velocity, &speed);
         {
             Vec3 *p = &actor->pos;

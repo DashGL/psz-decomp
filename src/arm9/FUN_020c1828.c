@@ -8,5 +8,6 @@
  * Evidence: scratch/coverage-root/batch1/020c1828.txt.
  * Object identities and helper return contracts remain provisional.
  */
+extern void ** DAT_0211c85c;
 extern unsigned int FUN_0200f1f4(void *);
-unsigned int FUN_020c1828(void) { return FUN_0200f1f4((*(void ***)0x0211c85c)[2]); }
+unsigned int FUN_020c1828(void) { return FUN_0200f1f4((DAT_0211c85c)[2]); }

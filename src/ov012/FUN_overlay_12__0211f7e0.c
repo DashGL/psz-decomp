@@ -7,4 +7,5 @@
  * Return field +cb8 of optional module object.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_12__0211f7e0(void) { char *object=*(char **)0x0213ec98; if(object) return *(void **)(object+0xcb8); return 0; }
+extern char * DAT_overlay_12__0213ec98;
+void *FUN_overlay_12__0211f7e0(void) { char *object=DAT_overlay_12__0213ec98; if(object) return *(void **)(object+0xcb8); return 0; }

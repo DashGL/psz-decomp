@@ -6,7 +6,7 @@
  * Construct global receiver and register callback address in resident exit list; registration only stores pointer values.
  * Field identities remain provisional.
  */
-extern char G_02120CD1[]; extern char G_02126B48[]; extern char G_02126B54[];
+extern char DAT_overlay_17__02120cd1[]; extern char DAT_overlay_17__02126b48[]; extern char DAT_overlay_17__02126b54[];
 extern void *FUN_overlay_17__02120c9c(void *);
 extern void FUN_0200c594(void *,void *,void *);
-void FUN_overlay_17__02124f64(void) {FUN_overlay_17__02120c9c((void *)G_02126B54);FUN_0200c594((void *)G_02126B54,(void *)G_02120CD1,(void *)G_02126B48);}
+void FUN_overlay_17__02124f64(void) {FUN_overlay_17__02120c9c((void *)DAT_overlay_17__02126b54);FUN_0200c594((void *)DAT_overlay_17__02126b54,(void *)DAT_overlay_17__02120cd1,(void *)DAT_overlay_17__02126b48);}

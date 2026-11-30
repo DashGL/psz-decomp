@@ -15,7 +15,7 @@ struct Vec3 {
 #define H(p,o) (*(unsigned short *)((char *)(p)+(o)))
 
 extern "C" {
-extern int DAT_0219d678, DAT_0219d680, DAT_020fc988;
+extern int DAT_overlay_23__0219d678, DAT_overlay_23__0219d680, DAT_020fc988;
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(void *);
 extern int FUN_overlay_23__0219838c(void *, Vec3 *);
@@ -65,9 +65,9 @@ void FUN_overlay_23__02198b80(void *self) {
             else desired = (unsigned short)(yaw - step);
         }
         H(actor, 0x44) = desired;
-        if ((distance > DAT_0219d678) ? 1 : 0) {
+        if ((distance > DAT_overlay_23__0219d678) ? 1 : 0) {
             int speed;
-            FUN_020bc5cc(&speed, &DAT_0219d680, &delta);
+            FUN_020bc5cc(&speed, &DAT_overlay_23__0219d680, &delta);
             int index = (desired >> 4) * 2;
             int dx = fx_mul(DAT_020ed83c[index], speed);
             int dz = fx_mul(DAT_020ed83c[index + 1], speed);

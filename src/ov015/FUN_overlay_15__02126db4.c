@@ -7,4 +7,5 @@
  * Report module-global state word comparison.
  * Field identities remain provisional.
  */
-int FUN_overlay_15__02126db4(void) {return *(unsigned int *)0x213e7e0!=0;}
+extern unsigned int DAT_overlay_15__0213e7e0;
+int FUN_overlay_15__02126db4(void) {return DAT_overlay_15__0213e7e0!=0;}

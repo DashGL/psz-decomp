@@ -7,5 +7,6 @@
  * Lazily create singleton using default two-word descriptor and return stored receiver.
  * Field identities remain provisional.
  */
+extern struct { void * f[256]; } DAT_overlay_12__0213ecdc;
 extern void FUN_overlay_12__02122f88(const int *);
-void *FUN_overlay_12__021232b0(void) {void **g=(void **)0x0213ecdc;if(!g[1]){int defaults[2];defaults[0]=0;defaults[1]=-1;FUN_overlay_12__02122f88(defaults);}return g[1];}
+void *FUN_overlay_12__021232b0(void) {if(!DAT_overlay_12__0213ecdc.f[1]){int defaults[2];defaults[0]=0;defaults[1]=-1;FUN_overlay_12__02122f88(defaults);}return DAT_overlay_12__0213ecdc.f[1];}

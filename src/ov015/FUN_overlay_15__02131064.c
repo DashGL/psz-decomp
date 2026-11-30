@@ -4,7 +4,7 @@
  * Store indexed palette source and destination then schedule queue-one transfer.
  * Field identities remain provisional.
  */
-extern unsigned char DAT_02131091[];
-extern unsigned int DAT_0213e8b0[];
+extern unsigned char DAT_overlay_15__02131091[];
+extern unsigned int DAT_overlay_15__0213e8b0[];
 extern void *FUN_overlay_15__021373d8(unsigned int,void *,void *,unsigned int);
-void FUN_overlay_15__02131064(char *source,unsigned int sourceIndex,unsigned int destIndex) {unsigned int *g=DAT_0213e8b0;g[1]=(unsigned int)(source+(sourceIndex<<5));g[2]=0x05000000+(destIndex<<5);FUN_overlay_15__021373d8(1,(void *)DAT_02131091,0,120);}
+void FUN_overlay_15__02131064(char *source,unsigned int sourceIndex,unsigned int destIndex) {unsigned int *g=DAT_overlay_15__0213e8b0;g[1]=(unsigned int)(source+(sourceIndex<<5));g[2]=0x05000000+(destIndex<<5);FUN_overlay_15__021373d8(1,(void *)DAT_overlay_15__02131091,0,120);}

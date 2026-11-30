@@ -3,7 +3,7 @@ typedef struct { int x, y, z; } Vec3;
 typedef struct { int a, b, c; } Entry_fa6c;
 enum { E0 = 0, E1 = 1 };
 extern int DAT_020fc988;
-extern const Entry_fa6c DAT_021a0e74[];
+extern const Entry_fa6c DAT_overlay_22__021a0e74[];
 extern void FUN_02075068(void *, int), FUN_02036848(Vec3 *, Vec3 *);
 extern void *FUN_02075040(void *, int);
 #pragma thumb off
@@ -45,7 +45,7 @@ void FUN_overlay_22__0219fa6c(void *self, void *owner)
         }
     }
     if (I(self, 0x54) == 1 && I(self, 0x48) == -1 && I(self, 0x18) >= 0 && I(self, 0x18) < 2) {
-        I(self, 0x48) = FUN_02074e9c(owner, DAT_021a0e74[I(self, 0x18)].a, 1, 0);
+        I(self, 0x48) = FUN_02074e9c(owner, DAT_overlay_22__021a0e74[I(self, 0x18)].a, 1, 0);
         effect = FUN_02075040(owner, I(self, 0x48));
         if (effect) {
             position.x = I(self, 8);

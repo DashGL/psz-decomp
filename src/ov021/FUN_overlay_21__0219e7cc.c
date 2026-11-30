@@ -65,7 +65,7 @@ struct Self {
 };
 
 extern "C" {
-extern volatile Fx DAT_021a17dc[];
+extern volatile Fx DAT_overlay_21__021a17dc[];
 extern Fx DAT_020fc988;
 extern void FUN_02044570(void *, int, int);
 extern int FUN_02072650(void *, int, int, int);
@@ -86,7 +86,7 @@ void FUN_overlay_21__0219e7cc(Self *self) {
     Actor *actor = self->actor;
     switch (self->state) {
     case 0:
-        if (self->dist > DAT_021a17dc[0]) {
+        if (self->dist > DAT_overlay_21__021a17dc[0]) {
             int i;
             for (i = 0; i < 4; i++) {
                 FUN_02044570(actor, self->parts[i].id0, 0);
@@ -96,9 +96,9 @@ void FUN_overlay_21__0219e7cc(Self *self) {
         } else {
             int i;
             for (i = 0; i < 4; i++) {
-                self->parts[i].SetF44(self->parts[i].f44 - DAT_021a17dc[1]);
+                self->parts[i].SetF44(self->parts[i].f44 - DAT_overlay_21__021a17dc[1]);
             }
-            self->dist.v[0] += DAT_021a17dc[1].v[0];
+            self->dist.v[0] += DAT_overlay_21__021a17dc[1].v[0];
         }
         break;
     case 1: {
@@ -153,9 +153,9 @@ void FUN_overlay_21__0219e7cc(Self *self) {
         } else {
             int i;
             for (i = 0; i < 4; i++) {
-                self->parts[i].SetF44(self->parts[i].f44 + DAT_021a17dc[1]);
+                self->parts[i].SetF44(self->parts[i].f44 + DAT_overlay_21__021a17dc[1]);
             }
-            self->dist.v[0] -= DAT_021a17dc[1].v[0];
+            self->dist.v[0] -= DAT_overlay_21__021a17dc[1].v[0];
         }
         break;
     }

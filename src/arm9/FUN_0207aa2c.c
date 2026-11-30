@@ -8,4 +8,7 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/0207aa2c.txt.
  */
-extern int FUN_02078188(int);extern void *FUN_020352a4(void *,int),*FUN_02039200(void *);extern void FUN_0203c17c(void *),FUN_0207a5b4(void *),FUN_02047434(void *),FUN_020ba8ac(void *);void *FUN_0207aa2c(char *self){*(unsigned int *)self=0x020fa3e0;if(FUN_02078188(*(int *)(self+232))){void *p=FUN_02039200(FUN_020352a4(*(void **)0x02108cf4,*(int *)(self+232)));if(p)FUN_0203c17c(p);}*(unsigned int *)self=0x020fa420;FUN_0207a5b4(self);FUN_02047434(self);FUN_020ba8ac(self);return self;}
+extern void * DAT_02108cf4;
+extern unsigned char DAT_020fa3e0[];
+extern unsigned char DAT_020fa420[];
+extern int FUN_02078188(int);extern void *FUN_020352a4(void *,int),*FUN_02039200(void *);extern void FUN_0203c17c(void *),FUN_0207a5b4(void *),FUN_02047434(void *),FUN_020ba8ac(void *);void *FUN_0207aa2c(char *self){*(unsigned int *)self=((unsigned int)DAT_020fa3e0);if(FUN_02078188(*(int *)(self+232))){void *p=FUN_02039200(FUN_020352a4(DAT_02108cf4,*(int *)(self+232)));if(p)FUN_0203c17c(p);}*(unsigned int *)self=((unsigned int)DAT_020fa420);FUN_0207a5b4(self);FUN_02047434(self);FUN_020ba8ac(self);return self;}

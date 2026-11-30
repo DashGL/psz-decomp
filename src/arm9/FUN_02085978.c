@@ -8,5 +8,6 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/02085978.txt.
  */
+extern unsigned char DAT_020fa97c[];
 extern void FUN_02085e34(void *), FUN_020ba8ac(void *);
-void *FUN_02085978(void **self) { self[0]=(void *)0x020fa97c; FUN_02085e34(self);  return self; }
+void *FUN_02085978(void **self) { self[0]=(void *)((unsigned int)DAT_020fa97c); FUN_02085e34(self);  return self; }

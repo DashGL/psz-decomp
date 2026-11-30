@@ -7,5 +7,6 @@
  * Reset embedded +40 of optional global owner through resident helper.
  * Field identities and high-level API contracts remain provisional.
  */
+extern char * DAT_overlay_12__0213f2c8;
 extern void FUN_020c38f0(void *,int);
-void FUN_overlay_12__0212ca54(void) { char *object=*(char **)0x0213f2c8; if(object) FUN_020c38f0(object+0x40,0); }
+void FUN_overlay_12__0212ca54(void) { char *object=DAT_overlay_12__0213f2c8; if(object) FUN_020c38f0(object+0x40,0); }

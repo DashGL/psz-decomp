@@ -7,5 +7,6 @@
  * Enable sub-screen background and initialize display resource holder.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213d418[];
 extern void FUN_020c2b84(void *,void *,int,int,int);
-void FUN_overlay_12__02120d98(char *p) {unsigned int bits=(*(volatile unsigned int *)0x04001000&0x1f00)>>8;*(volatile unsigned int *)0x04001000=(*(volatile unsigned int *)0x04001000&0xffffe0ff)|((bits|8)<<8);*(volatile unsigned short *)0x0400100e=(*(volatile unsigned short *)0x0400100e&0x43)|0x190;FUN_020c2b84(p+8,(void *)0x0213d418,7,1,4);}
+void FUN_overlay_12__02120d98(char *p) {unsigned int bits=(*(volatile unsigned int *)0x04001000&0x1f00)>>8;*(volatile unsigned int *)0x04001000=(*(volatile unsigned int *)0x04001000&0xffffe0ff)|((bits|8)<<8);*(volatile unsigned short *)0x0400100e=(*(volatile unsigned short *)0x0400100e&0x43)|0x190;FUN_020c2b84(p+8,(void *)((unsigned int)DAT_overlay_12__0213d418),7,1,4);}

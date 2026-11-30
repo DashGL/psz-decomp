@@ -7,5 +7,6 @@
  * Construct an enemy, configure components and allocate its motion record.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_30__0219af94[];
 extern void *FUN_020352dc(void *,int,int);extern void FUN_02043ea4(void *,int,int);extern void FUN_02040c0c(void *,int,int,int,int);extern void FUN_02044630(void *,int,int);extern void FUN_overlay_30__02199ec0(void *);
-void *FUN_overlay_30__021994f0(unsigned char *self,int id,int kind){FUN_020352dc(self,id,kind);*(int *)self=0x0219af94;*(int *)(self+212)=0;FUN_02043ea4(self,2,1);FUN_02043ea4(self,1,0);FUN_02040c0c(self,3,11,4096,0);FUN_02044630(self,1,1);FUN_overlay_30__02199ec0(self);return self;}
+void *FUN_overlay_30__021994f0(unsigned char *self,int id,int kind){FUN_020352dc(self,id,kind);*(int *)self=((unsigned int)DAT_overlay_30__0219af94);*(int *)(self+212)=0;FUN_02043ea4(self,2,1);FUN_02043ea4(self,1,0);FUN_02040c0c(self,3,11,4096,0);FUN_02044630(self,1,1);FUN_overlay_30__02199ec0(self);return self;}

@@ -2,7 +2,7 @@
 // FUN_overlay_12__0212d598 @ 0x0212d598, verified extent 0xa4.
 // check: 2.0/sp2p3 exact_bytes=0 bad_relocs=0
 // ROM literal-pool bases retained as symbols; field offsets preserve runtime addresses.
-extern unsigned char DAT_0213b25c[];
+extern unsigned char DAT_overlay_12__0213b25c[];
 // FUN_overlay_12__0212d598 @ 0x0212d598 (thumb)
 // flags: -O4,s
 typedef struct {unsigned x,y;} Point;
@@ -18,7 +18,7 @@ void FUN_overlay_12__0212d598(int glyph,int number,int mode){
     Draw draw;
     if(mode)y+=0xc0000;
     handle=FUN_overlay_12__02131ad0(1);
-    position=*(Point *)((unsigned int)DAT_0213b25c + 40u);
+    position=*(Point *)((unsigned int)DAT_overlay_12__0213b25c + 40u);
     position.y=y;
     FUN_02079160(FUN_02079114(),&position,2,3,number,handle,-1,8,0);
     FUN_02071d0c(&draw);FUN_02090b44(&draw);

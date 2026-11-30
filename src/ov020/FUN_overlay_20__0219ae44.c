@@ -7,5 +7,6 @@
  * Compare child progress to global threshold, transition receiver then clear field.
  * Field identities remain provisional.
  */
+extern int DAT_020fc988;
 extern void FUN_overlay_20__0219ae94(void *);
-void FUN_overlay_20__0219ae44(unsigned int *p) {p[3]=((int *)p[1])[14]>=*(int *)0x020fc988;FUN_overlay_20__0219ae94(p);p[4]=0;}
+void FUN_overlay_20__0219ae44(unsigned int *p) {p[3]=((int *)p[1])[14]>=DAT_020fc988;FUN_overlay_20__0219ae94(p);p[4]=0;}

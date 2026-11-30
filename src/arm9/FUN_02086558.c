@@ -8,4 +8,5 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/02086558.txt.
  */
-void *FUN_02086558(int index) { char *manager=*(char **)0x0211a52c; if(manager && index>=0 && index<4) return manager+0x260+8*index; return 0; }
+extern char * DAT_0211a52c;
+void *FUN_02086558(int index) { char *manager=DAT_0211a52c; if(manager && index>=0 && index<4) return manager+0x260+8*index; return 0; }

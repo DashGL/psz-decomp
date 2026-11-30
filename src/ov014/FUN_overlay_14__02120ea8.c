@@ -7,5 +7,6 @@
  * Destroy three embedded array elements in reverse order with proven receiver-only destructor.
  * Field identities remain provisional.
  */
+extern void FUN_overlay_14__02120860(void);
 extern void FUN_0200c4d4(void *,unsigned int,unsigned int,void *);
-void *FUN_overlay_14__02120ea8(char *p) {FUN_0200c4d4(p+16,3,72,(void *)0x02120861);return p;}
+void *FUN_overlay_14__02120ea8(char *p) {FUN_0200c4d4(p+16,3,72,(void *)((unsigned int)FUN_overlay_14__02120860));return p;}

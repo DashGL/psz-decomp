@@ -6,5 +6,5 @@
  * Read unsigned halfword +52 through module context pointer.
  * Field identities and high-level API contracts remain provisional.
  */
-extern char G_0213E8E0[];
-unsigned int FUN_overlay_15__021342cc(void) { char *context=((char **)G_0213E8E0)[1]; return *(unsigned short *)(context+0x52); }
+extern char DAT_overlay_15__0213e8e0[];
+unsigned int FUN_overlay_15__021342cc(void) { char *context=((char **)DAT_overlay_15__0213e8e0)[1]; return *(unsigned short *)(context+0x52); }

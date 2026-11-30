@@ -7,5 +7,6 @@
  * global-session lifecycle wrapper; inherited register use checked.
  * ABI/behavior: notes/sessions/coverage-overlays-2026-11-05-batch392.md.
  */
+extern unsigned char DAT_overlay_18__02123a6c[];
 extern void FUN_overlay_18__02120ff0(void);
-void * FUN_overlay_18__0211f014(int *self) { self[0]=0x02123a6c;FUN_overlay_18__02120ff0();return self; }
+void * FUN_overlay_18__0211f014(int *self) { self[0]=((unsigned int)DAT_overlay_18__02123a6c);FUN_overlay_18__02120ff0();return self; }

@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern unsigned char DAT_0213e894[];
+extern unsigned char DAT_overlay_15__0213e894[];
 extern int FUN_overlay_15__02124eb4(void);
 extern void FUN_overlay_15__02132190(int);
 extern void FUN_overlay_15__02130140(void);
@@ -13,7 +13,7 @@ void FUN_overlay_15__0212ff30(void) {
     case 1:
         FUN_overlay_15__02132190(6);
         FUN_overlay_15__02130140();
-        DAT_0213e894[2] = 1;
+        DAT_overlay_15__0213e894[2] = 1;
         break;
     default:
         return;

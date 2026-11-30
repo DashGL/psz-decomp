@@ -6,6 +6,6 @@
  * Load one of two resource pointers with fixed five-argument parameters.
  * Field identities remain provisional.
  */
-extern char G_0213E9F0[];
+extern char DAT_overlay_12__0213e9f0[];
 extern void FUN_020c2b84(void *,const void *,unsigned int,unsigned int,unsigned int);
-void FUN_overlay_12__02134a34(void *p,int index) {if(index>=0 && index<2)FUN_020c2b84(p,((const void **)G_0213E9F0)[index],3,1,4);}
+void FUN_overlay_12__02134a34(void *p,int index) {if(index>=0 && index<2)FUN_020c2b84(p,((const void **)DAT_overlay_12__0213e9f0)[index],3,1,4);}

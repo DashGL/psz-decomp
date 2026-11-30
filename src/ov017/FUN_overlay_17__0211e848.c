@@ -7,6 +7,7 @@
  * Install base table, free optional payload and invoke empty base cleanup.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_17__02124fa8[];
 extern void FUN_020ba8c4(void *);
 extern void FUN_overlay_17__0211fb5c(void *);
-void *FUN_overlay_17__0211e848(unsigned int *p) {p[0]=0x02124fa8;if(p[2809]){FUN_020ba8c4((void *)p[2809]);p[2809]=0;}FUN_overlay_17__0211fb5c(p);return p;}
+void *FUN_overlay_17__0211e848(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_17__02124fa8);if(p[2809]){FUN_020ba8c4((void *)p[2809]);p[2809]=0;}FUN_overlay_17__0211fb5c(p);return p;}

@@ -7,7 +7,7 @@ typedef struct {
     void *unk0;
     Rng *rng;
 } Global;
-extern Global DAT_0213e8e0;
+extern Global DAT_overlay_15__0213e8e0;
 
 short FUN_overlay_15__021344dc(unsigned short mask) {
     short i;
@@ -23,8 +23,8 @@ short FUN_overlay_15__021344dc(unsigned short mask) {
     if (count <= 1) {
         return last;
     }
-    DAT_0213e8e0.rng->seed = DAT_0213e8e0.rng->seed * 0x10dcd + 0x3039;
-    n = (unsigned short)((count * (DAT_0213e8e0.rng->seed & 0xff)) >> 8);
+    DAT_overlay_15__0213e8e0.rng->seed = DAT_overlay_15__0213e8e0.rng->seed * 0x10dcd + 0x3039;
+    n = (unsigned short)((count * (DAT_overlay_15__0213e8e0.rng->seed & 0xff)) >> 8);
     for (i = 0; i < 16; i++) {
         if (mask & 1) {
             if (n == 0) {

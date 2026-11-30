@@ -14,13 +14,13 @@ struct Vec { int x, y, z; };
 #define V(p, o) (*(Vec *)((char *)(p) + (o)))
 
 extern "C" {
-extern unsigned char DAT_0219d494[];
-extern int DAT_0219d498;
-extern unsigned short DAT_0219cd7c[];
+extern unsigned char DAT_overlay_19__0219d494[];
+extern int DAT_overlay_19__0219d498;
+extern unsigned short DAT_overlay_19__0219cd7c[];
 extern Fixed DAT_020fc988;
-extern int DAT_0219d4ac;
+extern int DAT_overlay_19__0219d4ac;
 extern short DAT_020ed83c[];
-extern int DAT_0219d4a8;
+extern int DAT_overlay_19__0219d4a8;
 
 extern void FUN_020bc5cc(int *, const int *, const int *);
 extern void FUN_020bc5e8(int *, const int *);
@@ -55,17 +55,17 @@ extern "C" void FUN_overlay_19__0219c470(void *self) {
     int distance;
 
     if (I(self, 0x1c) > 0 && I(self, 0x1c) < 3) {
-        I(self, 0x14) += I(DAT_0219d494, 0xc);
+        I(self, 0x14) += I(DAT_overlay_19__0219d494, 0xc);
         I(self, 0x14) = (I(self, 0x14) <= 0) ? 0 : I(self, 0x14);
         I(self, 0x14) = (I(self, 0x14) >= 4096) ? 4096 : I(self, 0x14);
-        FUN_020bc5cc(&scale, &DAT_0219d498, &I(self, 0x14));
+        FUN_020bc5cc(&scale, &DAT_overlay_19__0219d498, &I(self, 0x14));
         FUN_02036f7c(owner, &direction1);
         motion.x = (int)(((long long)direction1.x * scale + 2048) >> 12);
         motion.y = (int)(((long long)direction1.y * scale + 2048) >> 12);
         motion.z = (int)(((long long)direction1.z * scale + 2048) >> 12);
         FUN_overlay_19__021981f4(owner, &motion);
         {
-            unsigned short ang = DAT_0219cd7c[I(self, 0x20)];
+            unsigned short ang = DAT_overlay_19__0219cd7c[I(self, 0x20)];
             rotated = motion;
             FUN_020bbfbc(&rotated, ang);
             FUN_02036fa8(owner, &rotated);
@@ -91,7 +91,7 @@ extern "C" void FUN_overlay_19__0219c470(void *self) {
         }
     }
     sine = DAT_020ed83c[(H(self, 0x18) >> 4) * 2];
-    FUN_020bc5cc(&amplitude, &sine, &DAT_0219d4ac);
+    FUN_020bc5cc(&amplitude, &sine, &DAT_overlay_19__0219d4ac);
     FUN_020bc5cc(&height, &amplitude, &I(self, 0x10));
     {
         int y = I(self, 0xc) + height;
@@ -101,7 +101,7 @@ extern "C" void FUN_overlay_19__0219c470(void *self) {
         V(owner, 0x38) = pos2;
     }
     if (I(self, 0x1c) == 3) {
-        FUN_020bc5e8(&I(self, 0x10), &DAT_0219d4a8);
+        FUN_020bc5e8(&I(self, 0x10), &DAT_overlay_19__0219d4a8);
     }
     if (FUN_overlay_19__021982bc(owner) == 1 && FUN_overlay_19__02198418(owner) == 1) {
         pos3 = V(owner, 0x38);

@@ -2,7 +2,7 @@
 enum { E0 = 0, E1 = 1, E_BIG = 0x10000 };
 typedef struct { int x, y; } Point;
 typedef struct { int a[7]; } Labels;
-extern const Labels DAT_02137c24;
+extern const Labels DAT_overlay_12__02137c24;
 extern unsigned char DAT_0211a51c[], DAT_0211a3c4[];
 extern unsigned short DAT_0211a3b8;
 extern int FUN_02084c1c(void *), FUN_02084be4(void *), FUN_02084be8(void *), FUN_02084bf8(void *), FUN_overlay_12__0211f7e0(void), FUN_020788c0(void), FUN_0207890c(void);
@@ -18,7 +18,7 @@ static inline int is_mode_zero(void) { return (FUN_020788c0() == 0) ? E1 : E0; }
 
 void FUN_overlay_12__0211f434(int *self) {
     int count = 0;
-    const Labels labels = DAT_02137c24;
+    const Labels labels = DAT_overlay_12__02137c24;
     Point position;
     int which;
     int i;

@@ -7,7 +7,8 @@
  * Choose menu state from record category and positive active-entry count.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern int FUN_02084be8(void *);
 extern void *FUN_02096488(void);
 extern int FUN_020967a4(void *);
-int FUN_overlay_4__0212bb4c(void) {if(FUN_02084be8((void *)0x0211a51c)&&FUN_020967a4(FUN_02096488())>0)return 30;return 29;}
+int FUN_overlay_4__0212bb4c(void) {if(FUN_02084be8((void *)((unsigned int)DAT_0211a51c))&&FUN_020967a4(FUN_02096488())>0)return 30;return 29;}

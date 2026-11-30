@@ -10,12 +10,12 @@ struct Obj {
 };
 struct Pairs { int id[4][2]; };
 extern "C" {
-extern const struct Pairs DAT_0219cd5c;
+extern const struct Pairs DAT_overlay_19__0219cd5c;
 extern struct Obj *FUN_overlay_19__02198500(void *, int);
 
 void FUN_overlay_19__0219bd78(void **self) {
     void *owner = self[1];
-    struct Pairs pairs = DAT_0219cd5c;
+    struct Pairs pairs = DAT_overlay_19__0219cd5c;
     int found = 0;
     int index;
     for (index = 0; index < 4; index++) {

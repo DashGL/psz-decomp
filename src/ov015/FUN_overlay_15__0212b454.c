@@ -27,12 +27,12 @@ struct G_b454 {
     unsigned short b;
     State *state;
 };
-extern struct G_b454 DAT_0213e858;
+extern struct G_b454 DAT_overlay_15__0213e858;
 void FUN_overlay_15__0212b454(int row, int index) {
-    if (row < DAT_0213e858.state->count) {
-        Sprite *sp = DAT_0213e858.state->s10[index];
-        sp->f4 = (sp->f4 & ~0x3ff) | DAT_0213e858.state->tbl42[DAT_0213e858.state->recs[row].f28];
-        sp = DAT_0213e858.state->s24[index];
-        sp->f4 = (sp->f4 & ~0x3ff) | DAT_0213e858.state->tbl48[DAT_0213e858.state->recs[row].f26];
+    if (row < DAT_overlay_15__0213e858.state->count) {
+        Sprite *sp = DAT_overlay_15__0213e858.state->s10[index];
+        sp->f4 = (sp->f4 & ~0x3ff) | DAT_overlay_15__0213e858.state->tbl42[DAT_overlay_15__0213e858.state->recs[row].f28];
+        sp = DAT_overlay_15__0213e858.state->s24[index];
+        sp->f4 = (sp->f4 & ~0x3ff) | DAT_overlay_15__0213e858.state->tbl48[DAT_overlay_15__0213e858.state->recs[row].f26];
     }
 }

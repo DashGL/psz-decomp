@@ -8,4 +8,5 @@
  * Allocator consumes byte count and returns pointer; free consumes pointer, result unused.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_15__0211e640(unsigned int size) { void *(*callback)(unsigned int)=*(void *(**)(unsigned int))0x0213d0a0; return callback(size); }
+extern unsigned char DAT_overlay_15__0213d0a0[];
+void *FUN_overlay_15__0211e640(unsigned int size) { void *(*callback)(unsigned int)=*(void *(**)(unsigned int))((unsigned int)DAT_overlay_15__0213d0a0); return callback(size); }

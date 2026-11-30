@@ -7,5 +7,6 @@
  * Install dispatch table, cleanup derived/base and free storage; return original address.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b10/02049f7c.txt.
  */
+extern unsigned char DAT_020f8fd4[];
 extern void FUN_02047930(void *),FUN_0204b130(void *),FUN_020ba8ac(void *);
-void *FUN_02049f7c(unsigned int *self) { self[0]=0x020f8fd4; FUN_02047930(self); FUN_0204b130(self); FUN_020ba8ac(self); return self; }
+void *FUN_02049f7c(unsigned int *self) { self[0]=((unsigned int)DAT_020f8fd4); FUN_02047930(self); FUN_0204b130(self); FUN_020ba8ac(self); return self; }

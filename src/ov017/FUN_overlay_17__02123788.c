@@ -3,6 +3,9 @@
 // at 0x21237ba, verified against this function ROM extent.
 // check: 2.0/sp2p3 exact_bytes=0 bad_relocs=0
 //cpp
+extern "C" {
+extern const char DAT_overlay_17__021268bc[];
+}
 class Scope_overlay_17__02123788 {public: virtual void unused0(void);virtual void unused1(void);virtual void invoke(int condition,const char *message);};
 // FUN_overlay_17__02123788 @ 0x02123788 (code 0x5c, full extent 0x64, thumb)
 // flags: -O4,s
@@ -18,7 +21,7 @@ extern "C" int FUN_overlay_17__02123788(void *self,const char *text) { signed ch
  *((signed char *)self+0x9d3c)=10;
  while((token=*((signed char *)self+0x9d3c))!=0) {
   if(*(int *)((char *)self+0x9d24)!=0)return 0;
-  ((Scope_overlay_17__02123788 *)self)->invoke(token!=58 && token!=10,(const char *)0x021268bc);
+  ((Scope_overlay_17__02123788 *)self)->invoke(token!=58 && token!=10,DAT_overlay_17__021268bc);
   FUN_overlay_17__02122828(self);
   FUN_overlay_17__021230f0(self);
   if(*(int *)((char *)self+0x9d20)!=0)return 0;

@@ -3,8 +3,8 @@ typedef struct { void **items; int count; } Sequence;
 #define I(p,o) (*(int *)((char *)(p)+(o)))
 #define P(p,o) (*(void **)((char *)(p)+(o)))
 #define B(p,o) (*(signed char *)((char *)(p)+(o)))
-extern char DAT_0219f99c[];
-extern int DAT_0219f984[];
+extern char DAT_overlay_20__0219f99c[];
+extern int DAT_overlay_20__0219f984[];
 extern void FUN_02037760(void *), FUN_overlay_20__021990e0(void *);
 extern void *FUN_020ba894(int), *FUN_020ba8a0(int);
 extern void *FUN_overlay_20__02199594(void *);
@@ -33,7 +33,7 @@ void *FUN_overlay_20__021990f8(void *self) {
     int i, j;
 
     FUN_02037760(self);
-    P(self, 0) = DAT_0219f99c;
+    P(self, 0) = DAT_overlay_20__0219f99c;
     I(self, 0x90) = 0;
     I(self, 0x94) = 0;
     I(self, 0x98) = 0;
@@ -41,10 +41,10 @@ void *FUN_overlay_20__021990f8(void *self) {
     I(self, 0xa0) = 0;
     I(self, 0xa8) = 0;
     I(self, 0xac) = 0;
-    I(self, 0xb0) = DAT_0219f984[0];
-    I(self, 0xb4) = DAT_0219f984[1];
+    I(self, 0xb0) = DAT_overlay_20__0219f984[0];
+    I(self, 0xb4) = DAT_overlay_20__0219f984[1];
     I(self, 0xb8) = 0;
-    I(self, 0xbc) = DAT_0219f984[2];
+    I(self, 0xbc) = DAT_overlay_20__0219f984[2];
     I(self, 0xc0) = -1;
     I(self, 0xc4) = 0;
     I(self, 0xc8) = 1;

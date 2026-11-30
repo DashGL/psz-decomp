@@ -7,5 +7,6 @@
  * Return predicate on optional module global object, otherwise zero.
  * Field identities and high-level API contracts remain provisional.
  */
+extern void * DAT_overlay_12__0213f32c;
 extern int FUN_overlay_12__0213641c(void *);
-int FUN_overlay_12__02136404(void) { void *object=*(void **)0x0213f32c; if(object) return FUN_overlay_12__0213641c(object); return 0; }
+int FUN_overlay_12__02136404(void) { void *object=DAT_overlay_12__0213f32c; if(object) return FUN_overlay_12__0213641c(object); return 0; }

@@ -6,7 +6,8 @@
  * Construct state node, initialize handles and copy two default vectors.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_21__021a1478[];
 extern char G_020FC958[];
 typedef struct {int a,b,c;} V;
 extern void *FUN_overlay_21__0219b6c4(void *,void *,void *);
-int *FUN_overlay_21__0219bf94(int *p,void *a,void *b) {FUN_overlay_21__0219b6c4(p,a,b);p[0]=0x021a1478;p[3]=-1;p[4]=-1;p[5]=-1;p[6]=-1;*(V *)(p+7)=*(V *)G_020FC958;*(V *)(p+10)=*(V *)G_020FC958;p[13]=0;return p;}
+int *FUN_overlay_21__0219bf94(int *p,void *a,void *b) {FUN_overlay_21__0219b6c4(p,a,b);p[0]=((unsigned int)DAT_overlay_21__021a1478);p[3]=-1;p[4]=-1;p[5]=-1;p[6]=-1;*(V *)(p+7)=*(V *)G_020FC958;*(V *)(p+10)=*(V *)G_020FC958;p[13]=0;return p;}

@@ -1,7 +1,7 @@
 // flags: -O2,s
 typedef struct Vec { int x, y, z; } Vec;
 extern const short DAT_020ed83c[];
-extern const int DAT_0219ce88[];
+extern const int DAT_overlay_23__0219ce88[];
 extern void FUN_02043f30(void *, int, const Vec *);
 extern int FUN_02040ce8(void *, int, int);
 extern void FUN_02040d0c(void *, int, int);
@@ -22,7 +22,7 @@ void FUN_overlay_23__02199ac4(char *self) {
     }
     FUN_02043f30(self, 0, &offset);
     for (i = 0; i < 4; i++) {
-        int event = DAT_0219ce88[i];
+        int event = DAT_overlay_23__0219ce88[i];
         if (**(signed char **)*(char **)(self + 0x14) == 57 && event != 1 && event != 0) continue;
         if (FUN_02040ce8(self, 0, event)) {
             FUN_02040d0c(self, 0, event);

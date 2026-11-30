@@ -6,6 +6,7 @@
  * Copy 36 input bytes to global matrix then clear a4 flag bits in adjacent global state.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b6/02047fec.txt.
  */
+extern unsigned char DAT_021057d8[];
 extern unsigned int data_0210579c[];
 extern void FUN_0206564c(const void *,void *);
-void FUN_02047fec(const void *matrix) { FUN_0206564c(matrix,(void *)0x021057d8); (data_0210579c)[31]&=~0xa4u; }
+void FUN_02047fec(const void *matrix) { FUN_0206564c(matrix,(void *)((unsigned int)DAT_021057d8)); (data_0210579c)[31]&=~0xa4u; }

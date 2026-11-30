@@ -7,7 +7,8 @@
  * Return indexed 8-byte entry when index below byte count +6, otherwise fallback.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b2/02030574.txt.
  */
+extern unsigned char DAT_020ec19c[];
 void *FUN_02030574(unsigned char *self,unsigned int index) {
     if(index<self[6]) return *(char **)self+8*index;
-    return (void *)0x020ec19c;
+    return (void *)((unsigned int)DAT_020ec19c);
 }

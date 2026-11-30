@@ -8,10 +8,10 @@ typedef struct { Item item; int extra; } SlotItem;
 typedef struct { int x, y; } Point;
 
 extern "C" {
-extern void *DAT_0213f2bc;
+extern void *DAT_overlay_12__0213f2bc;
 extern unsigned char DAT_0211a51c[];
-extern int DAT_0213e18c[], DAT_021385b4[], DAT_021385a4[], DAT_021385c4[], DAT_021385d4[];
-extern const volatile int DAT_02138590[];
+extern int DAT_overlay_12__0213e18c[], DAT_overlay_12__021385b4[], DAT_overlay_12__021385a4[], DAT_overlay_12__021385c4[], DAT_overlay_12__021385d4[];
+extern const volatile int DAT_overlay_12__02138590[];
 extern void FUN_02071d0c(void *), FUN_02090b44(void *), FUN_020c32b4(void *, int);
 extern void FUN_overlay_12__0212c920(const void *, int, int, int);
 extern void FUN_overlay_12__02133ec4(void *), FUN_overlay_12__02133c44(void *, int);
@@ -40,11 +40,11 @@ void FUN_overlay_12__0212b71c(int *self)
     background.y = 5 << 12;
     background.glyph = 0;
     FUN_020c32b4(&background, FUN_overlay_12__02131ad0(3));
-    if (((DAT_0213f2bc != 0) ? 1 : 0) != 0 || FUN_overlay_12__02132390()) return;
+    if (((DAT_overlay_12__0213f2bc != 0) ? 1 : 0) != 0 || FUN_overlay_12__02132390()) return;
     busy = FUN_overlay_12__0212c200(self[22], self);
     if (self[27]) {
-        FUN_overlay_12__0212c920(FUN_overlay_12__0212a380(FUN_02084cc0(DAT_0211a51c)), DAT_0213e18c[0], DAT_0213e18c[1], 2);
-        FUN_overlay_12__0212c920(FUN_overlay_12__0212a380(self[111]), DAT_0213e18c[0], DAT_0213e18c[2], 2);
+        FUN_overlay_12__0212c920(FUN_overlay_12__0212a380(FUN_02084cc0(DAT_0211a51c)), DAT_overlay_12__0213e18c[0], DAT_overlay_12__0213e18c[1], 2);
+        FUN_overlay_12__0212c920(FUN_overlay_12__0212a380(self[111]), DAT_overlay_12__0213e18c[0], DAT_overlay_12__0213e18c[2], 2);
     }
     FUN_02071d0c(&draw);
     FUN_02090b44(&draw);
@@ -52,8 +52,8 @@ void FUN_overlay_12__0212b71c(int *self)
     if (!busy) {
         handle = FUN_overlay_12__02131ad0(2);
         if (self[110] == 0) {
-            draw.x = DAT_021385b4[self[108]] << 12;
-            draw.y = DAT_021385a4[self[109]] << 12;
+            draw.x = DAT_overlay_12__021385b4[self[108]] << 12;
+            draw.y = DAT_overlay_12__021385a4[self[109]] << 12;
             draw.glyph = 0;
             FUN_020c32b4(&draw, handle);
         } else if (self[110] == 1) {
@@ -83,8 +83,8 @@ void FUN_overlay_12__0212b71c(int *self)
                 item = (SlotItem *)((char *)self + 272) + (total - 8);
             }
             if (((FUN_0203a1fc(item) == 0) ? 1 : 0) != 0 && FUN_020849d4(item)) {
-                draw.x = DAT_021385c4[col] << 12;
-                draw.y = DAT_021385d4[row] << 12;
+                draw.x = DAT_overlay_12__021385c4[col] << 12;
+                draw.y = DAT_overlay_12__021385d4[row] << 12;
                 draw.glyph = FUN_overlay_12__021320d4(item);
                 FUN_020c32b4(&draw, FUN_overlay_12__02131ad0(0));
                 if (self[108] == col && self[109] == row && self[110] == 0) {
@@ -96,12 +96,12 @@ void FUN_overlay_12__0212b71c(int *self)
     }
     handle = FUN_overlay_12__02131ad0(0);
     {
-        int ax = DAT_02138590[1];
-        int ay = DAT_02138590[2];
+        int ax = DAT_overlay_12__02138590[1];
+        int ay = DAT_overlay_12__02138590[2];
         first.x = ax;
         first.y = ay;
-        second.x = DAT_02138590[3];
-        second.y = DAT_02138590[4];
+        second.x = DAT_overlay_12__02138590[3];
+        second.y = DAT_overlay_12__02138590[4];
     }
     renderer = FUN_02079114();
     quantity = FUN_020849d4(self + 63);

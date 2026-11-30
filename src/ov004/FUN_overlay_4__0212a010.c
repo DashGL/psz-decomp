@@ -22,8 +22,8 @@ typedef struct {
 } Obj;
 extern void *data_02108c64;
 extern char data_0211a51c[];
-extern U16x4 data_0212e2cc, data_0212e2dc;
-extern int data_0212e2fc[], data_0212e2ec[];
+extern U16x4 DAT_overlay_4__0212e2cc, DAT_overlay_4__0212e2dc;
+extern int DAT_overlay_4__0212e2fc[], DAT_overlay_4__0212e2ec[];
 extern void FUN_02032dfc(int *, void *);
 extern void FUN_02090b44(void *);
 extern void FUN_overlay_4__0212a574(void *, const int *);
@@ -49,15 +49,15 @@ void FUN_overlay_4__0212a010(Obj *self, int x, int y, unsigned short heading, in
         return;
     }
 
-    diagonal = data_0212e2cc;
-    straight = data_0212e2dc;
+    diagonal = DAT_overlay_4__0212e2cc;
+    straight = DAT_overlay_4__0212e2dc;
     orientation = FUN_02032854(data_02108c64);
     if (!self->slots[slot].active) {
         self->slots[slot].active = 1;
         self->f00 = FUN_02084cc0(data_0211a51c);
         kind = -1;
         if (FUN_0206d36c(event, &kind) == 1) {
-            self->f31c = data_0212e2fc[kind] + 0x8e000 - data_0212e2ec[kind];
+            self->f31c = DAT_overlay_4__0212e2fc[kind] + 0x8e000 - DAT_overlay_4__0212e2ec[kind];
         } else if (self->f30c == 1) {
             FUN_02090b44(&self->f2fc);
             self->f30c = 0;

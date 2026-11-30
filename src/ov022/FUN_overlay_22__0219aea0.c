@@ -7,5 +7,6 @@
  * Release pointed-to handle when different from default and restore saved default.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed09c;
 extern void FUN_02075068(void *,unsigned int);
-void FUN_overlay_22__0219aea0(void **p,unsigned int *slot) { unsigned int empty=*(unsigned int *)0x020ed09c; if(*slot!=empty) { FUN_02075068(p[1],*slot); *slot=empty; } }
+void FUN_overlay_22__0219aea0(void **p,unsigned int *slot) { unsigned int empty=DAT_020ed09c; if(*slot!=empty) { FUN_02075068(p[1],*slot); *slot=empty; } }

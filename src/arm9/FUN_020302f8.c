@@ -6,5 +6,6 @@
 /* USA ROM disassembly reconstruction, 2026-11-04, low-game batch 40.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b40/020302f8.txt.
  */
+extern unsigned char DAT_020f6bfc[];
 extern void FUN_02044864(void *);extern void FUN_02044920(void *);extern void FUN_02034714(void *);extern void FUN_020ba8ac(void *);extern void FUN_02030d94(void *);
-void *FUN_020302f8(char *s){void *p;*(unsigned int *)s=0x020f6bfc;p=*(void **)(s+20);if(p){if(p){FUN_02044864(p);FUN_020ba8ac(p);}*(void **)(s+20)=0;}p=*(void **)(s+16);if(p){if(p){FUN_02044920(p);FUN_020ba8ac(p);}*(void **)(s+16)=0;}p=*(void **)(s+12);if(p){if(p){FUN_02034714(p);FUN_020ba8ac(p);}*(void **)(s+12)=0;}FUN_02030d94(s);return s;}
+void *FUN_020302f8(char *s){void *p;*(unsigned int *)s=((unsigned int)DAT_020f6bfc);p=*(void **)(s+20);if(p){if(p){FUN_02044864(p);FUN_020ba8ac(p);}*(void **)(s+20)=0;}p=*(void **)(s+16);if(p){if(p){FUN_02044920(p);FUN_020ba8ac(p);}*(void **)(s+16)=0;}p=*(void **)(s+12);if(p){if(p){FUN_02034714(p);FUN_020ba8ac(p);}*(void **)(s+12)=0;}FUN_02030d94(s);return s;}

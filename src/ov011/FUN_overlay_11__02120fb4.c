@@ -6,5 +6,5 @@
  * Invoke optional module callback indexed by second argument; no argument supplied to callback.
  * Field identities and high-level API contracts remain provisional.
  */
-extern void (*D_021237cc[])(void);
-void FUN_overlay_11__02120fb4(void *unused,unsigned int index) { void (*callback)(void)=D_021237cc[index]; if(callback) callback(); }
+extern void (*DAT_overlay_11__021237cc[])(void);
+void FUN_overlay_11__02120fb4(void *unused,unsigned int index) { void (*callback)(void)=DAT_overlay_11__021237cc[index]; if(callback) callback(); }

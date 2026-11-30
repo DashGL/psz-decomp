@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef struct { int x, y, z; } Vec3;
-extern int DAT_0219fb94[], DAT_0219fba4, DAT_020fc988;
-extern unsigned DAT_0219ff68[];
+extern int DAT_overlay_20__0219fb94[], DAT_overlay_20__0219fba4, DAT_020fc988;
+extern unsigned DAT_overlay_20__0219ff68[];
 extern short DAT_020ed83c[];
 extern void *FUN_02036c88(void *, int);
 extern int FUN_020424b4(void *, int), FUN_020866b4(int, Vec3 *), FUN_02036c34(void *);
@@ -17,27 +17,27 @@ void FUN_overlay_20__0219ba80(void *self) {
     int cosine, vertical, horizontal, dx, delta, scaled, absolute, adx, apx, px, vx, vy;
     unsigned short angle;
 
-    if (((position.y < DAT_0219fb94[3]) ? E1 : E0) != 0) {
+    if (((position.y < DAT_overlay_20__0219fb94[3]) ? E1 : E0) != 0) {
         angle = (unsigned short)((int)((unsigned)((FUN_020424b4(FUN_02036c88(actor, 0), 0) >> 12) - 22) << 15) / 30);
         cosine = DAT_020ed83c[(angle >> 4) * 2 + 1];
         FUN_020bc658(&absolute, &cosine);
-        FUN_020bc5cc(&scaled, &DAT_0219fba4, &absolute);
-        vertical = DAT_0219fb94[5] + scaled;
+        FUN_020bc5cc(&scaled, &DAT_overlay_20__0219fba4, &absolute);
+        vertical = DAT_overlay_20__0219fb94[5] + scaled;
         horizontal = 0;
         if (FUN_020866b4(I(self, 0x10), &target)) {
-            if (!(DAT_0219ff68[2] & 1)) { DAT_0219fb94[2] = 0x1000; DAT_0219ff68[2] |= 1; }
-            if (!(DAT_0219ff68[1] & 1)) { DAT_0219fb94[6] = 0x5000; DAT_0219ff68[1] |= 1; }
-            if (!(DAT_0219ff68[0] & 1)) { DAT_0219fb94[1] = 0x19a; DAT_0219ff68[0] |= 1; }
+            if (!(DAT_overlay_20__0219ff68[2] & 1)) { DAT_overlay_20__0219fb94[2] = 0x1000; DAT_overlay_20__0219ff68[2] |= 1; }
+            if (!(DAT_overlay_20__0219ff68[1] & 1)) { DAT_overlay_20__0219fb94[6] = 0x5000; DAT_overlay_20__0219ff68[1] |= 1; }
+            if (!(DAT_overlay_20__0219ff68[0] & 1)) { DAT_overlay_20__0219fb94[1] = 0x19a; DAT_overlay_20__0219ff68[0] |= 1; }
             int posx = *(volatile int *)&position.x; dx = target.x - posx;
             FUN_020bc658(&adx, &dx);
-            if (((adx > DAT_0219fb94[2]) ? E1 : E0) != 0) {
+            if (((adx > DAT_overlay_20__0219fb94[2]) ? E1 : E0) != 0) {
                 px = posx;
                 FUN_020bc658(&apx, &px);
-                if (((apx < DAT_0219fb94[6]) ? E1 : E0) != 0) {
+                if (((apx < DAT_overlay_20__0219fb94[6]) ? E1 : E0) != 0) {
                     if (((dx > DAT_020fc988) ? E1 : E0) != 0)
-                        horizontal = DAT_0219fb94[1];
+                        horizontal = DAT_overlay_20__0219fb94[1];
                     else
-                        horizontal = -DAT_0219fb94[1];
+                        horizontal = -DAT_overlay_20__0219fb94[1];
                 }
             }
         }

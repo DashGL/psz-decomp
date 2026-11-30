@@ -6,5 +6,5 @@
  * Read bounded global pointer table.
  * Field identities remain provisional.
  */
-extern void * D_02126ac8[];
-void *FUN_overlay_17__0211e7a8(unsigned int index) {if(index>=32)return 0;return D_02126ac8[index];}
+extern void * DAT_overlay_17__02126ac8[];
+void *FUN_overlay_17__0211e7a8(unsigned int index) {if(index>=32)return 0;return DAT_overlay_17__02126ac8[index];}

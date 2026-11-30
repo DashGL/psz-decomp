@@ -6,5 +6,5 @@
  * Copy global pair into optional outputs.
  * Field identities remain provisional.
  */
-extern char G_0213E7EC[];
-void FUN_overlay_15__02127dfc(unsigned int *a,unsigned int *b) {if(a)*a=((unsigned int *)G_0213E7EC)[4];if(b)*b=((unsigned int *)G_0213E7EC)[5];}
+extern char DAT_overlay_15__0213e7ec[];
+void FUN_overlay_15__02127dfc(unsigned int *a,unsigned int *b) {if(a)*a=((unsigned int *)DAT_overlay_15__0213e7ec)[4];if(b)*b=((unsigned int *)DAT_overlay_15__0213e7ec)[5];}

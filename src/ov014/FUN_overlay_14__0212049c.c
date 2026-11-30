@@ -7,6 +7,7 @@
  * Enable layer, clear screen and apply embedded display template.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_14__021218e0[];
 typedef struct {int v[8];} T;
 extern void FUN_020a45a4(int);
 extern void FUN_overlay_14__021201cc(int,int,int,int,int);
@@ -14,4 +15,4 @@ extern void *FUN_0205e090(void);
 extern void FUN_0206557c(int,void *,int);
 extern void FUN_020c35d4(void *,void *);
 extern void FUN_020c38f0(void *,int);
-void FUN_overlay_14__0212049c(char *p) {T t;FUN_020a45a4(2);FUN_overlay_14__021201cc(0,0,4,4,0);FUN_0206557c(0,FUN_0205e090(),2048);t=*(T *)0x021218e0;FUN_020c35d4(p+4,&t);FUN_020c38f0(p+4,0);}
+void FUN_overlay_14__0212049c(char *p) {T t;FUN_020a45a4(2);FUN_overlay_14__021201cc(0,0,4,4,0);FUN_0206557c(0,FUN_0205e090(),2048);t=*(T *)((unsigned int)DAT_overlay_14__021218e0);FUN_020c35d4(p+4,&t);FUN_020c38f0(p+4,0);}

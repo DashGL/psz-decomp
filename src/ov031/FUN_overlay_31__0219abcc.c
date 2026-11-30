@@ -6,5 +6,7 @@
 /* USA ROM reconstruction, 2026-11-05. Complete group state notification and traversal.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch562.md.
  */
+extern void ** DAT_02108c84;
+extern char * DAT_0210e24c;
 typedef void (*Event)(void *,int);extern int FUN_02072a70(void *,unsigned);extern unsigned *FUN_02072a40(void *,unsigned,int);extern void FUN_02044570(void *,int,int),FUN_02040c0c(void *,int,int,int,int),FUN_020439ac(unsigned);
-void FUN_overlay_31__0219abcc(void **self) { void *owner=self[1];void **manager;void *group;int count,i;FUN_02044570(owner,0,0);FUN_02040c0c(owner,0,5,4096,0);manager=*(void ***)0x02108c84;if(manager&&manager[22]){void *child=manager[22];((Event)(*(unsigned **)child)[22])(child,9);}group=*(char **)0x0210e24c+0x74;count=FUN_02072a70(group,1);for(i=0;i<count;i++){unsigned *record=FUN_02072a40(group,1,i);if(record)FUN_020439ac(record[0]);}self[3]=0; }
+void FUN_overlay_31__0219abcc(void **self) { void *owner=self[1];void **manager;void *group;int count,i;FUN_02044570(owner,0,0);FUN_02040c0c(owner,0,5,4096,0);manager=DAT_02108c84;if(manager&&manager[22]){void *child=manager[22];((Event)(*(unsigned **)child)[22])(child,9);}group=DAT_0210e24c+0x74;count=FUN_02072a70(group,1);for(i=0;i<count;i++){unsigned *record=FUN_02072a40(group,1,i);if(record)FUN_020439ac(record[0]);}self[3]=0; }

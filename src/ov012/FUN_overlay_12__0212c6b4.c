@@ -7,5 +7,6 @@
  * Forward input to embedded +14 operation on optional global owner.
  * Field identities and high-level API contracts remain provisional.
  */
+extern char * DAT_overlay_12__0213f2c4;
 extern void FUN_overlay_12__0212c6cc(void *,unsigned int);
-void FUN_overlay_12__0212c6b4(unsigned int value) { char *object=*(char **)0x0213f2c4; if(object) FUN_overlay_12__0212c6cc(object+20,value); }
+void FUN_overlay_12__0212c6b4(unsigned int value) { char *object=DAT_overlay_12__0213f2c4; if(object) FUN_overlay_12__0212c6cc(object+20,value); }

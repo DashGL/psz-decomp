@@ -7,4 +7,5 @@
  * Report global object presence.
  * Field identities remain provisional.
  */
-int FUN_overlay_15__02133040(void) {return *(unsigned int *)0x0213e8d8!=0;}
+extern unsigned int DAT_overlay_15__0213e8d8;
+int FUN_overlay_15__02133040(void) {return DAT_overlay_15__0213e8d8!=0;}

@@ -7,9 +7,10 @@
  * Classify shared item according to category and available entries.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern int FUN_02084be8(void *);
 extern void *FUN_02096488(void);
 extern int FUN_020967a4(void *);
 extern int FUN_02084c1c(void *);
 extern int FUN_02084be4(void *);
-int FUN_overlay_4__0212bb70(void) {if(FUN_02084be8((void *)0x0211a51c)&&FUN_020967a4(FUN_02096488())>0)return 2;if(FUN_02084c1c((void *)0x0211a51c)&&FUN_02084be4((void *)0x0211a51c)==1)return -1;return 1;}
+int FUN_overlay_4__0212bb70(void) {if(FUN_02084be8((void *)DAT_0211a51c)&&FUN_020967a4(FUN_02096488())>0)return 2;if(FUN_02084c1c((void *)DAT_0211a51c)&&FUN_02084be4((void *)DAT_0211a51c)==1)return -1;return 1;}

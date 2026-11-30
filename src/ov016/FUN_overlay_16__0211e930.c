@@ -1,5 +1,8 @@
 //cpp
 // flags: -O4,p -noThumb
+extern "C" {
+extern unsigned char DAT_overlay_16__02122a88[];
+}
 typedef unsigned int u32;
 typedef unsigned short u16;
 typedef unsigned char u8;
@@ -92,7 +95,7 @@ int FUN_overlay_16__0211e930(Movie *self,Stream *stream,u32 count)
     FUN_0206557c(0,self->decoder,0x454);
     self->f38=FUN_overlay_16__0211fd38();
     *(void **)(self->decoder+60)=FUN_overlay_16__0211fdb4();
-    *(u32 *)(self->decoder+64)=0x02122a88;
+    *(u32 *)(self->decoder+64)=((unsigned int)DAT_overlay_16__02122a88);
     *(char **)(self->decoder+68)=(char *)FUN_overlay_16__0211fe94()+64;
     self->f4c=self->width;self->f50=self->height;self->f54=FUN_overlay_16__0211fe24();
     *(u32 *)(self->decoder+4)=self->width;*(u32 *)(self->decoder+8)=self->height;

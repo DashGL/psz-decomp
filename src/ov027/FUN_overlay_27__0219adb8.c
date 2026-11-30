@@ -1,6 +1,6 @@
 // flags: -O4,s
 enum { E0 = 0, E1 = 1 };
-extern int DAT_0219c660;
+extern int DAT_overlay_27__0219c660;
 int FUN_overlay_27__0219adb8(int *p, int *v) {
     int old = p[18];
     long long z, x, y;
@@ -14,7 +14,7 @@ int FUN_overlay_27__0219adb8(int *p, int *v) {
     dx = (int)((x + 2048) >> 12);
     dy = (int)((y + 2048) >> 12);
     sum = dz + (dx + dy);
-    if ((sum > DAT_0219c660) ? E1 : E0) return 0;
+    if ((sum > DAT_overlay_27__0219c660) ? E1 : E0) return 0;
     p[18] = 1;
     return 1;
 }

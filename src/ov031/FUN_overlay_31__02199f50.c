@@ -16,8 +16,8 @@ typedef struct {
     int value;
 } PatternTable;
 
-extern const PatternTable DAT_0219c5d8;
-extern const PatternTable DAT_0219c5cc;
+extern const PatternTable DAT_overlay_31__0219c5d8;
+extern const PatternTable DAT_overlay_31__0219c5cc;
 extern void *FUN_overlay_31__021995ec(void);
 extern void FUN_overlay_31__0219a944(void *, const signed char *, signed char *, signed char *);
 extern int FUN_overlay_31__0219a914(void *, const signed char *, const signed char *);
@@ -42,9 +42,9 @@ void FUN_overlay_31__02199f50(unsigned char *self)
     Vec3 pos;
 
     if (((*(unsigned int *)(self + 0xd4) & 1) ? 1 : 0) == 1) {
-        table = &DAT_0219c5d8;
+        table = &DAT_overlay_31__0219c5d8;
     } else {
-        table = &DAT_0219c5cc;
+        table = &DAT_overlay_31__0219c5cc;
     }
 
     if (table != 0) {

@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern int DAT_0219cdf4;
+extern int DAT_overlay_31__0219cdf4;
 extern void FUN_02037760(void *);
 extern void *FUN_020ba894(unsigned);
 extern void *FUN_overlay_31__0219a374(void *);
@@ -34,7 +34,7 @@ typedef struct {
 void *FUN_overlay_31__0219a2b4(Obj_31_a2b4 *self) {
     void *p;
     FUN_02037760(self);
-    self->vtbl = &DAT_0219cdf4;
+    self->vtbl = &DAT_overlay_31__0219cdf4;
     self->f30 = 0;
     self->f34 = 0;
     self->f38 = 0;

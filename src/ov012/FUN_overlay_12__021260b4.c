@@ -6,7 +6,7 @@ typedef struct Table {
     char *(*text)(Resource *, int);
 } Table;
 struct Resource { Table *table; };
-extern const int DAT_02138114[];
+extern const int DAT_overlay_12__02138114[];
 extern void FUN_020c3900(void *, unsigned, unsigned, unsigned, unsigned);
 extern void FUN_020c3788(void *, const char *, int, int, unsigned);
 extern unsigned FUN_020c3f6c(const char *, unsigned);
@@ -32,8 +32,8 @@ void FUN_overlay_12__021260b4(char *self) {
                 x = (int)(128u - ((FUN_020c3f6c(text, 32) * 10u) >> 1)) + 10;
                 count = *(int *)(self + 64);
                 if (count == 1) FUN_020c3788(surface, text, x, 122, 2);
-                else if (count == 2) FUN_020c3788(surface, text, x, DAT_02138114[count + i], 2);
-                else FUN_020c3788(surface, text, x, DAT_02138114[i], 2);
+                else if (count == 2) FUN_020c3788(surface, text, x, DAT_overlay_12__02138114[count + i], 2);
+                else FUN_020c3788(surface, text, x, DAT_overlay_12__02138114[i], 2);
             }
         }
     }

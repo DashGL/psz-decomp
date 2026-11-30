@@ -7,9 +7,9 @@
  * Advance signed brightness byte and replace task callback at endpoint.
  * Field identities remain provisional.
  */
-extern char G_021334C1[]; extern char G_0213E8D8[]; extern char G_04000050[];
+extern char DAT_overlay_15__021334c1[]; extern char DAT_overlay_15__0213e8d8[]; extern char G_04000050[];
 extern void FUN_0205e4f0(void *,int);
 extern void FUN_overlay_15__0213743c(void *,void *);
-void FUN_overlay_15__02133484(void *task,unsigned unused_data) {(*(signed char **)G_0213E8D8)[26]++;FUN_0205e4f0((void *)G_04000050,(*(signed char **)G_0213E8D8)[26]);if((*(signed char **)G_0213E8D8)[26]>=0)FUN_overlay_15__0213743c(task,(void *)G_021334C1);}
+void FUN_overlay_15__02133484(void *task,unsigned unused_data) {(*(signed char **)DAT_overlay_15__0213e8d8)[26]++;FUN_0205e4f0((void *)G_04000050,(*(signed char **)DAT_overlay_15__0213e8d8)[26]);if((*(signed char **)DAT_overlay_15__0213e8d8)[26]>=0)FUN_overlay_15__0213743c(task,(void *)DAT_overlay_15__021334c1);}
 
 // Caller/callee ABI evidence: Closed task family37374 loads task12 to r1 and task to r0. Same-module fixed callback literal supplied to373d8 or3743c proves selected callback, preserving unused data position.33484 chain33004->3340c->33430->33484 independently decoded.

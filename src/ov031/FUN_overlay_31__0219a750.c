@@ -7,4 +7,5 @@
  * Clear twenty-five slots and publish module pointer.
  * Field identities remain provisional.
  */
-void *FUN_overlay_31__0219a750(unsigned int *p) { int i; for(i=0;i<25;i++)p[i]=0; *(unsigned int **)0x0219d0a0=p; return p; }
+extern unsigned int * DAT_overlay_31__0219d0a0;
+void *FUN_overlay_31__0219a750(unsigned int *p) { int i; for(i=0;i<25;i++)p[i]=0; DAT_overlay_31__0219d0a0=p; return p; }

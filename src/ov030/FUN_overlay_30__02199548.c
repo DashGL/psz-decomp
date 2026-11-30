@@ -7,5 +7,6 @@
  * Install dispatch and execute two cleanup stages.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_30__0219af94[];
 extern void FUN_overlay_30__0219a298(void *),FUN_02035518(void *);
-void *FUN_overlay_30__02199548(unsigned int *p) { p[0]=0x0219af94; FUN_overlay_30__0219a298(p); FUN_02035518(p); return p; }
+void *FUN_overlay_30__02199548(unsigned int *p) { p[0]=((unsigned int)DAT_overlay_30__0219af94); FUN_overlay_30__0219a298(p); FUN_02035518(p); return p; }

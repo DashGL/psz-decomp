@@ -7,4 +7,5 @@
  * Set request word in optional module object; retain observed return-register result.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_12__021262f8(void) { char *object=*(char **)0x0213f2dc; if(object) { *(unsigned int *)(object+0x8c)=1; return 1; } return 0x0213f2dc; }
+extern unsigned char DAT_overlay_12__0213f2dc[];
+unsigned int FUN_overlay_12__021262f8(void) { char *object=*(char **)((unsigned int)DAT_overlay_12__0213f2dc); if(object) { *(unsigned int *)(object+0x8c)=1; return 1; } return ((unsigned int)DAT_overlay_12__0213f2dc); }

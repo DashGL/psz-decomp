@@ -7,8 +7,9 @@
  * Reset dispatch table, release valid handles, destroy base and free receiver.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_27__0219c480[];
 extern void FUN_02075068(void *,int);
 extern void FUN_02072724(void *,int);
 extern void *FUN_02035518(void *);
 extern void FUN_020ba8ac(void *);
-int *FUN_overlay_27__021998e4(int *p) {p[0]=0x0219c480;if(p[55]!=-1)FUN_02075068(p,p[55]);if(p[54]!=-1)FUN_02072724(p,p[54]);FUN_02035518(p);FUN_020ba8ac(p);return p;}
+int *FUN_overlay_27__021998e4(int *p) {p[0]=((unsigned int)DAT_overlay_27__0219c480);if(p[55]!=-1)FUN_02075068(p,p[55]);if(p[54]!=-1)FUN_02072724(p,p[54]);FUN_02035518(p);FUN_020ba8ac(p);return p;}

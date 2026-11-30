@@ -7,5 +7,6 @@
  * Install cleanup dispatch and run two receiver-only cleanup stages.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_25__0219acdc[];
 extern void FUN_overlay_25__02198e7c(void *),FUN_02035518(void *);
-void *FUN_overlay_25__02198bb8(unsigned int *p) { p[0]=0x0219acdc; FUN_overlay_25__02198e7c(p); FUN_02035518(p); return p; }
+void *FUN_overlay_25__02198bb8(unsigned int *p) { p[0]=((unsigned int)DAT_overlay_25__0219acdc); FUN_overlay_25__02198e7c(p); FUN_02035518(p); return p; }

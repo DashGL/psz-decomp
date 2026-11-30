@@ -1,4 +1,5 @@
 // flags: -O4,s
+extern unsigned char DAT_overlay_11__02124700[];
 extern void *FUN_020c1fc8(void);
 extern void FUN_020c2624(void *, int *);
 extern void FUN_020c212c(void *, int);
@@ -10,7 +11,7 @@ extern void FUN_020ba8ac(void *);
 void *FUN_overlay_11__02121ddc(int *p) {
     int i;
     unsigned int size;
-    p[0] = 0x02124700;
+    p[0] = ((unsigned int)DAT_overlay_11__02124700);
     for (i = 0; i < 4; i++) {
         if (p[5 + i] != -1) FUN_020c2624(FUN_020c1fc8(), p + 5 + i);
     }

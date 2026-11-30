@@ -7,9 +7,12 @@
  * resident setter 02042960. Both addresses and values decoded independently
  * from this module's instructions/pools; symbolic global identities pending.
  */
+extern unsigned char DAT_overlay_28__0219c1b4[];
+extern unsigned char DAT_overlay_28__0219c1b0[];
+extern unsigned char DAT_overlay_28__0219c1ac[];
 extern void FUN_02042960(void *,unsigned int);
 void FUN_overlay_28__0219bcc0(void) {
-    FUN_02042960((void *)0x0219c1b4,0xbf);
-    FUN_02042960((void *)0x0219c1b0,0x60);
-    FUN_02042960((void *)0x0219c1ac,0x333);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_28__0219c1b4),0xbf);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_28__0219c1b0),0x60);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_28__0219c1ac),0x333);
 }

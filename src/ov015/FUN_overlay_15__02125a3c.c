@@ -7,4 +7,5 @@
  * Read unsigned byte +11c from module global object.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_15__02125a3c(void) { char *object=*(char **)0x0213e7dc; return *(unsigned char *)(object+0x11c); }
+extern char * DAT_overlay_15__0213e7dc;
+unsigned int FUN_overlay_15__02125a3c(void) { char *object=DAT_overlay_15__0213e7dc; return *(unsigned char *)(object+0x11c); }

@@ -7,6 +7,11 @@
  * Initialize four fixed-point constants and shared vector.
  * Field identities remain provisional.
  */
+extern int DAT_overlay_28__0219c308[];
+extern int DAT_overlay_28__0219c310[];
+extern int DAT_overlay_28__0219c30c[];
+extern int DAT_overlay_28__0219c314[];
+extern unsigned char DAT_overlay_28__0219c318[];
 extern void FUN_02042960(int *,int);
 extern void FUN_02035408(void *,int,int,int);
-void FUN_overlay_28__0219bd28(void) {FUN_02042960((int *)0x0219c308,410);FUN_02042960((int *)0x0219c310,1229);FUN_02042960((int *)0x0219c30c,-123);FUN_02042960((int *)0x0219c314,-20480);FUN_02035408((void *)0x0219c318,-2506,-2280,3462);}
+void FUN_overlay_28__0219bd28(void) {FUN_02042960(DAT_overlay_28__0219c308,410);FUN_02042960(DAT_overlay_28__0219c310,1229);FUN_02042960(DAT_overlay_28__0219c30c,-123);FUN_02042960(DAT_overlay_28__0219c314,-20480);FUN_02035408((void *)((unsigned int)DAT_overlay_28__0219c318),-2506,-2280,3462);}

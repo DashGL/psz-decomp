@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef struct Vec { int x, y, z; } Vec;
 extern short DAT_020ed83c[];
-extern int DAT_0219d1e0;
+extern int DAT_overlay_19__0219d1e0;
 extern void FUN_020bc610(int *, const int *, const int *);
 extern void FUN_020bc5cc(int *, const int *, const int *);
 extern void FUN_02091cc0(Vec *, const Vec *, const int *);
@@ -24,7 +24,7 @@ void FUN_overlay_19__02199b2c(char *self, char *owner) {
     cosine = (DAT_020ed83c[((*(unsigned short *)(self + 0x5a) >> 4) << 1) + 1] + 4096) >> 1;
     FUN_020bc610(&quotient, &cosine, &divisor);
     qval = quotient;
-    FUN_020bc5cc(&speed, &DAT_0219d1e0, &divisor);
+    FUN_020bc5cc(&speed, &DAT_overlay_19__0219d1e0, &divisor);
     forward.x = 0;
     forward.y = 0;
     forward.z = 4096;

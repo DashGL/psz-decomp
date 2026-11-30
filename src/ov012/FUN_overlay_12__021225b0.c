@@ -17,9 +17,9 @@ extern void FUN_overlay_12__021228c8(Entry *, Entry *);
 extern void FUN_overlay_12__021224cc(void *, int);
 extern void FUN_overlay_12__0212236c(void *);
 
-extern int DAT_0213ec9c[3];
-extern int DAT_0213eca8[3];
-extern Entry DAT_0213ecb4[5];
+extern int DAT_overlay_12__0213ec9c[3];
+extern int DAT_overlay_12__0213eca8[3];
+extern Entry DAT_overlay_12__0213ecb4[5];
 
 void FUN_overlay_12__021225b0(void *self) {
     char *save = (char *)FUN_020870c4(FUN_02086e3c());
@@ -82,7 +82,7 @@ void FUN_overlay_12__021225b0(void *self) {
                 }
             }
         }
-        DAT_0213ec9c[0] = count;
+        DAT_overlay_12__0213ec9c[0] = count;
         {
             int extra_n = FUN_02096958(FUN_02096488(), extra);
             for (int i = 0; i < extra_n; i++) {
@@ -125,61 +125,61 @@ void FUN_overlay_12__021225b0(void *self) {
                             }
                         }
                         if (chosen >= 0) {
-                            DAT_0213ecb4[DAT_0213ec9c[1]].id = chosen;
-                            DAT_0213ecb4[DAT_0213ec9c[1]].enabled = 1;
-                            DAT_0213ec9c[1]++;
+                            DAT_overlay_12__0213ecb4[DAT_overlay_12__0213ec9c[1]].id = chosen;
+                            DAT_overlay_12__0213ecb4[DAT_overlay_12__0213ec9c[1]].enabled = 1;
+                            DAT_overlay_12__0213ec9c[1]++;
                         }
                     }
                 } else {
-                    DAT_0213ecb4[DAT_0213ec9c[1]].id = i;
-                    DAT_0213ecb4[DAT_0213ec9c[1]].enabled = 1;
-                    DAT_0213ec9c[1]++;
+                    DAT_overlay_12__0213ecb4[DAT_overlay_12__0213ec9c[1]].id = i;
+                    DAT_overlay_12__0213ecb4[DAT_overlay_12__0213ec9c[1]].enabled = 1;
+                    DAT_overlay_12__0213ec9c[1]++;
                 }
             }
         }
         if (chosen == -1 && last >= 0) {
-            DAT_0213ecb4[DAT_0213ec9c[1]].id = last;
-            DAT_0213ecb4[DAT_0213ec9c[1]].enabled = 1;
-            DAT_0213ec9c[1]++;
+            DAT_overlay_12__0213ecb4[DAT_overlay_12__0213ec9c[1]].id = last;
+            DAT_overlay_12__0213ecb4[DAT_overlay_12__0213ec9c[1]].enabled = 1;
+            DAT_overlay_12__0213ec9c[1]++;
         }
         swap.id = -1;
         swap.enabled = 0;
-        n = DAT_0213ec9c[1];
+        n = DAT_overlay_12__0213ec9c[1];
         if (n > 1) {
-            for (int i = 0; i < (n = DAT_0213ec9c[1]) - 1; i++) {
+            for (int i = 0; i < (n = DAT_overlay_12__0213ec9c[1]) - 1; i++) {
                 min = i;
-                int value = DAT_0213ecb4[i].id;
+                int value = DAT_overlay_12__0213ecb4[i].id;
                 for (int j = i + 1; j < n; j++) {
-                    if (DAT_0213ecb4[j].id < value) {
-                        value = DAT_0213ecb4[j].id;
+                    if (DAT_overlay_12__0213ecb4[j].id < value) {
+                        value = DAT_overlay_12__0213ecb4[j].id;
                         min = j;
                     }
                 }
-                FUN_overlay_12__021228c8(&swap, &DAT_0213ecb4[i]);
-                FUN_overlay_12__021228c8(&DAT_0213ecb4[i], &DAT_0213ecb4[min]);
-                FUN_overlay_12__021228c8(&DAT_0213ecb4[min], &swap);
+                FUN_overlay_12__021228c8(&swap, &DAT_overlay_12__0213ecb4[i]);
+                FUN_overlay_12__021228c8(&DAT_overlay_12__0213ecb4[i], &DAT_overlay_12__0213ecb4[min]);
+                FUN_overlay_12__021228c8(&DAT_overlay_12__0213ecb4[min], &swap);
             }
         }
         for (int i = 0; i < count; i++) {
             if (ids[i] >= 0) {
                 int special = 0;
                 int id = ids[i];
-                DAT_0213eca8[DAT_0213ec9c[2]] = id;
+                DAT_overlay_12__0213eca8[DAT_overlay_12__0213ec9c[2]] = id;
                 for (int j = 0; j < 5; j++) {
-                    if (id == DAT_0213ecb4[j].id) {
+                    if (id == DAT_overlay_12__0213ecb4[j].id) {
                         if (id == 2 || id == 3) special = 1;
-                        DAT_0213ecb4[j].enabled = 0;
+                        DAT_overlay_12__0213ecb4[j].enabled = 0;
                         break;
                     }
                 }
                 if (special) {
                     for (int j = 0; j < 5; j++) {
-                        if (DAT_0213ecb4[j].id == 2 || DAT_0213ecb4[j].id == 3) {
-                            DAT_0213ecb4[j].enabled = 0;
+                        if (DAT_overlay_12__0213ecb4[j].id == 2 || DAT_overlay_12__0213ecb4[j].id == 3) {
+                            DAT_overlay_12__0213ecb4[j].enabled = 0;
                         }
                     }
                 }
-                DAT_0213ec9c[2]++;
+                DAT_overlay_12__0213ec9c[2]++;
             }
         }
         FUN_overlay_12__021224cc(self, n);

@@ -7,6 +7,7 @@
  * Process selected record, update selected value or clear enabled state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_9__02120de8[];
 extern int FUN_020b2200(void *,void *);
 extern void FUN_020b2234(void *,void *);
-int FUN_overlay_9__0211f9cc(int *p,short *record) {if(FUN_020b2200(p,record)){if(record[1]==0){p[29]=*(int *)(record+2);FUN_020b2234(record,(void *)0x02120de8);}else if(record[1]==-1)FUN_020b2234(record,(void *)0x02120de8);else p[26]=0;return 1;}return 0;}
+int FUN_overlay_9__0211f9cc(int *p,short *record) {if(FUN_020b2200(p,record)){if(record[1]==0){p[29]=*(int *)(record+2);FUN_020b2234(record,(void *)((unsigned int)DAT_overlay_9__02120de8));}else if(record[1]==-1)FUN_020b2234(record,(void *)((unsigned int)DAT_overlay_9__02120de8));else p[26]=0;return 1;}return 0;}

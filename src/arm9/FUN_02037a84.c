@@ -9,8 +9,9 @@
  * Evidence: extracted/arm9/arm9.bin at the named address; PC-relative
  * literal values read directly from that image.
  */
+extern void * DAT_02108c84;
 extern void FUN_02033db0(void *,void *);
 void FUN_02037a84(void **self) {
-    void *manager=*(void **)0x02108c84;
+    void *manager=DAT_02108c84;
     if(manager) { FUN_02033db0(manager,*self); *self=0; }
 }

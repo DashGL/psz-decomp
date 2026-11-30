@@ -7,5 +7,6 @@
  * Invoke owner operation then restore local handle default.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed09c;
 extern void FUN_02040c0c(void *,unsigned int,unsigned int,unsigned int,unsigned int);
-void FUN_overlay_23__0219cd40(unsigned int *p) { FUN_02040c0c((void *)p[1],0,12,0x1000,0); p[3]=*(unsigned int *)0x020ed09c; }
+void FUN_overlay_23__0219cd40(unsigned int *p) { FUN_02040c0c((void *)p[1],0,12,0x1000,0); p[3]=DAT_020ed09c; }

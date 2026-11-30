@@ -5,8 +5,8 @@
  * Field identities remain provisional.
  */
 extern unsigned char DAT_020c3579[];
-extern unsigned char DAT_02192d04[];
-extern unsigned char DAT_02192d10[];
+extern unsigned char DAT_overlay_4__02192d04[];
+extern unsigned char DAT_overlay_4__02192d10[];
 extern void *FUN_020c3564(void *);
 extern void FUN_0200c594(void *,void *,void *);
-void FUN_overlay_4__0212e638(void) {FUN_020c3564((void *)DAT_02192d10);FUN_0200c594((void *)DAT_02192d10,(void *)DAT_020c3579,(void *)DAT_02192d04);}
+void FUN_overlay_4__0212e638(void) {FUN_020c3564((void *)DAT_overlay_4__02192d10);FUN_0200c594((void *)DAT_overlay_4__02192d10,(void *)DAT_020c3579,(void *)DAT_overlay_4__02192d04);}

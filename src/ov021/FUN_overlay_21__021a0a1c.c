@@ -7,5 +7,18 @@
  * Initialize shared duration, distance and fractional tuning constants.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_21__021a171c[];
+extern unsigned char DAT_overlay_21__021a1718[];
+extern unsigned char DAT_overlay_21__021a1714[];
+extern unsigned char DAT_overlay_21__021a1710[];
+extern unsigned char DAT_overlay_21__021a170c[];
+extern unsigned char DAT_overlay_21__021a1708[];
+extern unsigned char DAT_overlay_21__021a1704[];
+extern unsigned char DAT_overlay_21__021a1700[];
+extern unsigned char DAT_overlay_21__021a16fc[];
+extern unsigned char DAT_overlay_21__021a16f8[];
+extern unsigned char DAT_overlay_21__021a16f4[];
+extern unsigned char DAT_overlay_21__021a16f0[];
+extern unsigned char DAT_overlay_21__021a16ec[];
 extern void FUN_02042960(void *,int);
-void FUN_overlay_21__021a0a1c(void) {FUN_02042960((void *)0x021a171c,28672);FUN_02042960((void *)0x021a1718,122880);FUN_02042960((void *)0x021a1714,28672);FUN_02042960((void *)0x021a1710,69632);FUN_02042960((void *)0x021a170c,2048);FUN_02042960((void *)0x021a1708,102400);FUN_02042960((void *)0x021a1704,2457);FUN_02042960((void *)0x021a1700,1474);FUN_02042960((void *)0x021a16fc,2048);FUN_02042960((void *)0x021a16f8,3277);FUN_02042960((void *)0x021a16f4,12288);FUN_02042960((void *)0x021a16f0,61440);FUN_02042960((void *)0x021a16ec,410);}
+void FUN_overlay_21__021a0a1c(void) {FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a171c),28672);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1718),122880);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1714),28672);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1710),69632);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a170c),2048);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1708),102400);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1704),2457);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a1700),1474);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a16fc),2048);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a16f8),3277);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a16f4),12288);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a16f0),61440);FUN_02042960((void *)((unsigned int)DAT_overlay_21__021a16ec),410);}

@@ -7,5 +7,6 @@
  * Invoke optional resident child virtual method with incoming mode and report availability.
  * Field identities remain provisional.
  */
+extern void ** DAT_02108c84;
 typedef void (*Method)(void *,int);
-int FUN_overlay_22__0219f030(int mode) { void **global=*(void ***)0x02108c84; if(global) { void *child=global[23]; if(child) { ((Method *)(*(void **)child))[21](child,mode); return 1; } } return 0; }
+int FUN_overlay_22__0219f030(int mode) { void **global=DAT_02108c84; if(global) { void *child=global[23]; if(child) { ((Method *)(*(void **)child))[21](child,mode); return 1; } } return 0; }

@@ -24,8 +24,8 @@ struct Target {
 extern "C" {
 extern int FUN_02040ce8(void *, int, int);
 extern void FUN_02040d0c(void *, int, int);
-extern int DAT_0219f8a0[];
-extern int DAT_0219f8a8;
+extern int DAT_overlay_20__0219f8a0[];
+extern int DAT_overlay_20__0219f8a8;
 extern int DAT_020fc988;
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(void *);
@@ -43,7 +43,7 @@ void FUN_overlay_20__02198398(unsigned char *actor);
 void FUN_overlay_20__02198398(unsigned char *actor) {
     if (FUN_02040ce8(actor, 0, 1) != 0) {
         FUN_02040d0c(actor, 0, 1);
-        *(int *)(actor + 0xe8) = DAT_0219f8a0[3];
+        *(int *)(actor + 0xe8) = DAT_overlay_20__0219f8a0[3];
     }
     int active = (*(int *)(actor + 0xe8) > DAT_020fc988) ? 1 : 0;
     if (active) {
@@ -66,10 +66,10 @@ void FUN_overlay_20__02198398(unsigned char *actor) {
                     pos.z = p->z;
                     FUN_02036348(&diff, &pos, origin);
                     int distance = FUN_0205c86c(&diff);
-                    int far = (distance > DAT_0219f8a0[2]) ? 1 : 0;
+                    int far = (distance > DAT_overlay_20__0219f8a0[2]) ? 1 : 0;
                     if (!far) {
                         int ratio;
-                        FUN_020bc610(&ratio, &distance, &DAT_0219f8a8);
+                        FUN_020bc610(&ratio, &distance, &DAT_overlay_20__0219f8a8);
                         unsigned short index = (unsigned short)(((long long)ratio * 0x4000 + 0x800) >> 12);
                         int scale = DAT_020ed83c[(index >> 4) * 2 + 1];
                         FUN_02036368(&diff);

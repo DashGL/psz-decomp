@@ -7,4 +7,5 @@
  * Initialize dispatch, dimensions and counters.
  * Field identities remain provisional.
  */
-void *FUN_overlay_18__02120e40(unsigned int *p,unsigned int a,unsigned int b) {p[0]=0x02123b0c;p[1]=a;p[2]=b;p[3]=0;p[4]=0;return p;}
+extern unsigned char DAT_overlay_18__02123b0c[];
+void *FUN_overlay_18__02120e40(unsigned int *p,unsigned int a,unsigned int b) {p[0]=((unsigned int)DAT_overlay_18__02123b0c);p[1]=a;p[2]=b;p[3]=0;p[4]=0;return p;}

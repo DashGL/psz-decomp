@@ -1,4 +1,5 @@
 // flags: -O4,s
+extern unsigned char DAT_overlay_24__0219bf50[];
 typedef struct { int x, y, z; } Vec;
 extern void *FUN_02036c88(void *, int);
 extern int FUN_0204260c(void *, int, void *, void *);
@@ -12,7 +13,7 @@ void FUN_overlay_24__02199dd4(int *self) {
     int *owner = (int *)self[1];
     unsigned short angle;
     if (FUN_0204260c(FUN_02036c88(owner, 0), 0, matrix43, matrix33)) {
-        v = *(Vec *)0x0219bf50;
+        v = *(Vec *)((unsigned int)DAT_overlay_24__0219bf50);
         FUN_0205b0f0(&v, matrix33, &v);
         v.y = 0;
         FUN_0205c8cc(&v, &v);

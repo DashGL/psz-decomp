@@ -7,6 +7,8 @@
  * Configure singleton transition with raw continuation and reset shared values.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_12__0213f2c0;
+extern void FUN_overlay_12__0212b174(void);
 extern void FUN_overlay_12__0212b19c(void *,int,int,int,unsigned int,unsigned int);
 extern void FUN_overlay_12__0212a934(void *);
-void FUN_overlay_12__0212b050(void) {void *p=*(void **)0x0213f2c0;if(p) {FUN_overlay_12__0212b19c(p,4,1,-1,0x0212b175,0);FUN_overlay_12__0212a934(p);}}
+void FUN_overlay_12__0212b050(void) {void *p=DAT_overlay_12__0213f2c0;if(p) {FUN_overlay_12__0212b19c(p,4,1,-1,((unsigned int)FUN_overlay_12__0212b174),0);FUN_overlay_12__0212a934(p);}}

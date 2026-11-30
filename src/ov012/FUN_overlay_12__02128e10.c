@@ -7,6 +7,7 @@
  * Load category-eleven resource only when receiver handle is missing and manager exists.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_12__0213df98;
 extern void *FUN_0208f068(void);
 extern int FUN_0208ef48(void *,void *,int);
-void FUN_overlay_12__02128e10(int *p) {if(p[1]==-1){void *manager=FUN_0208f068();if(manager)p[1]=FUN_0208ef48(manager,*(void **)0x0213df98,11);}}
+void FUN_overlay_12__02128e10(int *p) {if(p[1]==-1){void *manager=FUN_0208f068();if(manager)p[1]=FUN_0208ef48(manager,DAT_overlay_12__0213df98,11);}}

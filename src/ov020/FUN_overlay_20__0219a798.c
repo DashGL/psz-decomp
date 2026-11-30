@@ -7,5 +7,6 @@
  * Initialize sentinel, default vector and cleared trailing state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_020fc958[];
 typedef struct {unsigned int x,y,z;} Vec;
-void FUN_overlay_20__0219a798(unsigned int *p) {p[0]=~0U;p[1]=0;p[2]=0;*(Vec *)(p+3)=*(const Vec *)0x020fc958;((unsigned short *)p)[12]=0;((unsigned short *)p)[13]=0;p[7]=0;}
+void FUN_overlay_20__0219a798(unsigned int *p) {p[0]=~0U;p[1]=0;p[2]=0;*(Vec *)(p+3)=*(const Vec *)((unsigned int)DAT_020fc958);((unsigned short *)p)[12]=0;((unsigned short *)p)[13]=0;p[7]=0;}

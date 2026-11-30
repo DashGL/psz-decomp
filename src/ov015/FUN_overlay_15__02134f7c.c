@@ -7,6 +7,8 @@
  * Reset global display blocks, register callback and mark state eight.
  * Field identities remain provisional.
  */
+extern unsigned char * DAT_overlay_15__0213e8e8;
+extern unsigned char DAT_overlay_15__02135139[];
 extern void FUN_overlay_15__02135164(void);
 extern void FUN_overlay_15__02134714(void *);
-void FUN_overlay_15__02134f7c(void) {FUN_overlay_15__02135164();FUN_overlay_15__02134714((void *)0x02135139);(*(unsigned char **)0x0213e8e8)[2704]=8;}
+void FUN_overlay_15__02134f7c(void) {FUN_overlay_15__02135164();FUN_overlay_15__02134714((void *)((unsigned int)DAT_overlay_15__02135139));(DAT_overlay_15__0213e8e8)[2704]=8;}

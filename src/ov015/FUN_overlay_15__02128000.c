@@ -7,5 +7,6 @@
  * Create the fixed queue-zero task at priority 120 with no user data.
  * Field identities remain provisional.
  */
+extern void FUN_overlay_15__02128014(void);
 extern void *FUN_overlay_15__021373d8(int,unsigned int,void *,unsigned int);
-void *FUN_overlay_15__02128000(void){return FUN_overlay_15__021373d8(0,0x02128015,0,120);}
+void *FUN_overlay_15__02128000(void){return FUN_overlay_15__021373d8(0,((unsigned int)FUN_overlay_15__02128014),0,120);}

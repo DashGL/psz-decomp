@@ -7,4 +7,5 @@
  * Store word +84 of optional global object; preserve incoming value.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_12__02135e68(unsigned int value) { char *object=*(char **)0x0213f2dc; if(object) *(unsigned int *)(object+0x84)=value; return value; }
+extern char * DAT_overlay_12__0213f2dc;
+unsigned int FUN_overlay_12__02135e68(unsigned int value) { char *object=DAT_overlay_12__0213f2dc; if(object) *(unsigned int *)(object+0x84)=value; return value; }

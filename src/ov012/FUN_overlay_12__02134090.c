@@ -6,9 +6,9 @@
  * Load alternate shared resource or allocate paired descriptor handle based on receiver flag.
  * Field identities remain provisional.
  */
-extern char G_0213E994[]; extern char G_0213E9AC[]; extern char G_0213E9C0[];
+extern char DAT_overlay_12__0213e994[]; extern char DAT_overlay_12__0213e9ac[]; extern char DAT_overlay_12__0213e9c0[];
 extern void *FUN_020c1fc8(void);
 extern int FUN_020c2438(void *,const void *,const void *,int);
 extern void FUN_020c23bc(void *,const void *,int);
 extern void FUN_02088c88(void);
-void FUN_overlay_12__02134090(int *p) {if(p[88])p[18]=FUN_020c2438(FUN_020c1fc8(),(void *)G_0213E994,(void *)G_0213E9AC,2);else{FUN_020c23bc(FUN_020c1fc8(),(void *)G_0213E9C0,2);FUN_02088c88();}}
+void FUN_overlay_12__02134090(int *p) {if(p[88])p[18]=FUN_020c2438(FUN_020c1fc8(),(void *)DAT_overlay_12__0213e994,(void *)DAT_overlay_12__0213e9ac,2);else{FUN_020c23bc(FUN_020c1fc8(),(void *)DAT_overlay_12__0213e9c0,2);FUN_02088c88();}}

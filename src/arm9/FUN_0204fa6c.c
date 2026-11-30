@@ -7,4 +7,5 @@
  * Install dispatch table and initialize words +14..+24 to zero/invalid defaults.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b6/0204fa6c.txt.
  */
-void *FUN_0204fa6c(unsigned int *self) { self[0]=0x020f927c; self[5]=0; self[6]=0; self[7]=~0u; self[8]=0; self[9]=0; return self; }
+extern unsigned char DAT_020f927c[];
+void *FUN_0204fa6c(unsigned int *self) { self[0]=((unsigned int)DAT_020f927c); self[5]=0; self[6]=0; self[7]=~0u; self[8]=0; self[9]=0; return self; }

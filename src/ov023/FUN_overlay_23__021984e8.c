@@ -34,7 +34,7 @@ static inline int fx_le(int a, int b) { return (a <= b) ? 1 : 0; }
 
 extern "C" {
 extern char *DAT_0210e24c;
-extern int DAT_0219d60c[];
+extern int DAT_overlay_23__0219d60c[];
 extern int DAT_020fc988;
 extern unsigned long long DAT_0211c844[3];
 extern int FUN_02036c34(void *);
@@ -58,7 +58,7 @@ void FUN_overlay_23__021984e8(Self *self) {
     switch (self->state) {
     case 0:
         self->timer += 0x1000;
-        if (fx_ge(self->timer, DAT_0219d60c[3])) {
+        if (fx_ge(self->timer, DAT_overlay_23__0219d60c[3])) {
             short screen[2];
             FUN_02090f74(screen, FUN_02090c20(), &actor->pos, 0);
             FUN_020c193c(20, 0, screen[0], screen[1], 4);
@@ -71,7 +71,7 @@ void FUN_overlay_23__021984e8(Self *self) {
         break;
     case 1:
         self->timer += delta;
-        if (fx_ge(self->timer, DAT_0219d60c[2])) {
+        if (fx_ge(self->timer, DAT_overlay_23__0219d60c[2])) {
             FUN_020445a8(actor, 0, 1);
             self->state = 2;
         }
@@ -90,7 +90,7 @@ void FUN_overlay_23__021984e8(Self *self) {
                 long long xx = (long long)dx * dx;
                 long long yy = (long long)dy * dy;
                 int dist = (int)((zz + 0x800LL) >> 12) + ((int)((xx + 0x800LL) >> 12) + (int)((yy + 0x800LL) >> 12));
-                if (fx_le(dist, DAT_0219d60c[0])) {
+                if (fx_le(dist, DAT_overlay_23__0219d60c[0])) {
                     FUN_020729a4(manager, actor->id, 3, 0, 0, 0);
                 }
             }

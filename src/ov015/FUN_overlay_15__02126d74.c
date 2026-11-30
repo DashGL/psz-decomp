@@ -7,4 +7,5 @@
  * Read module object byte +60.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_15__02126d74(void) { char *object=*(char **)0x0213e7e0; return *(unsigned char *)(object+0x60); }
+extern char * DAT_overlay_15__0213e7e0;
+unsigned int FUN_overlay_15__02126d74(void) { char *object=DAT_overlay_15__0213e7e0; return *(unsigned char *)(object+0x60); }

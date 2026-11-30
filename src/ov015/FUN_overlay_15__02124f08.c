@@ -7,4 +7,5 @@
  * Set module object flag byte; return observed object pointer.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_15__02124f08(void) { unsigned char *object=*(unsigned char **)0x0213e788; object[24]=0; return object; }
+extern unsigned char * DAT_overlay_15__0213e788;
+void *FUN_overlay_15__02124f08(void) { unsigned char *object=DAT_overlay_15__0213e788; object[24]=0; return object; }

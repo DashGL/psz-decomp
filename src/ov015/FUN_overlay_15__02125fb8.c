@@ -7,6 +7,7 @@
  * Toggle selected global mode and enable display state.
  * Field identities remain provisional.
  */
+extern unsigned char * DAT_overlay_15__0213e7dc;
 extern void FUN_overlay_15__021264a8(unsigned int);
 extern void FUN_overlay_15__02132190(unsigned int);
-void FUN_overlay_15__02125fb8(void) {unsigned char *p=*(unsigned char **)0x0213e7dc;FUN_overlay_15__021264a8(p[285]==2?0:2);FUN_overlay_15__02132190(1);}
+void FUN_overlay_15__02125fb8(void) {unsigned char *p=DAT_overlay_15__0213e7dc;FUN_overlay_15__021264a8(p[285]==2?0:2);FUN_overlay_15__02132190(1);}

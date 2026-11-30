@@ -18,9 +18,9 @@ typedef struct {
     unsigned short reach[3];
     unsigned char flags[3];
 } Progress;
-extern int DAT_0213e300[];
-extern const KindEntry data_0213b2c4[];
-extern const int data_0213b208[3][7];
+extern int DAT_overlay_12__0213e300[];
+extern const KindEntry DAT_overlay_12__0213b2c4[];
+extern const int DAT_overlay_12__0213b208[3][7];
 extern void *FUN_overlay_12__02131d80(void *,void *,int);
 extern void FUN_0200c938(void *,unsigned int),FUN_overlay_12__0211f17c(void *),FUN_overlay_12__0211f870(void *,int,int,int),FUN_overlay_12__02131fd0(void *,int);
 extern char *FUN_020a0ce8(void);
@@ -31,7 +31,7 @@ void *FUN_overlay_12__0212e07c(SelfE07C *self,void *owner)
     Progress *progress;
     int excluded,i,j,total,nonzero,sum;
     FUN_overlay_12__02131d80(self,owner,0);
-    self->vtable=DAT_0213e300;self->f40=0;self->f44=12;
+    self->vtable=DAT_overlay_12__0213e300;self->f40=0;self->f44=12;
     FUN_0200c938(self->counts,48);FUN_0200c938(self->visible,48);
     FUN_overlay_12__0211f17c(self->menu);self->fb8=1;
     excluded=0;
@@ -47,14 +47,14 @@ void *FUN_overlay_12__0212e07c(SelfE07C *self,void *owner)
     }
     if(sum==0){self->visible[9]=0;self->visible[10]=0;self->visible[11]=0;excluded+=3;}
     for(i=0;i<3;i++) {
-        int index=data_0213b2c4[i].index;
+        int index=DAT_overlay_12__0213b2c4[i].index;
         self->counts[index]=0;
-        for(j=0;j<29;j++)self->counts[index]+=FUN_overlay_12__0212d394(progress,j,data_0213b2c4[i].kind);
+        for(j=0;j<29;j++)self->counts[index]+=FUN_overlay_12__0212d394(progress,j,DAT_overlay_12__0213b2c4[i].kind);
     }
-    { int k,m; for(k=0;k<3;k++) { int reached=progress->reach[k]; for(m=0;m<7;m++){if(reached<data_0213b208[k][m])break;self->counts[4]++;} } }
+    { int k,m; for(k=0;k<3;k++) { int reached=progress->reach[k]; for(m=0;m<7;m++){if(reached<DAT_overlay_12__0213b208[k][m])break;self->counts[4]++;} } }
     total=0;nonzero=0;
     for(i=0;i<3;i++) {
-        int index=data_0213b2c4[i].index;
+        int index=DAT_overlay_12__0213b2c4[i].index;
         int n=self->counts[index];total+=n;
         if(n==0)self->visible[index]=0;else nonzero++;
     }

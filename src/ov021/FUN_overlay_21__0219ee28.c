@@ -13,7 +13,7 @@ struct Vec { union { struct { int x, y, z; }; int w[3]; }; };
 extern "C" {
 extern char *DAT_02108c84;
 extern Vec DAT_020fc958;
-extern int DAT_021a1880[];
+extern int DAT_overlay_21__021a1880[];
 extern void FUN_02043ea4(void *, int, int);
 extern void FUN_02037568(void *);
 void FUN_overlay_21__0219ee28(char *self) {
@@ -28,7 +28,7 @@ void FUN_overlay_21__0219ee28(char *self) {
         *(int *)(record + 0x24) = 0;
     }
     *(int *)(owner + 0xd4) = 1;
-    *(int *)(owner + 0x10c) = DAT_021a1880[2];
+    *(int *)(owner + 0x10c) = DAT_overlay_21__021a1880[2];
     *(unsigned short *)(owner + 0x108) = 0;
     *(unsigned short *)(owner + 0x44) = *(unsigned short *)(owner + 0x108);
     *(int *)(state + 0x80) = 18;

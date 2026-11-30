@@ -7,5 +7,6 @@
  * Forward both live constructor arguments, install dispatch and clear extended state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_24__0219c38c[];
 extern void FUN_020352dc(void *,unsigned int,unsigned int);
-void *FUN_overlay_24__02198d80(unsigned int *p,unsigned int a,unsigned int b) { FUN_020352dc(p,a,b); p[0]=0x219c38c; p[53]=0; return p; }
+void *FUN_overlay_24__02198d80(unsigned int *p,unsigned int a,unsigned int b) { FUN_020352dc(p,a,b); p[0]=((unsigned int)DAT_overlay_24__0219c38c); p[53]=0; return p; }

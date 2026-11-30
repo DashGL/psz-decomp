@@ -1,5 +1,8 @@
 //cpp
 // flags: -O4,s
+extern "C" {
+extern unsigned char DAT_0211a51c[];
+}
 typedef struct {
     unsigned char header[4];
     int sender;
@@ -24,7 +27,7 @@ extern "C" void FUN_overlay_22__0219f190(const int *self, const signed char *val
     m.sender = self[3];
     FUN_overlay_22__0219f200((void *)m.value, value);
     FUN_020bce3c(&m);
-    if ((((FUN_02084bd4((void *)0x0211a51c) == 1 && FUN_02084d00((void *)0x0211a51c) == 1) ? 1 : 0)) == 1) {
+    if ((((FUN_02084bd4((void *)DAT_0211a51c) == 1 && FUN_02084d00((void *)DAT_0211a51c) == 1) ? 1 : 0)) == 1) {
         FUN_overlay_22__0219f21c((void *)self, &m);
     }
 }

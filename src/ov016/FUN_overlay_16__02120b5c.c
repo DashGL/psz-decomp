@@ -1,6 +1,6 @@
 // flags: -O4,s
 extern const unsigned short data_020eba58[];
-extern const int data_0212de80[];
+extern const int DAT_overlay_16__0212de80[];
 extern void *FUN_0208f068(void);
 extern signed char *FUN_0208efa8(void *, int, int, unsigned int);
 extern int FUN_overlay_16__02120ae0(int);
@@ -46,7 +46,7 @@ int FUN_overlay_16__02120b5c(unsigned int *self, void *text) {
                         }
                     }
                     if (type >= 0 && type < 6) {
-                        x = data_0212de80[type];
+                        x = DAT_overlay_16__0212de80[type];
                         if (type == 2 || type == 4) {
                             x -= 6 * (FUN_02003c70(message) >> 1);
                         }

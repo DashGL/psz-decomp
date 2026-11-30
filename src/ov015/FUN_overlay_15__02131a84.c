@@ -7,5 +7,6 @@
  * Convert twelve input characters into global four-byte field.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_15__0213e8c4;
 extern void FUN_overlay_15__021320a8(void *,void *);
-void FUN_overlay_15__02131a84(void *input) {char *global=*(char **)0x0213e8c4;FUN_overlay_15__021320a8(input,global+0x4cc);}
+void FUN_overlay_15__02131a84(void *input) {char *global=DAT_overlay_15__0213e8c4;FUN_overlay_15__021320a8(input,global+0x4cc);}

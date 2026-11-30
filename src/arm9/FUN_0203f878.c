@@ -7,5 +7,6 @@
  * Allocate/initialize 40-byte global object; return one even on allocation failure.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b8/0203f878.txt.
  */
+extern void * DAT_02108d5c;
 extern void *FUN_020ba894(unsigned int),*FUN_0203f8d8(void *);
-int FUN_0203f878(void) { void *object=FUN_020ba894(40); if(object) object=FUN_0203f8d8(object); *(void **)0x02108d5c=object; return 1; }
+int FUN_0203f878(void) { void *object=FUN_020ba894(40); if(object) object=FUN_0203f8d8(object); DAT_02108d5c=object; return 1; }

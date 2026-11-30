@@ -7,6 +7,7 @@
  * Load shared resource and request mode when receiver is in state two.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213879c[];
 extern void FUN_overlay_12__0212c694(const void *);
 extern void FUN_overlay_12__02131ff8(void *,int);
-void FUN_overlay_12__0212bc08(unsigned int *p) {if(p[16]==2){FUN_overlay_12__0212c694((void *)0x0213879c);FUN_overlay_12__02131ff8(p,1);p[27]=1;}}
+void FUN_overlay_12__0212bc08(unsigned int *p) {if(p[16]==2){FUN_overlay_12__0212c694((void *)((unsigned int)DAT_overlay_12__0213879c));FUN_overlay_12__02131ff8(p,1);p[27]=1;}}

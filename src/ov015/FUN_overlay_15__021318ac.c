@@ -7,4 +7,5 @@
  * Return embedded block +400 of module object.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_15__021318ac(void) { return *(char **)0x0213e8c4+0x400; }
+extern char * DAT_overlay_15__0213e8c4;
+void *FUN_overlay_15__021318ac(void) { return DAT_overlay_15__0213e8c4+0x400; }

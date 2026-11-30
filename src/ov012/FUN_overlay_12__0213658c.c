@@ -7,4 +7,5 @@
  * Clear optional global object extended field.
  * Field identities remain provisional.
  */
-void FUN_overlay_12__0213658c(void) {char *p=*(char **)0x0213ec98;if(p)*(unsigned int *)(p+0xcbc)=0;}
+extern char * DAT_overlay_12__0213ec98;
+void FUN_overlay_12__0213658c(void) {char *p=DAT_overlay_12__0213ec98;if(p)*(unsigned int *)(p+0xcbc)=0;}

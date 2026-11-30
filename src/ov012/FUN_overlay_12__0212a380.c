@@ -7,7 +7,8 @@
  * Return player record only for valid selector and eligible global state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern int FUN_02078188(int);
 extern int FUN_02084bf8(void *);
 extern void *FUN_02086150(int);
-void *FUN_overlay_12__0212a380(int index) {if(FUN_02078188(index)&&FUN_02084bf8((void *)0x0211a51c)){void *p=FUN_02086150(index);if(p)return p;}return 0;}
+void *FUN_overlay_12__0212a380(int index) {if(FUN_02078188(index)&&FUN_02084bf8((void *)((unsigned int)DAT_0211a51c))){void *p=FUN_02086150(index);if(p)return p;}return 0;}

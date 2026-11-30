@@ -7,4 +7,5 @@
  * Store word +40 when global object exists; preserve value in return register.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_12__0212d700(unsigned int value) { unsigned int *object=*(unsigned int **)0x0213ec94; if(object) object[16]=value; return value; }
+extern unsigned int * DAT_overlay_12__0213ec94;
+unsigned int FUN_overlay_12__0212d700(unsigned int value) { unsigned int *object=DAT_overlay_12__0213ec94; if(object) object[16]=value; return value; }

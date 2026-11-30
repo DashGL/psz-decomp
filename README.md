@@ -25,8 +25,32 @@ and `python tools/progress_map.py`):
 - **ROM-extracted hand-written assembly** (`config/orig_asm.txt`, metadata only): **134** functions (`21,200` B — NitroSDK CP15/SWI/MI/MTX, MSL CRT, `ov016` codec, DS Protect v1.20), carved locally from your legally supplied ROM at build time via `dsd` / `tools/orig_asm.py`.
 
 - Active parked near-misses (`drafts/near/`): `13` functions (`8,330` B)
-- Inline assembly in `src/`: **0** (`tools/probes/audit_asm_policy.py`)
-- Disassembled `.s` files in repository: **0** (`config/orig_asm.txt` stores metadata only; `tools/orig_asm.py` extracts locally into gitignored `match/orig_asm/` from your ROM)
+- Inline assembly in `src/`, `drafts/near/`, and `port/`: **0** (`tools/probes/audit_asm_policy.py`)
+- Disassembled `.s` / `.S` files in repository: **0** (`config/orig_asm.txt` stores metadata only; `tools/orig_asm.py` extracts locally into gitignored `match/orig_asm/` from your ROM)
+
+## Native macOS (Apple Silicon) Port
+
+This repository also includes a clean-room native Apple Silicon (`macOS arm64`) port built directly from the decompiled C/C++ in `src/` plus pure-C NitroSDK/CRT/hardware shims in `port/shim/` and an SDL2 + software 3D GX host in `port/host_mac/` (zero inline assembly, zero tracked `.s`/`.S` files).
+
+### Build & Run (Bring Your Own Legal ROM)
+
+1. Install build tools via Homebrew:
+   ```sh
+   brew install llvm lld wabt sdl2
+   ```
+2. Extract your legally obtained `assets/psz-us.nds` + `assets/bios7.bin` into `assets/extracted/` using `dsd` (see Setup below).
+3. Build the native executable (`tools/port/gen_data_c.py` generates `port/generated/` locally at build time):
+   ```sh
+   python3 tools/port/build_mac.py
+   ```
+4. Run directly with your ROM (no BIOS needed at runtime):
+   ```sh
+   ./port/build/psz-mac --rom "Phantasy Star 0 (USA).nds"
+   ```
+5. Optionally package a self-contained [RecompLauncher](https://recomplauncher.com)-compatible archive under `port/dist/`:
+   ```sh
+   python3 tools/port/package_mac_release.py
+   ```
 
 ## What "Matching" Means
 
@@ -114,9 +138,12 @@ See [`notes/project-setup.md`](notes/project-setup.md) for detailed Linux setup 
 src/arm9/          Matched C/C++ for ARM9, one function per file (`FUN_<addr8>.c`)
 src/ov000..ov031/  Matched C/C++ for overlays (`FUN_overlay_<N>__<addr8>.c`)
 include/           Shared headers
+port/host_mac/     Native macOS arm64 SDL2 host & software 3D GX renderer
+port/shim/         Pure-C NitroSDK, CRT, HUD, facility, VN event, enemy, and boss shims
+port/              RecompLauncher manifest (`port/recomplauncher.json`); `port/generated/`, `port/build/`, `port/dist/` are gitignored
 config/            Ghidra function inventories (`config/arm9/`) and reachability sets (`config/reachability/`)
 drafts/near/       Active parked near-misses awaiting final codegen/regalloc breakthroughs
-tools/             Matching, reloc verification, whole-ROM build, progress map, and probe scripts
+tools/             Matching, reloc verification, whole-ROM build, native port (`tools/port/`), and probe scripts
 notes/             Matching conventions, compiler pin evidence, codegen levers, and build docs
 assets/            (gitignored — user-supplied ROM, BIOS, and `dsd rom extract` output)
 match/             (gitignored — generated delink/link objects and rebuilt ROM)

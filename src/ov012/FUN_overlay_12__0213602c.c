@@ -10,7 +10,7 @@ typedef struct ExchangeEntry {
     int price;
 } ExchangeEntry;
 
-extern ExchangeEntry DAT_0213bec0[];
+extern ExchangeEntry DAT_overlay_12__0213bec0[];
 extern void FUN_overlay_12__02135f68(ItemCode *, int);
 extern unsigned FUN_02098d84(ItemCode *);
 extern char *FUN_02086e3c(void);
@@ -46,14 +46,14 @@ int FUN_overlay_12__0213602c(ItemCode *input, unsigned unused, int *price, u8 *o
     if (index < 0 || index >= 17) {
         return 0;
     }
-    value = DAT_0213bec0[index].price;
+    value = DAT_overlay_12__0213bec0[index].price;
     *price = value;
     profile = FUN_020870c4(FUN_02086e3c()) + 44;
     if (value <= 0 || *(int *)(profile + 8) < value) {
         return 0;
     }
     FUN_0203955c(item);
-    FUN_02045990(item, DAT_0213bec0[index].item);
+    FUN_02045990(item, DAT_overlay_12__0213bec0[index].item);
     if (!FUN_020b025c(FUN_02086e3c() + 16, item)) {
         return 0;
     }

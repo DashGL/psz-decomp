@@ -7,5 +7,7 @@
  * Start animation five and initialize receiver timing words.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020fc988;
+extern unsigned int DAT_020ed09c;
 extern void FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_23__0219b408(unsigned int *p) {FUN_02040c0c((void *)p[1],0,5,4096,0);p[3]=0;p[5]=*(unsigned int *)0x020fc988;p[6]=*(unsigned int *)0x020ed09c;}
+void FUN_overlay_23__0219b408(unsigned int *p) {FUN_02040c0c((void *)p[1],0,5,4096,0);p[3]=0;p[5]=DAT_020fc988;p[6]=DAT_020ed09c;}

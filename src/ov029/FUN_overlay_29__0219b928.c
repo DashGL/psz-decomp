@@ -7,12 +7,18 @@
  * resident setter 02042960. Both addresses and values decoded independently
  * from this module's instructions/pools; symbolic global identities pending.
  */
+extern unsigned char DAT_overlay_29__0219bbe0[];
+extern unsigned char DAT_overlay_29__0219bbdc[];
+extern unsigned char DAT_overlay_29__0219bbd8[];
+extern unsigned char DAT_overlay_29__0219bbd4[];
+extern unsigned char DAT_overlay_29__0219bbd0[];
+extern unsigned char DAT_overlay_29__0219bbcc[];
 extern void FUN_02042960(void *,unsigned int);
 void FUN_overlay_29__0219b928(void) {
-    FUN_02042960((void *)0x0219bbe0,0x29);
-    FUN_02042960((void *)0x0219bbdc,0x9000);
-    FUN_02042960((void *)0x0219bbd8,0x3000);
-    FUN_02042960((void *)0x0219bbd4,0x7000);
-    FUN_02042960((void *)0x0219bbd0,0xcd);
-    FUN_02042960((void *)0x0219bbcc,0x32000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219bbe0),0x29);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219bbdc),0x9000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219bbd8),0x3000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219bbd4),0x7000);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219bbd0),0xcd);
+    FUN_02042960((void *)((unsigned int)DAT_overlay_29__0219bbcc),0x32000);
 }

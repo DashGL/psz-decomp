@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { unsigned words[8]; } Config;
-extern const Config DAT_021384e8;
+extern const Config DAT_overlay_12__021384e8;
 extern void *FUN_020ba894(unsigned), *FUN_020c3564(void *), *FUN_overlay_12__02128228(void *, int);
 extern void FUN_020c35d4(void *, Config *), FUN_020c38f0(void *, int), FUN_020c3788(void *, void *, int, int, int);
 void FUN_overlay_12__021281a4(void **self, void *resource) {
@@ -12,7 +12,7 @@ void FUN_overlay_12__021281a4(void **self, void *resource) {
         if (text) text = FUN_020c3564(text);
         self[1] = text;
         if (text) {
-            cfg = DAT_021384e8;
+            cfg = DAT_overlay_12__021384e8;
             FUN_020c35d4(self[1], &cfg);
             FUN_020c38f0(self[1], 0);
             for (y = 31, i = 0; i < 4; i++, y += 17)

@@ -17,7 +17,7 @@ extern int FUN_overlay_15__021207dc(unsigned short);
 extern unsigned int FUN_overlay_15__021207b4(unsigned int);
 extern unsigned int FUN_overlay_15__0211fa8c(const void *, int);
 
-extern struct S0213c2c0 data_0213c2c0;
+extern struct S0213c2c0 DAT_overlay_15__0213c2c0;
 
 int FUN_overlay_15__0211f9d0(unsigned char *src, struct Dst *dst) {
     unsigned char *p;
@@ -47,10 +47,10 @@ int FUN_overlay_15__0211f9d0(unsigned char *src, struct Dst *dst) {
             }
             break;
         case 5:
-            data_0213c2c0.f34 = FUN_overlay_15__021207b4(FUN_overlay_15__0211fa8c(p + 6, len));
+            DAT_overlay_15__0213c2c0.f34 = FUN_overlay_15__021207b4(FUN_overlay_15__0211fa8c(p + 6, len));
             break;
         case 6:
-            data_0213c2c0.f38 = FUN_overlay_15__021207b4(FUN_overlay_15__0211fa8c(p + 6, len));
+            DAT_overlay_15__0213c2c0.f38 = FUN_overlay_15__021207b4(FUN_overlay_15__0211fa8c(p + 6, len));
             break;
         default:
             return -1;

@@ -8,8 +8,9 @@
  * Construct common receiver with fixed type then update resident singleton state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_14__0212212c[];
 extern void *FUN_020af01c(void *,unsigned int,unsigned int);
 extern unsigned int *FUN_0209081c(void);
-void *FUN_overlay_14__02121070(unsigned int *p,int unused_option) {FUN_020af01c(p,5,1);p[0]=0x0212212c;FUN_0209081c()[5]=8;return p;}
+void *FUN_overlay_14__02121070(unsigned int *p,int unused_option) {FUN_020af01c(p,5,1);p[0]=((unsigned int)DAT_overlay_14__0212212c);FUN_0209081c()[5]=8;return p;}
 
 // Caller/callee ABI evidence: Factory2121208 preserves incoming option then explicitly moves it into r1 immediately before constructor; constructor ignores option.

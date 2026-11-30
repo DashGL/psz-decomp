@@ -8,12 +8,12 @@ enum { E0 = 0, E1 = 1, E_INT = 0x10000 };
 #define H(p,o) (*(unsigned short *)((char *)(p) + (o)))
 #define V(p,o) (*(Vec *)((char *)(p) + (o)))
 
-extern int DAT_0219c318[];
-extern int DAT_0219c8c0[];
+extern int DAT_overlay_27__0219c318[];
+extern int DAT_overlay_27__0219c8c0[];
 extern const int DAT_020ed09c;
 extern const int DAT_020ed0a0;
 extern const int DAT_020fc988;
-extern Vec DAT_0219c338;
+extern Vec DAT_overlay_27__0219c338;
 extern const short DAT_020ed83c[];
 
 extern int FUN_02036c34(void *);
@@ -60,10 +60,10 @@ void FUN_overlay_27__021988cc(void *self) {
     switch (I(self, 0xc)) {
     case 0: {
         Vec target;
-        if (T(I(self, 0x10) >= DAT_0219c318[0])) {
+        if (T(I(self, 0x10) >= DAT_overlay_27__0219c318[0])) {
             FUN_overlay_27__0219982c(owner);
             I(self, 0xc) = 1;
-        } else if (I(self, 0x14) == DAT_020ed09c && T(I(self, 0x10) >= DAT_0219c318[7])) {
+        } else if (I(self, 0x14) == DAT_020ed09c && T(I(self, 0x10) >= DAT_overlay_27__0219c318[7])) {
             I(self, 0x14) = FUN_02074e9c(owner, 1, 1, 1);
         }
         if (FUN_020866b4(I(manager, 0x34), &target)) {
@@ -92,7 +92,7 @@ void FUN_overlay_27__021988cc(void *self) {
     }
     case 1: {
         I(self, 0x20) += delta;
-        if (T(I(self, 0x20) >= DAT_0219c318[2])) {
+        if (T(I(self, 0x20) >= DAT_overlay_27__0219c318[2])) {
             Vec position = V(owner, 0x38);
             unsigned short oldyaw = H(owner, 0x44);
             void *effect;
@@ -100,20 +100,20 @@ void FUN_overlay_27__021988cc(void *self) {
                 FUN_02072724(owner, I(self, 0x18));
                 I(self, 0x18) = FUN_02072650(owner, 1, 0, 0);
                 FUN_02072750(owner, I(self, 0x18), &position);
-                I(self, 0x1c) = DAT_0219c318[5];
+                I(self, 0x1c) = DAT_overlay_27__0219c318[5];
             }
             effect = FUN_02075040(owner, FUN_02074e9c(owner, 2, 0, 0));
             if (effect) {
-                if (!(DAT_0219c8c0[1] & 1)) {
-                    DAT_0219c318[8] = 0x59a;
-                    DAT_0219c318[9] = 0x59a;
-                    DAT_0219c318[10] = 0x59a;
-                    DAT_0219c8c0[1] |= 1;
+                if (!(DAT_overlay_27__0219c8c0[1] & 1)) {
+                    DAT_overlay_27__0219c318[8] = 0x59a;
+                    DAT_overlay_27__0219c318[9] = 0x59a;
+                    DAT_overlay_27__0219c318[10] = 0x59a;
+                    DAT_overlay_27__0219c8c0[1] |= 1;
                 }
                 V(effect, 0x5c) = position;
                 H(effect, 0x6a) = oldyaw;
                 FUN_0204bf88(effect);
-                V(effect, 0x50) = DAT_0219c338;
+                V(effect, 0x50) = DAT_overlay_27__0219c338;
             }
             FUN_02090f74(screen1, FUN_02090c20(), &position, 0);
             FUN_020c193c(8, 2, screen1[0], screen1[1], 4);
@@ -170,8 +170,8 @@ void FUN_overlay_27__021988cc(void *self) {
             unsigned short yaw;
             FUN_020bc5cc(&amount, &I(self, 0x24), &delta);
             amount64 = amount;
-            phase = (unsigned short)(((I(self, 0x20) >> 12) << 15) / (DAT_0219c318[2] >> 12));
-            amplitude = DAT_0219c318[4];
+            phase = (unsigned short)(((I(self, 0x20) >> 12) << 15) / (DAT_overlay_27__0219c318[2] >> 12));
+            amplitude = DAT_overlay_27__0219c318[4];
             height = DAT_020ed83c[(((int)phase) >> 4) * 2];
             FUN_020bc5e8(&height, &amplitude);
             pos = &V(owner, 0x38);
@@ -207,12 +207,12 @@ void FUN_overlay_27__021988cc(void *self) {
         void *effect = FUN_02075040(owner, I(self, 0x14));
         if (effect) {
             Vec position;
-            if (!(DAT_0219c8c0[0] & 1)) {
-                DAT_0219c318[3] = 5120;
-                DAT_0219c8c0[0] |= 1;
+            if (!(DAT_overlay_27__0219c8c0[0] & 1)) {
+                DAT_overlay_27__0219c318[3] = 5120;
+                DAT_overlay_27__0219c8c0[0] |= 1;
             }
             position = V(owner, 0x38);
-            position.y += DAT_0219c318[3];
+            position.y += DAT_overlay_27__0219c318[3];
             V(effect, 0x5c) = position;
             H(effect, 0x6a) = H(owner, 0x44);
             FUN_0204bf88(effect);
@@ -229,7 +229,7 @@ void FUN_overlay_27__021988cc(void *self) {
     }
     if (!T(I(manager, 0x2c) & 2)) {
         Vec position = V(owner, 0x38);
-        if (T(position.y >= DAT_0219c318[1])) {
+        if (T(position.y >= DAT_overlay_27__0219c318[1])) {
             FUN_overlay_27__021997fc(owner);
         } else {
             FUN_overlay_27__021997bc(owner);

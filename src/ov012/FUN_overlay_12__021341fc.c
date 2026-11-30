@@ -7,4 +7,5 @@
  * Return optional object word +4, or invalid sentinel.
  * Field identities and high-level API contracts remain provisional.
  */
-unsigned int FUN_overlay_12__021341fc(void) { unsigned int *object=*(unsigned int **)0x0213f2f8; if(object) return object[1]; return ~0u; }
+extern unsigned int * DAT_overlay_12__0213f2f8;
+unsigned int FUN_overlay_12__021341fc(void) { unsigned int *object=DAT_overlay_12__0213f2f8; if(object) return object[1]; return ~0u; }

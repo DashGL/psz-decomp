@@ -12,8 +12,8 @@ typedef struct {
 } Obj;
 
 extern short DAT_020ed83c[];
-extern int DAT_0219abe4;
-extern int DAT_0219abd8;
+extern int DAT_overlay_25__0219abe4;
+extern int DAT_overlay_25__0219abd8;
 extern int FUN_02036c34(void *);
 extern void FUN_020bc5cc(int *, const int *, const int *);
 extern void FUN_02035408(Vec *, int, int, int);
@@ -47,14 +47,14 @@ void FUN_overlay_25__0219838c(Obj *self) {
         pos->y,
         pos->z + (int)((z + 0x800LL) >> 12));
     FUN_02036384(self, &target);
-    FUN_020bc5cc(&deceleration, &DAT_0219abe4, &delta);
+    FUN_020bc5cc(&deceleration, &DAT_overlay_25__0219abe4, &delta);
     self->speed -= deceleration;
-    if (*(volatile int *)&DAT_0219abd8 > self->speed) {
+    if (*(volatile int *)&DAT_overlay_25__0219abd8 > self->speed) {
         lt = 1;
     } else {
         lt = 0;
     }
     if (lt != 0) {
-        self->speed = *(volatile int *)&DAT_0219abd8;
+        self->speed = *(volatile int *)&DAT_overlay_25__0219abd8;
     }
 }

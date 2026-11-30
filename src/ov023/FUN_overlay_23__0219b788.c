@@ -19,8 +19,8 @@ extern void FUN_020bc5e8(int *, const int *);
 extern void FUN_02036384(void *, Vec3 *);
 extern int DAT_0219da18[];
 extern int DAT_overlay_23__0219da18;
-extern int DAT_0219da20;
-extern int DAT_0219dc0c;
+extern int DAT_overlay_23__0219da20;
+extern int DAT_overlay_23__0219dc0c;
 extern short DAT_020ed83c[];
 void FUN_overlay_23__0219b788(void *self);
 }
@@ -67,16 +67,16 @@ void FUN_overlay_23__0219b788(void *self) {
     int absolute;
     int forward_step, backward_step, negative;
     if ((distance > DAT_0219da18[1]) ? 1 : 0) {
-        FUN_020bc5cc(&forward_step, &DAT_0219da20, &delta);
+        FUN_020bc5cc(&forward_step, &DAT_overlay_23__0219da20, &delta);
         speed = forward_step;
     } else {
         negative = -DAT_0219da18[2];
         FUN_020bc5cc(&backward_step, &negative, &delta);
         speed = backward_step;
     }
-    if (!(DAT_0219dc0c & 1)) {
+    if (!(DAT_overlay_23__0219dc0c & 1)) {
         DAT_0219da18[0] = 0x2000;
-        DAT_0219dc0c |= 1;
+        DAT_overlay_23__0219dc0c |= 1;
     }
     int difference = distance - DAT_0219da18[1];
     FUN_020bc658(&absolute, &difference);

@@ -3,4 +3,5 @@
 // flags: -O4,s -noThumb
 // check: 2.0/sp2p3 target=0x20 candidate=0x20 words=0 exact_bytes=0 bad_relocs=0
 // USA ARM9 supporting resource/runtime leaf reconstructed from actual instructions.
-void FUN_0202e6ec(void){char *p=*(char **)0x02108c0c;*(unsigned int *)(p+0x2264)=0x00aaa082;}
+extern char * DAT_02108c0c;
+void FUN_0202e6ec(void){char *p=DAT_02108c0c;*(unsigned int *)(p+0x2264)=0x00aaa082;}

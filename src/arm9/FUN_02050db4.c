@@ -6,5 +6,6 @@
 /* USA ROM disassembly reconstruction, 2026-11-04, low-game batch 17.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b17/02050db4.txt.
  */
+extern void * DAT_0210e244;
 extern void FUN_02050cd8(void *); extern void FUN_020ba8ac(void *);
-void FUN_02050db4(void) { void *p=*(void **)0x0210e244; while(p) { void *old=p; p=*(void **)p; if(old) { FUN_02050cd8(old); FUN_020ba8ac(old); } } *(void **)0x0210e244=0; }
+void FUN_02050db4(void) { void *p=DAT_0210e244; while(p) { void *old=p; p=*(void **)p; if(old) { FUN_02050cd8(old); FUN_020ba8ac(old); } } DAT_0210e244=0; }

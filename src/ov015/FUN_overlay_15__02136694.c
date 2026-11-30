@@ -7,8 +7,9 @@
  * Allocate aligned shared heap storage while preserving interrupt mask.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_15__0213e904;
 extern unsigned int FUN_02065e30(unsigned int);
 extern unsigned int FUN_02065e00(unsigned int);
 extern void *FUN_020121ac(void *,unsigned int,int);
 extern void FUN_02068728(void);
-void *FUN_overlay_15__02136694(unsigned int size,int alignment) {unsigned int mask=FUN_02065e30(1);void *p=FUN_020121ac(*(void **)0x0213e904,size,alignment);if(!p)FUN_02068728();FUN_02065e00(mask);return p;}
+void *FUN_overlay_15__02136694(unsigned int size,int alignment) {unsigned int mask=FUN_02065e30(1);void *p=FUN_020121ac(DAT_overlay_15__0213e904,size,alignment);if(!p)FUN_02068728();FUN_02065e00(mask);return p;}

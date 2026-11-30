@@ -7,5 +7,6 @@
  * Release valid indexed resource slot in optional global receiver.
  * Field identities remain provisional.
  */
+extern unsigned int * DAT_overlay_12__0213f2d8;
 extern void FUN_overlay_12__02131c30(unsigned int *);
-void FUN_overlay_12__02131aec(int index) {unsigned int *p=*(unsigned int **)0x0213f2d8;if(p && index>=0 && index<8)FUN_overlay_12__02131c30(p+2+index);}
+void FUN_overlay_12__02131aec(int index) {unsigned int *p=DAT_overlay_12__0213f2d8;if(p && index>=0 && index<8)FUN_overlay_12__02131c30(p+2+index);}

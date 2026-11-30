@@ -1,7 +1,7 @@
 // flags: -O4,s
 #pragma opt_propagation off
 typedef struct { int x, y, z; } Vec3;
-extern int DAT_0219fa44, DAT_0219fa48, DAT_0219fa4c, DAT_0219fa38[], DAT_020fc988, DAT_0219ff4c[];
+extern int DAT_overlay_20__0219fa44, DAT_overlay_20__0219fa48, DAT_overlay_20__0219fa4c, DAT_overlay_20__0219fa38[], DAT_020fc988, DAT_overlay_20__0219ff4c[];
 extern int FUN_02036c34(void *), FUN_0205c86c(Vec3 *), FUN_02040d2c(void *, int);
 extern void FUN_02092654(Vec3 *, int *), FUN_020bc5cc(int *, int *, int *), FUN_0205c8cc(Vec3 *, Vec3 *), FUN_020bc658(int *, int *), FUN_020bc610(int *, int *, int *);
 extern void FUN_02040c0c(void *, int, int, int, int), FUN_overlay_20__0219ad1c(void *);
@@ -17,13 +17,13 @@ void FUN_overlay_20__0219ab24(void *self) {
     Vec3 *velocity = &V(self, 0x14);
     int dx, dy, dz;
     unsigned b;
-    FUN_02092654(velocity, &DAT_0219fa44);
-    FUN_020bc5cc(&gravity, &DAT_0219fa48, &delta);
+    FUN_02092654(velocity, &DAT_overlay_20__0219fa44);
+    FUN_020bc5cc(&gravity, &DAT_overlay_20__0219fa48, &delta);
     velocity->y -= gravity;
-    b = (FUN_0205c86c(velocity) > DAT_0219fa38[5]);
+    b = (FUN_0205c86c(velocity) > DAT_overlay_20__0219fa38[5]);
     if (b != 0) {
         if (velocity->x || velocity->y || velocity->z) FUN_0205c8cc(velocity, velocity);
-        FUN_02092654(velocity, &DAT_0219fa4c);
+        FUN_02092654(velocity, &DAT_overlay_20__0219fa4c);
     }
     position = V(actor, 0x38);
     dz = (int)(((long long)velocity->z * delta + 0x800) >> 12);
@@ -42,14 +42,14 @@ void FUN_overlay_20__0219ab24(void *self) {
             if (b != 0) {
                 FUN_020bc658(&absolute, &vertical);
                 FUN_020bc610(&time, &height, &absolute);
-                b = (time <= DAT_0219fa38[2]);
+                b = (time <= DAT_overlay_20__0219fa38[2]);
                 if (b != 0) {
                     FUN_02040c0c(actor, 0, 8, 0x1000, 0);
                     I(self, 0x10) = 1;
                 }
             }
         } else {
-            b = (height <= DAT_0219ff4c[2]);
+            b = (height <= DAT_overlay_20__0219ff4c[2]);
             if (b != 0) I(actor, 0x94) |= 0x10000;
         }
         break;

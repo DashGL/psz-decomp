@@ -4,9 +4,9 @@
  * Construct global receiver and register raw exit callback address.
  * Field identities remain provisional.
  */
-extern unsigned char DAT_0211f539[];
-extern unsigned char DAT_02121128[];
-extern unsigned char DAT_02121134[];
+extern unsigned char DAT_overlay_9__0211f539[];
+extern unsigned char DAT_overlay_9__02121128[];
+extern unsigned char DAT_overlay_9__02121134[];
 extern void *FUN_overlay_9__0211f508(void *);
 extern void FUN_0200c594(void *,void *,void *);
-void FUN_overlay_9__02120f9c(void) {FUN_overlay_9__0211f508((void *)DAT_02121134);FUN_0200c594((void *)DAT_02121134,(void *)DAT_0211f539,(void *)DAT_02121128);}
+void FUN_overlay_9__02120f9c(void) {FUN_overlay_9__0211f508((void *)DAT_overlay_9__02121134);FUN_0200c594((void *)DAT_overlay_9__02121134,(void *)DAT_overlay_9__0211f539,(void *)DAT_overlay_9__02121128);}

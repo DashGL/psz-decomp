@@ -2,9 +2,9 @@
 typedef struct { int x, y; } Pair;
 typedef struct { unsigned short h[4]; int xy[2]; } Draw;
 typedef struct { int item[4]; int idx; int pad[5]; } Entry;
-extern Pair data_0212d860;
-extern int data_0212d840[];
-extern char data_02195304[];
+extern Pair DAT_overlay_4__0212d860;
+extern int DAT_overlay_4__0212d840[];
+extern char DAT_overlay_4__02195304[];
 extern void *FUN_0208f068(void), *FUN_02077930(void), *FUN_02088c7c(void);
 extern int FUN_02077d98(void *), FUN_0203a1fc(void *), FUN_0209ca8c(char *, void *, int);
 extern const signed char *FUN_0208efa8(void *, int, int, int);
@@ -40,9 +40,9 @@ void FUN_overlay_4__02124700(char *self) {
     {
         int off = *(int *)(self + 220) * 28;
         void *m = FUN_02088c7c();
-        FUN_0208b52c(m, self + 4 + off, *(int *)(self + 24 + off), &data_0212d860);
+        FUN_0208b52c(m, self + 4 + off, *(int *)(self + 24 + off), &DAT_overlay_4__0212d860);
     }
-    xy = *(Pair *)&data_0212d840[8];
+    xy = *(Pair *)&DAT_overlay_4__0212d840[8];
     xy.y += 0x15000;
     y = 0;
     for (i = 0; i < 4; i++) {
@@ -52,13 +52,13 @@ void FUN_overlay_4__02124700(char *self) {
                 FUN_020c3788(*(void **)(self + 200), FUN_0208efa8(base, table, 2, 1), 15, y + 21, 2);
             } else {
                 name[0] = 0;
-                if (FUN_0209ca8c(name, (Entry *)data_02195304 + index, 0) == 1) {
+                if (FUN_0209ca8c(name, (Entry *)DAT_overlay_4__02195304 + index, 0) == 1) {
                     FUN_020c3788(*(void **)(self + 200), name, 15, y + 21, 2);
                 }
             }
         }
         if (index < *(int *)(self + 244) - 1) {
-            FUN_0208b52c(FUN_02088c7c(), (Entry *)data_02195304 + index, ((Entry *)data_02195304 + index)->idx, &xy);
+            FUN_0208b52c(FUN_02088c7c(), (Entry *)DAT_overlay_4__02195304 + index, ((Entry *)DAT_overlay_4__02195304 + index)->idx, &xy);
             xy.y += 0xd000;
         }
         y += 13;

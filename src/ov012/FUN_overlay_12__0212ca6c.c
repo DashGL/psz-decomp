@@ -7,6 +7,7 @@
  * Allocate optional singleton and construct with forwarded owner or option.
  * Field identities remain provisional.
  */
+extern struct { void * f[256]; } DAT_overlay_12__0213f2cc;
 extern void *FUN_020ba918(unsigned int);
 extern void *FUN_overlay_12__0212cad4(void *,unsigned int);
-void FUN_overlay_12__0212ca6c(unsigned int value) {void **g=(void **)0x0213f2cc;if(!*g){void *p=FUN_020ba918(252);if(p)p=FUN_overlay_12__0212cad4(p,value);*g=p;}}
+void FUN_overlay_12__0212ca6c(unsigned int value) {if(!*DAT_overlay_12__0213f2cc.f){void *p=FUN_020ba918(252);if(p)p=FUN_overlay_12__0212cad4(p,value);*DAT_overlay_12__0213f2cc.f=p;}}

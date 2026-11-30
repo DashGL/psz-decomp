@@ -7,6 +7,7 @@
  * Destroy and release optional singleton receiver then clear global slot.
  * Field identities remain provisional.
  */
+extern struct { void * f[256]; } DAT_overlay_11__02124a60;
 extern void *FUN_overlay_11__0211eb98(void *);
 extern void FUN_020ba8ac(void *);
-void FUN_overlay_11__0211e964(void) {void **g=(void **)0x02124a60;void *p=g[1];if(p){if(p){FUN_overlay_11__0211eb98(p);FUN_020ba8ac(p);}g[1]=0;}}
+void FUN_overlay_11__0211e964(void) {void *p=DAT_overlay_11__02124a60.f[1];if(p){if(p){FUN_overlay_11__0211eb98(p);FUN_020ba8ac(p);}DAT_overlay_11__02124a60.f[1]=0;}}

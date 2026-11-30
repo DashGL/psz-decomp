@@ -9,7 +9,7 @@ typedef struct {int x,y,z;} Vec3;
 #define H(p,o) (*(unsigned short *)((char *)(p)+(o)))
 #define B(p,o) (*(signed char *)((char *)(p)+(o)))
 #define V(p,o) ((Vec3 *)((char *)(p)+(o)))
-extern int DAT_021a1748[],DAT_021a11fc[],DAT_021a120c;
+extern int DAT_overlay_22__021a1748[],DAT_overlay_22__021a11fc[],DAT_overlay_22__021a120c;
 extern int FUN_overlay_22__0219a408(unsigned short,int);
 extern void FUN_020b3b30(Vec3 *,Vec3 *);
 #pragma thumb off
@@ -35,14 +35,14 @@ extern void FUN_overlay_22__0219b274(void *,int,int);
 void FUN_overlay_22__0219c1d8(void *self)
 {
  int frame,count,spacing,at,i,half;Vec3 direction;
- if(!(DAT_021a1748[6]&1)){DAT_021a11fc[4]=0xd55;DAT_021a1748[6]|=1;}
+ if(!(DAT_overlay_22__021a1748[6]&1)){DAT_overlay_22__021a11fc[4]=0xd55;DAT_overlay_22__021a1748[6]|=1;}
  frame=I(self,0x48);
  if(frame<=6){int turn=FUN_overlay_22__0219a408(H(self,0x28),0xf400);H(self,0x28)+=turn/2;}
  else if(frame>=7&&frame<=24){
   {int z=B(self,0x5d)*4096;direction.x=B(self,0x5c)*4096;direction.y=0x1800;direction.z=z;}
   FUN_020b3b30(&direction,V(self,0x10));
-  if((FUN_0205c86c(&direction)>DAT_021a11fc[4])?E1:E0){
-   FUN_02036368(&direction);FUN_020991c0(&direction,&DAT_021a120c);
+  if((FUN_0205c86c(&direction)>DAT_overlay_22__021a11fc[4])?E1:E0){
+   FUN_02036368(&direction);FUN_020991c0(&direction,&DAT_overlay_22__021a120c);
   }else{half=0x800;FUN_020991c0(&direction,&half);}
   FUN_02036848(V(self,0x10),&direction);
  }else if(frame>=25&&frame<=54){

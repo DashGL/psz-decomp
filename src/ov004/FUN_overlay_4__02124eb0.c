@@ -7,4 +7,5 @@
  * Allocate and initialize the inventory display from its fixed template, then set its active flag.
  * Field identities remain provisional.
  */
-typedef struct {unsigned int w[8];} Template;extern void *FUN_020ba894(unsigned int);extern void *FUN_020c3564(void *);extern void FUN_020c35ac(void *,int),FUN_020c35d4(void *,const Template *),FUN_020c38f0(void *,int);void FUN_overlay_4__02124eb0(unsigned char *self){void *p=FUN_020ba894(60);Template config;if(p)p=FUN_020c3564(p);*(void **)(self+160)=p;if(*(void **)(self+160)){FUN_020c35ac(*(void **)(self+160),1);config=*(const Template *)0x0212d998;FUN_020c35d4(*(void **)(self+160),&config);FUN_020c38f0(*(void **)(self+160),0);*(unsigned int *)(self+188)|=2;}}
+extern unsigned char DAT_overlay_4__0212d998[];
+typedef struct {unsigned int w[8];} Template;extern void *FUN_020ba894(unsigned int);extern void *FUN_020c3564(void *);extern void FUN_020c35ac(void *,int),FUN_020c35d4(void *,const Template *),FUN_020c38f0(void *,int);void FUN_overlay_4__02124eb0(unsigned char *self){void *p=FUN_020ba894(60);Template config;if(p)p=FUN_020c3564(p);*(void **)(self+160)=p;if(*(void **)(self+160)){FUN_020c35ac(*(void **)(self+160),1);config=*(const Template *)((unsigned int)DAT_overlay_4__0212d998);FUN_020c35d4(*(void **)(self+160),&config);FUN_020c38f0(*(void **)(self+160),0);*(unsigned int *)(self+188)|=2;}}

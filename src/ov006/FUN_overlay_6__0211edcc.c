@@ -6,6 +6,6 @@
  * Find matching name among table indices one through eighteen.
  * Field identities remain provisional.
  */
-extern const char * data_02120458[];
+extern const char * DAT_overlay_6__02120458[];
 extern int FUN_02003e24(const char *,const char *);
-int FUN_overlay_6__0211edcc(void *unused,const char *name) {if(name){int i;for(i=1;i<19;i++)if(!FUN_02003e24(name,data_02120458[i]))break;if(i==19)return 0;return i;}return 0;}
+int FUN_overlay_6__0211edcc(void *unused,const char *name) {if(name){int i;for(i=1;i<19;i++)if(!FUN_02003e24(name,DAT_overlay_6__02120458[i]))break;if(i==19)return 0;return i;}return 0;}

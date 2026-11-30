@@ -7,5 +7,26 @@
  * Initialize twenty-one shared duration and fractional fixed-point constants.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_23__0219db5c[];
+extern unsigned char DAT_overlay_23__0219db58[];
+extern unsigned char DAT_overlay_23__0219db54[];
+extern unsigned char DAT_overlay_23__0219db50[];
+extern unsigned char DAT_overlay_23__0219db4c[];
+extern unsigned char DAT_overlay_23__0219db48[];
+extern unsigned char DAT_overlay_23__0219db44[];
+extern unsigned char DAT_overlay_23__0219db40[];
+extern unsigned char DAT_overlay_23__0219db3c[];
+extern unsigned char DAT_overlay_23__0219db38[];
+extern unsigned char DAT_overlay_23__0219db34[];
+extern unsigned char DAT_overlay_23__0219db30[];
+extern unsigned char DAT_overlay_23__0219db2c[];
+extern unsigned char DAT_overlay_23__0219db28[];
+extern unsigned char DAT_overlay_23__0219db24[];
+extern unsigned char DAT_overlay_23__0219db20[];
+extern unsigned char DAT_overlay_23__0219db1c[];
+extern unsigned char DAT_overlay_23__0219db18[];
+extern unsigned char DAT_overlay_23__0219db14[];
+extern unsigned char DAT_overlay_23__0219db10[];
+extern unsigned char DAT_overlay_23__0219db0c[];
 extern void FUN_02042960(void *,int);
-void FUN_overlay_23__0219d3ec(void) {FUN_02042960((void *)0x0219db5c,24576);FUN_02042960((void *)0x0219db58,49152);FUN_02042960((void *)0x0219db54,410);FUN_02042960((void *)0x0219db50,1024);FUN_02042960((void *)0x0219db4c,3686);FUN_02042960((void *)0x0219db48,82);FUN_02042960((void *)0x0219db44,1638);FUN_02042960((void *)0x0219db40,205);FUN_02042960((void *)0x0219db3c,614);FUN_02042960((void *)0x0219db38,1024);FUN_02042960((void *)0x0219db34,3072);FUN_02042960((void *)0x0219db30,3686);FUN_02042960((void *)0x0219db2c,205);FUN_02042960((void *)0x0219db28,16384);FUN_02042960((void *)0x0219db24,368640);FUN_02042960((void *)0x0219db20,860160);FUN_02042960((void *)0x0219db1c,61440);FUN_02042960((void *)0x0219db18,368640);FUN_02042960((void *)0x0219db14,368640);FUN_02042960((void *)0x0219db10,983040);FUN_02042960((void *)0x0219db0c,153600);}
+void FUN_overlay_23__0219d3ec(void) {FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db5c),24576);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db58),49152);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db54),410);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db50),1024);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db4c),3686);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db48),82);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db44),1638);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db40),205);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db3c),614);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db38),1024);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db34),3072);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db30),3686);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db2c),205);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db28),16384);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db24),368640);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db20),860160);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db1c),61440);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db18),368640);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db14),368640);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db10),983040);FUN_02042960((void *)((unsigned int)DAT_overlay_23__0219db0c),153600);}

@@ -7,4 +7,5 @@
  * Install dispatch table, clear word +4, then clear three pairs of words in parallel arrays.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b9/02048344.txt.
  */
-void *FUN_02048344(unsigned int *self) { int i; self[0]=0x020f8fa4; self[1]=0; for(i=0;i<3;i++) { self[i+2]=0; self[i+5]=0; } return self; }
+extern unsigned char DAT_020f8fa4[];
+void *FUN_02048344(unsigned int *self) { int i; self[0]=((unsigned int)DAT_020f8fa4); self[1]=0; for(i=0;i<3;i++) { self[i+2]=0; self[i+5]=0; } return self; }

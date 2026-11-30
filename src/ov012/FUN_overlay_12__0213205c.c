@@ -11,7 +11,7 @@ typedef struct {
 
 extern int FUN_0204daec(void *);
 extern int FUN_overlay_12__021320d4(void *);
-extern int DAT_0213bae4[];
+extern int DAT_overlay_12__0213bae4[];
 
 int FUN_overlay_12__0213205c(Item *item, int *bank) {
     Key key = item->key;
@@ -28,7 +28,7 @@ int FUN_overlay_12__0213205c(Item *item, int *bank) {
                 valid = 1;
             } while (0);
             if (valid) {
-                return DAT_0213bae4[sub * 2];
+                return DAT_overlay_12__0213bae4[sub * 2];
             }
             break;
         }

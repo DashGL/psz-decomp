@@ -19,8 +19,8 @@ struct ScanHdr {
     unsigned char *entries[1];
 };
 
-extern struct Cfg *DAT_0213e8d4;
-extern const unsigned char DAT_0213a6ec[];
+extern struct Cfg *DAT_overlay_15__0213e8d4;
+extern const unsigned char DAT_overlay_15__0213a6ec[];
 extern void FUN_020673d4(void *, int);
 extern int FUN_020015ac(const void *, const void *, int);
 
@@ -28,7 +28,7 @@ void FUN_overlay_15__02132c50(struct ScanHdr *hdr) {
     int i;
     struct Cfg *cfg;
     int cnt;
-    cfg = DAT_0213e8d4;
+    cfg = DAT_overlay_15__0213e8d4;
 
     if (cfg->flag_1b95 != 0) {
         if (cfg->cb != 0) {
@@ -43,10 +43,10 @@ void FUN_overlay_15__02132c50(struct ScanHdr *hdr) {
     if (cnt <= 0) {
         return;
     }
-    cfg = DAT_0213e8d4;
+    cfg = DAT_overlay_15__0213e8d4;
     do {
         unsigned char *ent = hdr->entries[0];
-        if (FUN_020015ac(ent + 0xc, DAT_0213a6ec, 8) == 0 && (ent[0x15] & 1)) {
+        if (FUN_020015ac(ent + 0xc, DAT_overlay_15__0213a6ec, 8) == 0 && (ent[0x15] & 1)) {
             int j;
             for (j = 0; j < 16; j++) {
                 if (FUN_020015ac(ent + 4, cfg->peers[j].mac, 6) == 0) {

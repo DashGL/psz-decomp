@@ -1,5 +1,7 @@
 // Verified 2026-11-12: pinned 2.0/sp2p3, full extent 0xe0, exact bytes and relocation targets.
 // flags: -O4,s
+extern unsigned char DAT_overlay_12__021387ec[];
+extern unsigned char DAT_overlay_12__0213e20c[];
 extern void FUN_overlay_12__0212c9a0(void), FUN_overlay_12__0212faa0(void *), FUN_overlay_12__02131ff8(void *, int), FUN_overlay_12__02131b10(int), FUN_overlay_12__0212c694(const void *);
 extern void FUN_overlay_12__0212fb0c(void *), FUN_overlay_12__02130644(void *), FUN_overlay_12__02130494(void *);
 extern int FUN_overlay_12__02130314(void *);
@@ -16,8 +18,8 @@ void FUN_overlay_12__02130388(int *self)
         FUN_overlay_12__02131b10(0);
         FUN_overlay_12__02131b10(1);
         FUN_overlay_12__02131b10(4);
-        FUN_overlay_12__0212c694((const void *)0x021387ec);
-        *(int *)0x0213e20c = self[2];
+        FUN_overlay_12__0212c694((const void *)DAT_overlay_12__021387ec);
+        *(int *)DAT_overlay_12__0213e20c = self[2];
         self[16] = 1;
         self[18] = 1;
     } else if (state == 1) {
@@ -51,7 +53,7 @@ void FUN_overlay_12__02130388(int *self)
         self[16] = 1;
     } else if (state == 4) {
         FUN_overlay_12__02131abc();
-        *(int *)0x0213e20c = -1;
+        *(int *)DAT_overlay_12__0213e20c = -1;
         FUN_overlay_12__02131f88(self);
     }
 }

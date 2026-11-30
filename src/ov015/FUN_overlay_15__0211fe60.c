@@ -1,7 +1,7 @@
 // flags: -O4,p
-extern unsigned int data_0213c2c0[];
-extern unsigned char data_0213d020[];
-extern const unsigned char data_0213a8b0[];
+extern unsigned int DAT_overlay_15__0213c2c0[];
+extern unsigned char DAT_overlay_15__0213d020[];
+extern const unsigned char DAT_overlay_15__0213a8b0[];
 extern void FUN_overlay_15__021206d0(void *, int, int);
 extern void FUN_overlay_15__021206c0(void *, const void *, int);
 extern unsigned short FUN_overlay_15__0212079c(unsigned short);
@@ -24,14 +24,14 @@ int FUN_overlay_15__0211fe60(void *unused, const void *key, int socket) {
     checksum = 0;
     length = 0;
     flags = 0;
-    packet = (unsigned char *)data_0213c2c0[5];
+    packet = (unsigned char *)DAT_overlay_15__0213c2c0[5];
     FUN_overlay_15__021206d0(packet, 0, 1500);
     temporary = (unsigned char *)FUN_overlay_15__0211e640(528);
     if (!temporary) { FUN_overlay_15__0211f204(2); return -1; }
     FUN_overlay_15__021206d0(temporary, 0, 528);
     payload = packet + 24;
-    FUN_overlay_15__021206c0(data_0213d020, key, 8);
-    FUN_overlay_15__021206c0(token, data_0213d020, 8);
+    FUN_overlay_15__021206c0(DAT_overlay_15__0213d020, key, 8);
+    FUN_overlay_15__021206c0(token, DAT_overlay_15__0213d020, 8);
     length = FUN_overlay_15__021200ec(temporary + 4);
     if (length < 0) {
         FUN_overlay_15__0211f204(3);
@@ -43,7 +43,7 @@ int FUN_overlay_15__0211fe60(void *unused, const void *key, int socket) {
     length += 4;
     FUN_overlay_15__02120178(0, payload, temporary, &length, &flags, &checksum);
     flags |= 16;
-    if (FUN_overlay_15__021204f8(token, 8, data_0213a8b0, 6) != 0) {
+    if (FUN_overlay_15__021204f8(token, 8, DAT_overlay_15__0213a8b0, 6) != 0) {
         FUN_overlay_15__0211f204(2);
         if (temporary) FUN_overlay_15__0211e650(temporary);
         return -1;

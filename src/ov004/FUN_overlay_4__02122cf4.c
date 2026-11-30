@@ -10,8 +10,8 @@ typedef struct {
     void *win;
     int ready;
 } Self;
-extern char DAT_021934e8[];
-extern const int DAT_0212d764[];
+extern char DAT_overlay_4__021934e8[];
+extern const int DAT_overlay_4__0212d764[];
 extern void FUN_overlay_4__02121f6c(void *);
 extern void FUN_overlay_4__02122fb4(void *);
 extern int FUN_0209ca8c(char *, void *, int);
@@ -41,7 +41,7 @@ void FUN_overlay_4__02122cf4(Self *self) {
             int idx = i + self->offsets[self->tab];
             if (idx < self->counts[self->tab]) {
                 text[0] = 0;
-                if (FUN_0209ca8c(text, DAT_021934e8 + self->tab * 1920 + idx * 24, 0) == 1) {
+                if (FUN_0209ca8c(text, DAT_overlay_4__021934e8 + self->tab * 1920 + idx * 24, 0) == 1) {
                     FUN_020c3788(self->win, text, 15, y, 2);
                     self->ready = 1;
                 }
@@ -51,8 +51,8 @@ void FUN_overlay_4__02122cf4(Self *self) {
 
     y2 = 0;
     i = 0;
-    iconbase = *(const Pair *)&DAT_0212d764[11];
-    numBase = *(const Pair *)&DAT_0212d764[5];
+    iconbase = *(const Pair *)&DAT_overlay_4__0212d764[11];
+    numBase = *(const Pair *)&DAT_overlay_4__0212d764[5];
     for (; i < 5; i++, y2 += 13) {
         int idx = i + self->offsets[self->tab];
         if (idx < self->counts[self->tab]) {
@@ -61,17 +61,17 @@ void FUN_overlay_4__02122cf4(Self *self) {
             iconpos = iconbase;
             yfx = (y2 + 252) << 12;
             iconpos.y = yfx;
-            row = (char *)(volatile int)(DAT_021934e8 + self->tab * 1920);
+            row = (char *)(volatile int)(DAT_overlay_4__021934e8 + self->tab * 1920);
             idx *= 24;
             idx = (int)(volatile int)idx;
             mgr = FUN_02088c7c();
             FUN_0208b55c(mgr, row + idx, *(int *)(row + idx + 16), &iconpos);
-            key = *(Key *)(DAT_021934e8 + self->tab * 1920 + idx);
+            key = *(Key *)(DAT_overlay_4__021934e8 + self->tab * 1920 + idx);
             if (FUN_02084900(&key) == 1) {
                 FUN_020c331c(48, 0x86000, yfx, FUN_02078038(FUN_02077f3c()));
                 numpos = numBase;
                 numpos.y = yfx;
-                FUN_02079160(FUN_02079114(), &numpos, 2, 2, FUN_020849d4(DAT_021934e8 + self->tab * 1920 + idx), -1, -1, 8, 0);
+                FUN_02079160(FUN_02079114(), &numpos, 2, 2, FUN_020849d4(DAT_overlay_4__021934e8 + self->tab * 1920 + idx), -1, -1, 8, 0);
             }
         }
     }

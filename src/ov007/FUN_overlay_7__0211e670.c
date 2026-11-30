@@ -6,6 +6,6 @@
  * Resolve indexed global identifier below signed limit into resident record pointer.
  * Field identities remain provisional.
  */
-extern char G_0211FED8[]; extern char G_0211FEF4[];
+extern char DAT_overlay_7__0211fed8[]; extern char DAT_overlay_7__0211fef4[];
 extern void *FUN_020c1138(int);
-void *FUN_overlay_7__0211e670(int index) {if(index<((int *)G_0211FED8)[6])return FUN_020c1138(((int *)G_0211FEF4)[index]);return 0;}
+void *FUN_overlay_7__0211e670(int index) {if(index<((int *)DAT_overlay_7__0211fed8)[6])return FUN_020c1138(((int *)DAT_overlay_7__0211fef4)[index]);return 0;}

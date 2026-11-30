@@ -9,10 +9,10 @@
  * reflects forwarded r0 on an unreachable retail branch; arbitrary injected
  * callbacks have no proven generic ABI and are outside this reconstruction's
  * established domain. No extra incoming registers are invented as arguments. */
-extern void (*data_0213d0a0[])(unsigned);
+extern void (*DAT_overlay_15__0213d0a0[])(unsigned);
 int FUN_overlay_15__02120e58(unsigned state)
 {
-    void (*callback)(unsigned)=data_0213d0a0[1];
+    void (*callback)(unsigned)=DAT_overlay_15__0213d0a0[1];
     if(callback)callback(state);
     return 0;
 }

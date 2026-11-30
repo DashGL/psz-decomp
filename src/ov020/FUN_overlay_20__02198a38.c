@@ -5,10 +5,10 @@ typedef struct { int x, y, z; } Vec;
 #define H(p, o) (*(unsigned short *)((char *)(p) + (o)))
 #define V(p, o) (*(Vec *)((char *)(p) + (o)))
 
-extern unsigned char DAT_0219f940[];
+extern unsigned char DAT_overlay_20__0219f940[];
 extern int DAT_020fc988;
-extern int DAT_0219f968, DAT_0219f964, DAT_0219f958, DAT_0219f954;
-extern int DAT_0219f96c, DAT_0219f960, DAT_0219f95c, DAT_0219f950;
+extern int DAT_overlay_20__0219f968, DAT_overlay_20__0219f964, DAT_overlay_20__0219f958, DAT_overlay_20__0219f954;
+extern int DAT_overlay_20__0219f96c, DAT_overlay_20__0219f960, DAT_overlay_20__0219f95c, DAT_overlay_20__0219f950;
 extern short DAT_020ed83c[];
 
 extern void FUN_02092654(Vec *, const int *);
@@ -36,13 +36,13 @@ void FUN_overlay_20__02198a38(void *self) {
     int clamp;
 
     if (I(self, 0xec) & 4) {
-        int v = I(P(self, 0xd4), 0x50) + I(DAT_0219f940, 0x30);
+        int v = I(P(self, 0xd4), 0x50) + I(DAT_overlay_20__0219f940, 0x30);
         I(P(self, 0xd4), 0x50) = v;
-        if (gt_fx(&v, &I(DAT_0219f940, 0x34)) != 0) {
-            I(P(self, 0xd4), 0x50) = I(DAT_0219f940, 0x34);
+        if (gt_fx(&v, &I(DAT_overlay_20__0219f940, 0x34)) != 0) {
+            I(P(self, 0xd4), 0x50) = I(DAT_overlay_20__0219f940, 0x34);
         }
     } else {
-        int v = I(P(self, 0xd4), 0x50) - I(DAT_0219f940, 0x30);
+        int v = I(P(self, 0xd4), 0x50) - I(DAT_overlay_20__0219f940, 0x30);
         I(P(self, 0xd4), 0x50) = v;
         if (lt_fx(&v, &DAT_020fc988) != 0) {
             I(P(self, 0xd4), 0x50) = DAT_020fc988;
@@ -58,10 +58,10 @@ void FUN_overlay_20__02198a38(void *self) {
     }
     FUN_02092654(&wobble, &I(P(self, 0xd4), 0x50));
 
-    FUN_020bc5e8(&I(P(self, 0xd4), 0x60), &DAT_0219f968);
-    FUN_020bc5e8(&I(P(self, 0xd4), 0x58), &DAT_0219f964);
-    FUN_020bc5e8(&I(P(self, 0xd4), 0x5c), &DAT_0219f958);
-    FUN_020bc5e8(&I(P(self, 0xd4), 0x54), &DAT_0219f954);
+    FUN_020bc5e8(&I(P(self, 0xd4), 0x60), &DAT_overlay_20__0219f968);
+    FUN_020bc5e8(&I(P(self, 0xd4), 0x58), &DAT_overlay_20__0219f964);
+    FUN_020bc5e8(&I(P(self, 0xd4), 0x5c), &DAT_overlay_20__0219f958);
+    FUN_020bc5e8(&I(P(self, 0xd4), 0x54), &DAT_overlay_20__0219f954);
 
     FUN_02036348(&delta, &V(P(self, 0xd4), 0xc), &V(P(self, 0xd4), 0x18));
     length = FUN_0205c86c(&delta);
@@ -78,7 +78,7 @@ void FUN_overlay_20__02198a38(void *self) {
         angle = (unsigned short)(angle - H(self, 0x44));
         sine = DAT_020ed83c[((int)angle >> 4) * 2];
         FUN_020bc5cc(&scaled, &length, &sine);
-        FUN_020bc5cc(&force, &scaled, &DAT_0219f96c);
+        FUN_020bc5cc(&force, &scaled, &DAT_overlay_20__0219f96c);
         negative = -4096;
         FUN_020bc5e8(&force, &negative);
         tmp = I(P(self, 0xd4), 0x60) + force;
@@ -87,11 +87,11 @@ void FUN_overlay_20__02198a38(void *self) {
         I(body, 0x58) += tmp;
         p58 = &I(body, 0x58);
         FUN_020bc658(&absolute, p58);
-        clamp = I(DAT_0219f940, 0x20);
+        clamp = I(DAT_overlay_20__0219f940, 0x20);
         if (!(absolute < clamp) != 0) {
             int *p;
             if (*p58 >= 0) {
-                p = &DAT_0219f960;
+                p = &DAT_overlay_20__0219f960;
             } else {
                 neg1 = -clamp;
                 p = &neg1;
@@ -107,18 +107,18 @@ void FUN_overlay_20__02198a38(void *self) {
         int tmp;
         int *p54;
         scaled2 = delta.y;
-        FUN_020bc5cc(&force2, &scaled2, &DAT_0219f95c);
+        FUN_020bc5cc(&force2, &scaled2, &DAT_overlay_20__0219f95c);
         tmp = I(P(self, 0xd4), 0x5c) + force2;
         I(P(self, 0xd4), 0x5c) = tmp;
         body = P(self, 0xd4);
         I(body, 0x54) += tmp;
         p54 = &I(body, 0x54);
         FUN_020bc658(&absolute2, p54);
-        clamp = I(DAT_0219f940, 0x10);
+        clamp = I(DAT_overlay_20__0219f940, 0x10);
         if (!(absolute2 < clamp) != 0) {
             int *p;
             if (*p54 >= 0) {
-                p = &DAT_0219f950;
+                p = &DAT_overlay_20__0219f950;
             } else {
                 neg2 = -clamp;
                 p = &neg2;

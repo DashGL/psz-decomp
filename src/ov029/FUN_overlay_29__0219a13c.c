@@ -7,4 +7,5 @@
  * Advance and clear a valid inactive target, otherwise start fallback animation three.
  * Field identities remain provisional.
  */
-extern int FUN_overlay_29__02199b94(void *);extern void *FUN_020352a4(void *,int);extern void *FUN_02039200(void *);extern int FUN_0203bf48(void *);extern void FUN_overlay_29__02199ba8(void *);extern void FUN_02037924(void *);extern void FUN_02040c0c(void *,int,int,int,int);void FUN_overlay_29__0219a13c(void **p) {void *owner=p[2];void *entity=FUN_02039200(FUN_020352a4(*(void **)0x02108cf4,FUN_overlay_29__02199b94(owner)));if(entity&&!FUN_0203bf48(entity)){FUN_overlay_29__02199ba8(owner);FUN_02037924(owner);}else FUN_02040c0c(p[1],0,3,4096,0);}
+extern void * DAT_02108cf4;
+extern int FUN_overlay_29__02199b94(void *);extern void *FUN_020352a4(void *,int);extern void *FUN_02039200(void *);extern int FUN_0203bf48(void *);extern void FUN_overlay_29__02199ba8(void *);extern void FUN_02037924(void *);extern void FUN_02040c0c(void *,int,int,int,int);void FUN_overlay_29__0219a13c(void **p) {void *owner=p[2];void *entity=FUN_02039200(FUN_020352a4(DAT_02108cf4,FUN_overlay_29__02199b94(owner)));if(entity&&!FUN_0203bf48(entity)){FUN_overlay_29__02199ba8(owner);FUN_02037924(owner);}else FUN_02040c0c(p[1],0,3,4096,0);}

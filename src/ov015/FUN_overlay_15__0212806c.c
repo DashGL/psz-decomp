@@ -7,4 +7,5 @@
  * Return embedded block +1e280 of global object.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_15__0212806c(void) { return *(char **)0x0213e810+0x1e280; }
+extern char * DAT_overlay_15__0213e810;
+void *FUN_overlay_15__0212806c(void) { return DAT_overlay_15__0213e810+0x1e280; }

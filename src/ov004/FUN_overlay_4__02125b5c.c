@@ -43,7 +43,7 @@ struct Menu {
 };
 
 extern "C" {
-extern Entry DAT_021965d0[4][80];
+extern Entry DAT_overlay_4__021965d0[4][80];
 extern void FUN_overlay_4__02124be8(void *);
 extern void *FUN_02086e3c(void);
 extern int FUN_02087138(void *);
@@ -62,7 +62,7 @@ int FUN_overlay_4__02125b5c(Menu *self) {
     for (int group = 0; group < 4; group++) {
         self->count[group] = 0;
         for (int i = 0; i < 80; i++) {
-            FUN_overlay_4__02124be8(&DAT_021965d0[group][i]);
+            FUN_overlay_4__02124be8(&DAT_overlay_4__021965d0[group][i]);
         }
     }
 
@@ -74,8 +74,8 @@ int FUN_overlay_4__02125b5c(Menu *self) {
         Item item = *FUN_020b00ac((unsigned char *)FUN_02086e3c() + 0x10, i);
         if (!FUN_0203a1fc(&item)) {
             int g = FUN_0208bb6c(FUN_02088c7c(), &item);
-            FUN_02039534(&DAT_021965d0[g][self->count[g]], &item);
-            DAT_021965d0[g][self->count[g]].index = i;
+            FUN_02039534(&DAT_overlay_4__021965d0[g][self->count[g]], &item);
+            DAT_overlay_4__021965d0[g][self->count[g]].index = i;
             self->count[g]++;
         }
     }
@@ -89,8 +89,8 @@ int FUN_overlay_4__02125b5c(Menu *self) {
         while (gap > 0) {
             for (int i = gap; i < n; i++) {
                 for (int j = i - gap; j >= 0; j -= gap) {
-                    Key4 a = DAT_021965d0[group][j].item.key;
-                    Key4 b = DAT_021965d0[group][j + gap].item.key;
+                    Key4 a = DAT_overlay_4__021965d0[group][j].item.key;
+                    Key4 b = DAT_overlay_4__021965d0[group][j + gap].item.key;
                     if (FUN_0203a820(&a, 0) && FUN_0203a1a8(&a, 17)) {
                         a.b[0] = 3;
                     }
@@ -99,10 +99,10 @@ int FUN_overlay_4__02125b5c(Menu *self) {
                     }
                     unsigned int ka = FUN_02098d84(&a);
                     unsigned int kb = FUN_02098d84(&b);
-                    if (ka > kb || (ka == kb && DAT_021965d0[group][j].index > DAT_021965d0[group][j + gap].index)) {
-                        Entry temp = DAT_021965d0[group][j];
-                        DAT_021965d0[group][j] = DAT_021965d0[group][j + gap];
-                        DAT_021965d0[group][j + gap] = temp;
+                    if (ka > kb || (ka == kb && DAT_overlay_4__021965d0[group][j].index > DAT_overlay_4__021965d0[group][j + gap].index)) {
+                        Entry temp = DAT_overlay_4__021965d0[group][j];
+                        DAT_overlay_4__021965d0[group][j] = DAT_overlay_4__021965d0[group][j + gap];
+                        DAT_overlay_4__021965d0[group][j + gap] = temp;
                     } else {
                         break;
                     }

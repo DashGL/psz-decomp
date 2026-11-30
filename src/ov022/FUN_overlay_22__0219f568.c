@@ -8,7 +8,8 @@
  * Lazily allocate and initialize module registry and return its pointer.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_22__021a1798;
 extern void *FUN_020ba894(unsigned int),*FUN_overlay_22__0219f6b8(void *);
-void *FUN_overlay_22__0219f568(void *unused_receiver) { void *p=*(void **)0x021a1798; if(!p) { p=FUN_020ba894(84); if(p)p=FUN_overlay_22__0219f6b8(p); *(void **)0x021a1798=p; } return p; }
+void *FUN_overlay_22__0219f568(void *unused_receiver) { void *p=DAT_overlay_22__021a1798; if(!p) { p=FUN_020ba894(84); if(p)p=FUN_overlay_22__0219f6b8(p); DAT_overlay_22__021a1798=p; } return p; }
 
 // Caller/callee ABI evidence: Caller219ef00 explicitly MOV r0,r5 at219ef2e before call; getter ignores this prepared receiver.

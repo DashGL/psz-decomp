@@ -20,7 +20,7 @@ struct Lexer {
 extern "C" {
 extern int FUN_overlay_17__02122728(int), FUN_overlay_17__02122754(int);
 extern unsigned *FUN_overlay_17__02124194(void *, const char *);
-extern const char data_02126638[], data_02126650[], data_02126668[];
+extern const char DAT_overlay_17__02126638[], DAT_overlay_17__02126650[], DAT_overlay_17__02126668[];
 int FUN_overlay_17__02122828(Lexer *self);
 }
 
@@ -78,7 +78,7 @@ int FUN_overlay_17__02122828(Lexer *self)
         entry = FUN_overlay_17__02124194(self->table, self->text);
         self->token = ((signed char *)entry)[32];
         self->value = ~0u;
-        self->check(self->token == -127 && self->ch == '(', data_02126638);
+        self->check(self->token == -127 && self->ch == '(', DAT_overlay_17__02126638);
     } else {
         int _op = 0;
         if (self->ch <= -96) _op = 1;
@@ -100,8 +100,8 @@ int FUN_overlay_17__02122828(Lexer *self)
             self->token = -125;
             ADVANCE();
             while (self->ch != '"') {
-                self->check(length >= 1024, data_02126650);
-                self->check(self->ch == 10 || self->ch == 0, data_02126668);
+                self->check(length >= 1024, DAT_overlay_17__02126650);
+                self->check(self->ch == 10 || self->ch == 0, DAT_overlay_17__02126668);
                 self->text[length++] = self->ch;
                 ADVANCE();
             }

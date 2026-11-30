@@ -7,4 +7,5 @@
  * Invalidate owner word +4c and module global word +4; return global pointer.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_29__02199ba8(unsigned int *self) { unsigned int *state=(unsigned int *)0x0219bd54; self[19]=~0u; state[1]=~0u; return state; }
+extern unsigned int DAT_overlay_29__0219bd54[];
+void *FUN_overlay_29__02199ba8(unsigned int *self) { unsigned int *state=DAT_overlay_29__0219bd54; self[19]=~0u; state[1]=~0u; return state; }

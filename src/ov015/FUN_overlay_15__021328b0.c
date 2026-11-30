@@ -6,8 +6,10 @@
  * Load indexed resource into shared slot and start raw task callback.
  * Field identities remain provisional.
  */
-extern void * D_0213b68c[];
+extern void * DAT_overlay_15__0213e8cc;
+extern void FUN_overlay_15__021328e4(void);
+extern void * DAT_overlay_15__0213b68c[];
 extern void *FUN_overlay_15__021252bc(const void *);
 extern void *FUN_overlay_15__0213553c(const void *,unsigned int *,int);
 extern void *FUN_overlay_15__021373d8(int,unsigned int,unsigned int,int);
-void FUN_overlay_15__021328b0(int index) {void *p=FUN_overlay_15__021252bc(D_0213b68c[index]);*(void **)0x0213e8cc=FUN_overlay_15__0213553c(p,0,4);FUN_overlay_15__021373d8(1,0x021328e5,0,120);}
+void FUN_overlay_15__021328b0(int index) {void *p=FUN_overlay_15__021252bc(DAT_overlay_15__0213b68c[index]);DAT_overlay_15__0213e8cc=FUN_overlay_15__0213553c(p,0,4);FUN_overlay_15__021373d8(1,((unsigned int)FUN_overlay_15__021328e4),0,120);}

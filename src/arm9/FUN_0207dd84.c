@@ -8,4 +8,5 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/0207dd84.txt.
  */
-typedef struct {int x,y,z;} Vector;extern void FUN_0204734c(void *);void *FUN_0207dd84(char *self){Vector zero;FUN_0204734c(self);zero.x=0;zero.y=0;zero.z=0;*(unsigned int *)self=0x020fa500;*(Vector *)(self+260)=zero;*(int *)(self+272)=31;*(int *)(self+276)=0;*(int *)(self+280)=0;*(short *)(self+284)=0;return self;}
+extern unsigned char DAT_020fa500[];
+typedef struct {int x,y,z;} Vector;extern void FUN_0204734c(void *);void *FUN_0207dd84(char *self){Vector zero;FUN_0204734c(self);zero.x=0;zero.y=0;zero.z=0;*(unsigned int *)self=((unsigned int)DAT_020fa500);*(Vector *)(self+260)=zero;*(int *)(self+272)=31;*(int *)(self+276)=0;*(int *)(self+280)=0;*(short *)(self+284)=0;return self;}

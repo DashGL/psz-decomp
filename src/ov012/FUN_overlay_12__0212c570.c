@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int a; int pad[5]; } Entry;
-extern const Entry DAT_0213bf70[];
+extern const Entry DAT_overlay_12__0213bf70[];
 extern void FUN_overlay_12__02131f88(void *);
 extern void FUN_020c193c(int, int, int, int, int);
 typedef void (*Cb)(void);
@@ -14,7 +14,7 @@ typedef struct {
     Cb cb1;
 } Obj;
 int FUN_overlay_12__0212c570(Obj *self) {
-    if (DAT_0213bf70[self->idx].a) {
+    if (DAT_overlay_12__0213bf70[self->idx].a) {
         if (self->mode == 1) {
             if (self->cb1) self->cb1();
         } else {

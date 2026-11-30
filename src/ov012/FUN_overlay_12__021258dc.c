@@ -6,7 +6,7 @@
  * Test player inventory for bounded receiver item descriptor.
  * Field identities remain provisional.
  */
-extern char data_02137e74[];
+extern char DAT_overlay_12__02137e74[];
 extern void *FUN_02086e3c(void);
 extern int FUN_020b025c(void *,const void *);
-int FUN_overlay_12__021258dc(int *p) {if(p[16]>=0&&p[16]<20) {void *player=FUN_02086e3c();if(FUN_020b025c((char *)player+16,data_02137e74+p[16]*16))return 1;}return 0;}
+int FUN_overlay_12__021258dc(int *p) {if(p[16]>=0&&p[16]<20) {void *player=FUN_02086e3c();if(FUN_020b025c((char *)player+16,DAT_overlay_12__02137e74+p[16]*16))return 1;}return 0;}

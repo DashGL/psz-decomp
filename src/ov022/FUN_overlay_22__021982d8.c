@@ -1,6 +1,6 @@
 // flags: -O4,s
-extern const signed char DAT_021a0a9c[][9];
-extern const signed char DAT_021a0a78[][9];
+extern const signed char DAT_overlay_22__021a0a9c[][9];
+extern const signed char DAT_overlay_22__021a0a78[][9];
 extern int FUN_overlay_22__02198694(void *, int, int, int);
 extern unsigned int FUN_02035b60(unsigned int);
 
@@ -13,8 +13,8 @@ void FUN_overlay_22__021982d8(unsigned char *self, const signed char *selection)
     config = *(unsigned char **)(*(unsigned char **)(self + 8) + 60);
     if (*(signed char *)(config + 4) == 0) {
         int delay = 0;
-        const signed char *order = DAT_021a0a9c[a];
-        const signed char *indices = DAT_021a0a78[b];
+        const signed char *order = DAT_overlay_22__021a0a9c[a];
+        const signed char *indices = DAT_overlay_22__021a0a78[b];
         int step = *(signed char *)(config + 3);
         for (i = 0; i < 9; i++) {
             FUN_overlay_22__02198694(self, order[indices[i]], 1, delay);

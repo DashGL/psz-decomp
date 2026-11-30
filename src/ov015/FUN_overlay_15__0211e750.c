@@ -5,9 +5,9 @@ typedef struct {
     short b;
 } ShortPair;
 
-extern const ShortPair DAT_02137540;
-extern unsigned char data_0213c2c0[], data_0213c2e0[];
-extern int data_0213a844;
+extern const ShortPair DAT_overlay_15__02137540;
+extern unsigned char DAT_overlay_15__0213c2c0[], DAT_overlay_15__0213c2e0[];
+extern int DAT_overlay_15__0213a844;
 extern void FUN_overlay_15__021206d0(void *, int, int);
 extern void FUN_overlay_15__0211f1ac(void *);
 extern void FUN_overlay_15__0211f204(int);
@@ -46,7 +46,7 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
     unsigned char records[24];
     unsigned char request[60];
     unsigned char payload[20];
-    ShortPair retry_cfg = DAT_02137540;
+    ShortPair retry_cfg = DAT_overlay_15__02137540;
     ShortPair err_cfg = { 0, 0 };
     int enabled = 1;
     int errors = 0;
@@ -79,7 +79,7 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
     if (timeout == -1) timeout = 2000;
 
     FUN_overlay_15__0211f1ac(input);
-    if ((*(unsigned int *)(data_0213c2c0 + 44) & 1) != 1) {
+    if ((*(unsigned int *)(DAT_overlay_15__0213c2c0 + 44) & 1) != 1) {
         FUN_overlay_15__0211f204(19);
         RET_ERR(15);
     }
@@ -87,13 +87,13 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
     count = 0;
     FUN_overlay_15__0211f528(0);
     for (;;) {
-        if (*(void **)(data_0213c2c0 + 4) != 0) {
-            FUN_overlay_15__0211e650(*(void **)(data_0213c2c0 + 4));
-            *(void **)(data_0213c2c0 + 4) = 0;
+        if (*(void **)(DAT_overlay_15__0213c2c0 + 4) != 0) {
+            FUN_overlay_15__0211e650(*(void **)(DAT_overlay_15__0213c2c0 + 4));
+            *(void **)(DAT_overlay_15__0213c2c0 + 4) = 0;
         }
-        last_poll = FUN_overlay_15__02120b08(data_0213c2c0 + 4);
+        last_poll = FUN_overlay_15__02120b08(DAT_overlay_15__0213c2c0 + 4);
         if (last_poll == -1) RET_ERR(15);
-        rc = FUN_overlay_15__0211f438(*(void **)(data_0213c2c0 + 4));
+        rc = FUN_overlay_15__0211f438(*(void **)(DAT_overlay_15__0213c2c0 + 4));
         if (rc == 4) RET_ERR(2);
         if (rc == 0) break;
         if (count >= retry_cfg.a) RET_ERR(1);
@@ -104,14 +104,14 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
     FUN_overlay_15__0211f528(1);
     FUN_overlay_15__021206d0(request, 0, 60);
     if (FUN_overlay_15__0211f4b4(request) != 0) RET_ERR(15);
-    *(void **)(data_0213c2c0 + 12) = FUN_overlay_15__0211e640(88);
-    if (*(void **)(data_0213c2c0 + 12) == 0) RET_ERR(15);
-    FUN_overlay_15__021206d0(*(void **)(data_0213c2c0 + 12), 0, 88);
+    *(void **)(DAT_overlay_15__0213c2c0 + 12) = FUN_overlay_15__0211e640(88);
+    if (*(void **)(DAT_overlay_15__0213c2c0 + 12) == 0) RET_ERR(15);
+    FUN_overlay_15__021206d0(*(void **)(DAT_overlay_15__0213c2c0 + 12), 0, 88);
     for (count = 0; count < retry_cfg.a; count = (short)(count + 1)) {
-        rc = FUN_overlay_15__02120c80(request, *(void **)(data_0213c2c0 + 12));
+        rc = FUN_overlay_15__02120c80(request, *(void **)(DAT_overlay_15__0213c2c0 + 12));
         if (rc == -1) RET_ERR(15);
         if (rc == 0) {
-            if (rc != 0 || **(int **)(data_0213c2c0 + 12) == 1) break;
+            if (rc != 0 || **(int **)(DAT_overlay_15__0213c2c0 + 12) == 1) break;
         }
         FUN_overlay_15__02120e50(retry_cfg.b);
     }
@@ -123,9 +123,9 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
     }
     FUN_overlay_15__0211f180();
     FUN_overlay_15__0211f4f8(3, records, input + 0x110);
-    data_0213a844 = FUN_overlay_15__02120758(2, 2, 0);
-    if (data_0213a844 < 0) RET_ERR(15);
-    if (FUN_overlay_15__02120754(data_0213a844, 65535, 1, &enabled, 4) < 0) {
+    DAT_overlay_15__0213a844 = FUN_overlay_15__02120758(2, 2, 0);
+    if (DAT_overlay_15__0213a844 < 0) RET_ERR(15);
+    if (FUN_overlay_15__02120754(DAT_overlay_15__0213a844, 65535, 1, &enabled, 4) < 0) {
         FUN_overlay_15__0211f204(11);
         RET_ERR(15);
     }
@@ -133,30 +133,30 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
     address_buf[1] = 2;
     *(unsigned int *)(address_buf + 4) = FUN_overlay_15__02120774(0xc0a80b65);
     *(unsigned short *)(address_buf + 2) = FUN_overlay_15__0212079c(0x5790);
-    if (FUN_overlay_15__02120760(data_0213a844, address_buf, 8) < 0) RET_ERR(15);
+    if (FUN_overlay_15__02120760(DAT_overlay_15__0213a844, address_buf, 8) < 0) RET_ERR(15);
 
     for (;;) {
-        packet = *(unsigned char **)(data_0213c2c0 + 20);
+        packet = *(unsigned char **)(DAT_overlay_15__0213c2c0 + 20);
         FUN_overlay_15__021206d0(payload, 0, 20);
         *(unsigned int *)(payload + 16) = 0xc0a80b65;
         *(unsigned int *)payload = 0xc0a80b01;
         seconds = ((volatile int)timeout) / 1000;
         micros = (((volatile int)timeout) % 1000) * 1000;
         for (;;) {
-            if (state == 1 && (signed char)data_0213c2e0[28] != 1) {
-                if (data_0213a844 != -1) FUN_overlay_15__0212076c(data_0213a844);
-                data_0213a844 = -1;
+            if (state == 1 && (signed char)DAT_overlay_15__0213c2e0[28] != 1) {
+                if (DAT_overlay_15__0213a844 != -1) FUN_overlay_15__0212076c(DAT_overlay_15__0213a844);
+                DAT_overlay_15__0213a844 = -1;
                 if (FUN_overlay_15__0212067c() != 0) RET_ERR(15);
-                *(void **)(data_0213c2c0 + 4) = FUN_overlay_15__0211e640(88);
-                if (*(void **)(data_0213c2c0 + 4) == 0) RET_ERR(15);
+                *(void **)(DAT_overlay_15__0213c2c0 + 4) = FUN_overlay_15__0211e640(88);
+                if (*(void **)(DAT_overlay_15__0213c2c0 + 4) == 0) RET_ERR(15);
                 for (;;) {
-                    if (*(void **)(data_0213c2c0 + 4) != 0) {
-                        FUN_overlay_15__0211e650(*(void **)(data_0213c2c0 + 4));
-                        *(void **)(data_0213c2c0 + 4) = 0;
+                    if (*(void **)(DAT_overlay_15__0213c2c0 + 4) != 0) {
+                        FUN_overlay_15__0211e650(*(void **)(DAT_overlay_15__0213c2c0 + 4));
+                        *(void **)(DAT_overlay_15__0213c2c0 + 4) = 0;
                     }
-                    last_poll = FUN_overlay_15__02120b08(data_0213c2c0 + 4);
+                    last_poll = FUN_overlay_15__02120b08(DAT_overlay_15__0213c2c0 + 4);
                     if (last_poll == -1) RET_ERR(15);
-                    rc = FUN_overlay_15__0211f438(*(void **)(data_0213c2c0 + 4));
+                    rc = FUN_overlay_15__0211f438(*(void **)(DAT_overlay_15__0213c2c0 + 4));
                     if (rc == 4) RET_ERR(2);
                     if (rc == 0) break;
                     if (count >= retry_cfg.a) RET_ERR(1);
@@ -164,28 +164,28 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
                     count = (short)(count + 1);
                 }
                 if (last_poll == -1) RET_ERR(15);
-                *(void **)(data_0213c2c0 + 12) = FUN_overlay_15__0211e640(88);
-                if (*(void **)(data_0213c2c0 + 12) == 0) RET_ERR(15);
-                FUN_overlay_15__021206d0(*(void **)(data_0213c2c0 + 12), 0, 88);
+                *(void **)(DAT_overlay_15__0213c2c0 + 12) = FUN_overlay_15__0211e640(88);
+                if (*(void **)(DAT_overlay_15__0213c2c0 + 12) == 0) RET_ERR(15);
+                FUN_overlay_15__021206d0(*(void **)(DAT_overlay_15__0213c2c0 + 12), 0, 88);
                 for (count = 0; count < retry_cfg.a; count = (short)(count + 1)) {
-                    rc = FUN_overlay_15__02120c80(request, *(void **)(data_0213c2c0 + 12));
+                    rc = FUN_overlay_15__02120c80(request, *(void **)(DAT_overlay_15__0213c2c0 + 12));
                     if (rc == -1) RET_ERR(15);
                     if (rc == 0) {
-                        if (rc != 0 || **(int **)(data_0213c2c0 + 12) == 1) break;
+                        if (rc != 0 || **(int **)(DAT_overlay_15__0213c2c0 + 12) == 1) break;
                     }
                     FUN_overlay_15__02120e50(retry_cfg.b);
                 }
                 if (count == retry_cfg.a) RET_ERR(15);
-                address = FUN_overlay_15__0211f168(*(unsigned int *)(data_0213c2c0 + 52), *(unsigned int *)(data_0213c2c0 + 56));
-                if (FUN_overlay_15__02120624(address, *(unsigned int *)(data_0213c2c0 + 56), address) != 0) {
+                address = FUN_overlay_15__0211f168(*(unsigned int *)(DAT_overlay_15__0213c2c0 + 52), *(unsigned int *)(DAT_overlay_15__0213c2c0 + 56));
+                if (FUN_overlay_15__02120624(address, *(unsigned int *)(DAT_overlay_15__0213c2c0 + 56), address) != 0) {
                     FUN_overlay_15__0211f204(12);
                     RET_ERR(15);
                 }
-                data_0213c2e0[28] = 1;
+                DAT_overlay_15__0213c2e0[28] = 1;
                 FUN_overlay_15__0211f180();
-                data_0213a844 = FUN_overlay_15__02120758(2, 2, 0);
-                if (data_0213a844 < 0) RET_ERR(15);
-                if (FUN_overlay_15__02120754(data_0213a844, 65535, 1, &enabled, 4) < 0) {
+                DAT_overlay_15__0213a844 = FUN_overlay_15__02120758(2, 2, 0);
+                if (DAT_overlay_15__0213a844 < 0) RET_ERR(15);
+                if (FUN_overlay_15__02120754(DAT_overlay_15__0213a844, 65535, 1, &enabled, 4) < 0) {
                     FUN_overlay_15__0211f204(11);
                     RET_ERR(15);
                 }
@@ -193,18 +193,18 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
                 address_buf[1] = 2;
                 *(unsigned int *)(address_buf + 4) = FUN_overlay_15__02120774(address);
                 *(unsigned short *)(address_buf + 2) = FUN_overlay_15__0212079c(0x5790);
-                if (FUN_overlay_15__02120760(data_0213a844, address_buf, 8) < 0) RET_ERR(15);
+                if (FUN_overlay_15__02120760(DAT_overlay_15__0213a844, address_buf, 8) < 0) RET_ERR(15);
             }
-            if (FUN_overlay_15__0211fe0c(state, payload, records, data_0213a844) == -1) {
+            if (FUN_overlay_15__0211fe0c(state, payload, records, DAT_overlay_15__0213a844) == -1) {
                 FUN_overlay_15__0211f204(state + 4096);
                 RET_ERR(15);
             }
             FUN_overlay_15__021206d0(packet, 0, 1528);
             FUN_overlay_15__02120878(descriptor);
-            FUN_overlay_15__02120884(data_0213a844, descriptor);
+            FUN_overlay_15__02120884(DAT_overlay_15__0213a844, descriptor);
             timeval[0] = seconds;
             timeval[1] = micros;
-            if (FUN_overlay_15__021206f0(data_0213a844 + 1, descriptor, 0, 0, timeval) <= 0) {
+            if (FUN_overlay_15__021206f0(DAT_overlay_15__0213a844 + 1, descriptor, 0, 0, timeval) <= 0) {
                 errors++;
                 if (errors > err_cfg.a) {
                     if (state == 0) FUN_overlay_15__0211f204(15);
@@ -217,10 +217,10 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
                 continue;
             }
             peer_size = 8;
-            rc = FUN_overlay_15__021206dc(data_0213a844, packet + 12, 1500, 0, peer, &peer_size);
-            *(int *)packet = data_0213a844;
+            rc = FUN_overlay_15__021206dc(DAT_overlay_15__0213a844, packet + 12, 1500, 0, peer, &peer_size);
+            *(int *)packet = DAT_overlay_15__0213a844;
             *(unsigned int *)(packet + 4) = FUN_overlay_15__021207dc((unsigned short)rc);
-            next_state = FUN_overlay_15__0211f554(state, packet, &errors, records, data_0213a844);
+            next_state = FUN_overlay_15__0211f554(state, packet, &errors, records, DAT_overlay_15__0213a844);
             if (next_state == 100) {
                 result = 0;
                 goto cleanup;
@@ -231,45 +231,45 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
             }
             if (state != next_state) {
                 if (next_state == 2) {
-                    if (data_0213a844 != -1) FUN_overlay_15__0212076c(data_0213a844);
-                    data_0213a844 = -1;
+                    if (DAT_overlay_15__0213a844 != -1) FUN_overlay_15__0212076c(DAT_overlay_15__0213a844);
+                    DAT_overlay_15__0213a844 = -1;
                     if (FUN_overlay_15__0212067c() != 0) RET_ERR(15);
                     count = 0;
                     FUN_overlay_15__0211f528(4);
                     for (;;) {
-                        if (*(void **)(data_0213c2c0 + 4) != 0) {
-                            FUN_overlay_15__0211e650(*(void **)(data_0213c2c0 + 4));
-                            *(void **)(data_0213c2c0 + 4) = 0;
+                        if (*(void **)(DAT_overlay_15__0213c2c0 + 4) != 0) {
+                            FUN_overlay_15__0211e650(*(void **)(DAT_overlay_15__0213c2c0 + 4));
+                            *(void **)(DAT_overlay_15__0213c2c0 + 4) = 0;
                         }
-                        last_poll = FUN_overlay_15__02120b08(data_0213c2c0 + 4);
+                        last_poll = FUN_overlay_15__02120b08(DAT_overlay_15__0213c2c0 + 4);
                         if (last_poll == -1) RET_ERR(15);
-                        rc = FUN_overlay_15__0211f438(*(void **)(data_0213c2c0 + 4));
+                        rc = FUN_overlay_15__0211f438(*(void **)(DAT_overlay_15__0213c2c0 + 4));
                         if (rc == 4) RET_ERR(2);
                         if (rc == 0) break;
                         if (count >= retry_cfg.a) RET_ERR(1);
                         FUN_overlay_15__02120e50(retry_cfg.b);
                         count = (short)(count + 1);
                     }
-                    *(void **)(data_0213c2c0 + 12) = FUN_overlay_15__0211e640(88);
-                    if (*(void **)(data_0213c2c0 + 12) == 0) RET_ERR(15);
-                    FUN_overlay_15__021206d0(*(void **)(data_0213c2c0 + 12), 0, 88);
+                    *(void **)(DAT_overlay_15__0213c2c0 + 12) = FUN_overlay_15__0211e640(88);
+                    if (*(void **)(DAT_overlay_15__0213c2c0 + 12) == 0) RET_ERR(15);
+                    FUN_overlay_15__021206d0(*(void **)(DAT_overlay_15__0213c2c0 + 12), 0, 88);
                     for (count = 0; count < retry_cfg.a; count = (short)(count + 1)) {
-                        rc = FUN_overlay_15__02120c80(request, *(void **)(data_0213c2c0 + 12));
+                        rc = FUN_overlay_15__02120c80(request, *(void **)(DAT_overlay_15__0213c2c0 + 12));
                         if (rc == -1) RET_ERR(15);
                         if (rc == 0) {
-                            if (rc != 0 || **(int **)(data_0213c2c0 + 12) == 1) break;
+                            if (rc != 0 || **(int **)(DAT_overlay_15__0213c2c0 + 12) == 1) break;
                         }
                         FUN_overlay_15__02120e50(retry_cfg.b);
                     }
                     if (count == retry_cfg.a) RET_ERR(15);
-                    if (FUN_overlay_15__02120624(address, *(unsigned int *)(data_0213c2c0 + 56), address) != 0) {
+                    if (FUN_overlay_15__02120624(address, *(unsigned int *)(DAT_overlay_15__0213c2c0 + 56), address) != 0) {
                         FUN_overlay_15__0211f204(12);
                         RET_ERR(15);
                     }
                     FUN_overlay_15__0211f180();
-                    data_0213a844 = FUN_overlay_15__02120758(2, 2, 0);
-                    if (data_0213a844 < 0) RET_ERR(15);
-                    if (FUN_overlay_15__02120754(data_0213a844, 65535, 1, &enabled, 4) < 0) {
+                    DAT_overlay_15__0213a844 = FUN_overlay_15__02120758(2, 2, 0);
+                    if (DAT_overlay_15__0213a844 < 0) RET_ERR(15);
+                    if (FUN_overlay_15__02120754(DAT_overlay_15__0213a844, 65535, 1, &enabled, 4) < 0) {
                         FUN_overlay_15__0211f204(11);
                         RET_ERR(15);
                     }
@@ -277,7 +277,7 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
                     address_buf[1] = 2;
                     *(unsigned int *)(address_buf + 4) = FUN_overlay_15__02120774(address);
                     *(unsigned short *)(address_buf + 2) = FUN_overlay_15__0212079c(0x5790);
-                    if (FUN_overlay_15__02120760(data_0213a844, address_buf, 8) < 0) RET_ERR(15);
+                    if (FUN_overlay_15__02120760(DAT_overlay_15__0213a844, address_buf, 8) < 0) RET_ERR(15);
                 }
                 state = next_state;
                 break;
@@ -297,8 +297,8 @@ int FUN_overlay_15__0211e750(unsigned char *input) {
     }
 
 cleanup:
-    if (data_0213a844 != -1) FUN_overlay_15__0212076c(data_0213a844);
-    data_0213a844 = -1;
+    if (DAT_overlay_15__0213a844 != -1) FUN_overlay_15__0212076c(DAT_overlay_15__0213a844);
+    DAT_overlay_15__0213a844 = -1;
     if (FUN_overlay_15__0212067c() != 0) RET_ERR(15);
     if (result != 0) {
         unsigned char err_code;

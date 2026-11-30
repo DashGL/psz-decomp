@@ -7,6 +7,8 @@
  * Release global sprite descriptor and attach callback address to paired task.
  * Field identities remain provisional.
  */
+extern unsigned int * DAT_overlay_15__0213e7e0[];
+extern void FUN_overlay_15__02127758(void);
 extern void FUN_overlay_15__02135820(void *);
 extern void FUN_overlay_15__0213743c(void *,void *);
-void FUN_overlay_15__02126d50(void) {unsigned int **g=(unsigned int **)0x0213e7e0;FUN_overlay_15__02135820((void *)(*g)[22]);FUN_overlay_15__0213743c((void *)(*g)[23],(void *)0x02127759);}
+void FUN_overlay_15__02126d50(void) {unsigned int **g=DAT_overlay_15__0213e7e0;FUN_overlay_15__02135820((void *)(*g)[22]);FUN_overlay_15__0213743c((void *)(*g)[23],(void *)((unsigned int)FUN_overlay_15__02127758));}

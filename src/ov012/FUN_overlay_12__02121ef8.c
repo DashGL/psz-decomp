@@ -1,5 +1,5 @@
 // flags: -O4,s
-extern unsigned char *DAT_0213ec98;
+extern unsigned char *DAT_overlay_12__0213ec98;
 extern int FUN_020c3f90(char *, unsigned, const char *, ...);
 extern void FUN_0200c938(void *, unsigned);
 extern int FUN_overlay_12__02121f78(void);
@@ -11,7 +11,7 @@ void FUN_overlay_12__02121ef8(const char *format, int argument, int a, int b, in
     char text[256];
     unsigned config[9];
     unsigned char *owner;
-    if (DAT_0213ec98) {
+    if (DAT_overlay_12__0213ec98) {
         if (format) {
             FUN_020c3f90(text, 256, format, argument);
         } else {
@@ -28,7 +28,7 @@ void FUN_overlay_12__02121ef8(const char *format, int argument, int a, int b, in
         config[8] = g;
         {
             int off = 0xca8;
-            owner = DAT_0213ec98;
+            owner = DAT_overlay_12__0213ec98;
             if (FUN_overlay_12__02121f78()) {
                 FUN_overlay_12__02136818(*(int *)(owner + off), owner, config);
             } else {

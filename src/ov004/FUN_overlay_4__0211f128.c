@@ -11,7 +11,7 @@ typedef struct {
     int f5;
 } Record_4;
 extern char DAT_0211a51c[];
-extern const Table DAT_0212d464, DAT_0212d470;
+extern const Table DAT_overlay_4__0212d464, DAT_overlay_4__0212d470;
 extern int FUN_02084bf8(void *);
 extern int FUN_02084cc8(void *);
 extern void *FUN_02077f3c(void);
@@ -27,7 +27,7 @@ void FUN_overlay_4__0211f128(int *self, Record_4 *record, int value, int slot) {
     if (slot < 0 || slot >= 3) return;
     self[9] = value;
     if (FUN_02084bf8(DAT_0211a51c) && record->f3 == FUN_02084cc8(DAT_0211a51c)) {
-        Table positions = DAT_0212d464;
+        Table positions = DAT_overlay_4__0212d464;
         FUN_020c331c(106, positions.v[slot], 0x100000, FUN_02077fec(FUN_02077f3c()));
     }
     if (record->flags) {
@@ -36,7 +36,7 @@ void FUN_overlay_4__0211f128(int *self, Record_4 *record, int value, int slot) {
         Table mapping;
         int pos;
         FUN_overlay_4__0211f1dc(self, record, slot);
-        mapping = DAT_0212d470;
+        mapping = DAT_overlay_4__0212d470;
         pos = mapping.v[slot];
         FUN_overlay_4__021299fc(FUN_0208bda0(), pos, &record->f5);
         FUN_overlay_4__02129998(FUN_0208bda0(), pos, record->f4);

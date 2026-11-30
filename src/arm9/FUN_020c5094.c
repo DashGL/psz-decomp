@@ -7,6 +7,7 @@
  * Restore derived vtable, release buffer and run base teardown then free self.
  * Evidence: scratch/coverage-root/batch17/020c5094.txt.
  */
+extern unsigned char DAT_020fcba0[];
 extern void FUN_020ba8b4(void *),FUN_020ba940(void *);
 extern void *FUN_020b9e28(void *);
-void *FUN_020c5094(unsigned char *self){*(unsigned int *)self=0x020fcba0;if(*(void **)(self+0x28))FUN_020ba8b4(*(void **)(self+0x28));FUN_020b9e28(self);FUN_020ba940(self);return self;}
+void *FUN_020c5094(unsigned char *self){*(unsigned int *)self=((unsigned int)DAT_020fcba0);if(*(void **)(self+0x28))FUN_020ba8b4(*(void **)(self+0x28));FUN_020b9e28(self);FUN_020ba940(self);return self;}

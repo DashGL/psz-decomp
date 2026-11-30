@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef struct Vec { int x, y, z; } Vec;
 extern short DAT_020ed83c[];
-extern int DAT_0219c474, DAT_0219c470;
+extern int DAT_overlay_27__0219c474, DAT_overlay_27__0219c470;
 extern void FUN_020b78d0(Vec *, const Vec *);
 extern void FUN_02091cc0(Vec *, const Vec *, const int *);
 extern void FUN_0203647c(Vec *, const Vec *, const Vec *);
@@ -23,10 +23,10 @@ void FUN_overlay_27__02199954(char *self) {
     forward.y = 0;
     forward.z = DAT_020ed83c[index + 1];
     FUN_020b78d0(&normalized1, &forward);
-    FUN_02091cc0(&scaled1, &normalized1, &DAT_0219c474);
+    FUN_02091cc0(&scaled1, &normalized1, &DAT_overlay_27__0219c474);
     FUN_0203647c(&first, &position, &scaled1);
     FUN_020b78d0(&normalized2, &forward);
-    FUN_02091cc0(&scaled2, &normalized2, &DAT_0219c470);
+    FUN_02091cc0(&scaled2, &normalized2, &DAT_overlay_27__0219c470);
     FUN_0203647c(&second, &position, &scaled2);
     *(int *)(self + 0xd8) = FUN_02072650(self, 2, 0, 0);
     FUN_02072750(self, *(int *)(self + 0xd8), &second);

@@ -13,7 +13,7 @@ extern int FUN_02074e9c(void *, int, int, int);
 extern void *FUN_02075040(void *, int);
 extern void FUN_0204bf88(void *);
 extern const short DAT_020ed83c[];
-extern const int DAT_0219acd0;
+extern const int DAT_overlay_25__0219acd0;
 void FUN_overlay_25__02198bf4(unsigned char *actor)
 {
     Mat43 matrix;
@@ -34,7 +34,7 @@ void FUN_overlay_25__02198bf4(unsigned char *actor)
     direction.x = DAT_020ed83c[index];
     direction.y = 0;
     direction.z = DAT_020ed83c[index + 1];
-    FUN_02091cc0(&offset, &direction, &DAT_0219acd0);
+    FUN_02091cc0(&offset, &direction, &DAT_overlay_25__0219acd0);
     pos.x += offset.x;
     pos.y += offset.y;
     pos.z += offset.z;

@@ -2,10 +2,10 @@
 typedef struct { int x, y, z; } Vec3;
 typedef struct { int words[25]; } Request;
 typedef struct { void *obj; int id; } Slot;
-extern unsigned DAT_0219dc00;
-extern int DAT_0219d84c, DAT_0219cec0[], DAT_0219ceac[], DAT_0219ce98[];
+extern unsigned DAT_overlay_23__0219dc00;
+extern int DAT_overlay_23__0219d84c, DAT_overlay_23__0219cec0[], DAT_overlay_23__0219ceac[], DAT_overlay_23__0219ce98[];
 extern void *DAT_02108d04;
-extern char DAT_0211a51c[], DAT_02199d6d[];
+extern char DAT_0211a51c[], DAT_overlay_23__02199d6d[];
 extern void *FUN_02036888(void *, int), *FUN_02046d94(Request *, int, int), *FUN_0208555c(int);
 extern void FUN_0203666c(Request *), FUN_020345f0(Vec3 *, void *), FUN_02035408(Vec3 *, int, int, int);
 extern int FUN_0205c86c(Vec3 *), FUN_02084cc0(void *), FUN_0203bf48(void *);
@@ -20,15 +20,15 @@ void FUN_overlay_23__02199b74(void *actor, unsigned type) {
     void *obj, *target;
     Request request, target_request;
     Vec3 position, targetpos1, targetpos2, difference;
-    if (!(DAT_0219dc00 & 1)) {
-        DAT_0219d84c = 0x1800;
-        DAT_0219dc00 |= 1;
+    if (!(DAT_overlay_23__0219dc00 & 1)) {
+        DAT_overlay_23__0219d84c = 0x1800;
+        DAT_overlay_23__0219dc00 |= 1;
     }
-    kind = DAT_0219cec0[type];
+    kind = DAT_overlay_23__0219cec0[type];
     variant = 0;
-    obj = FUN_02036888(actor, DAT_0219ceac[type]);
+    obj = FUN_02036888(actor, DAT_overlay_23__0219ceac[type]);
     if (obj) variant = *(signed char *)((char *)obj + 13);
-    effect_id = DAT_0219ce98[type];
+    effect_id = DAT_overlay_23__0219ce98[type];
     switch (type) {
     case 0:
     case 1:
@@ -39,7 +39,7 @@ void FUN_overlay_23__02199b74(void *actor, unsigned type) {
         I(&request, 0x54) = effect_id;
         I(&request, 0x58) = I(actor, 0xc);
         position = V(actor, 0x38);
-        position.y = DAT_0219d84c;
+        position.y = DAT_overlay_23__0219d84c;
         rot = H(actor, 0x44);
         V(&request, 0x20) = position;
         H(&request, 0x3a) = rot;
@@ -79,7 +79,7 @@ void FUN_overlay_23__02199b74(void *actor, unsigned type) {
         I(&target_request, 0x60) = kind;
         FUN_020472bc(slot->obj);
         slot->obj = FUN_02046d94(&target_request, variant, 0);
-        if (slot->obj) FUN_0204b3ac(slot->obj, DAT_02199d6d, actor, 0);
+        if (slot->obj) FUN_0204b3ac(slot->obj, DAT_overlay_23__02199d6d, actor, 0);
         slot->id = target_id;
         break;
     }

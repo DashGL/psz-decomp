@@ -7,6 +7,7 @@
  * Push global mode predicate into receiver stack.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern int FUN_02084bf8(const void *);
 extern void FUN_overlay_17__02123df4(void *,unsigned int);
-void FUN_overlay_17__02124548(void *p) {unsigned int v=FUN_02084bf8((void *)0x0211a51c);FUN_overlay_17__02123df4(p,v);}
+void FUN_overlay_17__02124548(void *p) {unsigned int v=FUN_02084bf8((void *)((unsigned int)DAT_0211a51c));FUN_overlay_17__02123df4(p,v);}

@@ -1,7 +1,7 @@
 // flags: -O4,s
 typedef struct { int x, y; } Pair;
 typedef struct { short a, b, c, pad; int x, y; } Draw;
-extern const int data_0213b30c[];
+extern const int DAT_overlay_12__0213b30c[];
 extern void FUN_overlay_12__0212d570(int,int,int,int),FUN_02071d0c(void *),FUN_02090b44(void *),FUN_020c32b4(void *,int),FUN_02079160(void *,const Pair *,unsigned int,int,int,int,int,int,int),FUN_overlay_12__0212d488(void *,int),FUN_overlay_12__0212d51c(void *,int),FUN_overlay_12__0212c9a0(void),FUN_overlay_12__0212c8f8(const char *,int,int,int),FUN_overlay_12__0212d63c(const char *,int);
 extern int FUN_overlay_12__02131ad0(int),FUN_overlay_12__0212f264(void *,int);
 extern char *FUN_020a0ce8(void);
@@ -22,7 +22,7 @@ void FUN_overlay_12__0212f0f4(int *self,int mode)
     number_resource = FUN_overlay_12__02131ad0(1);
     stats = FUN_020a0ce8() + 236;
     index = self[60];
-    base = *(const Pair *)(data_0213b30c + 7);
+    base = *(const Pair *)(DAT_overlay_12__0213b30c + 7);
     for (row = 0; row < 5 && index < self[18]; row++, index++) {
         id = ((short *)((char *)self + 80))[index];
         if (FUN_overlay_12__0212f264(self, id)) {

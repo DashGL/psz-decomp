@@ -7,6 +7,7 @@
  * When receiver is unloaded select resource bank from receiver flag and load it.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213ba28[];
 extern void *FUN_020c1fc8(void);
 extern void FUN_020c23bc(void *,const void *,int);
-void FUN_overlay_12__02131b48(unsigned int *p) {if(!p[1]){int mode=p[0]?2:1;FUN_020c23bc(FUN_020c1fc8(),(void *)0x0213ba28,mode);}}
+void FUN_overlay_12__02131b48(unsigned int *p) {if(!p[1]){int mode=p[0]?2:1;FUN_020c23bc(FUN_020c1fc8(),(void *)((unsigned int)DAT_overlay_12__0213ba28),mode);}}

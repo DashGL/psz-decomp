@@ -7,6 +7,7 @@
  * Construct base, install class table and copy vector with vertical reset.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_19__0219d240[];
 typedef struct {int x,y,z;} Vector;
 extern void *FUN_overlay_19__02198c5c(void *);
-void *FUN_overlay_19__0219a778(unsigned int *p,const Vector *vector) {FUN_overlay_19__02198c5c(p);p[0]=0x0219d240;p[12]=-1;*(Vector *)(p+3)=*vector;p[4]=0;return p;}
+void *FUN_overlay_19__0219a778(unsigned int *p,const Vector *vector) {FUN_overlay_19__02198c5c(p);p[0]=((unsigned int)DAT_overlay_19__0219d240);p[12]=-1;*(Vector *)(p+3)=*vector;p[4]=0;return p;}

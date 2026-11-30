@@ -7,5 +7,6 @@
  * Forward receiver and both live parameters to resident constructor, install derived table, return receiver.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_30__0219ade0[];
 extern void FUN_020352dc(void *,unsigned int,unsigned int);
-void *FUN_overlay_30__021984a4(unsigned int *self,unsigned int a,unsigned int b) { FUN_020352dc(self,a,b); self[0]=0x0219ade0; return self; }
+void *FUN_overlay_30__021984a4(unsigned int *self,unsigned int a,unsigned int b) { FUN_020352dc(self,a,b); self[0]=((unsigned int)DAT_overlay_30__0219ade0); return self; }

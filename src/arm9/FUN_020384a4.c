@@ -7,5 +7,6 @@
  * Query optional global receiver using object byte +98 and supplied selector.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b10/020384a4.txt.
  */
+extern void * DAT_02108d08;
 extern unsigned int FUN_0203efb4(void *,unsigned int,unsigned int);
-unsigned int FUN_020384a4(unsigned char *self,unsigned int selector) { void *manager=*(void **)0x02108d08; if(manager) return FUN_0203efb4(manager,self[0x98],selector); return 0; }
+unsigned int FUN_020384a4(unsigned char *self,unsigned int selector) { void *manager=DAT_02108d08; if(manager) return FUN_0203efb4(manager,self[0x98],selector); return 0; }

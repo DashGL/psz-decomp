@@ -7,8 +7,9 @@
  * Release owned resource, collection and base before freeing receiver.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_23__0219d858[];
 extern void FUN_020472bc(void *);
 extern void FUN_overlay_23__0219a5d0(void *);
 extern void *FUN_02035518(void *);
 extern void FUN_020ba8ac(void *);
-void *FUN_overlay_23__02199a98(unsigned int *p) {p[0]=0x0219d858;FUN_020472bc((void *)p[56]);FUN_overlay_23__0219a5d0(p);FUN_02035518(p);FUN_020ba8ac(p);return p;}
+void *FUN_overlay_23__02199a98(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_23__0219d858);FUN_020472bc((void *)p[56]);FUN_overlay_23__0219a5d0(p);FUN_02035518(p);FUN_020ba8ac(p);return p;}

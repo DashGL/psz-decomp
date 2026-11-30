@@ -6,6 +6,6 @@
  * Map a matching three-byte item category key to its subtype table index.
  * Field identities remain provisional.
  */
-extern char G_0213BD2C[];
+extern char DAT_overlay_12__0213bd2c[];
 extern int FUN_overlay_12__02134b30(unsigned char *,int);
-int FUN_overlay_12__02134ae8(unsigned char *item){unsigned char key[4];int i;FUN_overlay_12__02134b30(key,1);if(key[0]==item[0]&&key[1]==item[1]&&key[3]==item[3]){int value=item[2];for(i=0;i<21;i++)if(value==((int *)G_0213BD2C)[i])return i;}return 0;}
+int FUN_overlay_12__02134ae8(unsigned char *item){unsigned char key[4];int i;FUN_overlay_12__02134b30(key,1);if(key[0]==item[0]&&key[1]==item[1]&&key[3]==item[3]){int value=item[2];for(i=0;i<21;i++)if(value==((int *)DAT_overlay_12__0213bd2c)[i])return i;}return 0;}

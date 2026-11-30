@@ -7,5 +7,6 @@
  * Forward text and three scalar arguments to optional singleton display receiver.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_12__0213f2c8;
 extern void FUN_020c3788(void *,const char *,int,int,int);
-void FUN_overlay_12__0212ca2c(const char *text,int x,int y,int mode) {char *p=*(char **)0x0213f2c8;if(p)FUN_020c3788(p+64,text,x,y,mode);}
+void FUN_overlay_12__0212ca2c(const char *text,int x,int y,int mode) {char *p=DAT_overlay_12__0213f2c8;if(p)FUN_020c3788(p+64,text,x,y,mode);}

@@ -3,5 +3,6 @@
 // flags: -O4,s -noThumb
 // check: 2.0/sp2p3 target=0x58 candidate=0x58 words=0 exact_bytes=0 bad_relocs=0
 // USA instruction-derived supporting runtime logic.
+extern char * DAT_02108c0c[];
 extern unsigned int FUN_020683d4(void);extern unsigned int FUN_020683e8(unsigned int);
-int FUN_0202d8a0(void){unsigned int flags=FUN_020683d4();char **g=(char **)0x02108c0c;char *p=*g;if(!p){FUN_020683e8(flags);return 1;}if(*(int *)(p+0x2260)!=1){FUN_020683e8(flags);return 1;}*g=0;FUN_020683e8(flags);return 0;}
+int FUN_0202d8a0(void){unsigned int flags=FUN_020683d4();char **g=DAT_02108c0c;char *p=*g;if(!p){FUN_020683e8(flags);return 1;}if(*(int *)(p+0x2260)!=1){FUN_020683e8(flags);return 1;}*g=0;FUN_020683e8(flags);return 0;}

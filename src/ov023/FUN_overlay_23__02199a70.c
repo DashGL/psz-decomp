@@ -7,7 +7,8 @@
  * Install base table, release object resource and owned array before common base cleanup.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_23__0219d858[];
 extern void FUN_020472bc(void *);
 extern void FUN_overlay_23__0219a5d0(void *);
 extern void *FUN_02035518(void *);
-void *FUN_overlay_23__02199a70(unsigned int *p) {p[0]=0x0219d858;FUN_020472bc((void *)p[56]);FUN_overlay_23__0219a5d0(p);FUN_02035518(p);return p;}
+void *FUN_overlay_23__02199a70(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_23__0219d858);FUN_020472bc((void *)p[56]);FUN_overlay_23__0219a5d0(p);FUN_02035518(p);return p;}

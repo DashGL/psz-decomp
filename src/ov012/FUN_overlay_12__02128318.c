@@ -8,4 +8,5 @@
  * Semantic field identities remain provisional; register-preserving return
  * types express observed ABI behavior where callers have not established intent.
  */
-void *FUN_overlay_12__02128318(void **self,void *value) { self[0]=(void *)0x0213df58; self[1]=value; return self; }
+extern unsigned char DAT_overlay_12__0213df58[];
+void *FUN_overlay_12__02128318(void **self,void *value) { self[0]=(void *)((unsigned int)DAT_overlay_12__0213df58); self[1]=value; return self; }

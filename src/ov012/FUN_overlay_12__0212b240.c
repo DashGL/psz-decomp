@@ -7,5 +7,6 @@
  * Clear selected record state and mark matching singleton pending.
  * Field identities remain provisional.
  */
+extern int * DAT_overlay_12__0213f2c0;
 extern void FUN_overlay_12__021298c0(int);
-void FUN_overlay_12__0212b240(const short *record) {int *p;FUN_overlay_12__021298c0(record[2]);p=*(int **)0x0213f2c0;if(p&&p[111]==record[2])p[117]=1;}
+void FUN_overlay_12__0212b240(const short *record) {int *p;FUN_overlay_12__021298c0(record[2]);p=DAT_overlay_12__0213f2c0;if(p&&p[111]==record[2])p[117]=1;}

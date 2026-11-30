@@ -9,7 +9,7 @@ typedef struct {
     int slot;
     int selected;
 } Row;
-extern Row data_02192d68[];
+extern Row DAT_overlay_4__02192d68[];
 extern void *FUN_02086e3c(void);
 extern void *FUN_020b00ac(void *, int);
 extern int FUN_02087138(void *);
@@ -29,12 +29,12 @@ void FUN_overlay_4__0212306c(int *self)
     for (i = 0; i < 80; i++) {
         item = *(Item *)FUN_020b00ac((char *)FUN_02086e3c() + 16, i);
         if (item.b[0] == 0 && item.b[1] == 17) {
-            FUN_02039534(&data_02192d68[self[8]], &item);
-            data_02192d68[self[8]].slot = i;
+            FUN_02039534(&DAT_overlay_4__02192d68[self[8]], &item);
+            DAT_overlay_4__02192d68[self[8]].slot = i;
             if (i == FUN_020b086c(FUN_02086e3c()))
-                data_02192d68[self[8]].selected = 1;
+                DAT_overlay_4__02192d68[self[8]].selected = 1;
             else
-                data_02192d68[self[8]].selected = 0;
+                DAT_overlay_4__02192d68[self[8]].selected = 0;
             self[8]++;
         }
     }
@@ -44,14 +44,14 @@ void FUN_overlay_4__0212306c(int *self)
     while (gap > 0) {
         for (k = gap; k < count; k++) {
             for (j = k - gap; j >= 0; j -= gap) {
-                a = data_02192d68[j].u.key;
+                a = DAT_overlay_4__02192d68[j].u.key;
                 left = FUN_02098d84(a.b);
-                b = data_02192d68[j + gap].u.key;
+                b = DAT_overlay_4__02192d68[j + gap].u.key;
                 right = FUN_02098d84(b.b);
-                if (left > right || (left == right && data_02192d68[j].slot > data_02192d68[j + gap].slot)) {
-                    saved = data_02192d68[j];
-                    FUN_overlay_4__02122148(&data_02192d68[j], &data_02192d68[j + gap]);
-                    FUN_overlay_4__02122148(&data_02192d68[j + gap], &saved);
+                if (left > right || (left == right && DAT_overlay_4__02192d68[j].slot > DAT_overlay_4__02192d68[j + gap].slot)) {
+                    saved = DAT_overlay_4__02192d68[j];
+                    FUN_overlay_4__02122148(&DAT_overlay_4__02192d68[j], &DAT_overlay_4__02192d68[j + gap]);
+                    FUN_overlay_4__02122148(&DAT_overlay_4__02192d68[j + gap], &saved);
                 } else {
                     break;
                 }

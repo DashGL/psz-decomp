@@ -6,7 +6,7 @@ extern void FUN_overlay_12__0212fc60(void *),FUN_overlay_12__02130468(void *),FU
 extern int FUN_020bbf94(unsigned),FUN_020bbfa8(unsigned),FUN_020bbf6c(unsigned),FUN_02098d84(const void *),FUN_02038404(void *,int),FUN_020387ac(void *),FUN_0204fbb4(void *),FUN_0204fbd0(void *),FUN_02044ec4(void *,void *,int);
 extern void FUN_020c193c(int,int,int,int,int),FUN_0204f3d4(void),FUN_02038084(void *,unsigned short);
 extern void *FUN_0204f3b8(void),*FUN_02045990(void *,const void *),*FUN_0203955c(void *),*FUN_0204f400(void *,int,const void *);
-extern const int DAT_0213e600;
+extern const int DAT_overlay_12__0213e600;
 void FUN_overlay_12__0212fd1c(int *self)
 {
     unsigned char *keys,*key;
@@ -45,7 +45,7 @@ void FUN_overlay_12__0212fd1c(int *self)
     }
     current=FUN_02098d84(key);
     if(current!=FUN_02098d84(self+40)){
-        FUN_02045990(self+40,key);FUN_overlay_12__02130468(self);self[41]=DAT_0213e600;
+        FUN_02045990(self+40,key);FUN_overlay_12__02130468(self);self[41]=DAT_overlay_12__0213e600;
     }else if(self[41]>0){
         if(self[50])FUN_overlay_12__02130468(self);
         else{

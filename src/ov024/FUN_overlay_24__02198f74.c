@@ -7,6 +7,8 @@
  * Construct base with both forwarded parameters, install table and initialize position.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_24__0219c3e8[];
+extern unsigned char DAT_020fc958[];
 typedef struct {int x,y,z;} Vector;
 extern void *FUN_020352dc(void *,int,int);
-void *FUN_overlay_24__02198f74(unsigned int *p,int id,int kind) {FUN_020352dc(p,id,kind);p[0]=0x0219c3e8;p[53]=0;*(Vector *)(p+54)=*(Vector *)0x020fc958;return p;}
+void *FUN_overlay_24__02198f74(unsigned int *p,int id,int kind) {FUN_020352dc(p,id,kind);p[0]=((unsigned int)DAT_overlay_24__0219c3e8);p[53]=0;*(Vector *)(p+54)=*(Vector *)((unsigned int)DAT_020fc958);return p;}

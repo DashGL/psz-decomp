@@ -7,8 +7,8 @@ extern struct {
     void *event;
     void *reserved;
     void (*release)(void *);
-} data_0213d0a0;
-extern unsigned int data_0213d0c0[];
+} DAT_overlay_15__0213d0a0;
+extern unsigned int DAT_overlay_15__0213d0c0[];
 extern int FUN_overlay_15__021211d0(const void *, const void *, int, unsigned int);
 extern void FUN_02067fd8(void *);
 extern void FUN_02068114(void *, long long, void (*)(unsigned int), unsigned int);
@@ -32,10 +32,10 @@ int FUN_overlay_15__02120b08(void **out) {
     struct OutList *allocation;
     int i;
 
-    if (!data_0213d0a0.allocate || !data_0213d0a0.release) {
+    if (!DAT_overlay_15__0213d0a0.allocate || !DAT_overlay_15__0213d0a0.release) {
         return -1;
     }
-    p = (struct ScanEntry *)data_0213d0a0.allocate(0x3000);
+    p = (struct ScanEntry *)DAT_overlay_15__0213d0a0.allocate(0x3000);
     if (!p) {
         return -1;
     }
@@ -46,7 +46,7 @@ int FUN_overlay_15__02120b08(void **out) {
     FUN_02067fd8(alarm);
     FUN_02068114(alarm, 0x3fec42LL, FUN_overlay_15__02120960, 19);
     do {
-        FUN_02066fc8(data_0213d0c0, &message, 1);
+        FUN_02066fc8(DAT_overlay_15__0213d0c0, &message, 1);
         switch (message) {
         case 19:
             if (!stopped) {
@@ -99,12 +99,12 @@ int FUN_overlay_15__02120b08(void **out) {
         }
     } while (running);
     if (count) {
-        allocation = (struct OutList *)data_0213d0a0.allocate((count - 1) * 84 + 88);
+        allocation = (struct OutList *)DAT_overlay_15__0213d0a0.allocate((count - 1) * 84 + 88);
         if (!allocation) {
             goto cleanup;
         }
     } else {
-        allocation = (struct OutList *)data_0213d0a0.allocate(88);
+        allocation = (struct OutList *)DAT_overlay_15__0213d0a0.allocate(88);
         if (!allocation) {
             goto cleanup;
         }
@@ -116,9 +116,9 @@ int FUN_overlay_15__02120b08(void **out) {
     }
 cleanup:
     FUN_020681f0(alarm);
-    while (FUN_02066fc8(data_0213d0c0, &message, 0) == 1) {
+    while (FUN_02066fc8(DAT_overlay_15__0213d0c0, &message, 0) == 1) {
     }
 release:
-    data_0213d0a0.release(buffer);
+    DAT_overlay_15__0213d0a0.release(buffer);
     return result;
 }

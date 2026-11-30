@@ -1,6 +1,6 @@
 // flags: -O4,s
 enum { E0 = 0, E1 = 1 };
-extern int data_0213e20c;
+extern int DAT_overlay_12__0213e20c;
 extern void FUN_overlay_12__02131c58(void),FUN_020c32b4(void *,int),FUN_overlay_12__0212c978(int,int,int,int),FUN_overlay_12__0212c8f8(const void *,int,int,int);
 extern int FUN_overlay_12__02131ad0(int),FUN_overlay_12__0212daf8(void *,char *,int);
 extern const signed char *FUN_overlay_12__021362c4(int,int);
@@ -10,7 +10,7 @@ void FUN_overlay_12__0212d9e4(int *self)
     Draw draw;char text[36];
     const signed char *title;
     int row,base,y;
-    if(((data_0213e20c==self[2])?E1:E0)==0)return;
+    if(((DAT_overlay_12__0213e20c==self[2])?E1:E0)==0)return;
     FUN_overlay_12__02131c58();
     draw.a=0;draw.b=0;draw.c=0;draw.a=0;draw.b=0;draw.c=0;draw.x=0;draw.y=0;
     draw.x=0;draw.y=0x5000;draw.a=7;

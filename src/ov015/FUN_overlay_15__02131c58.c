@@ -1,6 +1,7 @@
 // Verified 2026-11-12: pinned 2.0/sp2p3, full extent 0xb0, exact bytes and relocation targets.
 // check: 2.0/sp2p3 full extent 0xb0 exact_bytes=0 bad_relocs=0
 // ROM counted-copy widths and field boundaries: notes/sessions/matching-overlays-2026-11-12-aggregate-copies.json
+extern unsigned char * DAT_overlay_15__0213e8c4;
 typedef struct {unsigned char data[240];} Copy_overlay_15__02131c58_1_240;
 // FUN_overlay_15__02131c58 @ 0x02131c58 (thumb)
 // flags: -O4,s
@@ -10,7 +11,7 @@ extern void FUN_overlay_15__02131fbc(unsigned);
 extern void FUN_020656b8(void *,unsigned,unsigned),FUN_02065774(const void *,void *,unsigned);
 #pragma thumb on
 void FUN_overlay_15__02131c58(void){
-    unsigned char *base=*(unsigned char **)0x0213e8c4;
+    unsigned char *base=DAT_overlay_15__0213e8c4;
     unsigned char *source=base+1024;
     unsigned offset=(unsigned)source[244]<<8;
     unsigned char *destination=base+offset;

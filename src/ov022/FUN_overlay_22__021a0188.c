@@ -8,5 +8,6 @@
  * were decoded from this module. Base consumes only receiver, installs
  * resident table 020f6fb0 and clears words +4/+8. Table role provisional.
  */
+extern unsigned char DAT_overlay_22__021a1710[];
 extern void FUN_overlay_22__021a019c(void *);
-void *FUN_overlay_22__021a0188(unsigned int *self) { FUN_overlay_22__021a019c(self); self[0]=0x021a1710; return self; }
+void *FUN_overlay_22__021a0188(unsigned int *self) { FUN_overlay_22__021a019c(self); self[0]=((unsigned int)DAT_overlay_22__021a1710); return self; }

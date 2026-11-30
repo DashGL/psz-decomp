@@ -7,6 +7,7 @@
  * Optionally request resource then configure receiver identifier.
  * Field identities remain provisional.
  */
+extern char * DAT_0210e24c;
 extern void FUN_020729a4(void *,int,int,const void *,int,int);
 extern void FUN_overlay_23__02198444(void *,int);
-void FUN_overlay_23__021980ac(unsigned int *p,int *d) {void *child=(void *)p[4];if(d[1])FUN_020729a4(*(char **)0x0210e24c+116,p[3],3,0,0,0);FUN_overlay_23__02198444(child,d[0]);}
+void FUN_overlay_23__021980ac(unsigned int *p,int *d) {void *child=(void *)p[4];if(d[1])FUN_020729a4(DAT_0210e24c+116,p[3],3,0,0,0);FUN_overlay_23__02198444(child,d[0]);}

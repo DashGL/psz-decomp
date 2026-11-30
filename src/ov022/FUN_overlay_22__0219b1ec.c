@@ -16,9 +16,9 @@ struct Entry_0219b1ec {
     Method fn;
     int pad[5];
 };
-extern "C" Entry_0219b1ec DAT_021a1284[];
+extern "C" Entry_0219b1ec DAT_overlay_22__021a1284[];
 extern "C" void FUN_overlay_22__0219b1ec(S_0219b1ec *self) {
-    Method fn = DAT_021a1284[self->state].fn;
+    Method fn = DAT_overlay_22__021a1284[self->state].fn;
     if (fn) {
         (self->*fn)();
     }

@@ -7,5 +7,6 @@
  * Copy resident three-word template into owner +d4.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_020fc958[];
 typedef struct Triple { unsigned int x,y,z; } Triple;
-void FUN_overlay_28__02198390(char *self) { *(Triple *)(self+0xd4)=*(const Triple *)0x020fc958; }
+void FUN_overlay_28__02198390(char *self) { *(Triple *)(self+0xd4)=*(const Triple *)((unsigned int)DAT_020fc958); }

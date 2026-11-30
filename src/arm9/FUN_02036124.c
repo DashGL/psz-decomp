@@ -7,6 +7,7 @@
  * Resolve stored identifier through manager and filter helper, then apply original receiver if nonnull.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b11/02036124.txt.
  */
+extern void * DAT_02108cf4;
 extern void *FUN_020352a4(void *,int),*FUN_020352c0(void *);
 extern void FUN_02036148(void *,void *);
-void FUN_02036124(int *self) { void *object=FUN_020352c0(FUN_020352a4(*(void **)0x02108cf4,self[1])); if(object) FUN_02036148(object,self); }
+void FUN_02036124(int *self) { void *object=FUN_020352c0(FUN_020352a4(DAT_02108cf4,self[1])); if(object) FUN_02036148(object,self); }

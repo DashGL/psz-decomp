@@ -9,15 +9,15 @@ typedef struct {
     char pad1[7];
     signed char idx;
 } State;
-extern State *DAT_0213e7e0;
+extern State *DAT_overlay_15__0213e7e0;
 typedef struct { unsigned short x; unsigned short y; } Pos;
-extern Pos DAT_0213a166[];
+extern Pos DAT_overlay_15__0213a166[];
 void FUN_overlay_15__02127674(void) {
-    int graphic = DAT_0213e7e0->idx <= 11 ? 68 : 69;
-    void *entry = FUN_overlay_15__0213587c(DAT_0213e7e0->obj, 0);
+    int graphic = DAT_overlay_15__0213e7e0->idx <= 11 ? 68 : 69;
+    void *entry = FUN_overlay_15__0213587c(DAT_overlay_15__0213e7e0->obj, 0);
     int index;
     FUN_overlay_15__02135aac(0, graphic, entry);
-    FUN_overlay_15__02135a10(DAT_0213e7e0->obj, -1, 2);
-    index = DAT_0213e7e0->idx;
-    FUN_overlay_15__0213596c(DAT_0213e7e0->obj, -1, DAT_0213a166[index].x, DAT_0213a166[index].y);
+    FUN_overlay_15__02135a10(DAT_overlay_15__0213e7e0->obj, -1, 2);
+    index = DAT_overlay_15__0213e7e0->idx;
+    FUN_overlay_15__0213596c(DAT_overlay_15__0213e7e0->obj, -1, DAT_overlay_15__0213a166[index].x, DAT_overlay_15__0213a166[index].y);
 }

@@ -51,7 +51,7 @@ struct Player46 {
     virtual void v46();
 };
 extern "C" {
-extern unsigned int DAT_021a1280[];
+extern unsigned int DAT_overlay_21__021a1280[];
 extern int DAT_020ed09c;
 extern char *DAT_02108d04;
 extern void FUN_overlay_21__0219abe0(void);
@@ -59,7 +59,7 @@ extern void FUN_02075068(void *, int), FUN_02072724(void *, int), FUN_overlay_21
 void *FUN_overlay_21__021982c4(char *self) {
     int i, invalid;
     char *player;
-    *(void **)self = DAT_021a1280;
+    *(void **)self = DAT_overlay_21__021a1280;
     if (*(int *)(self + 0x27c) != -1) {
         FUN_02075068(self, *(int *)(self + 0x27c));
         *(int *)(self + 0x27c) = -1;

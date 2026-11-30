@@ -7,6 +7,7 @@
  * Restore receiver table, reset global rectangle and run base cleanup.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213e1a0[];
 extern void FUN_overlay_12__0212c978(int,int,int,int);
 extern void *FUN_overlay_12__02131dd4(void *);
-void *FUN_overlay_12__0212c2e8(unsigned int *p) {p[0]=0x0213e1a0;FUN_overlay_12__0212c978(40,53,177,89);FUN_overlay_12__02131dd4(p);return p;}
+void *FUN_overlay_12__0212c2e8(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_12__0213e1a0);FUN_overlay_12__0212c978(40,53,177,89);FUN_overlay_12__02131dd4(p);return p;}

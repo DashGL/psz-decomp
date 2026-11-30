@@ -14,20 +14,20 @@ typedef struct {
     unsigned char f_f0[0x10];
 } Slot;
 
-extern Slot *DAT_0213e8c4;
+extern Slot *DAT_overlay_15__0213e8c4;
 
 void FUN_overlay_15__02131f4c(void) {
     unsigned int descriptor[5];
     void *id;
     int i;
-    FUN_020654b4(0, DAT_0213e8c4, 0x400);
+    FUN_020654b4(0, DAT_overlay_15__0213e8c4, 0x400);
     for (i = 0; i < 3; i++) {
-        DAT_0213e8c4[i].f_e7 = 0xff;
+        DAT_overlay_15__0213e8c4[i].f_e7 = 0xff;
     }
     FUN_020eab5c(descriptor);
     id = FUN_020ea648(descriptor);
     for (i = 0; i < 2; i++) {
-        FUN_02065774(id, DAT_0213e8c4[i].f_f0, 14);
+        FUN_02065774(id, DAT_overlay_15__0213e8c4[i].f_f0, 14);
     }
     for (i = 0; i < 4; i++) {
         FUN_overlay_15__02131fbc(i);

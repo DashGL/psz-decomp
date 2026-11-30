@@ -6,7 +6,7 @@
  * Submit global operation block, accepting status two and recording other statuses.
  * Field identities remain provisional.
  */
-extern char * data_0213e8e0[];
+extern char * DAT_overlay_15__0213e8e0[];
 extern int FUN_02055594(void *);
 extern void FUN_overlay_15__02133d7c(int);
-int FUN_overlay_15__021340f0(void) {int status=FUN_02055594(data_0213e8e0[1]+7680);if(status!=2){FUN_overlay_15__02133d7c(status);return 0;}return 1;}
+int FUN_overlay_15__021340f0(void) {int status=FUN_02055594(DAT_overlay_15__0213e8e0[1]+7680);if(status!=2){FUN_overlay_15__02133d7c(status);return 0;}return 1;}

@@ -7,5 +7,6 @@
  * Initialize base with incoming owner and fixed mode then clear two extended fields.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_24__0219c594[];
 extern void FUN_020352dc(void *,unsigned int,unsigned int);
-void *FUN_overlay_24__0219a284(unsigned int *p,unsigned int owner) { FUN_020352dc(p,owner,1); p[0]=0x0219c594; p[53]=0; p[54]=0; return p; }
+void *FUN_overlay_24__0219a284(unsigned int *p,unsigned int owner) { FUN_020352dc(p,owner,1); p[0]=((unsigned int)DAT_overlay_24__0219c594); p[53]=0; p[54]=0; return p; }

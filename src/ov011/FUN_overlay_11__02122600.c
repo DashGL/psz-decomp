@@ -7,6 +7,7 @@
  * Initialize class table and embedded holder, clear handles and configure display.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_11__02124720[];
 extern void *FUN_020c2b50(void *);
 extern void FUN_overlay_11__02122698(void *);
-void *FUN_overlay_11__02122600(unsigned int *p) {p[0]=0x02124720;FUN_020c2b50(p+1);p[2]=0;p[3]=-1;p[4]=-1;p[5]=-1;p[6]=0;FUN_overlay_11__02122698(p);return p;}
+void *FUN_overlay_11__02122600(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_11__02124720);FUN_020c2b50(p+1);p[2]=0;p[3]=-1;p[4]=-1;p[5]=-1;p[6]=0;FUN_overlay_11__02122698(p);return p;}

@@ -3,11 +3,11 @@ typedef struct {
     int x, y, z;
 } Vec;
 
-extern const Vec DAT_0219fb54;
-extern const Vec DAT_0219fb60;
-extern const Vec DAT_0219fb6c;
+extern const Vec DAT_overlay_20__0219fb54;
+extern const Vec DAT_overlay_20__0219fb60;
+extern const Vec DAT_overlay_20__0219fb6c;
 extern int DAT_020fc988;
-extern int DAT_0219fb00[];
+extern int DAT_overlay_20__0219fb00[];
 extern void FUN_0203647c(Vec *, Vec *, Vec *);
 extern void FUN_overlay_20__02198e78(void *, Vec *, int);
 extern void FUN_overlay_20__02198f08(void *, int);
@@ -22,9 +22,9 @@ void FUN_overlay_20__0219b2b0(int *self)
     int flag;
 
     self[4] = 0;
-    first = DAT_0219fb54;
-    second = DAT_0219fb60;
-    third = DAT_0219fb6c;
+    first = DAT_overlay_20__0219fb54;
+    second = DAT_overlay_20__0219fb60;
+    third = DAT_overlay_20__0219fb6c;
     flag = !(position->z >= DAT_020fc988);
     if (flag != 0) {
         first.z = -first.z;
@@ -38,7 +38,7 @@ void FUN_overlay_20__0219b2b0(int *self)
     path[2] = second;
     path[3] = third;
     FUN_overlay_20__02198e78(owner, path, 4);
-    FUN_overlay_20__02198f08(owner, DAT_0219fb00[14]);
-    FUN_overlay_20__02198f20(owner, DAT_0219fb00[12]);
+    FUN_overlay_20__02198f08(owner, DAT_overlay_20__0219fb00[14]);
+    FUN_overlay_20__02198f20(owner, DAT_overlay_20__0219fb00[12]);
     FUN_overlay_20__02199030(owner, 1);
 }

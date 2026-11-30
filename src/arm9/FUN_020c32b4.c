@@ -7,6 +7,7 @@
  * Evidence: scratch/coverage-root/batch1/020c32b4.txt.
  * Object identities and helper return contracts remain provisional.
  */
+extern unsigned char DAT_0211c9b8[];
 extern unsigned int D_020fcb20[];
 extern void *FUN_020c1fc8(void), *FUN_020c2680(void *,unsigned int), *FUN_02012914(void *,unsigned int);
 extern int FUN_020c2608(void *,unsigned int);
@@ -20,7 +21,7 @@ void FUN_020c32b4(char *self,unsigned int handle) {
     if(!resource) return;
     part=FUN_02012914(*(void **)(resource+20),*(unsigned short *)self);
     if(!part) return;
-    FUN_020149ec((void *)0x0211c9b8,resource+24,resource+60);
+    FUN_020149ec((void *)((unsigned int)DAT_0211c9b8),resource+24,resource+60);
     FUN_02014860(*(unsigned int *)(self+8),*(unsigned int *)(self+12),*(unsigned short *)(self+4));
     FUN_02014488(part);
 }

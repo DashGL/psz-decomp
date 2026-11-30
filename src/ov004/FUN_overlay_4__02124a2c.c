@@ -6,5 +6,5 @@
  * Change mode after saving prior mode and associated table value.
  * Field identities remain provisional.
  */
-extern unsigned int D_0212e894[];
-int FUN_overlay_4__02124a2c(unsigned int *p,int mode) {if(mode!=0 && mode<7){p[54]=D_0212e894[p[52]];p[53]=p[52];p[52]=mode;return 1;}return 0;}
+extern unsigned int DAT_overlay_4__0212e894[];
+int FUN_overlay_4__02124a2c(unsigned int *p,int mode) {if(mode!=0 && mode<7){p[54]=DAT_overlay_4__0212e894[p[52]];p[53]=p[52];p[52]=mode;return 1;}return 0;}

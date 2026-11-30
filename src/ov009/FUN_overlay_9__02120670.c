@@ -28,10 +28,10 @@ typedef struct {
 typedef struct { int group; int bit; } Cell;
 typedef struct { int x, y, dx, dy; } Layout;
 
-extern const int DAT_02120ea0[];
-extern const int DAT_02120e98[];
-extern const Cell DAT_02120f34[4][3];
-extern const Layout DAT_02120f04[];
+extern const int DAT_overlay_9__02120ea0[];
+extern const int DAT_overlay_9__02120e98[];
+extern const Cell DAT_overlay_9__02120f34[4][3];
+extern const Layout DAT_overlay_9__02120f04[];
 
 extern const Record *FUN_020734f4(void);
 extern void *FUN_020a4448(void);
@@ -128,7 +128,7 @@ int FUN_overlay_9__02120670(unsigned int *self) {
             }
         }
         FUN_02090b44(&icon);
-        FUN_0208971c(&icon.x, DAT_02120ea0);
+        FUN_0208971c(&icon.x, DAT_overlay_9__02120ea0);
         for (i = 1; i < 9; i++) {
             if (self[12] & (1u << i)) {
                 icon.id = FUN_overlay_9__02120ab8(self, i, 14);
@@ -143,7 +143,7 @@ int FUN_overlay_9__02120670(unsigned int *self) {
     }
 
     for (row = 0; row < 4; row++) {
-        const Cell *rptr = DAT_02120f34[row];
+        const Cell *rptr = DAT_overlay_9__02120f34[row];
         for (col = 0; col < 3; col++) {
             int rm1 = row - 1;
             int g = rptr[col].group;
@@ -151,8 +151,8 @@ int FUN_overlay_9__02120670(unsigned int *self) {
                 Draw marker;
                 FUN_02071d0c(&marker);
                 FUN_02090b44(&marker);
-                marker.x = DAT_02120f04[g].x + DAT_02120f04[g].dx * col;
-                marker.y = DAT_02120f04[g].y + DAT_02120f04[g].dy * rm1;
+                marker.x = DAT_overlay_9__02120f04[g].x + DAT_overlay_9__02120f04[g].dx * col;
+                marker.y = DAT_overlay_9__02120f04[g].y + DAT_overlay_9__02120f04[g].dy * rm1;
                 marker.x += 0x4000;
                 marker.y += 0x4000;
                 marker.id = (self[8 + g] & (1u << rptr[col].bit)) ? 9 : 10;
@@ -165,10 +165,10 @@ int FUN_overlay_9__02120670(unsigned int *self) {
         Draw cursor;
         FUN_02071d0c(&cursor);
         FUN_02090b44(&cursor);
-        cursor.x = DAT_02120f04[selected->group].x + DAT_02120f04[selected->group].dx * (int)self[14];
+        cursor.x = DAT_overlay_9__02120f04[selected->group].x + DAT_overlay_9__02120f04[selected->group].dx * (int)self[14];
         { int dy;
-        cursor.y = DAT_02120f04[selected->group].y + 0x1000;
-        dy = DAT_02120f04[selected->group].dy;
+        cursor.y = DAT_overlay_9__02120f04[selected->group].y + 0x1000;
+        dy = DAT_overlay_9__02120f04[selected->group].dy;
         cursor.y += dy * ((int)self[1] - 1); }
         cursor.id = selected->group + 11;
         FUN_020c32b4(&cursor, (void *)self[5]);
@@ -178,7 +178,7 @@ int FUN_overlay_9__02120670(unsigned int *self) {
         Draw detail;
         FUN_02071d0c(&detail);
         FUN_02090b44(&detail);
-        FUN_0208971c(&detail.x, DAT_02120e98);
+        FUN_0208971c(&detail.x, DAT_overlay_9__02120e98);
         detail.id = FUN_overlay_9__02120ab8(self, selected->bit, 0);
         FUN_020c32b4(&detail, (void *)self[5]);
     }

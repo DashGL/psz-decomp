@@ -7,5 +7,6 @@
  * Start child animation nine and initialize receiver timing fields.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020fc988;
 extern void FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_20__0219ad1c(unsigned int *p) {FUN_02040c0c((void *)p[1],0,9,4096,0);p[8]=0;p[9]=*(unsigned int *)0x020fc988;}
+void FUN_overlay_20__0219ad1c(unsigned int *p) {FUN_02040c0c((void *)p[1],0,9,4096,0);p[8]=0;p[9]=DAT_020fc988;}

@@ -7,5 +7,7 @@
  * Run setup, clear state and copy two resident defaults.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020ed0a0;
+extern unsigned int DAT_020fc988;
 extern void FUN_overlay_20__0219b2b0(void *);
-void FUN_overlay_20__0219b200(unsigned int *p) { FUN_overlay_20__0219b2b0(p); p[3]=0; p[14]=*(unsigned int *)0x020ed0a0; p[15]=*(unsigned int *)0x020fc988; }
+void FUN_overlay_20__0219b200(unsigned int *p) { FUN_overlay_20__0219b2b0(p); p[3]=0; p[14]=DAT_020ed0a0; p[15]=DAT_020fc988; }

@@ -7,5 +7,6 @@
  * Install cleanup dispatch table and clean optional owner child; return self.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_22__021a11f4[];
 extern void FUN_overlay_22__0219ab20(void *);
-void *FUN_overlay_22__0219a018(unsigned int *self) { self[0]=0x021a11f4; FUN_overlay_22__0219ab20(self); return self; }
+void *FUN_overlay_22__0219a018(unsigned int *self) { self[0]=((unsigned int)DAT_overlay_22__021a11f4); FUN_overlay_22__0219ab20(self); return self; }

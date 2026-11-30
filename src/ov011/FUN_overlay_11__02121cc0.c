@@ -7,5 +7,6 @@
  * Invoke two owner operations with shared static record, then return zero.
  * Field identities and high-level API contracts remain provisional.
  */
+extern unsigned char DAT_overlay_11__02156b38[];
 extern void FUN_overlay_11__02121e4c(void *,void *),FUN_overlay_11__02121e8c(void *,void *);
-int FUN_overlay_11__02121cc0(void *self) { FUN_overlay_11__02121e4c(self,(void *)0x02156b38); FUN_overlay_11__02121e8c(self,(void *)0x02156b38); return 0; }
+int FUN_overlay_11__02121cc0(void *self) { FUN_overlay_11__02121e4c(self,(void *)DAT_overlay_11__02156b38); FUN_overlay_11__02121e8c(self,(void *)DAT_overlay_11__02156b38); return 0; }

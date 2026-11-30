@@ -2,8 +2,8 @@
 // FUN_overlay_19__0219a610 @ 0x0219a610
 // check: 2.0/sp2p3 target=0x140 candidate=0x140 words=0 exact_bytes=0 bad_relocs=0
 extern const int D_020fc988[];
-extern const int DAT_0219d170[];
-extern const int DAT_0219d1b4;
+extern const int DAT_overlay_19__0219d170[];
+extern const int DAT_overlay_19__0219d1b4;
 typedef struct {
     int x;
     int y;
@@ -52,14 +52,14 @@ void FUN_overlay_19__0219a610(unsigned char *self, unsigned char *actor)
     if (state == 0) {
         *(int *)(self + 0x24) = 1;
     } else if (state == 1) {
-        int v = *(int *)(self + 0x34) + DAT_0219d170[19];
+        int v = *(int *)(self + 0x34) + DAT_overlay_19__0219d170[19];
         *(int *)(self + 0x34) = v;
         if (v >= 0x1000) {
             v = 0x1000;
         }
         *(int *)(self + 0x34) = v;
     } else if (state == 2) {
-        int v = *(int *)(self + 0x34) - DAT_0219d170[19];
+        int v = *(int *)(self + 0x34) - DAT_overlay_19__0219d170[19];
         *(int *)(self + 0x34) = v;
         if (v <= 0) {
             v = 0;
@@ -89,8 +89,8 @@ void FUN_overlay_19__0219a610(unsigned char *self, unsigned char *actor)
         }
     }
 
-    sum_y = DAT_0219d170[18] + pos.y;
-    FUN_020bc610(&ratio, &DAT_0219d1b4, &sum_y);
+    sum_y = DAT_overlay_19__0219d170[18] + pos.y;
+    FUN_020bc610(&ratio, &DAT_overlay_19__0219d1b4, &sum_y);
     scale_base = ratio;
 
     eff = (unsigned char *)FUN_02075040(actor, *(int *)(self + 0x30));

@@ -6,6 +6,7 @@
  * Construct owner-linked base and initialize dialog mode, handles and shared identifier.
  * Field identities remain provisional.
  */
-extern char G_0213E838[];
+extern unsigned char DAT_overlay_12__0213e854[];
+extern char DAT_overlay_12__0213e838[];
 extern void *FUN_020b9cb0(void *,void *);
-void *FUN_overlay_12__02131d80(unsigned int *p,void *owner,unsigned int mode) {FUN_020b9cb0(p,owner);p[0]=0x0213e854;p[8]=mode;p[9]=0;p[10]=0;p[11]=0;p[12]=-1;p[13]=-1;p[14]=0;p[15]=0;p[3]=*(unsigned int *)G_0213E838;return p;}
+void *FUN_overlay_12__02131d80(unsigned int *p,void *owner,unsigned int mode) {FUN_020b9cb0(p,owner);p[0]=((unsigned int)DAT_overlay_12__0213e854);p[8]=mode;p[9]=0;p[10]=0;p[11]=0;p[12]=-1;p[13]=-1;p[14]=0;p[15]=0;p[3]=*(unsigned int *)DAT_overlay_12__0213e838;return p;}

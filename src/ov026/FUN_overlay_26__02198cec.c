@@ -7,5 +7,6 @@
  * Initialize base with fixed mode and forwarded owner, install dispatch and clear extended flag.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_26__0219b448[];
 extern void FUN_020352dc(void *,unsigned int,unsigned int);
-void *FUN_overlay_26__02198cec(unsigned int *p,unsigned int owner) { FUN_020352dc(p,owner,18); p[0]=0x219b448; p[53]=0; return p; }
+void *FUN_overlay_26__02198cec(unsigned int *p,unsigned int owner) { FUN_020352dc(p,owner,18); p[0]=((unsigned int)DAT_overlay_26__0219b448); p[53]=0; return p; }

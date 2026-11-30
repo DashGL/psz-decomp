@@ -1,7 +1,7 @@
 // flags: -O3,s
 typedef struct { int x,y,z; } Vec3;
 extern int FUN_02036c34(void *);
-extern const int DAT_0219aec8,DAT_0219aecc,DAT_020fc988;
+extern const int DAT_overlay_30__0219aec8,DAT_overlay_30__0219aecc,DAT_020fc988;
 extern const short DAT_020ed83c[];
 extern void FUN_020bc610(int *,const int *,const int *);
 extern void FUN_020bc5cc(int *,const int *,const int *);
@@ -27,12 +27,12 @@ void FUN_overlay_30__02198be0(unsigned char *self)
     actor = *(unsigned char **)(self + 4);
     dt = FUN_02036c34(actor);
     period = 0x08000000;
-    FUN_020bc610(&ratio, (const int *)(self + 0x1c), &DAT_0219aec8);
+    FUN_020bc610(&ratio, (const int *)(self + 0x1c), &DAT_overlay_30__0219aec8);
     FUN_020bc5cc(&phase, &period, &ratio);
     displacement = *(const Vec3 *)(self + 0xc);
     index = (unsigned short)((unsigned int)phase >> 12);
     sine = DAT_020ed83c[(index >> 4) * 2];
-    FUN_020bc5cc(&amplitude, &sine, &DAT_0219aecc);
+    FUN_020bc5cc(&amplitude, &sine, &DAT_overlay_30__0219aecc);
     FUN_020bc5cc(&step, &amplitude, &dt);
     scale = step;
     displacement.x = (int)(((long long)displacement.x * scale + 0x800) >> 12);

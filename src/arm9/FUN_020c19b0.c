@@ -7,8 +7,9 @@
  * Reset singleton contexts, open resource, update subsystem and store resulting index.
  * Evidence: scratch/coverage-root/batch16/020c19b0.txt.
  */
+extern unsigned char * DAT_0211c85c;
 extern void FUN_020c1e64(void *),FUN_020c1b14(void);
 extern int FUN_0200e834(void *,const void *,void *,int);
 extern void FUN_0200fe0c(void *),FUN_02010130(int,void *);
 extern unsigned int FUN_0200f1f4(void *);
-void FUN_020c19b0(const void *path){unsigned char *self=*(unsigned char **)0x0211c85c;FUN_020c1e64(self);*(unsigned int *)(self+0x10c)=0;FUN_020c1b14();self=*(unsigned char **)0x0211c85c;FUN_0200e834(self+0x20,path,*(void **)(self+8),0);FUN_0200fe0c(*(void **)(*(unsigned char **)0x0211c85c+8));FUN_02010130(10,*(void **)(*(unsigned char **)0x0211c85c+8));{unsigned int value=FUN_0200f1f4(*(void **)(*(unsigned char **)0x0211c85c+8));*(unsigned int *)(*(unsigned char **)0x0211c85c+24)=value;}}
+void FUN_020c19b0(const void *path){unsigned char *self=DAT_0211c85c;FUN_020c1e64(self);*(unsigned int *)(self+0x10c)=0;FUN_020c1b14();self=DAT_0211c85c;FUN_0200e834(self+0x20,path,*(void **)(self+8),0);FUN_0200fe0c(*(void **)(DAT_0211c85c+8));FUN_02010130(10,*(void **)(DAT_0211c85c+8));{unsigned int value=FUN_0200f1f4(*(void **)(DAT_0211c85c+8));*(unsigned int *)(DAT_0211c85c+24)=value;}}

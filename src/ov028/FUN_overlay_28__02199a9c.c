@@ -28,7 +28,7 @@ struct Self {
 };
 
 extern "C" {
-extern Fx DAT_0219c0fc;
+extern Fx DAT_overlay_28__0219c0fc;
 extern int FUN_overlay_28__021999d8(void *, Vec3 *);
 extern int FUN_02036c34(void *);
 extern void FUN_02035408(Vec3 *, int, int, int);
@@ -68,7 +68,7 @@ void FUN_overlay_28__02199a9c(Self *self) {
         FUN_02036384(actor, &position);
         FUN_overlay_28__02199420(actor, &target, 0xa000);
         Fx dist(fx_mul(diff.z, diff.z) + (fx_mul(diff.x, diff.x) + fx_mul(diff.y, diff.y)));
-        if (dist < DAT_0219c0fc) {
+        if (dist < DAT_overlay_28__0219c0fc) {
             finish = 1;
         }
     } else {

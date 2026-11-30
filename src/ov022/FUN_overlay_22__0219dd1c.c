@@ -7,8 +7,9 @@
  * Increment counter, restore position vector and configure child display state.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_020fc958[];
 typedef struct {int v[3];} Vec;
 extern void FUN_overlay_22__0219a05c(void *,int);
 extern void FUN_overlay_22__0219a070(void *,int);
 extern void FUN_overlay_22__0219a0f4(void *,int);
-void FUN_overlay_22__0219dd1c(int *p) {p[47]++;*(Vec *)(p+7)=*(Vec *)0x020fc958;FUN_overlay_22__0219a05c(p,1);FUN_overlay_22__0219a070(p,0);FUN_overlay_22__0219a0f4(p,4);}
+void FUN_overlay_22__0219dd1c(int *p) {p[47]++;*(Vec *)(p+7)=*(Vec *)((unsigned int)DAT_020fc958);FUN_overlay_22__0219a05c(p,1);FUN_overlay_22__0219a070(p,0);FUN_overlay_22__0219a0f4(p,4);}

@@ -1,6 +1,9 @@
 // FUN_overlay_31__0219ae20 @ 0x0219ae20 (0x130, thumb) - full bytes and relocation targets verified.
 // Promotion evidence: notes/sessions/matching-high-overlays-2026-11-07-batch1.json; original draft retained for referenced provenance.
 // check: vers=2.0/sp2p3 target=0x130 candidate=0x130 words=0 exact_bytes=0 bad_relocs=0
+extern int DAT_020fc988;
+extern const int DAT_overlay_31__0219ceec[];
+extern unsigned char DAT_020fc958[];
 static inline int check_flag2(unsigned char *actor)
 {
     return (*(unsigned int *)(actor + 0xd4) & 2) ? 1 : 0;
@@ -37,10 +40,10 @@ void FUN_overlay_31__0219ae20(unsigned char *self)
     owner = *(void **)(self + 8);
     actor = *(unsigned char **)(self + 4);
 
-    c1 = !(*(int *)0x020fc988 < *(int *)(self + 0xc));
+    c1 = !(DAT_020fc988 < *(int *)(self + 0xc));
     if (c1 != 0) {
         if (check_flag2(actor) == 1) {
-            target_pos = *(const Vec3 *)0x020fc958;
+            target_pos = *(const Vec3 *)((unsigned int)DAT_020fc958);
             FUN_overlay_31__0219bfc0(owner, &target_pos);
             self_pos = *(const Vec3 *)(actor + 0x38);
 
@@ -48,7 +51,7 @@ void FUN_overlay_31__0219ae20(unsigned char *self)
             dy = target_pos.y - self_pos.y;
             dz = target_pos.z - self_pos.z;
 
-            FUN_020bc5cc(&thresh, (const int *)0x0219ceec, (const int *)0x0219ceec);
+            FUN_020bc5cc(&thresh, DAT_overlay_31__0219ceec, DAT_overlay_31__0219ceec);
 
             dz2 = (int)(((long long)dz * dz + 0x800) >> 12);
             dx2 = (int)(((long long)dx * dx + 0x800) >> 12);

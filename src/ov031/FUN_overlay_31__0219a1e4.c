@@ -10,10 +10,10 @@ typedef struct {
     signed char selector;
     Packet packet;
 } Frame;
-extern void *DAT_0219d0a0;
-extern int DAT_0219d0a4;
-extern int DAT_0219d0b4;
-extern int DAT_0219d124;
+extern void *DAT_overlay_31__0219d0a0;
+extern int DAT_overlay_31__0219d0a4;
+extern int DAT_overlay_31__0219d0b4;
+extern int DAT_overlay_31__0219d124;
 extern int FUN_overlay_31__021999bc(void *);
 extern unsigned short FUN_overlay_31__02199bcc(void *);
 extern void FUN_overlay_31__0219a750(void *);
@@ -39,14 +39,14 @@ void FUN_overlay_31__0219a1e4(int *self, int command) {
     case 2: {
         void *manager;
         f.selector = FUN_overlay_31__021999bc(self);
-        manager = DAT_0219d0a0;
+        manager = DAT_overlay_31__0219d0a0;
         if (!manager) {
-            if (!(DAT_0219d0a4 & 1)) {
-                FUN_overlay_31__0219a750(&DAT_0219d0b4);
-                FUN_0200c594(&DAT_0219d0b4, FUN_overlay_31__0219a768, &DAT_0219d124);
-                DAT_0219d0a4 |= 1;
+            if (!(DAT_overlay_31__0219d0a4 & 1)) {
+                FUN_overlay_31__0219a750(&DAT_overlay_31__0219d0b4);
+                FUN_0200c594(&DAT_overlay_31__0219d0b4, FUN_overlay_31__0219a768, &DAT_overlay_31__0219d124);
+                DAT_overlay_31__0219d0a4 |= 1;
             }
-            manager = &DAT_0219d0b4;
+            manager = &DAT_overlay_31__0219d0b4;
         }
         FUN_overlay_31__0219a7ac(manager, &f.selector);
         ((signed char *)self)[221] = f.selector;

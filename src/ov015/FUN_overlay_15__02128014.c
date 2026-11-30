@@ -8,8 +8,9 @@
  * When global transition succeeds mark receiver byte and enqueue supplied task.
  * Field identities remain provisional.
  */
+extern unsigned char * DAT_overlay_15__0213e810;
 extern int FUN_overlay_15__02134970(void);
 extern void FUN_overlay_15__02137440(unsigned int,void *);
-void FUN_overlay_15__02128014(void *task,unsigned unused_data) {if(FUN_overlay_15__02134970()){(*(unsigned char **)0x0213e810)[123553]=1;FUN_overlay_15__02137440(0,task);}}
+void FUN_overlay_15__02128014(void *task,unsigned unused_data) {if(FUN_overlay_15__02134970()){(DAT_overlay_15__0213e810)[123553]=1;FUN_overlay_15__02137440(0,task);}}
 
 // Caller/callee ABI evidence: Closed task family37374 loads task12 to r1 and task to r0. Same-module fixed callback literal supplied to373d8 or3743c proves selected callback, preserving unused data position.33484 chain33004->3340c->33430->33484 independently decoded.

@@ -7,4 +7,5 @@
  * Initialize dispatch and two receiver fields.
  * Field identities remain provisional.
  */
-void *FUN_overlay_21__0219b6c4(unsigned int *p,unsigned int a,unsigned int b) {p[0]=0x021a1364;p[1]=a;p[2]=b;return p;}
+extern unsigned char DAT_overlay_21__021a1364[];
+void *FUN_overlay_21__0219b6c4(unsigned int *p,unsigned int a,unsigned int b) {p[0]=((unsigned int)DAT_overlay_21__021a1364);p[1]=a;p[2]=b;return p;}

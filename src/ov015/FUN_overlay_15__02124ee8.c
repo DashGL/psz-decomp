@@ -7,4 +7,5 @@
  * Report absent object or cleared readiness byte.
  * Field identities remain provisional.
  */
-int FUN_overlay_15__02124ee8(void) {unsigned char *p=*(unsigned char **)0x0213e788;if(!p)return 1;if(!p[25])return 1;return 0;}
+extern unsigned char * DAT_overlay_15__0213e788;
+int FUN_overlay_15__02124ee8(void) {unsigned char *p=DAT_overlay_15__0213e788;if(!p)return 1;if(!p[25])return 1;return 0;}

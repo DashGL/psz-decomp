@@ -3,10 +3,11 @@
 // flags: -O4,s
 // check: 2.0/sp2p3 target=0xac candidate=0xac words=0 exact_bytes=0 bad_relocs=0
 // USA ARM9: release resource arrays and restore the context heap selector.
+extern char * DAT_0211c85c;
 extern void FUN_0200f0d0(void *);
 extern void FUN_020ba8b4(void *);
 extern void *FUN_0200eb60(void *);
-#define CONTEXT (*(char **)0x0211c85c)
+#define CONTEXT (DAT_0211c85c)
 #define FIELD(o) (*(void **)(CONTEXT+(o)))
 void FUN_020c1768(void) {
     int i;

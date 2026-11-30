@@ -7,5 +7,6 @@
  * Install cleanup dispatch, destroy optional child then release object storage; preserve returned address.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_22__021a11f4[];
 extern void FUN_overlay_22__0219ab20(void *),FUN_020ba8ac(void *);
-void *FUN_overlay_22__0219a02c(unsigned int *p) { p[0]=0x021a11f4; FUN_overlay_22__0219ab20(p); FUN_020ba8ac(p); return p; }
+void *FUN_overlay_22__0219a02c(unsigned int *p) { p[0]=((unsigned int)DAT_overlay_22__021a11f4); FUN_overlay_22__0219ab20(p); FUN_020ba8ac(p); return p; }

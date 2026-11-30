@@ -1,6 +1,6 @@
 // flags: -O4,s
 typedef struct { int f0, y, x; } Center_0213e20c;
-extern const Center_0213e20c DAT_0213e20c;
+extern const Center_0213e20c DAT_overlay_12__0213e20c;
 extern unsigned FUN_020c3f6c(char *, unsigned);
 extern int FUN_020c3f00(char *, char *, unsigned);
 extern void FUN_overlay_12__0212c8f8(char *, int, int, int);
@@ -27,6 +27,6 @@ void FUN_overlay_12__0212d63c(char *text, int style) {
                 width += 5;
             }
         }
-        FUN_overlay_12__0212c8f8(text, DAT_0213e20c.x - width / 2, DAT_0213e20c.y - height / 2, style);
+        FUN_overlay_12__0212c8f8(text, DAT_overlay_12__0213e20c.x - width / 2, DAT_overlay_12__0213e20c.y - height / 2, style);
     }
 }

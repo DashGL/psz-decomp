@@ -8,5 +8,6 @@
  * Evidence: scratch/coverage-root/batch3/020c1884.txt.
  * Object identities remain provisional; return contracts follow register flow.
  */
+extern char * DAT_0211c85c;
 extern int FUN_0200f1f4(void *);
-int FUN_020c1884(unsigned int index) { char *manager=*(char **)0x0211c85c;return FUN_0200f1f4((*(void ***)(manager+20))[index]); }
+int FUN_020c1884(unsigned int index) { char *manager=DAT_0211c85c;return FUN_0200f1f4((*(void ***)(manager+20))[index]); }

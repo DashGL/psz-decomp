@@ -1,6 +1,6 @@
 // flags: -O4,s
-extern int *DAT_0213f2f4;
-extern const int DAT_0213bbc8[];
+extern int *DAT_overlay_12__0213f2f4;
+extern const int DAT_overlay_12__0213bbc8[];
 extern void FUN_020c38f0(void *, int);
 extern void FUN_020c3788(void *, const char *, int, int, unsigned int);
 extern int FUN_0209ca8c(char *, void *, int);
@@ -28,7 +28,7 @@ static inline int is_invalid_cat(int cat) {
 }
 
 void FUN_overlay_12__02133c44(unsigned char *item, int dirty) {
-    int *owner = DAT_0213f2f4;
+    int *owner = DAT_overlay_12__0213f2f4;
     char name[28];
     Draw draw;
     int pos[2];
@@ -61,8 +61,8 @@ void FUN_overlay_12__02133c44(unsigned char *item, int dirty) {
     if (FUN_02084900(item) && !FUN_0203a820(item, 4)) {
         void *font;
         int count;
-        pos[0] = DAT_0213bbc8[5];
-        pos[1] = DAT_0213bbc8[6];
+        pos[0] = DAT_overlay_12__0213bbc8[5];
+        pos[1] = DAT_overlay_12__0213bbc8[6];
         font = FUN_02079114();
         count = FUN_020849d4(item);
         FUN_02079160(font, pos, 2, 2, count, FUN_020780b0(FUN_02077f3c()), -1, 8, 0);

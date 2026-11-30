@@ -3,4 +3,5 @@
 // flags: -O4,s -noThumb
 // check: 2.0/sp2p3 target=0x18 candidate=0x18 words=0 exact_bytes=0 bad_relocs=0
 // USA ARM9 supporting resource/runtime leaf reconstructed from actual instructions.
-void FUN_020168a4(unsigned int a,unsigned int b){unsigned int *p=*(unsigned int **)0x02105718;p[11]=a;p[10]=b;}
+extern unsigned int * DAT_02105718;
+void FUN_020168a4(unsigned int a,unsigned int b){unsigned int *p=DAT_02105718;p[11]=a;p[10]=b;}

@@ -16,7 +16,7 @@ struct Self {
     unsigned char f2e;
     unsigned char f2f;
 };
-extern unsigned char *DAT_0213e900;
+extern unsigned char *DAT_overlay_15__0213e900;
 extern Self *FUN_overlay_15__02135bd0(void *);
 extern void *FUN_overlay_15__02136f40(int, int, int, int *);
 #pragma thumb off
@@ -29,7 +29,7 @@ void *FUN_overlay_15__02135ee8(int screen, unsigned char width, unsigned char he
     Self *self;
     unsigned char *base;
     unsigned char *fnt;
-    self = FUN_overlay_15__02135bd0(*(void **)(DAT_0213e900 + 0x670));
+    self = FUN_overlay_15__02135bd0(*(void **)(DAT_overlay_15__0213e900 + 0x670));
     self->f2e = width;
     self->f2f = height;
     self->f28 = FUN_overlay_15__02136f40(screen, width * height, forward, &start);
@@ -39,7 +39,7 @@ void *FUN_overlay_15__02135ee8(int screen, unsigned char width, unsigned char he
     base += start << 7;
     FUN_02017d40(self, base, width, height, 4);
     self->vtbl->fn(self, 0);
-    fnt = DAT_0213e900 + font * 8;
+    fnt = DAT_overlay_15__0213e900 + font * 8;
     self->f18 = self;
     self->f1c = fnt;
     self->f20 = 1;

@@ -7,5 +7,6 @@
  * Build four-byte descriptor from input and submit to captured global receiver.
  * Object identities are provisional. Evidence: scratch/coverage-low-game-b9/02030dd0.txt.
  */
+extern void * DAT_02108c54;
 extern void *FUN_02030da8(void *,void *), *FUN_02030a98(void *,void *);
-void *FUN_02030dd0(void *arg) { unsigned int temp; void *manager=*(void **)0x02108c54; FUN_02030da8(&temp,arg); return FUN_02030a98(manager,&temp); }
+void *FUN_02030dd0(void *arg) { unsigned int temp; void *manager=DAT_02108c54; FUN_02030da8(&temp,arg); return FUN_02030a98(manager,&temp); }

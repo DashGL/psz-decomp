@@ -7,6 +7,7 @@
  * Select result from resident record category and index predicates.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_0211a51c[];
 extern int FUN_02084c1c(void *);
 extern unsigned int FUN_02084be4(void *);
-int FUN_overlay_4__0212bb28(void) {if(FUN_02084c1c((void *)0x0211a51c)&&FUN_02084be4((void *)0x0211a51c)==1)return 3;return 0;}
+int FUN_overlay_4__0212bb28(void) {if(FUN_02084c1c((void *)DAT_0211a51c)&&FUN_02084be4((void *)DAT_0211a51c)==1)return 3;return 0;}

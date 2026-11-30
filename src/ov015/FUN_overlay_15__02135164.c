@@ -7,5 +7,6 @@
  * Clear two shared buffers and initialize circular buffer pointer.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_15__0213e8e8[];
 extern void FUN_020656b8(void *,int,unsigned int);
-void FUN_overlay_15__02135164(void) {FUN_020656b8((char *)*(void **)0x0213e8e8+256,0,256);FUN_020656b8(*(void **)0x0213e8e8,0,256);{char *p=*(char **)0x0213e8e8;*(void **)(p+0xab0)=p;}}
+void FUN_overlay_15__02135164(void) {FUN_020656b8((char *)*(void * *)DAT_overlay_15__0213e8e8+256,0,256);FUN_020656b8(*(void * *)DAT_overlay_15__0213e8e8,0,256);{char *p=*(char * *)DAT_overlay_15__0213e8e8;*(void **)(p+0xab0)=p;}}

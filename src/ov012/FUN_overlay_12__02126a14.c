@@ -7,8 +7,8 @@ typedef struct Table {
 } Table;
 struct Resource { Table *table; };
 typedef struct Config { unsigned words[6]; } Config;
-extern char *DAT_0213f2dc;
-extern const Config DAT_021383cc;
+extern char *DAT_overlay_12__0213f2dc;
+extern const Config DAT_overlay_12__021383cc;
 extern void FUN_020c3900(void *, unsigned, unsigned, unsigned, unsigned);
 extern void FUN_020c3788(void *, const char *, int, int, unsigned);
 extern void FUN_overlay_12__02132410(void);
@@ -34,13 +34,13 @@ void FUN_overlay_12__02126a14(char *self) {
     }
     FUN_overlay_12__02132410();
     FUN_overlay_12__02132444();
-    manager = DAT_0213f2dc;
+    manager = DAT_overlay_12__0213f2dc;
     if (manager)
         *(int *)(manager + 144) = 1;
     inventory = FUN_02086e3c() + 16;
     count = *(short *)(inventory + 8);
     i = 0;
-    base = DAT_021383cc;
+    base = DAT_overlay_12__021383cc;
     for (; i < count; i++) {
         unsigned char *item = FUN_020b00ac(inventory, i);
         if (!FUN_0203a1fc(item) && item[0] == 3 && FUN_overlay_12__02134ae8(item)) {

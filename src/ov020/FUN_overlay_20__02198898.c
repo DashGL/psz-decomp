@@ -2,8 +2,8 @@
 // flags: -O4,s
 struct Vec { int v[3]; };
 extern "C" {
-extern int DAT_0219ff44;
-extern int DAT_0219f940;
+extern int DAT_overlay_20__0219ff44;
+extern int DAT_overlay_20__0219f940;
 extern int DAT_020fc988;
 extern void FUN_020bc658(int *, const int *);
 extern int FUN_02036c34(void *);
@@ -38,19 +38,19 @@ extern "C" void FUN_overlay_20__02198898(char *self) {
     cur = (int *)(state + 0x28);
     tgt = (int *)(state + 0x24);
     if ((*cur != *tgt ? 1 : 0) != 0) {
-        if (!(DAT_0219ff44 & 1)) {
-            DAT_0219f940 = 0x19a;
-            DAT_0219ff44 |= 1;
+        if (!(DAT_overlay_20__0219ff44 & 1)) {
+            DAT_overlay_20__0219f940 = 0x19a;
+            DAT_overlay_20__0219ff44 |= 1;
         }
         diff = *tgt - *cur;
         FUN_020bc658(&abs_diff, &diff);
-        if ((abs_diff < DAT_0219f940 ? 1 : 0) != 0) {
+        if ((abs_diff < DAT_overlay_20__0219f940 ? 1 : 0) != 0) {
             *cur = *tgt;
         } else {
             if ((diff >= DAT_020fc988 ? 1 : 0) != 0) {
-                *cur += DAT_0219f940;
+                *cur += DAT_overlay_20__0219f940;
             } else {
-                *cur -= DAT_0219f940;
+                *cur -= DAT_overlay_20__0219f940;
             }
         }
     }

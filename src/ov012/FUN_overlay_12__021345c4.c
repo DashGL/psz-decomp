@@ -7,5 +7,6 @@
  * Select descriptor entry by record category with shared fallback for absent entries.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213bc5c[];
 extern int FUN_overlay_12__0213417c(const void *);
-void *FUN_overlay_12__021345c4(unsigned int *p,const unsigned char *r) {int i;if(FUN_overlay_12__0213417c(r))i=r[3];else i=r[2];if(p[1] && i<*(short *)p)return (char *)p[1]+i*8;return (void *)0x0213bc5c;}
+void *FUN_overlay_12__021345c4(unsigned int *p,const unsigned char *r) {int i;if(FUN_overlay_12__0213417c(r))i=r[3];else i=r[2];if(p[1] && i<*(short *)p)return (char *)p[1]+i*8;return (void *)((unsigned int)DAT_overlay_12__0213bc5c);}

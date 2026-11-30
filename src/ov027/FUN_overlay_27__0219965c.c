@@ -7,5 +7,6 @@
  * Initialize base object and extension sentinel, halfwords and pointer.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_27__0219c41c[];
 extern void *FUN_020352dc(void *,int,int);
-unsigned int *FUN_overlay_27__0219965c(unsigned int *p,int id,int kind) {FUN_020352dc(p,id,kind);*p=0x0219c41c;p[53]=-1;((unsigned short *)p)[108]=0;((unsigned short *)p)[109]=0;p[55]=0;return p;}
+unsigned int *FUN_overlay_27__0219965c(unsigned int *p,int id,int kind) {FUN_020352dc(p,id,kind);*p=((unsigned int)DAT_overlay_27__0219c41c);p[53]=-1;((unsigned short *)p)[108]=0;((unsigned short *)p)[109]=0;p[55]=0;return p;}

@@ -7,7 +7,8 @@
  * Disable interrupt, free nonempty owned pointer, restore mask and clear slot.
  * Field identities remain provisional.
  */
+extern void * DAT_overlay_15__0213e904;
 extern unsigned int FUN_02065e30(unsigned int);
 extern unsigned int FUN_02065e00(unsigned int);
 extern void FUN_020121dc(void *,void *);
-void FUN_overlay_15__021366dc(void **slot) {unsigned int mask=FUN_02065e30(1);if(*slot) {FUN_020121dc(*(void **)0x0213e904,*slot);FUN_02065e00(mask);*slot=0;}}
+void FUN_overlay_15__021366dc(void **slot) {unsigned int mask=FUN_02065e30(1);if(*slot) {FUN_020121dc(DAT_overlay_15__0213e904,*slot);FUN_02065e00(mask);*slot=0;}}

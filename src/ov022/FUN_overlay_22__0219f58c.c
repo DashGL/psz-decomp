@@ -6,5 +6,6 @@
 /* USA ROM reconstruction, 2026-11-05. Complete lifecycle/cleanup logic.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch401.md.
  */
+extern int ** DAT_overlay_22__021a1798;
 extern void FUN_overlay_22__0219f6cc(void *,int);extern void FUN_020ba8ac(void *);
-void FUN_overlay_22__0219f58c(void *self) { int i;int **p;if(*(int ***)0x021a1798){for(i=0;i<20;i++){int *entry=(*(int ***)0x021a1798)[i];if(entry)FUN_overlay_22__0219f6cc(self,entry[5]);}p=*(int ***)0x021a1798;if(p){if(p)FUN_020ba8ac(p);*(int ***)0x021a1798=0;}} }
+void FUN_overlay_22__0219f58c(void *self) { int i;int **p;if(DAT_overlay_22__021a1798){for(i=0;i<20;i++){int *entry=(DAT_overlay_22__021a1798)[i];if(entry)FUN_overlay_22__0219f6cc(self,entry[5]);}p=DAT_overlay_22__021a1798;if(p){if(p)FUN_020ba8ac(p);DAT_overlay_22__021a1798=0;}} }

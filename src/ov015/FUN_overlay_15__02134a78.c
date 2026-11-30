@@ -7,5 +7,6 @@
  * Poll asynchronous status and transition game controller state.
  * ABI and behavior: notes/sessions/coverage-overlays-2026-11-05-batch359.md.
  */
+extern unsigned char * DAT_overlay_15__0213e8e8;
 extern void FUN_overlay_15__02134a10(void);extern void FUN_overlay_15__02134568(void);
-int FUN_overlay_15__02134a78(void) { unsigned int state=(*(unsigned char **)0x0213e8e8)[0xa90];if(state==1 || state==26 || state==29){FUN_overlay_15__02134a10();FUN_overlay_15__02134568();(*(unsigned char **)0x0213e8e8)[0xa90]=2;return 1;}return 0; }
+int FUN_overlay_15__02134a78(void) { unsigned int state=(DAT_overlay_15__0213e8e8)[0xa90];if(state==1 || state==26 || state==29){FUN_overlay_15__02134a10();FUN_overlay_15__02134568();(DAT_overlay_15__0213e8e8)[0xa90]=2;return 1;}return 0; }

@@ -7,7 +7,8 @@
  * Install base table, release children, reset display rectangle and run base cleanup.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_12__0213e244[];
 extern void FUN_020b9e9c(void *);
 extern void FUN_overlay_12__0212c978(unsigned int,unsigned int,unsigned int,unsigned int);
 extern void *FUN_overlay_12__02131dd4(void *);
-void *FUN_overlay_12__0212d990(unsigned int *p) {p[0]=0x0213e244;FUN_020b9e9c(p);FUN_overlay_12__0212c978(40,53,177,89);FUN_overlay_12__02131dd4(p);return p;}
+void *FUN_overlay_12__0212d990(unsigned int *p) {p[0]=((unsigned int)DAT_overlay_12__0213e244);FUN_020b9e9c(p);FUN_overlay_12__0212c978(40,53,177,89);FUN_overlay_12__02131dd4(p);return p;}

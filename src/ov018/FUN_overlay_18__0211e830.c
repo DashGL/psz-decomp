@@ -6,5 +6,6 @@
 /* USA ROM reconstruction, 2026-11-05. Complete lifecycle/cleanup logic.
  * ABI evidence: notes/sessions/coverage-overlays-2026-11-05-batch428.md.
  */
+extern unsigned char DAT_overlay_18__02124544[];
 extern void FUN_overlay_18__0211e9c0(void *,void *);extern void FUN_overlay_18__0211ea40(void *,void *);extern int FUN_020bbf6c(unsigned);extern int *FUN_overlay_18__0211e6f4(void *,int);extern int FUN_overlay_18__0211ef68(void *,int);extern void FUN_overlay_18__0211ee80(void *,int);
-int FUN_overlay_18__0211e830(int *self) { FUN_overlay_18__0211e9c0(self,(void *)0x02124544);FUN_overlay_18__0211ea40(self,(void *)0x02124544);if(self[18]==4 && FUN_020bbf6c(2048)){int *record=FUN_overlay_18__0211e6f4(self+18,4);int id=FUN_overlay_18__0211ef68((void *)0x02124544,*record);FUN_overlay_18__0211ee80(self,id);}return 1; }
+int FUN_overlay_18__0211e830(int *self) { FUN_overlay_18__0211e9c0(self,(void *)DAT_overlay_18__02124544);FUN_overlay_18__0211ea40(self,(void *)DAT_overlay_18__02124544);if(self[18]==4 && FUN_020bbf6c(2048)){int *record=FUN_overlay_18__0211e6f4(self+18,4);int id=FUN_overlay_18__0211ef68((void *)DAT_overlay_18__02124544,*record);FUN_overlay_18__0211ee80(self,id);}return 1; }

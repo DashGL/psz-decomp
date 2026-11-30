@@ -7,4 +7,5 @@
  * Write global mode byte and mode-dependent companion byte.
  * Field identities remain provisional.
  */
-void FUN_overlay_15__021313b4(unsigned int mode) {unsigned char *p=*(unsigned char **)0x0213e8bc;p[28]=mode;(*(unsigned char **)0x0213e8bc)[29]=mode==2?4:6;}
+extern unsigned char * DAT_overlay_15__0213e8bc;
+void FUN_overlay_15__021313b4(unsigned int mode) {unsigned char *p=DAT_overlay_15__0213e8bc;p[28]=mode;(DAT_overlay_15__0213e8bc)[29]=mode==2?4:6;}

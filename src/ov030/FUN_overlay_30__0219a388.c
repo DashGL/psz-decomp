@@ -7,5 +7,6 @@
  * Start child animation, copy shared timing word and reset counter.
  * Field identities remain provisional.
  */
+extern unsigned int DAT_020fc988;
 extern void FUN_02040c0c(void *,int,int,int,int);
-void FUN_overlay_30__0219a388(unsigned int *p) {FUN_02040c0c((void *)p[1],0,0,4096,0);p[4]=*(unsigned int *)0x020fc988;p[3]=0;}
+void FUN_overlay_30__0219a388(unsigned int *p) {FUN_02040c0c((void *)p[1],0,0,4096,0);p[4]=DAT_020fc988;p[3]=0;}

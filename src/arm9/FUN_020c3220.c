@@ -7,9 +7,11 @@
  * Evidence: scratch/coverage-root/batch4/020c3220.txt.
  * Object identities remain provisional; return contracts follow register flow.
  */
+extern unsigned char DAT_0211c8f0[];
+extern unsigned char DAT_0211c90c[];
 extern unsigned int data_020fcb20[];
 extern void FUN_020130e8(void *);
 void FUN_020c3220(void) {
-    if((data_020fcb20)[2]==1)FUN_020130e8((void *)0x0211c8f0);
-    if((data_020fcb20)[0]==1)FUN_020130e8((void *)0x0211c90c);
+    if((data_020fcb20)[2]==1)FUN_020130e8((void *)((unsigned int)DAT_0211c8f0));
+    if((data_020fcb20)[0]==1)FUN_020130e8((void *)((unsigned int)DAT_0211c90c));
 }

@@ -44,7 +44,7 @@ struct Self {
 };
 
 extern "C" {
-extern Fixed DAT_0219db0c[];
+extern Fixed DAT_overlay_23__0219db0c[];
 extern Fixed DAT_020fc988;
 extern short DAT_020ed83c[];
 extern int FUN_02036c34(void *);
@@ -87,7 +87,7 @@ extern "C" void FUN_overlay_23__0219c8dc(Self *self) {
 
     {
         int center_dist = self->f34.v;
-        int margin = DAT_0219db0c[14].v;
+        int margin = DAT_overlay_23__0219db0c[14].v;
         int hi = center_dist + margin;
         int lo = center_dist - margin;
         if (fx_lt(distance, lo) || fx_lt(hi, distance)) {
@@ -174,7 +174,7 @@ extern "C" void FUN_overlay_23__0219c8dc(Self *self) {
     FUN_overlay_23__0219cb54(actor, &side_move);
 
     if (self->f4c != 0) {
-        FUN_02083a70(&probe, DAT_0219db0c[7].v);
+        FUN_02083a70(&probe, DAT_overlay_23__0219db0c[7].v);
         probe.x += origin->x;
         probe.y += origin->y;
         probe.z += origin->z;

@@ -7,6 +7,7 @@
  * Configure operation with explicit raw callback address and reset receiver defaults.
  * Field identities remain provisional.
  */
+extern void FUN_overlay_12__0212b174(void);
 extern void FUN_overlay_12__0212b19c(void *,int,int,int,unsigned int,int);
 extern void FUN_overlay_12__0212a934(void *);
-void FUN_overlay_12__0212ad54(void *p) {FUN_overlay_12__0212b19c(p,1,1,-1,0x0212b175,0);FUN_overlay_12__0212a934(p);}
+void FUN_overlay_12__0212ad54(void *p) {FUN_overlay_12__0212b19c(p,1,1,-1,((unsigned int)FUN_overlay_12__0212b174),0);FUN_overlay_12__0212a934(p);}

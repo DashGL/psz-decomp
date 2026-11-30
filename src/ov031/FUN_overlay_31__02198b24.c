@@ -3,8 +3,8 @@
 // check: vers=2.0/sp2p3 target=0x1ac candidate=0x1ac words=0 exact_bytes=0 bad_relocs=0
 // Timed entry animation and decaying displacement with two later transitions.
 typedef struct {int x,y,z;} Vec3;
-extern int DAT_0219cc0c,DAT_0219c560[];
-extern Vec3 DAT_0219cc10;
+extern int DAT_overlay_31__0219cc0c,DAT_overlay_31__0219c560[];
+extern Vec3 DAT_overlay_31__0219cc10;
 extern void FUN_02040c0c(void *,int,int,int,int),FUN_overlay_31__02199880(void *),FUN_overlay_31__021998c8(void *),FUN_overlay_31__0219a0ec(void *),FUN_overlay_31__0219a638(void *,int);
 extern unsigned FUN_02009ccc(unsigned),FUN_0200923c(unsigned,unsigned),FUN_02009f00(unsigned,unsigned);
 extern int FUN_02009c50(unsigned);
@@ -20,14 +20,14 @@ void FUN_overlay_31__02198b24(void *self)
     Vec3 offset,position;
     switch(I(self,0xc)){
     case 0:
-        V(self,0x10)=V(actor,0x38);I(self,0x14)=DAT_0219cc0c;I(self,0xc)=1;
-        I(self,0x20)=DAT_0219c560[I(actor,0xd8)];
+        V(self,0x10)=V(actor,0x38);I(self,0x14)=DAT_overlay_31__0219cc0c;I(self,0xc)=1;
+        I(self,0x20)=DAT_overlay_31__0219c560[I(actor,0xd8)];
         break;
     case 1:
         if(I(self,0x20)==0){FUN_02040c0c(actor,animation,2,0x1000,0);FUN_overlay_31__02199880(actor);I(self,0xc)=2;I(self,0x20)=10;}
         --I(self,0x20);break;
     case 2:
-        offset=DAT_0219cc10;
+        offset=DAT_overlay_31__0219cc10;
         if(I(self,0x20)!=0)bits=FUN_0200923c(0x3f000000,FUN_02009ccc((unsigned)I(self,0x20)<<12));
         else bits=FUN_02009f00(FUN_02009ccc((unsigned)I(self,0x20)<<12),0x3f000000);
         scale=FUN_02009c50(bits);

@@ -7,4 +7,5 @@
  * Set global mode and active flag; return global state pointer.
  * Field identities and high-level API contracts remain provisional.
  */
-void *FUN_overlay_10__02120f78(void) { unsigned int *state=(unsigned int *)0x02122da4; state[13]=2; state[14]=1; return state; }
+extern unsigned int DAT_overlay_10__02122da4[];
+void *FUN_overlay_10__02120f78(void) { unsigned int *state=DAT_overlay_10__02122da4; state[13]=2; state[14]=1; return state; }

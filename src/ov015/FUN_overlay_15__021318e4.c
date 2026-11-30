@@ -7,5 +7,6 @@
  * Copy thirty-two bytes into global receiver buffer and clear completion byte.
  * Field identities remain provisional.
  */
+extern char * DAT_overlay_15__0213e8c4[];
 extern void FUN_02065774(const void *,void *,unsigned int);
-void FUN_overlay_15__021318e4(const void *source) {char **g=(char **)0x0213e8c4;FUN_02065774(source,*g+1088,32);(*g)[1255]=0;}
+void FUN_overlay_15__021318e4(const void *source) {char **g=DAT_overlay_15__0213e8c4;FUN_02065774(source,*g+1088,32);(*g)[1255]=0;}

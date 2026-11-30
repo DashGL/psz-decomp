@@ -7,10 +7,11 @@
  * Initialize base, dispatch table and defaults; initialize embedded triple to fixed-point one.
  * Object identities are provisional. Evidence: scratch/coverage-low-game/0204a028.txt.
  */
+extern unsigned char DAT_020f90b4[];
 extern void FUN_0204734c(void *), FUN_02035408(void *,int,int,int);
 void *FUN_0204a028(char *self) {
     FUN_0204734c(self);
-    *(unsigned int *)self=0x020f90b4;
+    *(unsigned int *)self=((unsigned int)DAT_020f90b4);
     *(unsigned int *)(self+0x104)=~0u;
     *(unsigned int *)(self+0x108)=0; *(unsigned int *)(self+0x10c)=0;
     FUN_02035408(self+0x110,4096,4096,4096);

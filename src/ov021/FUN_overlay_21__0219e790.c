@@ -7,4 +7,5 @@
  * Initialize four owner-record modes and local state.
  * Field identities remain provisional.
  */
-void FUN_overlay_21__0219e790(unsigned int *p) {int i;p[4]=((unsigned int *)p[1])[59];p[3]=0;for(i=0;i<4;i++)((unsigned int *)(p[4]+i*188))[7]=1;p[6]=~0U;p[5]=~0U;p[9]=*(unsigned int *)0x020fc988;((unsigned short *)p)[14]=0;p[8]=0;}
+extern unsigned int DAT_020fc988;
+void FUN_overlay_21__0219e790(unsigned int *p) {int i;p[4]=((unsigned int *)p[1])[59];p[3]=0;for(i=0;i<4;i++)((unsigned int *)(p[4]+i*188))[7]=1;p[6]=~0U;p[5]=~0U;p[9]=DAT_020fc988;((unsigned short *)p)[14]=0;p[8]=0;}

@@ -7,8 +7,9 @@
  * receiver deallocation, original pointer return preserved.
  * ABI/behavior: notes/sessions/coverage-overlays-2026-11-05-batch378.md.
  */
+extern unsigned char DAT_overlay_31__0219d038[];
 extern void *FUN_020be450(void);
 extern void FUN_020bed1c(void *,int);
 extern void *FUN_02047434(void *);
 extern void FUN_020ba8ac(void *);
-void *FUN_overlay_31__0219c398(int *self) { int handle;self[0]=0x0219d038;handle=self[87];if(handle!=-1){FUN_020bed1c(FUN_020be450(),handle);self[87]=-1;}FUN_02047434(self);return self; }
+void *FUN_overlay_31__0219c398(int *self) { int handle;self[0]=((unsigned int)DAT_overlay_31__0219d038);handle=self[87];if(handle!=-1){FUN_020bed1c(FUN_020be450(),handle);self[87]=-1;}FUN_02047434(self);return self; }

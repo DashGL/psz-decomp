@@ -7,6 +7,8 @@
  * Enqueue existing task then replace global slot with newly scheduled queue-one task.
  * Field identities remain provisional.
  */
+extern void ** DAT_overlay_15__0213e8d8[];
+extern unsigned char DAT_overlay_15__0213340d[];
 extern void FUN_overlay_15__02137440(unsigned int,void *);
 extern void *FUN_overlay_15__021373d8(unsigned int,void *,void *,unsigned int);
-void FUN_overlay_15__02133004(void) {void ***g=(void ***)0x0213e8d8;void *task;FUN_overlay_15__02137440(0,(*g)[5]);task=FUN_overlay_15__021373d8(1,(void *)0x0213340d,0,120);(*g)[5]=task;}
+void FUN_overlay_15__02133004(void) {void ***g=DAT_overlay_15__0213e8d8;void *task;FUN_overlay_15__02137440(0,(*g)[5]);task=FUN_overlay_15__021373d8(1,(void *)((unsigned int)DAT_overlay_15__0213340d),0,120);(*g)[5]=task;}

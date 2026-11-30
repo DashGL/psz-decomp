@@ -6,5 +6,5 @@
  * Field roles remain provisional. Evidence: extracted/arm9/arm9.bin
  * at named address, disassembly in scratch/coverage-high-game/02078d5c.txt.
  */
-extern void * data_02120c24[];
-void *FUN_overlay_9__0211e690(int index) { if(index>=0 && index<19) return data_02120c24[index]; return 0; }
+extern void * DAT_overlay_9__02120c24[];
+void *FUN_overlay_9__0211e690(int index) { if(index>=0 && index<19) return DAT_overlay_9__02120c24[index]; return 0; }

@@ -1,7 +1,7 @@
 // flags: -O4,p
 extern int FUN_overlay_12__02128fe4(void *);
-extern unsigned int DAT_0213f2c0;
-extern unsigned int DAT_0213f2cc;
+extern unsigned int DAT_overlay_12__0213f2c0;
+extern unsigned int DAT_overlay_12__0213f2cc;
 enum { E0 = 0, E1 = 1 };
 
 int FUN_overlay_12__0212139c(char *self) {
@@ -24,10 +24,10 @@ int FUN_overlay_12__0212139c(char *self) {
         }
         return 1;
     case 2:
-        if ((DAT_0213f2c0 == 0 ? E1 : E0) != 0) return 1;
+        if ((DAT_overlay_12__0213f2c0 == 0 ? E1 : E0) != 0) return 1;
         return 0;
     case 3:
-        if ((DAT_0213f2cc == 0 ? E1 : E0) != 0) return 1;
+        if ((DAT_overlay_12__0213f2cc == 0 ? E1 : E0) != 0) return 1;
         return 0;
     default:
         return 1;

@@ -7,6 +7,7 @@
  * Initialize derived receiver with supplied vector and halfword parameter.
  * Field identities remain provisional.
  */
+extern unsigned char DAT_overlay_19__0219d264[];
 typedef struct Vector {int x,y,z;} Vector;
 extern void *FUN_overlay_19__02198c5c(void *);
-int *FUN_overlay_19__0219a5c8(int *p,const Vector *v,int value) {FUN_overlay_19__02198c5c(p);p[0]=0x0219d264;p[12]=-1;p[13]=0;p[2]=1;*(Vector *)(p+3)=*v;*(short *)(p+6)=value;p[9]=0;return p;}
+int *FUN_overlay_19__0219a5c8(int *p,const Vector *v,int value) {FUN_overlay_19__02198c5c(p);p[0]=((unsigned int)DAT_overlay_19__0219d264);p[12]=-1;p[13]=0;p[2]=1;*(Vector *)(p+3)=*v;*(short *)(p+6)=value;p[9]=0;return p;}
