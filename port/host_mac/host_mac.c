@@ -127,6 +127,7 @@ struct w2c_env {
     int dbg_one_hit;
     int dbg_turbo;
     int dbg_kill_wave;
+    int dbg_play_credits;
     /* Automated headless verification mode (--verify=..., --save-path=...) */
     char save_path[512];
     int verify_mode;
@@ -586,6 +587,9 @@ static void pump_input_and_render(struct w2c_env *env) {
     uint16_t keyinput = 0x03ffu; /* Active-low DS buttons bits 0..9 */
     uint16_t keyxy = 0x2c00u;    /* NitroSDK PAD_Read shared KEYXY: X=bit10, Y=bit11, Debug=bit13 (active-low), bit15=lid */
 
+    env->dbg_kill_wave = 0;
+    env->dbg_play_credits = 0;
+
     if (env->win) {
         int pressed_this_frame = 0;
         if (env->touch_latched) {
@@ -621,6 +625,9 @@ static void pump_input_and_render(struct w2c_env *env) {
                 } else if (sym == SDLK_F5 || sym == SDLK_5) {
                     env->dbg_kill_wave = 1;
                     fprintf(stderr, "[DEBUG] 5: Kill active wave requested\n");
+                } else if (sym == SDLK_F9 || sym == SDLK_9) {
+                    env->dbg_play_credits = 1;
+                    fprintf(stderr, "[DEBUG] 9: Replay Ending & Credits requested\n");
                 }
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED && !env->pad) {
                 if (SDL_IsGameController(ev.cdevice.which)) {
@@ -823,6 +830,7 @@ void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) {
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
     pump_input_and_render(env);
     env->vblank_pumped_this_frame = 1;
+
     if (env->win) {
         /* Pace to DS 60Hz VBlank (~16.67ms) without double-waiting on 60Hz VSync */
         uint64_t now = now_ns(env);
@@ -994,10 +1002,8 @@ u32 w2c_env_psz_host_fs_tell(struct w2c_env *env, u32 handle) {
 u32 w2c_env_psz_host_debug_flags(struct w2c_env *env) {
     u32 flags = 0u;
     if (env->dbg_one_hit) flags |= 1u;
-    if (env->dbg_kill_wave) {
-        flags |= 2u;
-        env->dbg_kill_wave = 0;
-    }
+    if (env->dbg_kill_wave) flags |= 2u;
+    if (env->dbg_play_credits) flags |= 4u;
     return flags;
 }
 

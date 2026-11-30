@@ -190,6 +190,8 @@ u32 FUN_020c1a78(u32 a, int b) { (void)a; (void)b; return 0; }
 void FUN_020c1828(void) {}
 void FUN_020c1654(void) {}
 void FUN_020c1988(int a) { (void)a; }
+void FUN_020c199c(int a) { (void)a; }
+void FUN_02066c68(u32 ms) { (void)ms; } /* OS_Sleep: frame pacing is handled by host SDL VSync */
 void FUN_020c163c(void) {}
 
 /* ---- NitroFS File I/O -> native macOS host ROM + NitroSDK mounted NARC archives ---- */

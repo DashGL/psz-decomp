@@ -260,6 +260,87 @@ int FUN_020662b4(char *buf, u32 max_len, const char *fmt, ...) { /* OS_SNPrintf 
     return r;
 }
 
+/* MSL __StringRead(void *stream, int ch, int act) — character reader for strtol/strtoul/strtod/atoi/atof */
+int FUN_02003abc(void *p, int ch, int act) {
+    struct { const u8 *NextChar; s32 NullCharDetected; } *isc = p;
+    if (act == 0) {
+        u8 c = *isc->NextChar;
+        if (c == 0) {
+            isc->NullCharDetected = 1;
+            return -1;
+        }
+        isc->NextChar++;
+        return (int)c;
+    } else if (act == 1) {
+        if (isc->NullCharDetected != 0) {
+            isc->NullCharDetected = 0;
+        } else {
+            isc->NextChar--;
+        }
+        return ch;
+    } else if (act == 2) {
+        return isc->NullCharDetected;
+    }
+    return 0;
+}
+
+/* Clean-room C strtod (FUN_02005260) & atof (FUN_02005340) — replaces MSL BigInt __dec2num */
+double FUN_02005260(const char *s, char **endptr) {
+    const char *p = s;
+    double val = 0.0;
+    double sign = 1.0;
+    int any = 0;
+
+    if (!s) {
+        if (endptr) *endptr = (char *)0;
+        return 0.0;
+    }
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == '\f' || *p == '\v') p++;
+    if (*p == '-') { sign = -1.0; p++; }
+    else if (*p == '+') { p++; }
+
+    while (*p >= '0' && *p <= '9') {
+        val = val * 10.0 + (double)(*p - '0');
+        p++;
+        any = 1;
+    }
+    if (*p == '.') {
+        double scale = 0.1;
+        p++;
+        while (*p >= '0' && *p <= '9') {
+            val += (double)(*p - '0') * scale;
+            scale *= 0.1;
+            p++;
+            any = 1;
+        }
+    }
+    if (any && (*p == 'e' || *p == 'E')) {
+        const char *ep = p + 1;
+        int esign = 1, exp = 0, eany = 0;
+        if (*ep == '-') { esign = -1; ep++; }
+        else if (*ep == '+') { ep++; }
+        while (*ep >= '0' && *ep <= '9') {
+            if (exp < 308) exp = exp * 10 + (*ep - '0');
+            ep++;
+            eany = 1;
+        }
+        if (eany) {
+            double pow10 = 1.0;
+            int k;
+            for (k = 0; k < exp; k++) pow10 *= 10.0;
+            if (esign < 0) val /= pow10;
+            else val *= pow10;
+            p = ep;
+        }
+    }
+    if (endptr) *endptr = (char *)(any ? p : s);
+    return sign * val;
+}
+
+double FUN_02005340(const char *s) {
+    return FUN_02005260(s, (char **)0);
+}
+
 int FUN_02066274(char *buf, const char *fmt, ...) { /* OS_SPrintf */
     __builtin_va_list ap;
     int r;

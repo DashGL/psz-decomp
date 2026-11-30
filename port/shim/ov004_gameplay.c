@@ -1033,6 +1033,15 @@ void FUN_overlay_4__0211e640(void) {
 }
 
 void FUN_overlay_4__0211e8d8(void) {
+    /* Key 9 / F9: replay Ending & Staff Roll (ov006 -> ending.zbb) anytime from City/Field */
+    if (psz_host_debug_flags() & 4u) {
+        extern u32 DAT_0211a42c[];
+        DAT_0211a42c[0] = 8000u;
+        DAT_0211a42c[1] = 8000u;
+        DAT_0211a42c[3] = 1u;
+        FUN_0200d3a4(FUN_0200d16c(), 13, 1);
+        return;
+    }
     if (DAT_02108c5c) FUN_020312e8((u32 *)DAT_02108c5c);
     if (DAT_02108c58) FUN_02030f0c((u8 *)DAT_02108c58);
     if (DAT_02108d68) FUN_020427a4(DAT_02108d68);

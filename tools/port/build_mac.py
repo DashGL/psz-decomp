@@ -61,6 +61,7 @@ SHIM_FILES = [
     REPO / "port" / "shim" / "ov004_hud_items.c",
     REPO / "port" / "shim" / "ov004_hud_palette.c",
     REPO / "port" / "shim" / "ov004_hud_map.c",
+    REPO / "port" / "shim" / "ov006_ending.c",
     REPO / "port" / "shim" / "ov012_facilities.c",
     REPO / "port" / "shim" / "ov017_events.c",
     REPO / "port" / "shim" / "ov019_boss_darkfalz.c",

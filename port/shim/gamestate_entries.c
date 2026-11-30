@@ -85,19 +85,7 @@ void FUN_overlay_16__02120074(void) {
     psz_host_log((u32)(unsigned long)"[GameState 7: ov016 Intro Movie] EXIT");
 }
 
-/* ---- State 13: ov006 (Ending & Staff Roll -> hand off cleanly via FUN_02079308(0)) ---- */
-void FUN_overlay_6__0211f2d4(void) {
-    psz_host_log((u32)(unsigned long)"[GameState 13: ov006 Ending/Credits] ENTER -> handing off to ending.zbb via FUN_02079308(0)");
-    FUN_02079308(0);
-}
-
-void FUN_overlay_6__0211f2fc(void) {
-    /* Ending/Credits skipped cleanly on native host; transition to ov017 ending.zbb already queued */
-}
-
-void FUN_overlay_6__0211f2ec(void) {
-    psz_host_log((u32)(unsigned long)"[GameState 13: ov006 Ending/Credits] EXIT");
-}
+/* ---- State 13: ov006 (Ending & Staff Roll) implemented in port/shim/ov006_ending.c ---- */
 
 /* ---- State 18: ov002 (Quit-to-Title / Safe Exit -> redirect cleanly to Title GS[0]) ---- */
 void FUN_overlay_2__0211e690(void) {

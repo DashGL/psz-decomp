@@ -514,6 +514,12 @@ static u32 tick_verify_events(void) {
                 g_timer = 0;
                 return 0u;
             }
+            if (gs == 13) {
+                /* Let ov006 Ending/Credits render live for 600 frames (logo + Slide 1 artwork + 3D player + flame + scrolling text),
+                 * then press START to verify fade-out and transition into GS[12] ending.zbb! */
+                if (g_timer >= 600 && (g_timer % 8) < 2) return BTN_START;
+                return 0u;
+            }
             return ((g_timer % 4) < 2) ? BTN_A : 0u;
         }
     }
