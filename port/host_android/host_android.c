@@ -460,7 +460,14 @@ void w2c_env_psz_host_log_hex(struct w2c_env *env, u32 tag_ptr, u32 a, u32 b) {
     LOGI("%s: 0x%08x 0x%08x", s ? s : "?", a, b);
 }
 void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) { (void)env; (void)name_ptr; }
-void w2c_env_psz_host_vblank_wait(struct w2c_env *env) { pump_input_and_render(env); env->vblank_pumped_this_frame = 1; }
+void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    if (env->vblank_pumped_this_frame == 0) {
+        pump_input_and_render(env);
+    } else {
+        env->frame_count++;
+    }
+    env->vblank_pumped_this_frame++;
+}
 u32 w2c_env_psz_host_get_ticks_lo(struct w2c_env *env) { return (u32)(ds_ticks(env) & 0xffffffffu); }
 u32 w2c_env_psz_host_get_ticks_hi(struct w2c_env *env) { return (u32)(ds_ticks(env) >> 32); }
 
@@ -687,6 +694,13 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
     g_env.touch_x = (uint16_t)touchX;
     g_env.touch_y = (uint16_t)touchY;
     g_env.touch_down = (uint16_t)(touchDown ? 1u : 0u);
+    {
+        wasm_rt_memory_t *m = w2c_psz__game_memory(g_env.game);
+        m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(g_env.cur_keyinput & 0xffu);
+        m->data[DS_KEYINPUT_ADDR + 1] = (uint8_t)(g_env.cur_keyinput >> 8);
+        m->data[DS_KEYXY_ADDR + 0]    = (uint8_t)(g_env.cur_keyxy & 0xffu);
+        m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(g_env.cur_keyxy >> 8);
+    }
     g_env.vblank_pumped_this_frame = 0;
 
     u32 cont = w2c_psz__game_psz_boot_frame(g_game);
@@ -703,7 +717,8 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
         memcpy(pix, g_env.fb_bot, sizeof(g_env.fb_bot));
         AndroidBitmap_unlockPixels(jenv, botBmp);
     }
-    return (jint)cont;
+    if (!cont) return 0;
+    return (jint)(g_env.vblank_pumped_this_frame > 0 ? g_env.vblank_pumped_this_frame : 1);
 }
 
 JNIEXPORT void JNICALL

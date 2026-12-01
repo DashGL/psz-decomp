@@ -911,18 +911,27 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
     env->vblank_pumped_this_frame = 1;
 
     if (env->win) {
-        /* Pace to DS 60Hz VBlank (~16.67ms) without double-waiting on 60Hz VSync */
+        /* Drift-free 60 Hz DS VBlank pacing (~16.667ms per VBlank), so PSZ's
+         * 2-VBlank loop (FUN_0200d024(2)) runs at authentic 30.0 Hz / 1.0x speed
+         * on 60 Hz, 120 Hz ProMotion, and 144 Hz monitors alike. */
+        const uint64_t vblank_ns = 16666667ULL;
         uint64_t now = now_ns(env);
-        if (env->last_vblank_ns != 0) {
-            uint64_t elapsed = now - env->last_vblank_ns;
-            const uint64_t vblank_ns = 16666667ULL;
-            if (elapsed < vblank_ns) {
-                uint32_t rem_ms = (uint32_t)((vblank_ns - elapsed) / 1000000ULL);
-                if (rem_ms > 0) SDL_Delay(rem_ms);
+        if (env->last_vblank_ns == 0) {
+            env->last_vblank_ns = now + vblank_ns;
+        } else {
+            if (now < env->last_vblank_ns) {
+                uint64_t rem_ns = env->last_vblank_ns - now;
+                if (rem_ns > 1500000ULL) {
+                    SDL_Delay((uint32_t)((rem_ns - 1000000ULL) / 1000000ULL));
+                }
+                while (now_ns(env) < env->last_vblank_ns) { /* sub-ms precision wait */ }
                 now = now_ns(env);
             }
+            env->last_vblank_ns += vblank_ns;
+            if (now > env->last_vblank_ns + vblank_ns * 4ULL) {
+                env->last_vblank_ns = now + vblank_ns;
+            }
         }
-        env->last_vblank_ns = now;
     }
 }
 

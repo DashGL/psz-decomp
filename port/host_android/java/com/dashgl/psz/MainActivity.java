@@ -419,13 +419,13 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> showSetupUi("Failed to boot ROM (error " + rc + "). Please choose Phantasy Star 0 (USA).nds again."));
                 return;
             }
-            final long frameNs = 16666667L;
+            final long vblankNs = 16666667L;
             long nextNs = System.nanoTime();
             while (running) {
                 int klo = 0x03ff & ~(padLoMask | vpadLoMask);
                 int kxy = 0x2c00 & ~(padXyMask | vpadXyMask);
-                int cont = nativeStepFrame(klo, kxy, touchX, touchY, touchDown, topBmp, botBmp);
-                if (cont == 0) break;
+                int vblanks = nativeStepFrame(klo, kxy, touchX, touchY, touchDown, topBmp, botBmp);
+                if (vblanks == 0) break;
 
                 Canvas c = getHolder().lockCanvas();
                 if (c != null) {
@@ -451,12 +451,13 @@ public class MainActivity extends Activity {
                         getHolder().unlockCanvasAndPost(c);
                     }
                 }
-                nextNs += frameNs;
+                long stepNs = (long) vblanks * vblankNs;
+                nextNs += stepNs;
                 long sleepNs = nextNs - System.nanoTime();
                 if (sleepNs > 1000000L) {
                     try { Thread.sleep(sleepNs / 1000000L, (int) (sleepNs % 1000000L)); }
                     catch (InterruptedException ignored) {}
-                } else if (sleepNs < -frameNs * 4) {
+                } else if (sleepNs < -stepNs * 4) {
                     nextNs = System.nanoTime();
                 }
             }

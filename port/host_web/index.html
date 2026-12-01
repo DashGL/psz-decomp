@@ -494,7 +494,10 @@
     const topImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbTopPtr, 256 * 192 * 4), 256, 192);
     const botImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbBotPtr, 256 * 192 * 4), 256, 192);
 
-    const STEP_MS = 1000 / 60;
+    // Nintendo DS VBlank is 60Hz; PSZ waits 2 VBlanks per logic frame (30 FPS).
+    // psz_web_step_frame() returns the exact VBlank count waited (usually 2, or 0 on quit).
+    const VBLANK_MS = 1000 / 60;
+    let stepVblanks = 2;
     let lastTs = performance.now();
     let acc = 0;
     let fpsFrames = 0;
@@ -508,21 +511,24 @@
 
       let stepped = false;
       let guard = 0;
-      while (acc >= STEP_MS && guard < 3) {
-        acc -= STEP_MS;
+      while (acc >= stepVblanks * VBLANK_MS - 0.5 && guard < 2) {
+        acc -= stepVblanks * VBLANK_MS;
         guard++;
         const [klo, kxy] = sampleInputs();
-        const cont = wasmInst.exports.psz_web_step_frame(klo, kxy, touchX, touchY, touchDown);
+        const vblanks = wasmInst.exports.psz_web_step_frame(klo, kxy, touchX, touchY, touchDown);
         if (touchLatched) {
           touchLatched = false;
         }
-        stepped = true;
-        fpsFrames++;
-        if (!cont) {
+        if (!vblanks) {
           running = false;
           return;
         }
+        stepVblanks = vblanks;
+        stepped = true;
+        fpsFrames++;
       }
+      const maxAcc = stepVblanks * VBLANK_MS * 2;
+      if (acc > maxAcc) acc = maxAcc;
 
       if (stepped) {
         topCtx.putImageData(topImg, 0, 0);
