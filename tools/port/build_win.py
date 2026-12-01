@@ -153,6 +153,7 @@ def main():
     BUILD_EXE.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([
         args.cc, "-O2", "-mwindows",
+        "-Wl,--stack,8388608",
         *objs, *sdl_libs,
         "-lcomdlg32", "-luser32", "-lwinhttp", "-lm",
         "-o", str(BUILD_EXE),

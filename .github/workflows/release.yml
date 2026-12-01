@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. v0.1.0)"
+        description: "Release tag to publish (e.g. v0.3.0)"
         required: true
-        default: "v0.1.0"
+        default: "v0.3.0"
+      dry_run:
+        description: "Build and run smoke tests without publishing a GitHub Release"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -105,6 +110,41 @@ jobs:
             --version "${{ needs.build-w2c.outputs.version }}" \
             --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c
 
+      - name: Smoke-test packaged Windows x64 zip (clean PATH, no MSYS2 DLLs)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = (Get-ChildItem port/dist/psz-decomp-v*-windows-x64.zip | Select-Object -First 1).FullName
+          $testDir = Join-Path $env:RUNNER_TEMP "psz-win-smoke"
+          $dataDir = Join-Path $env:RUNNER_TEMP "psz-win-data"
+          if (Test-Path $testDir) { Remove-Item -Recurse -Force $testDir }
+          if (Test-Path $dataDir) { Remove-Item -Recurse -Force $dataDir }
+          Expand-Archive -Path $zip -DestinationPath $testDir
+          $exe = Join-Path $testDir "psz-win.exe"
+
+          # Strip MSYS2 from PATH so any missing bundled DLL fails immediately!
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+
+          # 1. --help must exit 0 (catches stack overflow 0xC00000FD, missing DLL 0xC0000135, CRT crashes)
+          $p1 = Start-Process -FilePath $exe -ArgumentList "--help" -Wait -PassThru -NoNewWindow
+          if ($p1.ExitCode -ne 0) { throw "psz-win.exe --help failed with exit code $($p1.ExitCode) (0x$($p1.ExitCode.ToString('X8')))" }
+          Write-Host "[PASS] psz-win.exe --help exited 0"
+
+          # 2. Missing ROM under RecompLauncher must exit 10 and write logs/psz.log
+          $env:RECOMPLAUNCHER = "1"
+          $p2 = Start-Process -FilePath $exe -ArgumentList "--data", $dataDir, "--rom", (Join-Path $testDir "missing.nds") -Wait -PassThru -NoNewWindow
+          if ($p2.ExitCode -ne 10) { throw "Expected exit code 10 for missing ROM, got $($p2.ExitCode) (0x$($p2.ExitCode.ToString('X8')))" }
+          $logFile = Join-Path $dataDir "logs\psz.log"
+          if (-not (Test-Path $logFile)) { throw "Expected log file not created at $logFile" }
+          Write-Host "[PASS] Missing ROM exited 10 and created logs/psz.log"
+
+          # 3. Invalid dummy ROM must exit 11 (PSZ_EXIT_WRONG_ROM)
+          $badRom = Join-Path $testDir "bad.nds"
+          [System.IO.File]::WriteAllBytes($badRom, (New-Object byte[] 1024))
+          $p3 = Start-Process -FilePath $exe -ArgumentList "--data", $dataDir, "--rom", $badRom -Wait -PassThru -NoNewWindow
+          if ($p3.ExitCode -ne 11) { throw "Expected exit code 11 for invalid ROM, got $($p3.ExitCode) (0x$($p3.ExitCode.ToString('X8')))" }
+          Write-Host "[PASS] Invalid ROM exited 11"
+
       - name: Upload Windows x64 release zip
         uses: actions/upload-artifact@v4
         with:
@@ -180,6 +220,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [build-w2c, build-windows, build-android, build-macos]
+    if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - name: Download all release artifacts

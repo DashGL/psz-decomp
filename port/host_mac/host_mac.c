@@ -1905,9 +1905,23 @@ static void print_usage(const char *prog) {
            prog);
 }
 
+#ifdef _WIN32
+static LONG WINAPI psz_win_exception_filter(EXCEPTION_POINTERS *ep) {
+    DWORD code = ep && ep->ExceptionRecord ? ep->ExceptionRecord->ExceptionCode : 0;
+    void *addr = ep && ep->ExceptionRecord ? ep->ExceptionRecord->ExceptionAddress : NULL;
+    HOST_LOG("[host] FATAL Windows exception 0x%08lX at %p\n", (unsigned long)code, addr);
+    host_log_close();
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+#endif
+
 int main(int argc, char **argv) {
-    struct w2c_env env;
+    /* Keep the ~3.7 MiB w2c_env off the stack (Windows default stack is 2 MiB!) */
+    static struct w2c_env env;
     memset(&env, 0, sizeof(env));
+#ifdef _WIN32
+    SetUnhandledExceptionFilter(psz_win_exception_filter);
+#endif
     snprintf(env.extracted_dir, sizeof(env.extracted_dir), "assets/extracted");
     env.running = 1;
     int headless = 0;
@@ -2123,8 +2137,29 @@ int main(int argc, char **argv) {
             init_w, init_h,
             win_flags
         );
+        if (!env.win) {
+            HOST_LOG("[host] SDL_CreateWindow failed: %s\n", SDL_GetError());
+            if (!under_recomp) psz_mac_alert_error("Graphics Initialization Failed", SDL_GetError());
+            host_log_close();
+            return 1;
+        }
         update_window_title(&env);
         env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+        if (!env.ren) {
+            HOST_LOG("[host] Accelerated VSync renderer failed (%s); retrying accelerated without VSync...\n", SDL_GetError());
+            env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_ACCELERATED);
+        }
+        if (!env.ren) {
+            HOST_LOG("[host] Accelerated renderer failed (%s); falling back to software renderer...\n", SDL_GetError());
+            env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_SOFTWARE);
+        }
+        if (!env.ren) {
+            HOST_LOG("[host] SDL_CreateRenderer failed: %s\n", SDL_GetError());
+            if (!under_recomp) psz_mac_alert_error("Graphics Initialization Failed", SDL_GetError());
+            SDL_DestroyWindow(env.win);
+            host_log_close();
+            return 1;
+        }
         recreate_eng0_texture(&env);
         env.tex_eng1 = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
         for (int j = 0; j < SDL_NumJoysticks(); j++) {
@@ -2156,7 +2191,7 @@ int main(int argc, char **argv) {
     HOST_LOG("[host] Runtime relocator patched %u internal data/vtable/dispatch pointers.\n", patched);
     env.arm9_arena_ptr = w2c_psz__game_psz_port_arena_ptr(game, 0);
 
-    rl_ach_set_info("psz-decomp", "0.2.0");
+    rl_ach_set_info("psz-decomp", "0.3.0");
     if (rl_ach_init("nds", psz_ach_read_ds_ram, &env)) {
         HOST_LOG("[ach] Connected to RecompLauncher Achievements.\n");
     }
