@@ -1,0 +1,209 @@
+name: Build & Publish Releases (Windows .exe, Android .apk, macOS .app)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-w2c:
+    name: Build shared wasm2c C sources (zero ROM)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - name: Determine release version & tag
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VER="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install LLVM (wasm32 clang/lld) and wabt 1.0.42
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm curl ca-certificates
+          curl -fsSL https://github.com/WebAssembly/wabt/releases/download/1.0.42/wabt-1.0.42-linux-x64.tar.gz -o /tmp/wabt.tar.gz
+          tar -xzf /tmp/wabt.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/wabt-1.0.42/bin/wasm2c /usr/local/bin/
+
+      - name: Cache compiled wasm32 src objects
+        id: cache-obj
+        uses: actions/cache@v4
+        with:
+          path: port/build/obj
+          key: psz-web-obj-${{ hashFiles('src/**', 'tools/port/build_mac.py') }}
+
+      - name: Refresh cached object timestamps on exact cache hit
+        if: steps.cache-obj.outputs.cache-hit == 'true'
+        run: find port/build/obj -name '*.o' -exec touch {} +
+
+      - name: Generate patched port/build/w2c/
+        run: python3 tools/port/build_mac.py --w2c-only --workers "$(nproc)"
+
+      - name: Upload shared w2c artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: psz-w2c
+          path: port/build/w2c
+          retention-days: 1
+
+  build-windows:
+    name: Build Windows x64 (.exe zip)
+    needs: build-w2c
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download shared w2c artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: psz-w2c
+          path: port/build/w2c
+
+      - name: Setup MSYS2 UCRT64 (clang, SDL2, pkgconf, python)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+
+      - name: Fetch wabt 1.0.42 wasm2c runtime sources
+        run: |
+          curl -fsSL https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
+          tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
+
+      - name: Build & package Windows x64 release
+        run: |
+          python3 tools/port/build_win.py \
+            --version "${{ needs.build-w2c.outputs.version }}" \
+            --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c
+
+      - name: Upload Windows x64 release zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x64
+          path: port/dist/psz-decomp-v*-windows-x64.zip
+          retention-days: 7
+
+  build-android:
+    name: Build Android arm64 (.apk)
+    needs: build-w2c
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download shared w2c artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: psz-w2c
+          path: port/build/w2c
+
+      - name: Fetch wabt 1.0.42 wasm2c runtime sources
+        run: |
+          curl -fsSL https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
+          tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
+
+      - name: Build & sign Android arm64-v8a APK
+        run: |
+          python3 tools/port/build_android.py \
+            --version "${{ needs.build-w2c.outputs.version }}" \
+            --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c \
+            --workers "$(nproc)"
+
+      - name: Upload Android arm64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android-arm64
+          path: port/dist/psz-decomp-v*-android-arm64.apk
+          retention-days: 7
+
+  build-macos:
+    name: Build macOS arm64 (.app zip)
+    needs: build-w2c
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download shared w2c artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: psz-w2c
+          path: port/build/w2c
+
+      - name: Install SDL2 and fetch wabt 1.0.42 wasm2c runtime sources
+        run: |
+          brew install sdl2 pkg-config
+          curl -fsSL https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
+          tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
+
+      - name: Build & package macOS arm64 .app release
+        run: |
+          python3 tools/port/build_mac.py --host-only --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c
+          python3 tools/port/package_mac_release.py --version "${{ needs.build-w2c.outputs.version }}"
+
+      - name: Upload macOS arm64 release zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-arm64
+          path: port/dist/psz-decomp-v*-macos-arm64.zip
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-w2c, build-windows, build-android, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-all
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh dist-all/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build-w2c.outputs.tag }}
+          name: "Phantasy Star Zero Native Port (${{ needs.build-w2c.outputs.tag }})"
+          generate_release_notes: true
+          files: dist-all/*
+          body: |
+            Clean-room, bring-your-own-ROM native builds of **Phantasy Star Zero** (`NTR-C24E-USA`).
+            Zero copyrighted ROM bytes or Nintendo DS BIOS files are included — supply your own legal `Phantasy Star 0 (USA).nds` dump on first launch or via [RecompLauncher](https://recomplauncher.com).
+
+            ### Included Builds
+            - **Windows (`x64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-windows-x64.zip` (`psz-win.exe` + `SDL2.dll` + `recomplauncher.json`)
+            - **macOS (`Apple Silicon arm64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-macos-arm64.zip` (`Phantasy Star Zero.app` + `recomplauncher.json`)
+            - **Android (`arm64-v8a`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-android-arm64.apk` (BYO-ROM picker + touch & gamepad controls)
+            - **Browser (WebAssembly):** Live on GitHub Pages at https://dashgl.github.io/psz-decomp/

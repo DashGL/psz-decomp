@@ -550,6 +550,8 @@ def main():
     ap.add_argument("--force", action="store_true", help="Recompile all 13,600 src objects")
     ap.add_argument("--skip-data-gen", action="store_true")
     ap.add_argument("--w2c-only", action="store_true", help="Stop after generating & patching port/build/w2c/ (for web/Linux builds)")
+    ap.add_argument("--host-only", action="store_true", help="Skip steps 1-6 and compile native macOS host directly from existing port/build/w2c/")
+    ap.add_argument("--wabt-rt-dir", default=None, help="Directory containing wasm-rt.h & wasm-rt-impl.c")
     ap.add_argument("--workers", type=int, default=max(1, min(10, os.cpu_count() or 8)))
     args = ap.parse_args()
 
@@ -558,6 +560,67 @@ def main():
 
     t_total = time.time()
 
+    if not args.host_only:
+        _run_w2c_frontend(args, t_total)
+        if args.w2c_only:
+            return
+
+    # 7. Compile all generated C + wasm-rt + host_mac.c with Apple Clang (-O2 -arch arm64)!
+    if args.wabt_rt_dir:
+        wabt_rt = pathlib.Path(args.wabt_rt_dir)
+        wabt_inc = wabt_rt if (wabt_rt / "wasm-rt.h").is_file() else wabt_rt.parents[2] / "include"
+    else:
+        wabt_inc = BREW / "include"
+        wabt_rt = BREW / "share" / "wabt" / "wasm2c"
+    sdl_cflags = subprocess.check_output(["pkg-config", "--cflags", "sdl2"], text=True).split()
+    sdl_libs = subprocess.check_output(["pkg-config", "--libs", "sdl2"], text=True).split()
+
+    c_units = sorted(W2C_DIR.glob("psz_game*.c")) + [
+        wabt_rt / "wasm-rt-impl.c",
+        wabt_rt / "wasm-rt-mem-impl.c",
+        REPO / "port" / "host_mac" / "host_mac.c",
+        REPO / "port" / "host_mac" / "host_mac_dialog.m",
+    ]
+
+    def compile_host_one(cf):
+        co = HOST_OBJ_DIR / (cf.stem + ".o")
+        extra = list(sdl_cflags) if cf.name == "host_mac.c" else []
+        if cf.name == "wasm-rt-impl.c":
+            extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
+        if cf.suffix == ".m":
+            extra.append("-fobjc-arc")
+        opt = "-O1" if cf.name.startswith("psz_game") else "-O2"
+        r = subprocess.run([
+            HOST_CLANG, "-arch", "arm64", "-g", "-c", opt,
+            f"-I{wabt_inc}", f"-I{wabt_rt}", f"-I{W2C_DIR}",
+            f"-I{REPO / 'port' / 'host_mac'}",
+            "-Wno-unused-variable", "-Wno-unused-function", "-Wno-parentheses-equality",
+            *extra, str(cf), "-o", str(co),
+        ], capture_output=True, text=True)
+        return (cf.name, r.returncode, co, r.stderr.strip()[-1000:])
+
+    t0 = time.time()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as ex:
+        hres = list(ex.map(compile_host_one, c_units))
+    hfails = [(n, err) for n, rc, _, err in hres if rc != 0]
+    if hfails:
+        for n, err in hfails:
+            print(f"[ERROR] host compile {n}:\n{err}")
+        sys.exit(1)
+    print(f"[OK] Apple Clang arm64 compiled {len(hres)} native units in {time.time() - t0:.1f}s")
+
+    host_objs = [str(co) for _, _, co, _ in hres]
+    exe_out = BUILD / "psz-mac"
+    run_step("link native macOS arm64 executable -> port/build/psz-mac", [
+        HOST_CLANG, "-arch", "arm64", "-O2",
+        *host_objs, *sdl_libs,
+        "-framework", "AppKit", "-framework", "Foundation", "-framework", "UniformTypeIdentifiers",
+        "-o", str(exe_out),
+    ])
+    print(f"\nSUCCESS! Built native Apple Silicon macOS binary: {exe_out} ({exe_out.stat().st_size / (1024*1024):.2f} MiB) in {time.time() - t_total:.1f}s")
+
+
+def _run_w2c_frontend(args, t_total):
     # 1. Regenerate port/generated/ arenas & relocator
     if not args.skip_data_gen:
         run_step("gen_data_c.py", [sys.executable, str(REPO / "tools/port/gen_data_c.py")])
@@ -921,57 +984,6 @@ def main():
 
     if args.w2c_only:
         print(f"\nSUCCESS! Generated & patched wasm2c C sources in {W2C_DIR} in {time.time() - t_total:.1f}s")
-        return
-
-    # 7. Compile all generated C + wasm-rt + host_mac.c with Apple Clang (-O2 -arch arm64)!
-    wabt_inc = BREW / "include"
-    wabt_rt = BREW / "share" / "wabt" / "wasm2c"
-    sdl_cflags = subprocess.check_output(["pkg-config", "--cflags", "sdl2"], text=True).split()
-    sdl_libs = subprocess.check_output(["pkg-config", "--libs", "sdl2"], text=True).split()
-
-    c_units = sorted(W2C_DIR.glob("psz_game*.c")) + [
-        wabt_rt / "wasm-rt-impl.c",
-        wabt_rt / "wasm-rt-mem-impl.c",
-        REPO / "port" / "host_mac" / "host_mac.c",
-        REPO / "port" / "host_mac" / "host_mac_dialog.m",
-    ]
-
-    def compile_host_one(cf):
-        co = HOST_OBJ_DIR / (cf.stem + ".o")
-        extra = list(sdl_cflags) if cf.name == "host_mac.c" else []
-        if cf.name == "wasm-rt-impl.c":
-            extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
-        if cf.suffix == ".m":
-            extra.append("-fobjc-arc")
-        opt = "-O1" if cf.name.startswith("psz_game") else "-O2"
-        r = subprocess.run([
-            HOST_CLANG, "-arch", "arm64", "-g", "-c", opt,
-            f"-I{wabt_inc}", f"-I{wabt_rt}", f"-I{W2C_DIR}",
-            f"-I{REPO / 'port' / 'host_mac'}",
-            "-Wno-unused-variable", "-Wno-unused-function", "-Wno-parentheses-equality",
-            *extra, str(cf), "-o", str(co),
-        ], capture_output=True, text=True)
-        return (cf.name, r.returncode, co, r.stderr.strip()[-1000:])
-
-    t0 = time.time()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as ex:
-        hres = list(ex.map(compile_host_one, c_units))
-    hfails = [(n, err) for n, rc, _, err in hres if rc != 0]
-    if hfails:
-        for n, err in hfails:
-            print(f"[ERROR] host compile {n}:\n{err}")
-        sys.exit(1)
-    print(f"[OK] Apple Clang arm64 compiled {len(hres)} native units in {time.time() - t0:.1f}s")
-
-    host_objs = [str(co) for _, _, co, _ in hres]
-    exe_out = BUILD / "psz-mac"
-    run_step("link native macOS arm64 executable -> port/build/psz-mac", [
-        HOST_CLANG, "-arch", "arm64", "-O2",
-        *host_objs, *sdl_libs,
-        "-framework", "AppKit", "-framework", "Foundation", "-framework", "UniformTypeIdentifiers",
-        "-o", str(exe_out),
-    ])
-    print(f"\nSUCCESS! Built native Apple Silicon macOS binary: {exe_out} ({exe_out.stat().st_size / (1024*1024):.2f} MiB) in {time.time() - t_total:.1f}s")
 
 
 if __name__ == "__main__":

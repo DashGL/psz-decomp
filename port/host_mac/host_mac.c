@@ -8,21 +8,34 @@
  * screens (256x192 Top + 256x192 Bottom) in a native SDL2 window with vertical
  * or side-by-side layout (press F2 to toggle) and keyboard + gamepad + touch.
  */
-#include <SDL.h>
+#ifdef _WIN32
+#define SDL_MAIN_HANDLED
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <direct.h>
+#include <io.h>
+#define strcasecmp _stricmp
+#define psz_mkdir(p) _mkdir(p)
+#define psz_unlink(p) _unlink(p)
+#else
 #include <copyfile.h>
-#include <ctype.h>
-#include <errno.h>
 #include <execinfo.h>
-#include <limits.h>
 #include <mach-o/dyld.h>
 #include <mach/mach_time.h>
 #include <signal.h>
+#include <unistd.h>
+#define psz_mkdir(p) mkdir((p), 0755)
+#define psz_unlink(p) unlink(p)
+#endif
+#include <SDL.h>
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <unistd.h>
 
 #include "wasm-rt.h"
 #include "psz_game.h"
@@ -50,6 +63,7 @@ static void host_log_close(void) {
     if (g_log_fp) fprintf(g_log_fp, __VA_ARGS__); \
 } while (0)
 
+#ifndef _WIN32
 static void psz_sigalrm_handler(int sig) {
     void *bt[32];
     int n = backtrace(bt, 32);
@@ -58,18 +72,21 @@ static void psz_sigalrm_handler(int sig) {
     fprintf(stderr, "=========================================================\n");
     _exit(124);
 }
+#endif
 
 void psz_log_call_indirect_fail(unsigned int idx, unsigned int table_size) {
-    fprintf(stderr, "\n[CALL_INDIRECT FAIL] idx=%u (0x%08x) table_size=%u\n", idx, idx, table_size);
+    HOST_LOG("\n[CALL_INDIRECT FAIL] idx=%u (0x%08x) table_size=%u\n", idx, idx, table_size);
     fflush(stderr);
 }
 
 void psz_trap_handler(wasm_rt_trap_t code) {
+    HOST_LOG("\n=== WASM_RT TRAP: %s (code=%d) ===\n", wasm_rt_strerror(code), (int)code);
+#ifndef _WIN32
     void *bt[32];
     int n = backtrace(bt, 32);
-    fprintf(stderr, "\n=== WASM_RT TRAP: %s (code=%d) ===\n", wasm_rt_strerror(code), (int)code);
     backtrace_symbols_fd(bt, n, 2);
-    fprintf(stderr, "====================================\n");
+#endif
+    HOST_LOG("====================================\n");
     exit(100 + (int)code);
 }
 
@@ -143,7 +160,11 @@ struct w2c_env {
     uint64_t t0_ns;
     uint64_t last_vblank_ns;
     int vblank_pumped_this_frame;
+#ifdef _WIN32
+    LARGE_INTEGER qpc_freq;
+#else
     mach_timebase_info_data_t tb;
+#endif
     /* Touch state */
     uint16_t touch_x, touch_y, touch_down;
     uint8_t touch_latched; /* keep quick single-frame clicks visible to FUN_020bc150 */
@@ -166,8 +187,14 @@ struct w2c_env {
 };
 
 static uint64_t now_ns(struct w2c_env *env) {
+#ifdef _WIN32
+    LARGE_INTEGER cnt;
+    QueryPerformanceCounter(&cnt);
+    return (uint64_t)((double)cnt.QuadPart * 1000000000.0 / (double)env->qpc_freq.QuadPart);
+#else
     uint64_t t = mach_absolute_time();
     return (t * env->tb.numer) / env->tb.denom;
+#endif
 }
 
 static uint64_t ds_ticks(struct w2c_env *env) {
@@ -1114,15 +1141,19 @@ static void ensure_dir_recursive(const char *path) {
     char tmp[1024];
     snprintf(tmp, sizeof(tmp), "%s", path);
     size_t len = strlen(tmp);
-    while (len > 1 && tmp[len - 1] == '/') tmp[--len] = '\0';
+    while (len > 1 && (tmp[len - 1] == '/' || tmp[len - 1] == '\\')) tmp[--len] = '\0';
     for (char *p = tmp + 1; *p; p++) {
-        if (*p == '/') {
+        if (*p == '/' || *p == '\\') {
+#ifdef _WIN32
+            if (p == tmp + 2 && tmp[1] == ':') continue;
+#endif
+            char saved = *p;
             *p = '\0';
-            mkdir(tmp, 0755);
-            *p = '/';
+            psz_mkdir(tmp);
+            *p = saved;
         }
     }
-    mkdir(tmp, 0755);
+    psz_mkdir(tmp);
 }
 
 static void resolve_data_dir(const char *cli_data, char *out, size_t cap) {
@@ -1133,16 +1164,25 @@ static void resolve_data_dir(const char *cli_data, char *out, size_t cap) {
         if (rl_data && rl_data[0]) {
             snprintf(out, cap, "%s", rl_data);
         } else {
+#ifdef _WIN32
+            const char *la = getenv("LOCALAPPDATA");
+            if (la && la[0]) {
+                snprintf(out, cap, "%s\\DashGL\\PhantasyStarZero", la);
+            } else {
+                snprintf(out, cap, ".");
+            }
+#else
             const char *home = getenv("HOME");
             if (home && home[0]) {
                 snprintf(out, cap, "%s/Library/Application Support/DashGL/PhantasyStarZero", home);
             } else {
                 snprintf(out, cap, ".");
             }
+#endif
         }
     }
     size_t len = strlen(out);
-    while (len > 1 && out[len - 1] == '/') out[--len] = '\0';
+    while (len > 1 && (out[len - 1] == '/' || out[len - 1] == '\\')) out[--len] = '\0';
     ensure_dir_recursive(out);
     char sub[1024];
     snprintf(sub, sizeof(sub), "%s/saves", out);
@@ -1261,20 +1301,44 @@ static int validate_nds_rom(const char *path, char *err_buf, size_t err_cap) {
 static int install_rom_to_data_dir(const char *src_path, const char *dst_path) {
     char tmp_path[1088];
     snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", dst_path);
-    unlink(tmp_path);
-    int rc = copyfile(src_path, tmp_path, NULL, COPYFILE_CLONE | COPYFILE_DATA | COPYFILE_UNLINK);
-    if (rc != 0) {
-        unlink(tmp_path);
+    psz_unlink(tmp_path);
+#ifdef _WIN32
+    if (!CopyFileA(src_path, tmp_path, FALSE)) {
+        psz_unlink(tmp_path);
         return -1;
     }
-    if (rename(tmp_path, dst_path) != 0) {
-        unlink(tmp_path);
+    if (!MoveFileExA(tmp_path, dst_path, MOVEFILE_REPLACE_EXISTING)) {
+        psz_unlink(tmp_path);
         return -1;
     }
     return 0;
+#else
+    int rc = copyfile(src_path, tmp_path, NULL, COPYFILE_CLONE | COPYFILE_DATA | COPYFILE_UNLINK);
+    if (rc != 0) {
+        psz_unlink(tmp_path);
+        return -1;
+    }
+    if (rename(tmp_path, dst_path) != 0) {
+        psz_unlink(tmp_path);
+        return -1;
+    }
+    return 0;
+#endif
 }
 
 static void get_exe_dir(char *out, size_t cap) {
+#ifdef _WIN32
+    DWORD n = GetModuleFileNameA(NULL, out, (DWORD)cap);
+    if (n > 0 && n < cap) {
+        char *s1 = strrchr(out, '\\');
+        char *s2 = strrchr(out, '/');
+        char *slash = (s1 > s2) ? s1 : s2;
+        if (slash) *slash = '\0';
+        else snprintf(out, cap, ".");
+    } else {
+        snprintf(out, cap, ".");
+    }
+#else
     uint32_t sz = (uint32_t)cap;
     if (_NSGetExecutablePath(out, &sz) == 0) {
         char realp[PATH_MAX];
@@ -1287,6 +1351,7 @@ static void get_exe_dir(char *out, size_t cap) {
     } else {
         snprintf(out, cap, ".");
     }
+#endif
 }
 
 static int try_autodetect_rom(const struct w2c_env *env, char *out_path, size_t cap) {
@@ -1564,8 +1629,12 @@ int main(int argc, char **argv) {
             else if (strcmp(vm, "tower") == 0) env.verify_mode = 5;
             else { fprintf(stderr, "[host] Unknown --verify suite: %s\n", vm); return 2; }
         } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
+#ifndef _WIN32
             signal(SIGALRM, psz_sigalrm_handler);
             alarm((unsigned int)atoi(argv[++i]));
+#else
+            ++i;
+#endif
         } else if (strcmp(argv[i], "--save-frame") == 0 && i + 2 < argc) {
             env.save_frame_num = atoi(argv[++i]);
             snprintf(env.save_frame_path, sizeof(env.save_frame_path), "%s", argv[++i]);
@@ -1712,7 +1781,11 @@ int main(int argc, char **argv) {
         }
     }
 
+#ifdef _WIN32
+    QueryPerformanceFrequency(&env.qpc_freq);
+#else
     mach_timebase_info(&env.tb);
+#endif
     env.t0_ns = now_ns(&env);
 
     if (!headless) {

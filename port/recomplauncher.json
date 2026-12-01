@@ -31,6 +31,7 @@
   ],
   "start": {
     "program": [
+      "psz-win.exe",
       "Phantasy Star Zero.app/Contents/MacOS/psz-mac",
       "Phantasy Star Zero.app",
       "psz-mac"
@@ -140,6 +141,9 @@
     "12": "Could not read or decompress the ROM. Verify your Phantasy Star 0 (USA).nds dump is intact."
   },
   "system": {
+    "windows": {
+      "version": "10"
+    },
     "macos": {
       "version": "13"
     }
