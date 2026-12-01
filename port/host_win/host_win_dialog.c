@@ -6,7 +6,7 @@
 #include <string.h>
 #include "host_mac_dialog.h"
 
-extern int main(int argc, char **argv);
+extern int psz_app_main(int argc, char **argv);
 
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     (void)hInst;
@@ -20,7 +20,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
     if (!wargv || wargc <= 0) {
         char *fallback[2] = { "psz-win.exe", NULL };
-        return main(1, fallback);
+        return psz_app_main(1, fallback);
     }
 
     char **argv = (char **)calloc((size_t)wargc + 1u, sizeof(char *));
@@ -38,7 +38,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     }
     LocalFree(wargv);
 
-    int rc = main(wargc, argv);
+    int rc = psz_app_main(wargc, argv);
     for (int i = 0; i < wargc; i++) free(argv[i]);
     free(argv);
     return rc;

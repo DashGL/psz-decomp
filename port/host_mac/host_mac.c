@@ -28,6 +28,9 @@
 #define psz_unlink(p) unlink(p)
 #endif
 #include <SDL.h>
+#ifdef main
+#undef main
+#endif
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -1924,7 +1927,7 @@ static LONG WINAPI psz_win_exception_filter(EXCEPTION_POINTERS *ep) {
 }
 #endif
 
-int main(int argc, char **argv) {
+int psz_app_main(int argc, char **argv) {
     /* Keep the ~3.7 MiB w2c_env off the stack (Windows default stack is 2 MiB!) */
     static struct w2c_env env;
     memset(&env, 0, sizeof(env));
@@ -2136,6 +2139,9 @@ int main(int argc, char **argv) {
     env.t0_ns = now_ns(&env);
 
     if (!headless) {
+#ifdef _WIN32
+        SDL_SetMainReady();
+#endif
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
             HOST_LOG("[host] SDL_Init failed: %s\n", SDL_GetError());
             host_log_close();
@@ -2283,3 +2289,9 @@ int main(int argc, char **argv) {
     host_log_close();
     return env.verify_rc;
 }
+
+#ifndef _WIN32
+int main(int argc, char **argv) {
+    return psz_app_main(argc, argv);
+}
+#endif

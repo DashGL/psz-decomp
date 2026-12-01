@@ -162,8 +162,9 @@ def main():
 
     WIN_OBJ_DIR.mkdir(parents=True, exist_ok=True)
     sdl_cflags = subprocess.check_output(["pkg-config", "--cflags", "sdl2"], text=True).split()
+    sdl_cflags = [tok for tok in sdl_cflags if tok != "-Dmain=SDL_main"]
     sdl_libs = subprocess.check_output(["pkg-config", "--libs", "sdl2"], text=True).split()
-    # Filter out -lSDL2main since host_mac.c defines SDL_MAIN_HANDLED
+    # Filter out -lSDL2main since host_mac.c defines SDL_MAIN_HANDLED and WinMain calls psz_app_main directly
     sdl_libs = [tok for tok in sdl_libs if tok not in ("-lSDL2main", "-mwindows")]
 
     rl_ach_dir = REPO / "port" / "third_party" / "rl_achievements"
