@@ -134,6 +134,17 @@ def load_function_inventory():
         0x02075f80, 0x02076158, 0x020b9a1c, 0x02094f8c,
         # Reyburn boss camera controller (DAT_020fa7ac[0..1] + spline helper)
         0x02083864, 0x02083904, 0x02083c08, 0x02091bb4,
+        # Mode 2 (Local Wireless / Online Play) lobby & session helpers
+        0x02073278, 0x020732c4, 0x0207331c, 0x02073328, 0x02074d30,
+        0x020b2f48, 0x020bb128, 0x020dd7ec,
+        # VRAM / palette transfer thunks in D_020ec0ac
+        0x02020278, 0x02020284, 0x02020290, 0x0202029c,
+        0x020202a8, 0x020202b4, 0x020202c0, 0x020202cc,
+        0x020202d8, 0x020202e4, 0x020202f0, 0x020202fc,
+        0x02020360, 0x0202036c, 0x02020378, 0x02020384,
+        0x02020390, 0x0202039c, 0x020203a8, 0x020203b4,
+        0x020203c0, 0x020203cc, 0x020203d8, 0x020203e4,
+        0x020203f0, 0x020203fc, 0x02020460, 0x0202046c,
     ):
         arm9_funcs.setdefault(addr, (f"FUN_{addr:08x}", 0x10))
     # Ghidra-missed Slot-0 overlay GameState callbacks implemented in port/shim/gamestate_entries.c
@@ -142,6 +153,7 @@ def load_function_inventory():
         (5, (0x0211e640, 0x0211e660, 0x0211e670)),
         (6, (0x0211f2d4, 0x0211f2ec, 0x0211f2fc)),
         (8, (0x0211eb5c, 0x0211ebc4, 0x0211ebe8)),
+        (13, (0x0211eaec, 0x0211eb00, 0x0211eb14, 0x0211f04c, 0x0211f064, 0x0211f078, 0x0211f09c, 0x0211f150, 0x0211f2d4, 0x0211f36c)),
         (16, (0x0211ff04, 0x02120074)),
         (0, (0x0211e640, 0x0211e690, 0x0211e6a4, 0x0211e6c0)),
         (14, (0x0212002c, 0x021211e0, 0x021211f4, 0x02121220, 0x02121268, 0x02121444, 0x02121484, 0x02121770)),

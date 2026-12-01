@@ -33,4 +33,22 @@ PSZ_HOST_IMPORT(psz_host_touch_read) u32 psz_host_touch_read(u32 out_x_y_touch_v
 PSZ_HOST_IMPORT(psz_host_gx_fifo) void psz_host_gx_fifo(u32 src_ptr, u32 byte_len);
 PSZ_HOST_IMPORT(psz_host_debug_flags) u32 psz_host_debug_flags(void);
 
+/* Online Multi-Play (Mode 2 WM -> WebSocket relay) */
+PSZ_HOST_IMPORT(psz_host_net_host) s32 psz_host_net_host(u32 beacon_ptr, u32 beacon_len);
+PSZ_HOST_IMPORT(psz_host_net_scan) s32 psz_host_net_scan(void);
+PSZ_HOST_IMPORT(psz_host_net_join) s32 psz_host_net_join(u32 room_idx);
+PSZ_HOST_IMPORT(psz_host_net_disconnect) void psz_host_net_disconnect(void);
+PSZ_HOST_IMPORT(psz_host_net_set_entry) void psz_host_net_set_entry(u32 allow);
+PSZ_HOST_IMPORT(psz_host_net_send) s32 psz_host_net_send(u32 buf_ptr, u32 len);
+PSZ_HOST_IMPORT(psz_host_net_poll) s32 psz_host_net_poll(u32 out_ptr, u32 max_len);
+
+#define PSZ_NET_EV_NONE         0
+#define PSZ_NET_EV_ROOMS        1
+#define PSZ_NET_EV_HOSTED       2
+#define PSZ_NET_EV_JOINED       3
+#define PSZ_NET_EV_PEER_JOIN    4
+#define PSZ_NET_EV_PEER_LEAVE   5
+#define PSZ_NET_EV_DATA         6
+#define PSZ_NET_EV_DISCONNECTED 7
+
 #endif

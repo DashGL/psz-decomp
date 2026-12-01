@@ -119,12 +119,13 @@ def main():
         wabt_rt / "wasm-rt-mem-impl.c",
         REPO / "port" / "host_mac" / "host_mac.c",
         REPO / "port" / "host_win" / "host_win_dialog.c",
+        REPO / "port" / "host_win" / "host_win_ws.c",
     ] + rl_ach_srcs
 
     def compile_one(cf: pathlib.Path):
         co = WIN_OBJ_DIR / (cf.stem + ".o")
         extra = list(sdl_cflags) if cf.name == "host_mac.c" else []
-        if cf.name == "host_mac.c" or rl_ach_dir in cf.parents:
+        if cf.name in ("host_mac.c", "host_win_ws.c") or rl_ach_dir in cf.parents:
             extra.extend(rl_ach_inc)
         if cf.name == "wasm-rt-impl.c":
             extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
@@ -153,7 +154,7 @@ def main():
     subprocess.run([
         args.cc, "-O2", "-mwindows",
         *objs, *sdl_libs,
-        "-lcomdlg32", "-luser32", "-lm",
+        "-lcomdlg32", "-luser32", "-lwinhttp", "-lm",
         "-o", str(BUILD_EXE),
     ], check=True)
     print(f"[OK] Linked {BUILD_EXE} ({BUILD_EXE.stat().st_size / (1024*1024):.2f} MiB)")

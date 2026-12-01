@@ -42,6 +42,7 @@
 #include "psz_game.h"
 #include "psz_gx3d.h"
 #include "host_mac_dialog.h"
+#include "psz_net_ws.h"
 #include "rl_achievements.h"
 
 #define PSZ_EXIT_NO_ROM     10
@@ -1397,6 +1398,44 @@ u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
     return env->touch_down;
 }
 
+/* ---- Online Multi-Play (Mode 2 WM -> WebSocket relay) ---- */
+u32 w2c_env_psz_host_net_host(struct w2c_env *env, u32 beacon_ptr, u32 beacon_len) {
+    const uint8_t *b = beacon_ptr ? mem_ptr(env, beacon_ptr) : NULL;
+    return (u32)psz_ws_host(b, beacon_len);
+}
+
+u32 w2c_env_psz_host_net_scan(struct w2c_env *env) {
+    (void)env;
+    return (u32)psz_ws_scan();
+}
+
+u32 w2c_env_psz_host_net_join(struct w2c_env *env, u32 room_idx) {
+    (void)env;
+    return (u32)psz_ws_join(room_idx);
+}
+
+void w2c_env_psz_host_net_disconnect(struct w2c_env *env) {
+    (void)env;
+    psz_ws_disconnect();
+}
+
+void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 allow) {
+    (void)env;
+    psz_ws_set_entry(allow != 0u);
+}
+
+u32 w2c_env_psz_host_net_send(struct w2c_env *env, u32 buf_ptr, u32 len) {
+    const uint8_t *p = mem_ptr(env, buf_ptr);
+    if (!p || len == 0) return (u32)-1;
+    return (u32)psz_ws_send_binary(p, len);
+}
+
+u32 w2c_env_psz_host_net_poll(struct w2c_env *env, u32 out_ptr, u32 max_len) {
+    uint8_t *p = mem_ptr(env, out_ptr);
+    if (!p || max_len == 0) return 0;
+    return (u32)psz_ws_poll_event(p, max_len);
+}
+
 /* ---- Data directory, settings.ini, and First-Boot Easy Install helpers ---- */
 static void ensure_dir_recursive(const char *path) {
     if (!path || !path[0]) return;
@@ -1484,6 +1523,8 @@ static void load_settings_ini(struct w2c_env *env) {
         } else if (strcasecmp(k, "res_scale") == 0) {
             int s = atoi(v);
             if (s >= 1 && s <= GX_MAX_SCALE) env->res_scale = s;
+        } else if (strcasecmp(k, "net_server") == 0 && v[0]) {
+            psz_ws_set_server(v);
         }
     }
     fclose(f);
@@ -1497,6 +1538,7 @@ static void save_settings_ini(const struct w2c_env *env) {
     fprintf(f, "layout = %s\n", env->layout_horiz ? "horizontal" : "vertical");
     fprintf(f, "fullscreen = %s\n", env->fullscreen ? "true" : "false");
     fprintf(f, "res_scale = %d\n", (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 2);
+    fprintf(f, "net_server = %s\n", psz_ws_get_server());
     fclose(f);
 }
 
@@ -1852,6 +1894,7 @@ static void print_usage(const char *prog) {
            "                                (defaults to $RECOMPLAUNCHER_DATA or ~/Library/Application Support/DashGL/PhantasyStarZero)\n"
            "  --layout vertical|horizontal  Dual-screen layout (toggle live with F2)\n"
            "  --scale <1..4>                Internal 3D resolution scale: 1x..4x (cycle live with F6)\n"
+           "  --server <ws/wss url>         Online Multi-Play relay server URL\n"
            "  --fullscreen | --windowed     Start fullscreen or windowed (toggle live with F11 / Cmd+F)\n"
            "  --save-path <file>            Override save file path\n"
            "  --rom-dir <dir>               Load from dsd-extracted folder instead of raw .nds\n"
@@ -1919,6 +1962,8 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {
             int s = atoi(argv[++i]);
             if (s >= 1 && s <= GX_MAX_SCALE) cli_scale = s;
+        } else if (strcmp(argv[i], "--server") == 0 && i + 1 < argc) {
+            psz_ws_set_server(argv[++i]);
         } else if (strcmp(argv[i], "--fullscreen") == 0) {
             cli_fullscreen = 1;
         } else if (strcmp(argv[i], "--windowed") == 0) {
@@ -2138,6 +2183,7 @@ int main(int argc, char **argv) {
         if (!cont) break;
     }
 
+    psz_ws_disconnect();
     rl_ach_shutdown();
     HOST_LOG("[host] Shutting down after %llu frames (%d unique stubs hit, gx_mmio=%llu, gx_fifo=%llu, swaps=%u, begins=%u, verts=%u, submits=%u, tris=%u, clip0=%u, cull=%u, area0=%u)\n",
              (unsigned long long)env.frame_count, env.logged_stub_count,

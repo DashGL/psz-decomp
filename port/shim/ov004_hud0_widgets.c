@@ -1116,3 +1116,53 @@ void FUN_overlay_4__0212b864(u8 *self) {
         FUN_overlay_4__0212b854(self);
     }
 }
+
+/* 0x0211f1dc: Party member HP/PP bar gauge drawer.
+ * Guard against values[0] == 0 (max_hp == 0 before remote peer's first stat sync),
+ * which returns 0 on ARM9 hardware (__aeabi_uidiv) but traps in WASM i32.div_u. */
+typedef struct { s32 xy[3][2]; } Hud011f1dcPositions;
+typedef struct { u16 h[4]; s32 xy[2]; } Hud011f1dcDraw;
+extern Hud011f1dcPositions DAT_overlay_4__0212d494;
+extern void FUN_0208971c(void *, const void *);
+
+void FUN_overlay_4__0211f1dc(s32 *self, u32 *values, s32 row) {
+    s32 scaled, full, remainder, i;
+    u32 current;
+    Hud011f1dcDraw d;
+    Hud011f1dcPositions positions;
+    if (values[0] > 9999u) values[0] = 9999u;
+    if (values[1] > values[0]) values[1] = values[0];
+    current = values[1];
+    scaled = (values[0] != 0u) ? (s32)((48u * ((current << 12) / values[0])) >> 12) : 0;
+    if (self[10] >= 0) {
+        if (scaled < self[10] - 2) {
+            scaled = self[10] - 2;
+            if (scaled < 0) scaled = 0;
+        }
+        if (scaled > self[10] + 3) {
+            scaled = self[10] + 3;
+            if (scaled > 48) scaled = 48;
+        }
+    }
+    full = scaled / 8;
+    remainder = scaled % 8;
+    if (full == 0 && remainder == 0 && current != 0u) remainder = 1;
+    if (scaled <= 0 && current == 0u) self[8] = 2;
+    else if (scaled < 15) self[8] = 1;
+    else self[8] = 0;
+    if (self[8] != 2) {
+        FUN_02071d0c(&d);
+        positions = DAT_overlay_4__0212d494;
+        FUN_0208971c(d.xy, positions.xy[row]);
+        for (i = 0; i < full; i++) {
+            d.h[0] = (self[8] == 1) ? 57u : 49u;
+            FUN_020c32b4(&d, (u32)FUN_02077fec(FUN_02077f3c()));
+            d.xy[0] += 32768;
+        }
+        if (remainder != 0) {
+            d.h[0] = (u16)((self[8] == 1) ? (remainder + 49) : (remainder + 41));
+            FUN_020c32b4(&d, (u32)FUN_02077fec(FUN_02077f3c()));
+        }
+    }
+    self[10] = scaled;
+}

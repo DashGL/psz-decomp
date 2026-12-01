@@ -435,6 +435,115 @@
     await new Promise((r) => setTimeout(r, 10));
 
     const decoder = new TextDecoder("utf-8");
+
+    // ---- Online Multi-Play WebSocket Relay (Cloudflare Workers / local dev) ----
+    const DEFAULT_RELAY = "wss://psz-relay.kion-dgl.workers.dev";
+    const urlParams = new URLSearchParams(window.location.search);
+    const netServerBase = (urlParams.get("server") || localStorage.getItem("psz_net_server") || DEFAULT_RELAY).replace(/\/+$/, "");
+    let netWs = null;
+    let netGen = 0;
+    let netRole = 0; // 0=idle, 1=scan, 2=host, 3=client
+    let netHostBeaconB64 = "";
+    let netRoomIds = [];
+    const netEvQueue = [];
+
+    function b64EncodeU8(u8) {
+      let s = "";
+      for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+      return btoa(s);
+    }
+    function b64DecodeU8(str, maxLen) {
+      const bin = atob(str);
+      const n = Math.min(bin.length, maxLen);
+      const out = new Uint8Array(n);
+      for (let i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    function netPushEv(u8) {
+      if (netEvQueue.length >= 128) netEvQueue.shift();
+      netEvQueue.push(u8);
+    }
+    function netDisconnect() {
+      netGen++;
+      netRole = 0;
+      if (netWs) {
+        try { netWs.close(); } catch {}
+        netWs = null;
+      }
+      netEvQueue.length = 0;
+    }
+    function netConnect(path, role) {
+      netDisconnect();
+      const gen = netGen;
+      netRole = role;
+      const wsUrl = `${netServerBase}${path}`;
+      appendLog(`[net/ws] Connecting -> ${wsUrl}`);
+      try {
+        const ws = new WebSocket(wsUrl);
+        ws.binaryType = "arraybuffer";
+        netWs = ws;
+        ws.onmessage = (e) => {
+          if (gen !== netGen) return;
+          if (typeof e.data === "string") {
+            let m;
+            try { m = JSON.parse(e.data); } catch { return; }
+            if (m.t === "rooms" && Array.isArray(m.rooms)) {
+              const cnt = Math.min(4, m.rooms.length);
+              netRoomIds = [];
+              const ev = new Uint8Array(2 + cnt * 80);
+              ev[0] = 1;
+              ev[1] = cnt;
+              for (let i = 0; i < cnt; i++) {
+                const r = m.rooms[i];
+                netRoomIds.push(String(r.id || ""));
+                if (typeof r.beacon === "string") {
+                  ev.set(b64DecodeU8(r.beacon, 80), 2 + i * 80);
+                }
+              }
+              netPushEv(ev);
+            } else if (m.t === "hosted") {
+              netPushEv(new Uint8Array([2, 0]));
+              if (netHostBeaconB64 && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ t: "beacon", beacon: netHostBeaconB64 }));
+              }
+            } else if (m.t === "joined") {
+              netPushEv(new Uint8Array([3, (m.slot | 0) & 0xff]));
+            } else if (m.t === "peer_join") {
+              netPushEv(new Uint8Array([4, (m.slot | 0) & 0xff]));
+            } else if (m.t === "peer_leave") {
+              netPushEv(new Uint8Array([5, (m.slot | 0) & 0xff]));
+            } else if (m.t === "host_left" || m.t === "error") {
+              netPushEv(new Uint8Array([7, 1]));
+            }
+          } else if (e.data instanceof ArrayBuffer) {
+            const bytes = new Uint8Array(e.data);
+            if (bytes.length >= 2 && bytes.length <= 1020) {
+              const dlen = bytes.length - 1;
+              const ev = new Uint8Array(4 + dlen);
+              ev[0] = 6;
+              ev[1] = bytes[0];
+              ev[2] = dlen & 0xff;
+              ev[3] = (dlen >> 8) & 0xff;
+              ev.set(bytes.subarray(1), 4);
+              netPushEv(ev);
+            }
+          }
+        };
+        ws.onclose = () => {
+          if (gen === netGen && netRole !== 0) {
+            netRole = 0;
+            netWs = null;
+            netPushEv(new Uint8Array([7, 2]));
+          }
+        };
+        ws.onerror = () => {};
+        return 0;
+      } catch (err) {
+        appendLog(`[net/ws] Connect error: ${err}`);
+        return -1;
+      }
+    }
+
     const imports = {
       env: {
         js_rom_read(romOff, dstPtr, len) {
@@ -459,6 +568,44 @@
           const n = Math.min(len, SAVE_SIZE - off);
           saveBuf.set(new Uint8Array(wasmMem.buffer, srcPtr, n), off);
           if (!saveDirtyTimer) saveDirtyTimer = setTimeout(flushSaveToStorage, 500);
+          return n;
+        },
+        js_net_host(beaconPtr, beaconLen) {
+          const n = Math.min(80, beaconLen >>> 0);
+          const copy = new Uint8Array(n);
+          if (beaconPtr && n > 0) {
+            copy.set(new Uint8Array(wasmMem.buffer, beaconPtr, n));
+          }
+          netHostBeaconB64 = b64EncodeU8(copy);
+          return netConnect("/ws/host", 2);
+        },
+        js_net_scan() {
+          return netConnect("/ws/scan", 1);
+        },
+        js_net_join(roomIdx) {
+          const rid = netRoomIds[roomIdx >>> 0];
+          if (!rid) return -1;
+          return netConnect(`/ws/join/${encodeURIComponent(rid)}`, 3);
+        },
+        js_net_disconnect() {
+          netDisconnect();
+        },
+        js_net_set_entry(allow) {
+          if (netWs && netRole === 2 && netWs.readyState === WebSocket.OPEN) {
+            netWs.send(JSON.stringify({ t: "entry", allow: allow !== 0 }));
+          }
+        },
+        js_net_send(bufPtr, len) {
+          if (!netWs || netWs.readyState !== WebSocket.OPEN || !bufPtr || !len) return -1;
+          const payload = new Uint8Array(wasmMem.buffer, bufPtr, len).slice();
+          netWs.send(payload);
+          return len;
+        },
+        js_net_poll(outPtr, maxLen) {
+          if (netEvQueue.length === 0 || !outPtr || !maxLen) return 0;
+          const ev = netEvQueue.shift();
+          const n = Math.min(ev.length, maxLen >>> 0);
+          new Uint8Array(wasmMem.buffer, outPtr, n).set(ev.subarray(0, n));
           return n;
         },
         js_trap(code) {

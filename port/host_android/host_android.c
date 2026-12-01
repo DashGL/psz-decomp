@@ -557,6 +557,13 @@ u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
     memcpy(p, vals, sizeof(vals));
     return env->touch_down;
 }
+u32  w2c_env_psz_host_net_host(struct w2c_env *env, u32 b, u32 n) { (void)env;(void)b;(void)n; return (u32)-1; }
+u32  w2c_env_psz_host_net_scan(struct w2c_env *env) { (void)env; return (u32)-1; }
+u32  w2c_env_psz_host_net_join(struct w2c_env *env, u32 i) { (void)env;(void)i; return (u32)-1; }
+void w2c_env_psz_host_net_disconnect(struct w2c_env *env) { (void)env; }
+void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 a) { (void)env;(void)a; }
+u32  w2c_env_psz_host_net_send(struct w2c_env *env, u32 p, u32 n) { (void)env;(void)p;(void)n; return (u32)-1; }
+u32  w2c_env_psz_host_net_poll(struct w2c_env *env, u32 o, u32 m) { (void)env;(void)o;(void)m; return 0u; }
 
 /* ---- JNI Entry Points ---- */
 JNIEXPORT jint JNICALL

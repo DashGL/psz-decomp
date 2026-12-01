@@ -70,6 +70,8 @@ SHIM_FILES = [
     REPO / "port" / "shim" / "crt_shims.c",
     REPO / "port" / "shim" / "nitro_sdk_shims.c",
     REPO / "port" / "shim" / "nitro_overrides.c",
+    REPO / "port" / "shim" / "net_wm_shim.c",
+    REPO / "port" / "shim" / "ov013_multiplay.c",
     REPO / "port" / "shim" / "gamestate_entries.c",
     REPO / "port" / "shim" / "ov004_gameplay.c",
     REPO / "port" / "shim" / "ov004_hud0_widgets.c",
@@ -594,6 +596,7 @@ def main():
         wabt_rt / "wasm-rt-mem-impl.c",
         REPO / "port" / "host_mac" / "host_mac.c",
         REPO / "port" / "host_mac" / "host_mac_dialog.m",
+        REPO / "port" / "host_mac" / "host_mac_ws.m",
     ] + rl_ach_srcs
 
     def compile_host_one(cf):
@@ -741,6 +744,9 @@ def _run_w2c_frontend(args, t_total):
         "psz_host_fs_read", "psz_host_fs_seek", "psz_host_fs_size", "psz_host_fs_tell",
         "psz_host_overlay_load", "psz_host_save_read", "psz_host_save_write", "psz_host_touch_read",
         "psz_host_gx_fifo", "psz_host_debug_flags",
+        "psz_host_net_host", "psz_host_net_scan", "psz_host_net_join",
+        "psz_host_net_disconnect", "psz_host_net_set_entry",
+        "psz_host_net_send", "psz_host_net_poll",
     }
     # Remove host imports (env) and WASM linker-reserved globals from undef
     wasm_reserved = {

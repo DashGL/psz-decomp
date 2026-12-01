@@ -31,6 +31,27 @@ extern uint32_t js_save_read(uint32_t off, uint32_t dst_ptr, uint32_t len);
 __attribute__((import_module("env"), import_name("js_save_write")))
 extern uint32_t js_save_write(uint32_t off, uint32_t src_ptr, uint32_t len);
 
+__attribute__((import_module("env"), import_name("js_net_host")))
+extern int32_t js_net_host(uint32_t beacon_ptr, uint32_t beacon_len);
+
+__attribute__((import_module("env"), import_name("js_net_scan")))
+extern int32_t js_net_scan(void);
+
+__attribute__((import_module("env"), import_name("js_net_join")))
+extern int32_t js_net_join(uint32_t room_idx);
+
+__attribute__((import_module("env"), import_name("js_net_disconnect")))
+extern void js_net_disconnect(void);
+
+__attribute__((import_module("env"), import_name("js_net_set_entry")))
+extern void js_net_set_entry(uint32_t allow);
+
+__attribute__((import_module("env"), import_name("js_net_send")))
+extern int32_t js_net_send(uint32_t buf_ptr, uint32_t len);
+
+__attribute__((import_module("env"), import_name("js_net_poll")))
+extern int32_t js_net_poll(uint32_t out_ptr, uint32_t max_len);
+
 /* ---- DS Screen & Memory Map Constants ---- */
 #define DS_W 256
 #define DS_H 192
@@ -672,6 +693,43 @@ u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
     uint16_t vals[4] = { env->touch_x, env->touch_y, env->touch_down, 0 };
     memcpy(p, vals, sizeof(vals));
     return env->touch_down;
+}
+
+u32 w2c_env_psz_host_net_host(struct w2c_env *env, u32 beacon_ptr, u32 beacon_len) {
+    const uint8_t *b = beacon_ptr ? mem_ptr(env, beacon_ptr) : NULL;
+    return (u32)js_net_host((uint32_t)(uintptr_t)b, beacon_len);
+}
+
+u32 w2c_env_psz_host_net_scan(struct w2c_env *env) {
+    (void)env;
+    return (u32)js_net_scan();
+}
+
+u32 w2c_env_psz_host_net_join(struct w2c_env *env, u32 room_idx) {
+    (void)env;
+    return (u32)js_net_join(room_idx);
+}
+
+void w2c_env_psz_host_net_disconnect(struct w2c_env *env) {
+    (void)env;
+    js_net_disconnect();
+}
+
+void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 allow) {
+    (void)env;
+    js_net_set_entry(allow);
+}
+
+u32 w2c_env_psz_host_net_send(struct w2c_env *env, u32 buf_ptr, u32 len) {
+    const uint8_t *p = mem_ptr(env, buf_ptr);
+    if (!p || len == 0) return (u32)-1;
+    return (u32)js_net_send((uint32_t)(uintptr_t)p, len);
+}
+
+u32 w2c_env_psz_host_net_poll(struct w2c_env *env, u32 out_ptr, u32 max_len) {
+    uint8_t *p = mem_ptr(env, out_ptr);
+    if (!p || max_len == 0) return 0;
+    return (u32)js_net_poll((uint32_t)(uintptr_t)p, max_len);
 }
 
 /* ---- Exported Web API ---- */

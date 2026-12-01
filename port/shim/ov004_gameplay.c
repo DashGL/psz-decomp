@@ -666,6 +666,32 @@ void FUN_02072ce8(u8 *hud) {
     }
 }
 
+extern u8 g_arm9_mem[];
+extern void *FUN_020ba918(u32 size);
+extern void *FUN_02039230(void *self, void *profile, s32 slot_id, void *a, void *b);
+
+/* 0x02075248 / 0x02075224: Remote multiplayer teammate 3D actor constructor & factory */
+void *FUN_02075248(u8 *self, void *profile, s32 slot_id, void *a, void *b) {
+    FUN_02039230(self, profile, slot_id, a, b);
+    *(void **)(self + 0)   = (void *)(g_arm9_mem + (0x020f9fa4u - 0x02000000u));
+    *(void **)(self + 32)  = (void *)(g_arm9_mem + (0x020f9fc0u - 0x02000000u));
+    *(void **)(self + 240) = (void *)(g_arm9_mem + (0x020fa094u - 0x02000000u));
+    *(u16 *)(self + 600) = 0;
+    self[602] = 0;
+    self[603] = 0;
+    *(u32 *)(self + 256) = 0;
+    *(u32 *)(self + 588) = 0;
+    *(u32 *)(self + 592) = 0;
+    *(u32 *)(self + 596) = 0;
+    return self;
+}
+
+void *FUN_02075224(void *profile, s32 slot_id, void *a, void *b) {
+    u8 *p = (u8 *)FUN_020ba918(604u);
+    if (p) return FUN_02075248(p, profile, slot_id, a, b);
+    return (void *)0;
+}
+
 void FUN_02084f1c(void) {
     u8 *pm = (u8 *)DAT_0211a52c;
     void *pl_mgr = DAT_02108d08;
@@ -688,6 +714,15 @@ void FUN_02084f1c(void) {
             void *pl = FUN_02094a8c(ent + 4, slot_id, ent + 104, ent + 120);
             *(void **)(ent + 140) = pl;
             ent[148] = 3;
+        } else {
+            /* Mode 2 / Mode 3 remote multiplayer teammate */
+            void *pl = FUN_02075224(ent + 4, slot_id, ent + 104, ent + 120);
+            *(void **)(ent + 140) = pl;
+            ent[148] = 2;
+            if (pl && *(u32 *)(pm + 784 + i * 4) == 1u) {
+                void (**vt)(void *, void *) = *(void (***)(void *, void *))pl;
+                if (vt && vt[36]) vt[36](pl, pm + 640 + i * 12);
+            }
         }
         u8 *pl = *(u8 **)(ent + 140);
         if (pl) {
@@ -2024,11 +2059,73 @@ static void pkt_stub_log(u32 cat, u32 idx) {
     psz_host_log_hex((u32)(unsigned long)"[pkt] stub", cat, idx);
 }
 
-void FUN_020732f8(void *p) { (void)p; pkt_stub_log(6, 0); }
-void FUN_02073470(void *p) { (void)p; pkt_stub_log(6, 1); }
-void FUN_020734fc(void *p) { (void)p; pkt_stub_log(6, 2); }
-void FUN_020739a4(void *p) { (void)p; pkt_stub_log(6, 4); }
-void FUN_02073a94(void *p) { (void)p; pkt_stub_log(6, 5); }
+/* ---- Cat 6 Party Session / Roster / Mode-2 Handshake Packet Handlers ---- */
+extern u8    DAT_0211a230[];
+extern u8    DAT_0211a240[];
+extern u8    DAT_0211a250[];
+extern s32   FUN_02073198(void);
+extern s32   FUN_02073218(int);
+extern void  FUN_020b3bc0(void *);
+extern void *FUN_0207355c(void *, void *);
+extern void  FUN_020737c0(void);
+extern s32   FUN_020c0da8(const void *, u64, const void *, const void *, s32 *);
+
+/* 0x020732f8 ([pkt] 6, 0): Party start / ready state flag */
+void FUN_020732f8(u8 *p) {
+    s32 v = *(s32 *)(p + 4);
+    if (v == 0 || v == 1 || v == 2) {
+        DAT_0211a210[5] = (u8)v;
+    }
+}
+
+/* 0x02073470 ([pkt] 6, 1): Peer friend-profile registration */
+void FUN_02073470(u8 *p) {
+    s8 mode = (s8)DAT_0211a210[4];
+    if (mode == 2) {
+        s32 slot = *(s32 *)(p + 4);
+        if (slot == FUN_02073198()) return;
+        s32 out_idx = -1;
+        u64 val = (u64)(*(u32 *)(p + 8)) | ((u64)(*(u32 *)(p + 12)) << 32);
+        FUN_020c0da8(p + 16, val, p + 28, p + 48, &out_idx);
+        if (slot >= 0 && slot < 4) {
+            *(s32 *)(DAT_0211a240 + slot * 4) = out_idx;
+        }
+    }
+}
+
+/* 0x020734fc ([pkt] 6, 2): Host receives peer 80B character info -> broadcasts full roster (6, 3) */
+void FUN_020734fc(u8 *p) {
+    int i;
+    if ((s8)DAT_0211a230[12] != 1) return;
+    for (i = 0; i < 4; i++) {
+        if (!FUN_02073218(i)) {
+            FUN_020b3bc0(DAT_0211a250 + i * 80);
+        }
+    }
+    s32 slot = *(s32 *)(p + 4);
+    if (slot == (s32)(s8)p[1] && slot >= 0 && slot < 4) {
+        FUN_0207355c(DAT_0211a250 + slot * 80, p + 8);
+        FUN_020737c0();
+    }
+}
+
+/* 0x020739a4 ([pkt] 6, 4): Party difficulty / area unlock bitmask intersection */
+void FUN_020739a4(u8 *p) {
+    s32 slot = *(s32 *)(p + 4);
+    if (slot != (s32)(s8)p[1] || slot < 0 || slot >= 4) return;
+    DAT_0211a210[18] |= (u8)(1u << slot);
+    *(u32 *)(DAT_0211a210 + 20) &= *(u32 *)(p + 8);
+    *(u32 *)(DAT_0211a210 + 24) &= *(u32 *)(p + 12);
+    FUN_0207355c(DAT_0211a250 + slot * 80, p + 16);
+}
+
+/* 0x02073a94 ([pkt] 6, 5): Party difficulty / mode / quest header sync */
+void FUN_02073a94(u8 *p) {
+    DAT_0211a210[16] = (u8)(*(s32 *)(p + 4));
+    DAT_0211a210[17] = (u8)(*(s32 *)(p + 8));
+    *(u16 *)(DAT_0211a210 + 28) = *(u16 *)(p + 16);
+}
+
 void FUN_02073af0(void *p) { (void)p; pkt_stub_log(6, 6); }
 void FUN_02073b10(void *p) { (void)p; pkt_stub_log(6, 7); }
 /* ---- Cat 5 Room Object / Key Card / Door Packet Handlers ---- */
@@ -2257,20 +2354,234 @@ void FUN_02070760(u8 *actor, u32 unused) {
     effect[7] |= (2u << 26);
     FUN_02046d94(effect, 0, 0);
 }
-void FUN_0208c398(void *p) { (void)p; pkt_stub_log(2, 1); }
-void FUN_0208c4a0(void *p) { (void)p; pkt_stub_log(2, 2); }
-void FUN_0208c544(void *p) { (void)p; pkt_stub_log(2, 3); }
-void FUN_0208c814(void *p) { (void)p; pkt_stub_log(2, 5); }
-void FUN_0208c918(void *p) { (void)p; pkt_stub_log(2, 6); }
+/* ---- Live Multiplayer Sync Packet Handlers (Cat 2, 3, 8, 10) ---- */
+extern void  FUN_02037ff0(void *, const s32 *);
+extern void  FUN_0203bca0(void *);
+extern void  FUN_0206ffbc(void *);
+extern void  FUN_0206f1e0(void *, u32);
+extern void  FUN_0206f150(void *, u32, u32);
+extern void  FUN_0206f250(void *, u32, s32, s32, u32, s32);
+extern void  FUN_0203bad8(void *, void *, u32, u32);
+extern void  FUN_0203bbdc(void *, s32, s32);
+extern void  FUN_02070980(void *, s32, u32);
+extern void *FUN_02085640(void);
+extern int   FUN_020855bc(int);
+extern void  FUN_0204c69c(void *, s32);
+extern u8   *FUN_020a0ce8(void);
+extern s32   FUN_02084c70(void *);
+extern void *FUN_020c1138(s32);
+extern void  FUN_020a15a4(void *, u32, u32, s32);
+extern u8    DAT_0211a51c[];
+
+/* 0x02073b30: Map Mode 2 peer slot -> friend-list record index */
+s32 FUN_02073b30(s32 slot) {
+    if (FUN_02073218(slot) != 1) return -1;
+    if ((s8)DAT_0211a210[4] == 2 && slot >= 0 && slot < 4) {
+        return *(s32 *)(DAT_0211a240 + slot * 4);
+    }
+    return -1;
+}
+
+/* 0x0208c398 ([pkt] 2, 1): Remote player movement & position sync */
+void FUN_0208c398(u8 *p) {
+    s32 slot = (s32)(s8)p[12];
+    u8 *actor = (u8 *)FUN_02085684(slot);
+    if (!actor || FUN_0203b41c(actor) != 0) return;
+    if (FUN_02085880(slot) == 1) {
+        if ((*(u32 *)(actor + 248) & (1u << 24)) == 0) {
+            s32 pos[3] = { *(s32 *)(p + 4), 0, *(s32 *)(p + 8) };
+            FUN_02037ff0(actor, pos);
+            *(u16 *)(actor + 192) = *(u16 *)(p + 14);
+            *(u32 *)(actor + 248) &= ~3u;
+            *(u32 *)(actor + 248) |= (1u << 24);
+        }
+        {
+            s32 pos[3] = { *(s32 *)(p + 4), 0, *(s32 *)(p + 8) };
+            FUN_020750d0(actor, pos);
+        }
+    } else {
+        s32 pos[3] = { *(s32 *)(p + 4), 0, *(s32 *)(p + 8) };
+        FUN_02037ff0(actor, pos);
+        *(u16 *)(actor + 192) = *(u16 *)(p + 14);
+        *(u32 *)(actor + 248) &= ~(1u << 24);
+        if (p[13] == 1) {
+            *(u16 *)(actor + 340) = 10000u;
+        } else {
+            FUN_0203bca0(actor);
+        }
+    }
+    if (*(s32 *)(actor + 576) == 19) {
+        FUN_0206ffbc(actor);
+    }
+}
+
+/* 0x0208c4a0 ([pkt] 2, 2): Remote player facing / turn sync */
+void FUN_0208c4a0(u8 *p) {
+    s32 slot = (s32)(*(s16 *)(p + 6));
+    u8 *actor = (u8 *)FUN_0208555c(slot);
+    if (!actor || FUN_0203b41c(actor) != 0) return;
+    if (FUN_02085880(slot) == 1) {
+        if ((*(u32 *)(actor + 248) & (1u << 24)) == 0) {
+            *(u32 *)(actor + 248) &= ~3u;
+            *(u32 *)(actor + 248) |= (1u << 24);
+        }
+        {
+            int (**vt)(void *) = *(int (***)(void *))actor;
+            if (vt && vt[16] && vt[16](actor) == 2) {
+                FUN_0206f1e0(actor, *(u16 *)(p + 4));
+            }
+        }
+    } else {
+        *(u32 *)(actor + 248) &= ~(1u << 24);
+    }
+}
+
+/* 0x0208c544 ([pkt] 2, 3): Remote player dodge / roll / action sync */
+void FUN_0208c544(u8 *p) {
+    s32 slot = *(s32 *)(p + 20);
+    u8 *actor = (u8 *)FUN_02085684(slot);
+    if (!actor || FUN_0203b41c(actor) != 0) return;
+    if (FUN_02085880(slot) == 1) {
+        if ((*(u32 *)(actor + 248) & (1u << 24)) == 0) {
+            s32 pos[3] = { *(s32 *)(p + 4), 0, *(s32 *)(p + 8) };
+            FUN_02037ff0(actor, pos);
+            *(u16 *)(actor + 192) = *(u16 *)(p + 12);
+            *(u32 *)(actor + 248) &= ~3u;
+            *(u32 *)(actor + 248) |= (1u << 24);
+        }
+        *(u16 *)(actor + 192) = *(u16 *)(p + 12);
+        *(u16 *)(actor + 194) = *(u16 *)(p + 14);
+        FUN_0206f150(actor, *(u16 *)(p + 16), *(u32 *)(actor + 268));
+    } else {
+        s32 pos[3] = { *(s32 *)(p + 4), 0, *(s32 *)(p + 8) };
+        FUN_02037ff0(actor, pos);
+        *(u16 *)(actor + 192) = *(u16 *)(p + 12);
+        *(u32 *)(actor + 248) &= ~(1u << 24);
+    }
+    if (*(s32 *)(actor + 576) == 19) {
+        FUN_0206ffbc(actor);
+    }
+}
+
+/* 0x0208c814 ([pkt] 2, 5): Remote player melee / PA / combo attack dispatch */
+void FUN_0208c814(u8 *p) {
+    s32 slot = *(s32 *)(p + 8);
+    u8 *actor = (u8 *)FUN_02085684(slot);
+    if (!actor || FUN_0203b41c(actor) != 0) return;
+    if (FUN_02085880(slot) != 1) return;
+    *(u32 *)(actor + 248) &= ~128u;
+    {
+        typedef void (*AtkFn)(void *, u32, s32);
+        AtkFn *vt = *(AtkFn **)actor;
+        s32 kind = (s32)(s8)p[6];
+        u32 a1 = *(u16 *)(p + 4);
+        s32 a2 = (s32)(s8)p[7];
+        switch (kind) {
+            case 1: vt[17](actor, a1, a2); break;
+            case 2: vt[18](actor, a1, a2); break;
+            case 3: vt[19](actor, a1, a2); break;
+            case 4: *(u32 *)(actor + 248) |= 128u; vt[17](actor, a1, a2); break;
+            case 5: *(u32 *)(actor + 248) |= 128u; vt[18](actor, a1, a2); break;
+            case 6: *(u32 *)(actor + 248) |= 128u; vt[19](actor, a1, a2); break;
+            case 7: vt[20](actor, a1, a2); break;
+            case 8: vt[21](actor, a1, a2); break;
+            case 9: vt[22](actor, a1, a2); break;
+            default: break;
+        }
+    }
+}
+
+/* 0x0208c918 ([pkt] 2, 6): Remote player technique / projectile / item cast */
+void FUN_0208c918(u8 *p) {
+    s32 slot = *(s32 *)(p + 8);
+    u8 *actor = (u8 *)FUN_0208555c(slot);
+    if (!actor || FUN_0203b41c(actor) != 0 || FUN_0203ae60(actor) != 0) return;
+    if (FUN_02085880(slot) != 1) return;
+    {
+        int (**vt)(void *) = *(int (***)(void *))actor;
+        if (vt && vt[16] && vt[16](actor) == 1) return;
+    }
+    FUN_0206f250(actor, *(u16 *)(p + 4), (s32)(s8)p[6], (s32)(s8)p[7],
+                 *(u32 *)(p + 12), (s32)(*(s16 *)(p + 16)));
+}
+
 void FUN_0208c978(void *p) { (void)p; pkt_stub_log(2, 7); }
-void FUN_0208ccdc(void *p) { (void)p; pkt_stub_log(2, 10); }
+
+/* 0x0208ccdc ([pkt] 2, 10): Remote player stance / emote animation */
+void FUN_0208ccdc(u8 *p) {
+    s32 slot = *(s32 *)(p + 4);
+    u8 *actor = (u8 *)FUN_0208555c(slot);
+    if (!actor || FUN_02085880(slot) == 0) return;
+    {
+        typedef void (*StanceFn)(void *, s32);
+        StanceFn *vt = *(StanceFn **)actor;
+        if (vt && vt[26]) vt[26](actor, (s32)(s8)p[8]);
+    }
+}
+
 void FUN_0208cf48(void *p) { (void)p; pkt_stub_log(2, 16); }
-void FUN_0208d000(void *p) { (void)p; pkt_stub_log(2, 17); }
-void FUN_0208d21c(void *p) { (void)p; pkt_stub_log(2, 22); }
-void FUN_0208d250(void *p) { (void)p; pkt_stub_log(2, 23); }
-void FUN_02085fc8(void *p) { (void)p; pkt_stub_log(8, 1); }
+
+/* 0x0208d000 ([pkt] 2, 17): Party buff / debuff status sync */
+void FUN_0208d000(u8 *p) {
+    int i;
+    for (i = 0; i < 4; i++) {
+        void *actor = FUN_0208555c((s32)(s8)p[4 + i]);
+        if (actor) {
+            FUN_0203bad8(actor, p + 8, *(u32 *)(p + 12), *(u32 *)(p + 16));
+        }
+    }
+}
+
+/* 0x0208d21c ([pkt] 2, 22): Party stat / heal notification for local player */
+void FUN_0208d21c(u8 *p) {
+    u8 *local = (u8 *)FUN_02085640();
+    int i;
+    if (!local) return;
+    for (i = 0; i < 4; i++) {
+        if ((s32)(s8)p[4 + i] == *(s32 *)(local + 252)) {
+            FUN_0203bbdc(local, (s32)(*(s16 *)(p + 8)), (s32)(*(s16 *)(p + 10)));
+        }
+    }
+}
+
+/* 0x0208d250 ([pkt] 2, 23): Remote player status effect / VFX */
+void FUN_0208d250(u8 *p) {
+    u8 *actor = (u8 *)FUN_0208555c((s32)(s8)p[4]);
+    if (!actor) return;
+    {
+        int (**vt)(void *) = *(int (***)(void *))actor;
+        if (vt && vt[16] && vt[16](actor) == 1) return;
+    }
+    FUN_02070980(actor, (s32)(s8)p[5], *(u16 *)(p + 6));
+}
+
+/* 0x02085fc8 ([pkt] 8, 1): Peer left party -> remove actor & slot */
+void FUN_02085fc8(u8 *p) {
+    if (DAT_0211a52c) {
+        FUN_02084e9c((void *)(unsigned long)(*(u32 *)(p + 4)));
+    }
+}
+
 void FUN_020861dc(void *p) { (void)p; pkt_stub_log(8, 3); }
-void FUN_0204f4e8(void *p) { (void)p; pkt_stub_log(3, 1); }
+
+/* 0x0204f4e8 ([pkt] 3, 1): Enemy state sync */
+void FUN_0204f4e8(u8 *p) {
+    s32 target = (s32)(s8)p[4];
+    s32 local_id = (s32)(unsigned long)FUN_020854f8(FUN_02073198());
+    if (target == local_id && local_id != (s32)(s8)p[1]) return;
+    if (FUN_02085880(target) == 0) return;
+    if (FUN_02078188() == 0) return;
+    if (FUN_020855bc(target) == 1) return;
+    {
+        u8 *actor = (u8 *)FUN_0208555c(target);
+        if (!actor) return;
+        u8 *sub = *(u8 **)(actor + 436);
+        if (!sub) return;
+        void *ctrl = *(void **)(sub + 20);
+        if (!ctrl) return;
+        FUN_0204c69c(ctrl, (s32)(s8)p[5]);
+    }
+}
 
 /* 0x0204f8e8 ([pkt] 3, 7): HP/PP heal (Monomate/Fluid/Resta), trap hit, and revive (Moon Atomizer) */
 extern void FUN_0208d7e4(void *, int, int, int, unsigned short);
@@ -2315,7 +2626,21 @@ void FUN_0204f8e8(u8 *p) {
     }
 }
 void FUN_020a98a4(void *p) { (void)p; pkt_stub_log(9, 1); }
-void FUN_020b2ffc(void *p) { (void)p; pkt_stub_log(10, 0); }
+
+/* 0x020b2ffc ([pkt] 10, 0): Peer player visual/records sync */
+void FUN_020b2ffc(u8 *p) {
+    s32 from_slot = (s32)(s8)p[1];
+    u8 *rec_mgr = FUN_020a0ce8();
+    if (from_slot == FUN_02084c70(DAT_0211a51c)) return;
+    {
+        u8 *friend_rec = (u8 *)FUN_020c1138(FUN_02073b30(from_slot));
+        int i;
+        if (!friend_rec) return;
+        for (i = 0; i < 12; i++) {
+            FUN_020a15a4(rec_mgr + 604, *(u32 *)(p + 4 + i * 4), *(u16 *)(friend_rec + 6), i);
+        }
+    }
+}
 
 /* ============================================================================
  * Remaining ARM9 indirect/spatial-collision/canvas/launcher functions

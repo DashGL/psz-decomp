@@ -69,8 +69,11 @@ static void flush_pending_card_cb(void) {
     }
 }
 
+extern void psz_net_wm_poll(void);
+
 void FUN_0200cc44(void) { /* Real VBlank IRQ handler (0x0200cc44) */
     flush_pending_card_cb();
+    psz_net_wm_poll();
     FUN_020bafe8();
     FUN_0202057c();
     DAT_02101dd4[1] += 1u;
@@ -573,6 +576,61 @@ s32 FUN_020bc674(const s32 *a) { /* Vec2_Mag */
     u64 sum = (u64)((s64)a[0] * a[0] + (s64)a[1] * a[1]);
     return (s32)((ds_isqrt64(sum << 2) + 1u) >> 1);
 }
+
+/* ---- Ghidra-missed VRAM/palette transfer thunks in D_020ec0ac ---- */
+extern void FUN_0205eb64(int, int, int);
+extern void FUN_0205ebb8(int, int, int);
+extern void FUN_0205ec10(int, int, int);
+extern void FUN_0205ec68(int, int, int);
+extern void FUN_0205ecc0(int, int, int);
+extern void FUN_0205ed14(int, int, int);
+extern void FUN_0205ed6c(int, int, int);
+extern void FUN_0205edc4(int, int, int);
+extern void FUN_0205ee1c(int, int, int);
+extern void FUN_0205ee7c(int, int, int);
+extern void FUN_0205eedc(int, int, int);
+extern void FUN_0205ef3c(int, int, int);
+extern void FUN_0205ef9c(int, int, int);
+extern void FUN_0205effc(int, int, int);
+extern void FUN_0205f05c(int, int, int);
+extern void FUN_0205f0bc(int, int, int);
+extern void FUN_0205f11c(int, int, int);
+extern void FUN_0205f17c(int, int, int);
+extern void FUN_0205f1dc(int, int, int);
+extern void FUN_0205f23c(int, int, int);
+extern void FUN_0205f29c(int, int, int);
+extern void FUN_0205f2fc(int, int, int);
+extern void FUN_0205f35c(int, int, int);
+extern void FUN_0205f3bc(int, int, int);
+
+void FUN_02020278(int a, int b, int c) { FUN_0205f11c(a, b, c); }
+void FUN_02020284(int a, int b, int c) { FUN_0205f1dc(a, b, c); }
+void FUN_02020290(int a, int b, int c) { FUN_0205f29c(a, b, c); }
+void FUN_0202029c(int a, int b, int c) { FUN_0205f35c(a, b, c); }
+void FUN_020202a8(int a, int b, int c) { FUN_0205ee1c(a, b, c); }
+void FUN_020202b4(int a, int b, int c) { FUN_0205eedc(a, b, c); }
+void FUN_020202c0(int a, int b, int c) { FUN_0205ef9c(a, b, c); }
+void FUN_020202cc(int a, int b, int c) { FUN_0205f05c(a, b, c); }
+void FUN_020202d8(int a, int b, int c) { FUN_0205ef9c(a, b, c); }
+void FUN_020202e4(int a, int b, int c) { FUN_0205f05c(a, b, c); }
+void FUN_020202f0(int a, int b, int c) { FUN_0205ec10(a, b, c); }
+void FUN_020202fc(int a, int b, int c) { FUN_0205eb64(a, b, c); }
+void FUN_02020360(int a, int b, int c) { FUN_0205ecc0(a, b, c); }
+void FUN_0202036c(int a, int b, int c) { FUN_0205ed6c(a, b, c); }
+void FUN_02020378(int a, int b, int c) { FUN_0205f17c(a, b, c); }
+void FUN_02020384(int a, int b, int c) { FUN_0205f23c(a, b, c); }
+void FUN_02020390(int a, int b, int c) { FUN_0205f2fc(a, b, c); }
+void FUN_0202039c(int a, int b, int c) { FUN_0205f3bc(a, b, c); }
+void FUN_020203a8(int a, int b, int c) { FUN_0205ee7c(a, b, c); }
+void FUN_020203b4(int a, int b, int c) { FUN_0205ef3c(a, b, c); }
+void FUN_020203c0(int a, int b, int c) { FUN_0205effc(a, b, c); }
+void FUN_020203cc(int a, int b, int c) { FUN_0205f0bc(a, b, c); }
+void FUN_020203d8(int a, int b, int c) { FUN_0205effc(a, b, c); }
+void FUN_020203e4(int a, int b, int c) { FUN_0205f0bc(a, b, c); }
+void FUN_020203f0(int a, int b, int c) { FUN_0205ec68(a, b, c); }
+void FUN_020203fc(int a, int b, int c) { FUN_0205ebb8(a, b, c); }
+void FUN_02020460(int a, int b, int c) { FUN_0205ed14(a, b, c); }
+void FUN_0202046c(int a, int b, int c) { FUN_0205edc4(a, b, c); }
 
 /* ---- Non-extern duplicate data fixes (FUN_020bac04, FUN_020bac54, FUN_020bd0dc) ----
  * Handled via --allow-multiple-definition, with psz_data_arenas_wasm.o placed FIRST!
