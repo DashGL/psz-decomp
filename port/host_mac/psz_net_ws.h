@@ -13,7 +13,7 @@
 #define PSZ_WS_EV_DATA         6
 #define PSZ_WS_EV_DISCONNECTED 7
 
-#define PSZ_DEFAULT_NET_SERVER "wss://psz-relay.kion-dgl.workers.dev"
+#define PSZ_DEFAULT_NET_SERVER "wss://psz-relay.kion-87a.workers.dev"
 
 void        psz_ws_set_server(const char *base_url);
 const char *psz_ws_get_server(void);

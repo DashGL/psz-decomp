@@ -437,7 +437,7 @@
     const decoder = new TextDecoder("utf-8");
 
     // ---- Online Multi-Play WebSocket Relay (Cloudflare Workers / local dev) ----
-    const DEFAULT_RELAY = "wss://psz-relay.kion-dgl.workers.dev";
+    const DEFAULT_RELAY = "wss://psz-relay.kion-87a.workers.dev";
     const urlParams = new URLSearchParams(window.location.search);
     const netServerBase = (urlParams.get("server") || localStorage.getItem("psz_net_server") || DEFAULT_RELAY).replace(/\/+$/, "");
     let netWs = null;

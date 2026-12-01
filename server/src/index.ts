@@ -27,6 +27,8 @@ interface RoomListing {
 interface WsAttachment {
   slot: number; // 0 = Host, 1..3 = Client, -1 = unassigned
   role: "host" | "client" | "scanner";
+  roomId?: string;
+  channel?: string;
 }
 
 const ROOM_TTL_MS = 30_000;
@@ -279,7 +281,7 @@ export class RoomDO implements DurableObject {
       }
       this.allowEntry = true;
       this.ctx.acceptWebSocket(server);
-      server.serializeAttachment({ slot: 0, role: "host" } satisfies WsAttachment);
+      server.serializeAttachment({ slot: 0, role: "host", roomId: this.roomId, channel: this.channel } satisfies WsAttachment);
       server.send(JSON.stringify({ t: "hosted", room: this.roomId, slot: 0 }));
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -300,7 +302,7 @@ export class RoomDO implements DurableObject {
         return new Response("Room full", { status: 409 });
       }
       this.ctx.acceptWebSocket(server);
-      server.serializeAttachment({ slot: assigned, role: "client" } satisfies WsAttachment);
+      server.serializeAttachment({ slot: assigned, role: "client", roomId: this.roomId, channel: this.channel } satisfies WsAttachment);
       server.send(JSON.stringify({ t: "joined", room: this.roomId, slot: assigned }));
       try {
         hostWs.send(JSON.stringify({ t: "peer_join", slot: assigned }));
@@ -315,6 +317,8 @@ export class RoomDO implements DurableObject {
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const att = ws.deserializeAttachment() as WsAttachment | null;
     if (!att || att.slot < 0) return;
+    if (!this.roomId && att.roomId) this.roomId = att.roomId;
+    if (att.channel) this.channel = att.channel;
 
     if (typeof message === "string") {
       try {
@@ -362,6 +366,8 @@ export class RoomDO implements DurableObject {
     const att = ws.deserializeAttachment() as WsAttachment | null;
     try { ws.close(); } catch { /* ignore */ }
     if (!att || att.slot < 0) return;
+    if (!this.roomId && att.roomId) this.roomId = att.roomId;
+    if (att.channel) this.channel = att.channel;
 
     const sockets = this.getSocketsBySlot();
     if (att.slot === 0) {

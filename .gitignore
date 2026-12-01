@@ -33,3 +33,6 @@ port/dist/
 port/generated/
 port/web/
 psz_save.sav
+server/node_modules/
+server/.wrangler/
+server/package-lock.json
