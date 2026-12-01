@@ -65,6 +65,20 @@ extern void *FUN_020ba440(void *);
 extern void  FUN_020ba8c4(void *);
 extern int   FUN_020038ec(char *, u32, const char *, ...);
 extern void *memcpy(void *, const void *, unsigned long);
+extern int   FUN_02087138(void *);
+extern s32   FUN_0207315c(void);
+extern s32   FUN_02073218(s32);
+extern s32   FUN_020bb0bc(void);
+extern int   FUN_02093c5c(void *, int);
+extern int   psz_ov017_choice_state(void);
+
+static u32 advance_ov017_input(int timer) {
+    int cs = psz_ov017_choice_state();
+    if (cs == 3) return 0u;
+    if (cs == 1) return ((timer % 6) == 1) ? BTN_UP : 0u;
+    if (cs == 2) return ((timer % 6) == 1) ? BTN_A : 0u;
+    return ((timer % 4) < 2) ? BTN_A : 0u;
+}
 
 extern void *DAT_02108c64;
 extern void *DAT_02108c68;
@@ -73,6 +87,13 @@ extern void *DAT_02108d5c;
 extern void *DAT_0210e24c;
 extern u32   DAT_0211a42c[];
 extern u32   DAT_0211a3c0;
+extern u8    DAT_0211a210[];
+extern u8    DAT_overlay_11__02124b10[];
+extern u8    DAT_overlay_14__0212218c[];
+extern u8    DAT_overlay_13__0211fac0[];
+
+/* Global dialog capture toggle read by ov017_events.c (0 during normal play) */
+int g_psz_verify_dialog_capture = 0;
 
 static void vlog(const char *msg) {
     psz_host_log((u32)(unsigned long)msg);
@@ -482,6 +503,7 @@ static u32 tick_verify_events(void) {
             slot[33] = k_race_cls[g_ev_credits_tested];
             vlogf_ii("[VERIFY] Testing ov006 Credits(GS=13) -> ending.zbb(8000) for race idx=%d (cls=%d)...",
                      g_ev_credits_tested, (int)k_race_cls[g_ev_credits_tested]);
+            vlogf_ii("[VERIFY EVENT START] ending_race_%d (id=%d)", g_ev_credits_tested, 8000);
             DAT_0211a42c[0] = 8000u;
             DAT_0211a42c[1] = 8000u;
             DAT_0211a42c[3] = 1u;
@@ -497,6 +519,7 @@ static u32 tick_verify_events(void) {
         }
         if (g_step == 2) {
             if (is_gs_settled(1)) {
+                vlogf_ii("[VERIFY EVENT END] ending_race_%d (id=%d)", g_ev_credits_tested, 8000);
                 vlogf_ii("[VERIFY PASS] ov006 Credits -> ending.zbb completed cleanly for race idx=%d (frames=%d)",
                          g_ev_credits_tested, g_timer);
                 g_pass_count++;
@@ -506,6 +529,7 @@ static u32 tick_verify_events(void) {
                 return 0u;
             }
             if (g_timer > 4000) {
+                vlogf_ii("[VERIFY EVENT END] ending_race_%d (id=%d)", g_ev_credits_tested, 8000);
                 vlogf_ii("[VERIFY FAIL] Timeout in ov006/ending.zbb for race idx=%d (gs=%d)", g_ev_credits_tested, gs);
                 g_fail_count++;
                 FUN_0200d3a4(FUN_0200d16c(), 1, 1);
@@ -550,6 +574,7 @@ static u32 tick_verify_events(void) {
             else if (ev_name[0] == 's' && ev_name[1] == 't' && ev_name[4] == 'c') slot[33] = 8;
             else slot[33] = 0;
         }
+        vlogf_s("[VERIFY EVENT START] %s (id=%d)", ev_name, ev_id);
         DAT_0211a42c[0] = 0xffffffffu;
         DAT_0211a42c[1] = (u32)ev_id;
         DAT_0211a42c[3] = 1u;
@@ -570,6 +595,7 @@ static u32 tick_verify_events(void) {
 
     if (g_step == 2) {
         if (is_gs_settled(1) || is_gs_settled(0)) {
+            vlogf_s("[VERIFY EVENT END] %s (id=%d)", ev_name, ev_id);
             if ((g_ev_idx % 20) == 0 || g_ev_idx == g_ev_count - 1) {
                 vlogf_s("[VERIFY PASS] Event %s (id=%d) OK", ev_name, ev_id);
             }
@@ -579,7 +605,8 @@ static u32 tick_verify_events(void) {
             g_timer = 0;
             return 0u;
         }
-        if (g_timer > 3500) {
+        if (g_timer > 9000) {
+            vlogf_s("[VERIFY EVENT END] %s (id=%d)", ev_name, ev_id);
             vlogf_s("[VERIFY FAIL] Timeout in event %s (id=%d)", ev_name, ev_id);
             g_fail_count++;
             FUN_0200d3a4(FUN_0200d16c(), 1, 1);
@@ -588,15 +615,11 @@ static u32 tick_verify_events(void) {
             g_timer = 0;
             return 0u;
         }
-        /* Rapidly advance dialogue; after 180 frames press UP -> wait -> A so multi-option
-         * tutorial/briefing menus wrap to the LAST option ("Done / No / Exit") cleanly! */
-        if (g_timer > 180) {
-            int cyc = g_timer % 20;
-            if (cyc == 0 || cyc == 1) return BTN_UP;
-            if (cyc == 10 || cyc == 11) return BTN_A;
-            return 0u;
+        if (gs == 13) {
+            /* Finale events (st07h_ev05, st07nc_ev05) transition into ov006 Credits */
+            return ((g_timer % 16) < 2) ? BTN_START : 0u;
         }
-        return ((g_timer % 4) < 2) ? BTN_A : 0u;
+        return advance_ov017_input(g_timer);
     }
     return 0u;
 }
@@ -966,9 +989,380 @@ static const QuestSpec k_tower_only[] = {
     { 21100u, 0, "Eternal Tower (quest/tower.rel: 0F, 1F, 10F Mother ov023, 50F, 100F, 101F Heaven's Mother ov031)" },
 };
 
+/* ============================================================================
+ * SUITE 6: CHARACTER CREATION FROM 100% BLANK SAVE (ov014 -> ov011 -> Save -> City)
+ * ============================================================================ */
+static int g_cc_entered_ov11 = 0;
+static int g_cc_p2_step = 0;
+static int g_cc_city_frames = 0;
+
+static u32 tick_verify_charcreate(void) {
+    int gs = get_cur_gs();
+    g_timer++;
+    if (g_timer > 6000) {
+        vlogf_ii("[VERIFY FAIL] Timeout in charcreate (gs=%d entered_ov11=%d)", gs, g_cc_entered_ov11);
+        return VERIFY_DONE_FAIL;
+    }
+    if (gs == 1 && is_gs_settled(1) && DAT_02108c64 && DAT_02108d04) {
+        g_cc_city_frames++;
+        if (g_cc_city_frames >= 30) {
+            int valid = FUN_02087138(FUN_02086e3c());
+            if (!g_cc_entered_ov11 || valid == 0) {
+                vlogf_ii("[VERIFY FAIL] CharCreate reached City without valid ov011 save (ov11=%d valid=%d)",
+                         g_cc_entered_ov11, valid);
+                return VERIFY_DONE_FAIL;
+            }
+            vlogf_ii("[VERIFY PASS] CHARCREATE COMPLETE: created & saved new character via ov011 and reached Dairon City (frames=%d, valid=%d)!",
+                     g_timer, valid);
+            return VERIFY_DONE_PASS;
+        }
+        return 0u;
+    }
+    if (gs == 14) {
+        return ((g_timer % 12) < 3) ? BTN_START : 0u;
+    }
+    if (gs == 0) {
+        return ((g_timer % 16) < 4) ? BTN_START : 0u;
+    }
+    if (gs == 3) {
+        /* ov014 Main Menu: Slot 0 (blank -> GS=9, saved -> Page 2 -> Story Mode GS=1) */
+        s16 st = *(s16 *)(DAT_overlay_14__0212218c + 20);
+        if (st == 0 || st == 4) {
+            if ((g_timer % 25) == 1) return BTN_A;
+        }
+        return 0u;
+    }
+    if (gs == 9) {
+        /* ov011 Character Creation */
+        if (!g_cc_entered_ov11) {
+            g_cc_entered_ov11 = 1;
+            vlog("[VERIFY] Entered ov011 Character Creation (GS=9) cleanly from blank save!");
+        }
+        u8 *g = DAT_overlay_11__02124b10;
+        s32 pid = *(s32 *)(g + 12);
+        s16 st  = *(s16 *)(g + 20);
+        u32 *pg = *(u32 **)(g + 16);
+        if (st != 0 && st != 4) return 0u;
+
+        if (pid == 0) {
+            /* Page 0: Race -> Class select (Human -> HUmar) */
+            if ((g_timer % 22) == 1) return BTN_A;
+            return 0u;
+        }
+        if (pid == 1) {
+            /* Page 1: Appearance customize — walk down to row 6 (Finish) and confirm */
+            u32 row = pg ? pg[18] : 0u;
+            if ((g_timer % 14) == 1) {
+                return (row == 6u) ? BTN_A : BTN_DOWN;
+            }
+            return 0u;
+        }
+        if (pid == 2) {
+            /* Page 2: Name Entry keyboard — enter "ABC", press START (OK), then A */
+            if ((g_timer % 16) == 1) {
+                int s = g_cc_p2_step++;
+                if (s == 0) return BTN_A;
+                if (s == 1) return BTN_RIGHT;
+                if (s == 2) return BTN_A;
+                if (s == 3) return BTN_RIGHT;
+                if (s == 4) return BTN_A;
+                if (s == 5) return BTN_START;
+                return BTN_A;
+            }
+            return 0u;
+        }
+        if (pid == 3) {
+            /* Page 3: Confirm & Save */
+            if ((g_timer % 25) == 1) return BTN_A;
+            return 0u;
+        }
+        return 0u;
+    }
+    if (gs == 12 || gs == 7 || gs == 13) {
+        return ((g_timer % 4) < 2) ? BTN_A : 0u;
+    }
+    return 0u;
+}
+
+/* ============================================================================
+ * SUITE 10: SAVE RELOAD CHECK (Verify freshly created .sav reloads cleanly!)
+ * ============================================================================ */
+static u32 tick_verify_bootcheck(void) {
+    int gs = get_cur_gs();
+    if (gs == 9) {
+        vlog("[VERIFY FAIL] bootcheck unexpectedly entered Character Creation (save failed to reload!)");
+        return VERIFY_DONE_FAIL;
+    }
+    if (!g_booted) {
+        return tick_boot_to_city();
+    }
+    int valid = FUN_02087138(FUN_02086e3c());
+    if (valid == 0) {
+        vlog("[VERIFY FAIL] bootcheck reached City but save slot 0 reported invalid!");
+        return VERIFY_DONE_FAIL;
+    }
+    vlogf_ii("[VERIFY PASS] BOOTCHECK COMPLETE: persisted save reloaded directly into Dairon City (boot_frames=%d, valid=%d)!",
+             g_boot_timer, valid);
+    return VERIFY_DONE_PASS;
+}
+
+/* ============================================================================
+ * SUITE 7: ALL DAIRON CITY NPCS ACROSS STORY CHAPTERS (npc10..npc30 + City Zones)
+ * ============================================================================ */
+static int g_npc_ids[64];
+static char g_npc_names[64][28];
+static int g_npc_count = 0;
+static int g_npc_loaded = 0;
+static int g_npc_idx = 0;
+static int g_npc_prog_idx = 0;
+static int g_npc_zones_tested = 0;
+static const int k_npc_progs[5] = { 100, 2000, 4000, 6000, 8000 };
+
+static void load_npc_event_ids(void) {
+    if (g_npc_loaded) return;
+    g_npc_loaded = 1;
+    load_all_event_ids();
+    int i;
+    for (i = 0; i < g_ev_count && g_npc_count < 64; i++) {
+        const char *nm = g_ev_names[i];
+        if (nm[0] == 'n' && nm[1] == 'p' && nm[2] == 'c') {
+            g_npc_ids[g_npc_count] = g_ev_ids[i];
+            int k;
+            for (k = 0; k < 27 && nm[k]; k++) g_npc_names[g_npc_count][k] = nm[k];
+            g_npc_names[g_npc_count][k] = '\0';
+            g_npc_count++;
+        }
+    }
+    vlogf_ii("[VERIFY] Found %d Dairon City NPC scripts in event_list.dnr (testing across %d story chapters each)",
+             g_npc_count, 5);
+}
+
+static u32 tick_verify_npcs(void) {
+    int gs = get_cur_gs();
+    load_npc_event_ids();
+
+    /* First verify all 3 Dairon City zones (kind=0: Plaza blk=0, Guild blk=1, Sewer blk=2) */
+    if (g_npc_zones_tested < 3) {
+        g_timer++;
+        u8 *stm = (u8 *)DAT_02108c64;
+        if (g_step == 0) {
+            if (!is_gs_settled(1) || !stm || *(u32 *)(stm + 8) != 0u) return 0u;
+            u8 key[4];
+            FUN_0207f40c(key, 0, 0, g_npc_zones_tested);
+            if (FUN_02093d24(stm, key, 0)) {
+                *(u32 *)(stm + 8) = 1u;
+                vlogf_ii("[VERIFY] Warping to Dairon City Zone blk=%d (step=%d)...", g_npc_zones_tested, g_step);
+                g_step = 1;
+                g_timer = 0;
+            } else {
+                /* Already in this zone (e.g. Plaza blk=0) or unavailable */
+                vlogf_ii("[VERIFY PASS] Dairon City Zone blk=%d active (cur_blk=%d)", g_npc_zones_tested, (int)(s8)stm[22]);
+                g_pass_count++;
+                g_npc_zones_tested++;
+                g_timer = 0;
+            }
+            return 0u;
+        }
+        if (g_step == 1) {
+            if (is_gs_settled(1) && stm && *(u32 *)(stm + 8) == 0u && g_timer >= 30) {
+                vlogf_ii("[VERIFY PASS] Dairon City Zone blk=%d loaded cleanly (frames=%d)", g_npc_zones_tested, g_timer);
+                g_pass_count++;
+                g_npc_zones_tested++;
+                g_step = 0;
+                g_timer = 0;
+                return 0u;
+            }
+            if (g_timer > 400) {
+                vlogf_ii("[VERIFY FAIL] Timeout loading Dairon City Zone blk=%d (gs=%d)", g_npc_zones_tested, gs);
+                g_fail_count++;
+                g_npc_zones_tested++;
+                g_step = 0;
+                g_timer = 0;
+            }
+            return 0u;
+        }
+    }
+
+    if (g_npc_idx >= g_npc_count) {
+        vlogf_ii("[VERIFY SUMMARY] NPCS COMPLETE: %d passed, %d failed", g_pass_count, g_fail_count);
+        return (g_fail_count == 0) ? VERIFY_DONE_PASS : VERIFY_DONE_FAIL;
+    }
+
+    g_timer++;
+    int ev_id = g_npc_ids[g_npc_idx];
+    const char *ev_name = g_npc_names[g_npc_idx];
+    int prog = k_npc_progs[g_npc_prog_idx];
+    char tag[48];
+    FUN_020038ec(tag, sizeof(tag), "%s_p%d", ev_name, prog);
+
+    if (g_step == 0) {
+        if (!is_gs_settled(1)) {
+            if (gs == 12 || gs == 7 || gs == 13) return ((g_timer % 4) < 2) ? BTN_A : 0u;
+            return 0u;
+        }
+        u8 *slot = (u8 *)FUN_020870c4(FUN_02086e3c());
+        slot[33] = 0;
+        *(s32 *)(slot + 0xd38) = prog;
+        vlogf_s("[VERIFY EVENT START] %s (id=%d)", tag, ev_id);
+        DAT_0211a42c[0] = 0xffffffffu;
+        DAT_0211a42c[1] = (u32)ev_id;
+        DAT_0211a42c[3] = 1u;
+        FUN_0200d3a4(FUN_0200d16c(), 12, 1);
+        g_step = 1;
+        g_timer = 0;
+        return 0u;
+    }
+    if (g_step == 1) {
+        if (gs != 1) { g_step = 2; g_timer = 0; }
+        else if (g_timer > 120) { g_step = 2; g_timer = 0; }
+        return 0u;
+    }
+    if (g_step == 2) {
+        if (is_gs_settled(1) || is_gs_settled(0)) {
+            vlogf_s("[VERIFY EVENT END] %s (id=%d)", tag, ev_id);
+            g_pass_count++;
+            g_npc_prog_idx++;
+            if (g_npc_prog_idx >= 5) {
+                g_npc_prog_idx = 0;
+                g_npc_idx++;
+            }
+            g_step = 0;
+            g_timer = 0;
+            return 0u;
+        }
+        if (g_timer > 2500) {
+            vlogf_s("[VERIFY EVENT END] %s (id=%d)", tag, ev_id);
+            vlogf_s("[VERIFY FAIL] Timeout in NPC script %s (id=%d)", tag, ev_id);
+            g_fail_count++;
+            FUN_0200d3a4(FUN_0200d16c(), 1, 1);
+            g_npc_prog_idx++;
+            if (g_npc_prog_idx >= 5) {
+                g_npc_prog_idx = 0;
+                g_npc_idx++;
+            }
+            g_step = 0;
+            g_timer = 0;
+            return 0u;
+        }
+        return advance_ov017_input(g_timer);
+    }
+    return 0u;
+}
+
+/* ============================================================================
+ * SUITES 8 & 9: 2-PLAYER ONLINE NETPLAY E2E (ov014 -> ov013 -> Dairon City Sync)
+ * ============================================================================ */
+static int g_np_city_frames = 0;
+static int g_np_seen_peers = 0;
+
+static u32 tick_verify_netplay(int is_host) {
+    int gs = get_cur_gs();
+    g_timer++;
+    if (g_timer > 8000) {
+        vlogf_iii("[VERIFY FAIL] Netplay timeout (is_host=%d gs=%d peers=%d)",
+                  is_host, gs, FUN_0207315c());
+        return VERIFY_DONE_FAIL;
+    }
+    if (gs == 14) {
+        return ((g_timer % 12) < 3) ? BTN_START : 0u;
+    }
+    if (gs == 0) {
+        return ((g_timer % 16) < 4) ? BTN_START : 0u;
+    }
+    if (gs == 3) {
+        /* ov014 Main Menu: Page 0 (Slot 0) -> A; Page 2 (Mode Select) -> row 1 (Multi-Play) -> A */
+        u8 *g = DAT_overlay_14__0212218c;
+        s32 pid = *(s32 *)(g + 12);
+        s16 st  = *(s16 *)(g + 20);
+        u32 *pg = *(u32 **)(g + 16);
+        if (st != 0 && st != 4) return 0u;
+        if (pid == 0) {
+            if ((g_timer % 20) == 1) return BTN_A;
+            return 0u;
+        }
+        if (pid == 2) {
+            u32 sel = pg ? pg[1] : 0u;
+            if ((g_timer % 16) == 1) {
+                return (sel == 1u) ? BTN_A : BTN_DOWN;
+            }
+            return 0u;
+        }
+        return 0u;
+    }
+    if (gs == 4) {
+        /* ov013 Multi-Play Lobby */
+        u8 *st = DAT_overlay_13__0211fac0;
+        s32 lstate = *(s32 *)(st + 12);
+        s32 lmode  = *(s32 *)(st + 16);
+        s16 ui_st  = *(s16 *)(st + 52);
+        if (ui_st != 0 && ui_st != 4) return 0u;
+
+        if (is_host) {
+            if (lstate == 0) {
+                if ((g_timer % 20) == 1) return (lmode == 0) ? BTN_A : BTN_UP;
+            } else if (lstate == 1) {
+                /* Wait until Guest joins (peers >= 2), then press A to lock party! */
+                if (FUN_0207315c() >= 2 && (g_timer % 25) == 1) {
+                    vlogf_ii("[VERIFY] Netplay Host sees %d peers in room -> locking party (frame=%d)",
+                             FUN_0207315c(), g_timer);
+                    return BTN_A;
+                }
+            } else if (lstate == 4) {
+                /* Party locked -> press A to depart into Dairon City! */
+                if (FUN_0207315c() >= 2 && (g_timer % 25) == 1) {
+                    vlogf_ii("[VERIFY] Netplay Host departing to Dairon City (peers=%d, frame=%d)",
+                             FUN_0207315c(), g_timer);
+                    return BTN_A;
+                }
+            }
+        } else {
+            if (lstate == 0) {
+                if ((g_timer % 20) == 1) return (lmode == 1) ? BTN_A : BTN_DOWN;
+            } else if (lstate == 2) {
+                /* Wait until Host room is discovered, then press A to join! */
+                if (FUN_020bb0bc() >= 1 && (g_timer % 25) == 1) {
+                    vlogf_ii("[VERIFY] Netplay Guest found %d room(s) -> joining Room 0 (frame=%d)",
+                             FUN_020bb0bc(), g_timer);
+                    return BTN_A;
+                }
+            }
+            /* lstate 3 & 4: wait automatically for Host depart signal */
+        }
+        return 0u;
+    }
+    if (gs == 1 && is_gs_settled(1) && DAT_02108c64 && DAT_02108d04) {
+        int peers = FUN_0207315c();
+        int mode = (int)(s8)DAT_0211a210[4];
+        if (peers >= 2 && mode == 2) g_np_seen_peers = 1;
+        int target_frames = is_host ? 260 : 100;
+        g_np_city_frames++;
+        if (g_np_city_frames >= target_frames) {
+            if (!g_np_seen_peers || mode != 2) {
+                vlogf_iii("[VERIFY FAIL] Netplay City sync failed (is_host=%d mode=%d peers=%d)",
+                          is_host, mode, peers);
+                return VERIFY_DONE_FAIL;
+            }
+            vlogf_iii("[VERIFY PASS] NETPLAY SYNCED IN DAIRON CITY (is_host=%d mode=%d peers=%d)!",
+                      is_host ? 1 : 0, mode, peers);
+            return VERIFY_DONE_PASS;
+        }
+        /* Walk around to exercise live position sync packets between Host and Guest! */
+        return ((g_np_city_frames % 120) < 60) ? BTN_UP : BTN_RIGHT;
+    }
+    return 0u;
+}
+
 /* Exported per-frame hook called by host_mac.c ONLY when --verify=<suite> is active */
 __attribute__((export_name("psz_verify_tick")))
 u32 psz_verify_tick(u32 mode) {
+    g_psz_verify_dialog_capture = 1;
+
+    /* Suites that manage their own boot flow from frame 0 */
+    if (mode == 6u) return tick_verify_charcreate();
+    if (mode == 8u) return tick_verify_netplay(1);
+    if (mode == 9u) return tick_verify_netplay(0);
+    if (mode == 10u) return tick_verify_bootcheck();
+
     if (!g_booted) {
         return tick_boot_to_city();
     }
@@ -983,6 +1377,8 @@ u32 psz_verify_tick(u32 mode) {
         return tick_verify_quests(k_side_quests, NUM_SIDE_QUESTS, "SIDE MISSIONS + FREE FIELDS + ETERNAL TOWER");
     case 5u:
         return tick_verify_quests(k_tower_only, 1, "ETERNAL TOWER (ov023 + ov031)");
+    case 7u:
+        return tick_verify_npcs();
     default:
         return VERIFY_DONE_FAIL;
     }

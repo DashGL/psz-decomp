@@ -1088,6 +1088,66 @@ int FUN_overlay_17__02121c90(u8 *self) {
     return 0;
 }
 
+extern int g_psz_verify_dialog_capture;
+
+/* Read-only helper for headless verify_suite.c: reports exact ov017 choice box state
+ * so multi-page NPC / tutorial menus deterministically select the exit/next option
+ * without colliding with the 10-frame choice input lock.
+ * Returns: 0=normal dialog, 1=choice ready (need UP to reach last option),
+ *          2=choice ready on last option (press A), 3=choice animating/locked (wait). */
+static int ov017_target_choice_idx(const u8 *text, s32 max_c) {
+    /* Scan newline-separated option labels in self+588:
+     * If the last option is "Previous page" (2-page City Info Desk NPC),
+     * target max_c - 2 ("Nothing in particular.") instead of bouncing back. */
+    if (max_c <= 1) return 0;
+    int last_start = 0;
+    int i = 0;
+    for (i = 0; text[i] != 0 && i < 254; i++) {
+        if (text[i] == '\n' && text[i + 1] != 0) {
+            last_start = i + 1;
+        }
+    }
+    const char *last = (const char *)(text + last_start);
+    if (last[0] == 'P' && last[1] == 'r' && last[2] == 'e' && last[3] == 'v') {
+        return (int)(max_c - 2);
+    }
+    return (int)(max_c - 1);
+}
+
+int psz_ov017_choice_state(void) {
+    u8 *em = (u8 *)FUN_overlay_17__02120980();
+    if (!em) return 0;
+    u8 *self = *(u8 **)(em + 12);
+    if (!self) return 0;
+    if (*(s32 *)(self + 260) != 2) return 0;
+    if (*(s32 *)(self + 564) != 2) return 3;
+    if (*(s32 *)(self + 576) < 10) return 3;
+    s32 cur = *(s32 *)(self + 572);
+    s32 max_c = *(s32 *)(self + 568);
+    s32 target = ov017_target_choice_idx(self + 588, max_c);
+    if (cur != target) return 1;
+    return 2;
+}
+
+static void ov017_verify_log_line(const char *tag, s32 spk, const u8 *raw) {
+    char clean[256];
+    char out[320];
+    int i = 0, o = 0;
+    while (raw[i] != 0 && i < 254 && o < 250) {
+        u8 c = raw[i++];
+        if (c == '\n') { clean[o++] = '\\'; clean[o++] = 'n'; }
+        else if (c == '\r') { continue; }
+        else { clean[o++] = (char)c; }
+    }
+    clean[o] = '\0';
+    if (spk >= 0) {
+        FUN_020038ec(out, sizeof(out), "[%s] spk=%d | %s", tag, spk, clean);
+    } else {
+        FUN_020038ec(out, sizeof(out), "[%s] %s", tag, clean);
+    }
+    psz_host_log((u32)(unsigned long)out);
+}
+
 void FUN_overlay_17__02121d90(u8 *self) {
     u8 *em = (u8 *)FUN_overlay_17__02120980();
     s32 fast = *(s32 *)(em + 36);
@@ -1095,6 +1155,10 @@ void FUN_overlay_17__02121d90(u8 *self) {
     s32 btn_log = *(s32 *)(em + 40);
     int can_skip = (*(s32 *)(self + 296) == 0) ? 1 : 0;
     s32 typing = *(s32 *)(self + 292);
+
+    if (g_psz_verify_dialog_capture && *(u32 *)(self + 288) == 0u && self[304] != 0) {
+        ov017_verify_log_line("VERIFY DIALOG", *(s32 *)(self + 276), self + 304);
+    }
 
     if ((btn_a || fast) && can_skip) {
         if (typing == 0) {
@@ -1154,6 +1218,9 @@ void FUN_overlay_17__02121fc4(u8 *self) {
             *(s32 *)(self + 576) = 0;
         }
     } else if (st == 2) {
+        if (g_psz_verify_dialog_capture && *(s32 *)(self + 576) == 0 && self[588] != 0) {
+            ov017_verify_log_line("VERIFY CHOICE", -1, self + 588);
+        }
         if (*(s32 *)(self + 580) == 1) {
             FUN_020c3788(self + 120, self + 588, 0, *(s32 *)(self + 844), 2u);
             *(s32 *)(self + 580) = 1;

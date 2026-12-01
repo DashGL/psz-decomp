@@ -1168,6 +1168,12 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
                 env->last_vblank_ns = now + vblank_ns;
             }
         }
+    } else if (env->verify_mode == 8 || env->verify_mode == 9) {
+        /* Headless 2-player netplay verification: gentle 2ms yield per VBlank so
+         * background WebSocket threads & local relay stay smoothly synchronized. */
+#ifndef _WIN32
+        usleep(2000);
+#endif
     }
 }
 
@@ -2178,7 +2184,7 @@ static void print_usage(const char *prog) {
            "  --debug                       Enable developer debug hotkeys (3:1-Hit 4:3x 5:KillAll 9:Credits)\n"
            "  --self-test                   Verify SDL2, 3D renderer, and WASM runtime startup without a ROM\n"
            "  --headless <frames>           Run headless for N frames\n"
-           "  --verify <suite>              Run automated suite (facilities|events|story|side|tower)\n"
+           "  --verify <suite>              Run automated suite (charcreate|bootcheck|facilities|npcs|events|story|side|tower|netplay_host|netplay_guest)\n"
            "  -h, --help                    Show this help message\n",
            prog);
 }
@@ -2238,6 +2244,11 @@ int psz_app_main(int argc, char **argv) {
             else if (strcmp(vm, "story") == 0) env.verify_mode = 3;
             else if (strcmp(vm, "side") == 0) env.verify_mode = 4;
             else if (strcmp(vm, "tower") == 0) env.verify_mode = 5;
+            else if (strcmp(vm, "charcreate") == 0) env.verify_mode = 6;
+            else if (strcmp(vm, "npcs") == 0) env.verify_mode = 7;
+            else if (strcmp(vm, "netplay_host") == 0) env.verify_mode = 8;
+            else if (strcmp(vm, "netplay_guest") == 0) env.verify_mode = 9;
+            else if (strcmp(vm, "bootcheck") == 0) env.verify_mode = 10;
             else { fprintf(stderr, "[host] Unknown --verify suite: %s\n", vm); return 2; }
         } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
 #ifndef _WIN32
