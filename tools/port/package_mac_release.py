@@ -24,7 +24,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD_BIN = REPO / "port" / "build" / "psz-mac"
-MANIFEST = REPO / "port" / "recomplauncher.json"
+MANIFEST = REPO / "recomplauncher.json"
 DIST_DIR = REPO / "port" / "dist"
 STAGE_DIR = DIST_DIR / "macos-arm64"
 APP_NAME = "Phantasy Star Zero.app"

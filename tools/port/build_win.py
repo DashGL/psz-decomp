@@ -27,7 +27,7 @@ WIN_OBJ_DIR = REPO / "port" / "build" / "win_obj"
 BUILD_EXE = REPO / "port" / "build" / "psz-win.exe"
 DIST_DIR = REPO / "port" / "dist"
 STAGE_DIR = DIST_DIR / "windows-x64"
-MANIFEST = REPO / "port" / "recomplauncher.json"
+MANIFEST = REPO / "recomplauncher.json"
 
 README_TEXT = """Phantasy Star Zero — Native Windows (x64) Port
 ==============================================
