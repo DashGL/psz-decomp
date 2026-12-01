@@ -17,12 +17,19 @@
 #define strcasecmp _stricmp
 #define psz_mkdir(p) _mkdir(p)
 #define psz_unlink(p) _unlink(p)
-#else
+#elif defined(__APPLE__)
 #include <copyfile.h>
 #include <execinfo.h>
 #include <mach-o/dyld.h>
 #include <mach/mach_time.h>
 #include <signal.h>
+#include <unistd.h>
+#define psz_mkdir(p) mkdir((p), 0755)
+#define psz_unlink(p) unlink(p)
+#else
+#include <execinfo.h>
+#include <signal.h>
+#include <time.h>
 #include <unistd.h>
 #define psz_mkdir(p) mkdir((p), 0755)
 #define psz_unlink(p) unlink(p)
@@ -44,6 +51,7 @@
 #include "wasm-rt.h"
 #include "psz_game.h"
 #include "psz_gx3d.h"
+#include "psz_audio.h"
 #include "host_mac_dialog.h"
 #include "psz_net_ws.h"
 #include "rl_achievements.h"
@@ -141,9 +149,13 @@ struct w2c_env {
     SDL_Texture *tex_eng0; /* Main 3D+2D engine (256*res_scale x 192*res_scale) */
     SDL_Texture *tex_eng1; /* Sub 2D engine (256 x 192) */
     SDL_GameController *pad;
+    SDL_AudioDeviceID audio_dev;
     int layout_horiz; /* 0 = vertical (512x768), 1 = side-by-side (1024x384) */
     int fullscreen;
     int res_scale;    /* 1..4 internal 3D resolution scale (default 2 = 512x384) */
+    int fps_mode;     /* 30 (classic DS) or 60 (interpolated 60 FPS at 1.0x speed) */
+    int audio_muted;  /* 0 = sound on, 1 = muted */
+    int audio_vol_pct;/* 0..100 user volume percentage */
     int debug_hotkeys;
     int save_loaded_reported;
     uint32_t arm9_arena_ptr; /* WASM linear offset of 0x02000000 (g_arm9_mem) */
@@ -174,7 +186,7 @@ struct w2c_env {
     int vblank_pumped_this_frame;
 #ifdef _WIN32
     LARGE_INTEGER qpc_freq;
-#else
+#elif defined(__APPLE__)
     mach_timebase_info_data_t tb;
 #endif
     /* Touch state */
@@ -203,9 +215,14 @@ static uint64_t now_ns(struct w2c_env *env) {
     LARGE_INTEGER cnt;
     QueryPerformanceCounter(&cnt);
     return (uint64_t)((double)cnt.QuadPart * 1000000000.0 / (double)env->qpc_freq.QuadPart);
-#else
+#elif defined(__APPLE__)
     uint64_t t = mach_absolute_time();
     return (t * env->tb.numer) / env->tb.denom;
+#else
+    (void)env;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 #endif
 }
 
@@ -805,17 +822,20 @@ static void apply_fullscreen_state(struct w2c_env *env) {
 static void update_window_title(struct w2c_env *env) {
     if (!env->win) return;
     char title[192];
+    const char *mute_tag = env->audio_muted ? " [MUTED]" : "";
     if (!env->debug_hotkeys) {
         if (env->res_scale > 1) {
-            snprintf(title, sizeof(title), "Phantasy Star Zero [%dx HD]", env->res_scale);
-            SDL_SetWindowTitle(env->win, title);
+            snprintf(title, sizeof(title), "Phantasy Star Zero [%dx HD · %d FPS]%s",
+                     env->res_scale, env->fps_mode == 60 ? 60 : 30, mute_tag);
         } else {
-            SDL_SetWindowTitle(env->win, "Phantasy Star Zero");
+            snprintf(title, sizeof(title), "Phantasy Star Zero [%d FPS]%s",
+                     env->fps_mode == 60 ? 60 : 30, mute_tag);
         }
+        SDL_SetWindowTitle(env->win, title);
         return;
     }
-    snprintf(title, sizeof(title), "Phantasy Star Zero [%dx] (F2:Layout F6:Scale 3:1-Hit 4:3x 5:KillAll)%s%s",
-             env->res_scale,
+    snprintf(title, sizeof(title), "Phantasy Star Zero [%dx · %d FPS]%s (F2:Layout F6:Scale F7:FPS M:Mute)%s%s",
+             env->res_scale, env->fps_mode == 60 ? 60 : 30, mute_tag,
              env->dbg_one_hit ? " [1-HIT]" : "", env->dbg_turbo ? " [3x]" : "");
     SDL_SetWindowTitle(env->win, title);
 }
@@ -885,6 +905,19 @@ static void pump_input_and_render(struct w2c_env *env) {
                     save_settings_ini(env);
                     HOST_LOG("[host] 3D resolution scale -> %dx (%dx%d)\n",
                              env->res_scale, DS_W * env->res_scale, DS_H * env->res_scale);
+                } else if (sym == SDLK_F7) {
+                    env->fps_mode = (env->fps_mode == 60) ? 30 : 60;
+                    update_window_title(env);
+                    save_settings_ini(env);
+                    HOST_LOG("[host] Frame rate mode -> %d FPS\n", env->fps_mode);
+                } else if (sym == SDLK_m && !(mod & (KMOD_CTRL | KMOD_GUI | KMOD_ALT))) {
+                    env->audio_muted = !env->audio_muted;
+                    if (env->audio_dev) SDL_LockAudioDevice(env->audio_dev);
+                    g_audio.user_muted = env->audio_muted;
+                    if (env->audio_dev) SDL_UnlockAudioDevice(env->audio_dev);
+                    update_window_title(env);
+                    save_settings_ini(env);
+                    HOST_LOG("[host] Audio mute -> %s\n", env->audio_muted ? "ON" : "OFF");
                 } else if (sym == SDLK_F11 || (sym == SDLK_f && (mod & KMOD_GUI)) || (sym == SDLK_RETURN && (mod & KMOD_ALT))) {
                     env->fullscreen = !env->fullscreen;
                     apply_fullscreen_state(env);
@@ -1439,6 +1472,180 @@ u32 w2c_env_psz_host_net_poll(struct w2c_env *env, u32 out_ptr, u32 max_len) {
     return (u32)psz_ws_poll_event(p, max_len);
 }
 
+/* ---- DS Audio Engine (NitroSDK NNS_Snd -> SDL2 Audio + psz_audio.h) ---- */
+static void psz_sdl_audio_cb(void *userdata, Uint8 *stream, int len) {
+    (void)userdata;
+    int num_frames = len / 4; /* stereo S16 = 4 bytes/frame */
+    if (num_frames > 0) {
+        psz_audio_mix_s16((int16_t *)stream, num_frames);
+    }
+}
+
+static void host_audio_lock(struct w2c_env *env) {
+    if (env && env->audio_dev) SDL_LockAudioDevice(env->audio_dev);
+}
+static void host_audio_unlock(struct w2c_env *env) {
+    if (env && env->audio_dev) SDL_UnlockAudioDevice(env->audio_dev);
+}
+
+static void host_audio_open_sdl(struct w2c_env *env) {
+    if (!env || env->audio_dev) return;
+    SDL_AudioSpec want, have;
+    memset(&want, 0, sizeof(want));
+    want.freq     = PSZ_AUDIO_RATE;
+    want.format   = AUDIO_S16SYS;
+    want.channels = 2;
+    want.samples  = 1024;
+    want.callback = psz_sdl_audio_cb;
+    want.userdata = env;
+    SDL_AudioDeviceID dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    if (dev) {
+        env->audio_dev = dev;
+        SDL_PauseAudioDevice(dev, 0);
+        HOST_LOG("[audio] SDL2 Audio opened: %d Hz, %d ch, %d samples/buf\n",
+                 have.freq, have.channels, have.samples);
+    } else {
+        HOST_LOG("[audio] SDL_OpenAudioDevice unavailable (%s); continuing silent.\n", SDL_GetError());
+    }
+}
+
+void w2c_env_psz_host_snd_init(struct w2c_env *env) {
+    host_audio_lock(env);
+    psz_audio_init_state();
+    g_audio.user_muted = env->audio_muted;
+    g_audio.user_vol = (float)env->audio_vol_pct / 100.0f;
+    host_audio_unlock(env);
+}
+
+u32 w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 slot, u32 path_ptr) {
+    const char *raw = (const char *)mem_ptr(env, path_ptr);
+    if (!raw) return 0;
+    const char *rel = raw;
+    if (strncmp(rel, "rom:", 4) == 0) rel += 4;
+    while (*rel == '/') rel++;
+
+    int ok = 0;
+    if (env->rom_buf) {
+        int fid = nds_fnt_find_file_id(env, rel);
+        uint32_t fstart = 0, fsize = 0;
+        if (fid >= 0 && rom_fid_bounds(env, (uint32_t)fid, &fstart, &fsize)) {
+            host_audio_lock(env);
+            ok = psz_audio_load_sdat_mem((int)slot, rel, env->rom_buf + fstart, fsize, 0);
+            host_audio_unlock(env);
+        }
+    } else {
+        char full[1088];
+        snprintf(full, sizeof(full), "%s/files/%s", env->extracted_dir, rel);
+        FILE *f = fopen(full, "rb");
+        if (f) {
+            fseek(f, 0, SEEK_END);
+            long sz = ftell(f);
+            fseek(f, 0, SEEK_SET);
+            if (sz > 0x40) {
+                uint8_t *buf = (uint8_t *)malloc((size_t)sz);
+                if (buf && fread(buf, 1, (size_t)sz, f) == (size_t)sz) {
+                    host_audio_lock(env);
+                    ok = psz_audio_load_sdat_mem((int)slot, rel, buf, (uint32_t)sz, 1);
+                    host_audio_unlock(env);
+                    if (!ok) free(buf);
+                } else {
+                    free(buf);
+                }
+            }
+            fclose(f);
+        }
+    }
+    if (ok) {
+        HOST_LOG("[audio] SDAT slot %u loaded: %s\n", slot, rel);
+    } else {
+        HOST_LOG("[audio] SDAT slot %u FAILED: %s\n", slot, rel);
+    }
+    return (u32)ok;
+}
+
+void w2c_env_psz_host_snd_select_sdat(struct w2c_env *env, u32 slot) {
+    if (slot < PSZ_AUDIO_MAX_SDATS) {
+        host_audio_lock(env);
+        g_audio.cur_sdat = (int)slot;
+        host_audio_unlock(env);
+    }
+}
+
+u32 w2c_env_psz_host_snd_play_seq(struct w2c_env *env, u32 handle, u32 seq_no) {
+    host_audio_lock(env);
+    int ok = psz_audio_start_seq(handle, seq_no);
+    host_audio_unlock(env);
+    return (u32)ok;
+}
+
+u32 w2c_env_psz_host_snd_play_seqarc(struct w2c_env *env, u32 handle, u32 arc_no, u32 idx) {
+    host_audio_lock(env);
+    int ok = psz_audio_start_seqarc(handle, arc_no, idx);
+    host_audio_unlock(env);
+    return (u32)ok;
+}
+
+u32 w2c_env_psz_host_snd_play_strm(struct w2c_env *env, u32 handle, u32 strm_no, u32 start_pos) {
+    host_audio_lock(env);
+    int ok = psz_audio_start_strm(handle, strm_no, start_pos);
+    host_audio_unlock(env);
+    return (u32)ok;
+}
+
+void w2c_env_psz_host_snd_stop(struct w2c_env *env, u32 handle, u32 fade_frames) {
+    host_audio_lock(env);
+    psz_audio_stop_handle(handle, (int)fade_frames);
+    host_audio_unlock(env);
+}
+
+void w2c_env_psz_host_snd_stop_all(struct w2c_env *env, u32 fade_frames) {
+    host_audio_lock(env);
+    psz_audio_stop_all((int)fade_frames);
+    host_audio_unlock(env);
+}
+
+void w2c_env_psz_host_snd_set_vol(struct w2c_env *env, u32 handle, u32 vol, u32 fade_frames) {
+    host_audio_lock(env);
+    if ((int)fade_frames > 0) psz_audio_move_vol(handle, (int)vol, (int)fade_frames);
+    else                      psz_audio_set_vol(handle, (int)vol);
+    host_audio_unlock(env);
+}
+
+void w2c_env_psz_host_snd_set_pan(struct w2c_env *env, u32 handle, u32 track_mask, u32 pan) {
+    host_audio_lock(env);
+    psz_audio_set_pan(handle, track_mask, (int)pan);
+    host_audio_unlock(env);
+}
+
+void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *env, u32 vol) {
+    int v = (int)vol;
+    if (v < 0) v = 0;
+    if (v > 127) v = 127;
+    host_audio_lock(env);
+    g_audio.master_vol = (float)v / 127.0f;
+    host_audio_unlock(env);
+}
+
+u32 w2c_env_psz_host_snd_is_active(struct w2c_env *env, u32 handle) {
+    host_audio_lock(env);
+    int act = psz_audio_is_active(handle);
+    host_audio_unlock(env);
+    return (u32)act;
+}
+
+u32 w2c_env_psz_host_snd_var(struct w2c_env *env, u32 handle, u32 var_no, u32 write_flag, u32 val) {
+    int16_t res = 0;
+    host_audio_lock(env);
+    if (write_flag) psz_audio_write_var(handle, (int)var_no, (int16_t)val);
+    else            res = psz_audio_read_var(handle, (int)var_no);
+    host_audio_unlock(env);
+    return (u32)(int32_t)res;
+}
+
+u32 w2c_env_psz_host_fps_mode(struct w2c_env *env) {
+    return (env->fps_mode == 60 && !env->verify_mode) ? 60u : 30u;
+}
+
 /* ---- Data directory, settings.ini, and First-Boot Easy Install helpers ---- */
 static void ensure_dir_recursive(const char *path) {
     if (!path || !path[0]) return;
@@ -1475,10 +1682,20 @@ static void resolve_data_dir(const char *cli_data, char *out, size_t cap) {
             } else {
                 snprintf(out, cap, ".");
             }
-#else
+#elif defined(__APPLE__)
             const char *home = getenv("HOME");
             if (home && home[0]) {
                 snprintf(out, cap, "%s/Library/Application Support/DashGL/PhantasyStarZero", home);
+            } else {
+                snprintf(out, cap, ".");
+            }
+#else
+            const char *xdg = getenv("XDG_DATA_HOME");
+            const char *home = getenv("HOME");
+            if (xdg && xdg[0]) {
+                snprintf(out, cap, "%s/DashGL/PhantasyStarZero", xdg);
+            } else if (home && home[0]) {
+                snprintf(out, cap, "%s/.local/share/DashGL/PhantasyStarZero", home);
             } else {
                 snprintf(out, cap, ".");
             }
@@ -1526,6 +1743,16 @@ static void load_settings_ini(struct w2c_env *env) {
         } else if (strcasecmp(k, "res_scale") == 0) {
             int s = atoi(v);
             if (s >= 1 && s <= GX_MAX_SCALE) env->res_scale = s;
+        } else if (strcasecmp(k, "fps") == 0) {
+            int f = atoi(v);
+            env->fps_mode = (f >= 60) ? 60 : 30;
+        } else if (strcasecmp(k, "volume") == 0) {
+            int vol = atoi(v);
+            if (vol < 0) vol = 0;
+            if (vol > 100) vol = 100;
+            env->audio_vol_pct = vol;
+        } else if (strcasecmp(k, "mute") == 0) {
+            env->audio_muted = (strcasecmp(v, "true") == 0 || strcmp(v, "1") == 0 || strcasecmp(v, "yes") == 0) ? 1 : 0;
         } else if (strcasecmp(k, "net_server") == 0 && v[0]) {
             psz_ws_set_server(v);
         }
@@ -1541,6 +1768,9 @@ static void save_settings_ini(const struct w2c_env *env) {
     fprintf(f, "layout = %s\n", env->layout_horiz ? "horizontal" : "vertical");
     fprintf(f, "fullscreen = %s\n", env->fullscreen ? "true" : "false");
     fprintf(f, "res_scale = %d\n", (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 2);
+    fprintf(f, "fps = %d\n", (env->fps_mode == 60) ? 60 : 30);
+    fprintf(f, "volume = %d\n", (env->audio_vol_pct >= 0 && env->audio_vol_pct <= 100) ? env->audio_vol_pct : 100);
+    fprintf(f, "mute = %s\n", env->audio_muted ? "true" : "false");
     fprintf(f, "net_server = %s\n", psz_ws_get_server());
     fclose(f);
 }
@@ -1623,13 +1853,32 @@ static int install_rom_to_data_dir(const char *src_path, const char *dst_path) {
         return -1;
     }
     return 0;
-#else
+#elif defined(__APPLE__)
     int rc = copyfile(src_path, tmp_path, NULL, COPYFILE_CLONE | COPYFILE_DATA | COPYFILE_UNLINK);
     if (rc != 0) {
         psz_unlink(tmp_path);
         return -1;
     }
     if (rename(tmp_path, dst_path) != 0) {
+        psz_unlink(tmp_path);
+        return -1;
+    }
+    return 0;
+#else
+    FILE *in = fopen(src_path, "rb");
+    if (!in) return -1;
+    FILE *out_f = fopen(tmp_path, "wb");
+    if (!out_f) { fclose(in); return -1; }
+    uint8_t buf[65536];
+    size_t n;
+    int ok = 1;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+        if (fwrite(buf, 1, n, out_f) != n) { ok = 0; break; }
+    }
+    if (ferror(in)) ok = 0;
+    fclose(in);
+    if (fclose(out_f) != 0) ok = 0;
+    if (!ok || rename(tmp_path, dst_path) != 0) {
         psz_unlink(tmp_path);
         return -1;
     }
@@ -1649,13 +1898,23 @@ static void get_exe_dir(char *out, size_t cap) {
     } else {
         snprintf(out, cap, ".");
     }
-#else
+#elif defined(__APPLE__)
     uint32_t sz = (uint32_t)cap;
     if (_NSGetExecutablePath(out, &sz) == 0) {
         char realp[PATH_MAX];
         if (realpath(out, realp)) {
             snprintf(out, cap, "%s", realp);
         }
+        char *slash = strrchr(out, '/');
+        if (slash) *slash = '\0';
+        else snprintf(out, cap, ".");
+    } else {
+        snprintf(out, cap, ".");
+    }
+#else
+    ssize_t n = readlink("/proc/self/exe", out, cap - 1);
+    if (n > 0) {
+        out[n] = '\0';
         char *slash = strrchr(out, '/');
         if (slash) *slash = '\0';
         else snprintf(out, cap, ".");
@@ -1891,8 +2150,10 @@ static int load_rom_arenas(struct w2c_env *env) {
 static void print_usage(const char *prog) {
 #ifdef _WIN32
     printf("Phantasy Star Zero — Native Windows x64 Port\n"
-#else
+#elif defined(__APPLE__)
     printf("Phantasy Star Zero — Native Apple Silicon (macOS arm64) Port\n"
+#else
+    printf("Phantasy Star Zero — Native Linux x64 Port\n"
 #endif
            "Usage: %s [options]\n\n"
            "Options:\n"
@@ -1900,11 +2161,16 @@ static void print_usage(const char *prog) {
            "  --data <dir>                  Data directory for saves, settings, logs, and installed ROM\n"
 #ifdef _WIN32
            "                                (defaults to %%RECOMPLAUNCHER_DATA%% or %%LOCALAPPDATA%%\\DashGL\\PhantasyStarZero)\n"
-#else
+#elif defined(__APPLE__)
            "                                (defaults to $RECOMPLAUNCHER_DATA or ~/Library/Application Support/DashGL/PhantasyStarZero)\n"
+#else
+           "                                (defaults to $RECOMPLAUNCHER_DATA or ~/.local/share/DashGL/PhantasyStarZero)\n"
 #endif
            "  --layout vertical|horizontal  Dual-screen layout (toggle live with F2)\n"
            "  --scale <1..4>                Internal 3D resolution scale: 1x..4x (cycle live with F6)\n"
+           "  --fps 30|60                   Frame rate mode: 60 FPS interpolated or 30 FPS classic (toggle F7)\n"
+           "  --volume <0..100>             Master audio volume percentage (default: 100)\n"
+           "  --mute                        Start with audio muted (toggle live with M)\n"
            "  --server <ws/wss url>         Online Multi-Play relay server URL\n"
            "  --fullscreen | --windowed     Start fullscreen or windowed (toggle live with F11 / Cmd+F)\n"
            "  --save-path <file>            Override save file path\n"
@@ -1943,7 +2209,13 @@ int psz_app_main(int argc, char **argv) {
     int cli_layout = -1;
     int cli_fullscreen = -1;
     int cli_scale = -1;
-    env.res_scale = 2; /* Default 2x HD (512x384) 3D resolution on desktop */
+    int cli_fps = -1;
+    int cli_vol = -1;
+    int cli_mute = -1;
+    env.res_scale = 2;    /* Default 2x HD (512x384) 3D resolution on desktop */
+    env.fps_mode = 60;    /* Default 60 FPS interpolated at 1.0x speed */
+    env.audio_vol_pct = 100;
+    env.audio_muted = 0;
     char cli_data_dir[1024];
     cli_data_dir[0] = '\0';
 
@@ -1989,6 +2261,16 @@ int psz_app_main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {
             int s = atoi(argv[++i]);
             if (s >= 1 && s <= GX_MAX_SCALE) cli_scale = s;
+        } else if (strcmp(argv[i], "--fps") == 0 && i + 1 < argc) {
+            int f = atoi(argv[++i]);
+            cli_fps = (f >= 60) ? 60 : 30;
+        } else if (strcmp(argv[i], "--volume") == 0 && i + 1 < argc) {
+            int v = atoi(argv[++i]);
+            if (v < 0) v = 0;
+            if (v > 100) v = 100;
+            cli_vol = v;
+        } else if (strcmp(argv[i], "--mute") == 0) {
+            cli_mute = 1;
         } else if (strcmp(argv[i], "--server") == 0 && i + 1 < argc) {
             psz_ws_set_server(argv[++i]);
         } else if (strcmp(argv[i], "--fullscreen") == 0) {
@@ -2055,6 +2337,9 @@ int psz_app_main(int argc, char **argv) {
     if (cli_fullscreen >= 0) env.fullscreen = cli_fullscreen;
     if (cli_scale >= 1) env.res_scale = cli_scale;
     else if (headless) env.res_scale = 1;
+    if (cli_fps > 0) env.fps_mode = cli_fps;
+    if (cli_vol >= 0) env.audio_vol_pct = cli_vol;
+    if (cli_mute >= 0) env.audio_muted = cli_mute;
 
     /* Default save file inside unified data directory unless --save-path was passed */
     if (!env.save_path[0]) {
@@ -2133,7 +2418,7 @@ int psz_app_main(int argc, char **argv) {
 
 #ifdef _WIN32
     QueryPerformanceFrequency(&env.qpc_freq);
-#else
+#elif defined(__APPLE__)
     mach_timebase_info(&env.tb);
 #endif
     env.t0_ns = now_ns(&env);
@@ -2142,10 +2427,18 @@ int psz_app_main(int argc, char **argv) {
 #ifdef _WIN32
         SDL_SetMainReady();
 #endif
-        if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
-            HOST_LOG("[host] SDL_Init failed: %s\n", SDL_GetError());
-            host_log_close();
-            return 1;
+        if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER | SDL_INIT_AUDIO) != 0) {
+            HOST_LOG("[host] SDL_Init with audio failed (%s); retrying without audio...\n", SDL_GetError());
+            if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
+                HOST_LOG("[host] SDL_Init failed: %s\n", SDL_GetError());
+                host_log_close();
+                return 1;
+            }
+        } else {
+            psz_audio_init_state();
+            g_audio.user_muted = env.audio_muted;
+            g_audio.user_vol = (float)env.audio_vol_pct / 100.0f;
+            host_audio_open_sdl(&env);
         }
         int init_w = env.layout_horiz ? (DS_W * 2 * WIN_SCALE) : (DS_W * WIN_SCALE);
         int init_h = env.layout_horiz ? (DS_H * WIN_SCALE)     : (DS_H * 2 * WIN_SCALE);
@@ -2217,6 +2510,11 @@ int psz_app_main(int argc, char **argv) {
         wasm2c_psz__game_free(game);
         free(game);
         wasm_rt_free();
+        if (env.audio_dev) {
+            SDL_CloseAudioDevice(env.audio_dev);
+            env.audio_dev = 0;
+        }
+        psz_audio_shutdown_state();
         if (env.pad) SDL_GameControllerClose(env.pad);
         if (env.tex_eng0) SDL_DestroyTexture(env.tex_eng0);
         if (env.tex_eng1) SDL_DestroyTexture(env.tex_eng1);
@@ -2241,12 +2539,13 @@ int psz_app_main(int argc, char **argv) {
     HOST_LOG("[host] Runtime relocator patched %u internal data/vtable/dispatch pointers.\n", patched);
     env.arm9_arena_ptr = w2c_psz__game_psz_port_arena_ptr(game, 0);
 
-    rl_ach_set_info("psz-decomp", "0.3.1");
+    rl_ach_set_info("psz-decomp", "0.4.0");
     if (rl_ach_init("nds", psz_ach_read_ds_ram, &env)) {
         HOST_LOG("[ach] Connected to RecompLauncher Achievements.\n");
     }
 
-    HOST_LOG("[host] Booting native compiled Phantasy Star Zero (%dx 3D)...\n", env.res_scale);
+    HOST_LOG("[host] Booting native compiled Phantasy Star Zero (%dx 3D, %d FPS, audio=%s)...\n",
+             env.res_scale, env.fps_mode, env.audio_dev ? "ON" : "SILENT");
     u32 ok = w2c_psz__game_psz_boot_init(game);
     HOST_LOG("[host] psz_boot_init returned %u\n", ok);
 
@@ -2270,11 +2569,16 @@ int psz_app_main(int argc, char **argv) {
 
     psz_ws_disconnect();
     rl_ach_shutdown();
-    HOST_LOG("[host] Shutting down after %llu frames (%d unique stubs hit, gx_mmio=%llu, gx_fifo=%llu, swaps=%u, begins=%u, verts=%u, submits=%u, tris=%u, clip0=%u, cull=%u, area0=%u)\n",
-             (unsigned long long)env.frame_count, env.logged_stub_count,
-             (unsigned long long)g_gx_mmio_writes, (unsigned long long)g_gx_fifo_words,
-             g_gx.swap_count, g_gx.dbg_begins, g_gx.dbg_verts, g_gx.dbg_submits,
-             g_gx.tri_drawn_last, g_gx.dbg_clipped_out, g_gx.dbg_culled, g_gx.dbg_area0);
+    HOST_LOG("[host] Shutting down after %llu frames (audio: seq=%u se=%u strm=%u mix=%llu; stubs=%d, gx_swaps=%u, tris=%u)\n",
+             (unsigned long long)env.frame_count,
+             g_audio.dbg_seq_starts, g_audio.dbg_se_starts, g_audio.dbg_strm_starts,
+             (unsigned long long)g_audio.mix_samples,
+             env.logged_stub_count, g_gx.swap_count, g_gx.tri_drawn_last);
+    if (env.audio_dev) {
+        SDL_CloseAudioDevice(env.audio_dev);
+        env.audio_dev = 0;
+    }
+    psz_audio_shutdown_state();
     wasm2c_psz__game_free(game);
     free(game);
     wasm_rt_free();

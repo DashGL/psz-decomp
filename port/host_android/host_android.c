@@ -565,6 +565,22 @@ void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 a) { (void)env;(voi
 u32  w2c_env_psz_host_net_send(struct w2c_env *env, u32 p, u32 n) { (void)env;(void)p;(void)n; return (u32)-1; }
 u32  w2c_env_psz_host_net_poll(struct w2c_env *env, u32 o, u32 m) { (void)env;(void)o;(void)m; return 0u; }
 
+/* DS Audio & 60 FPS hooks (Android AudioTrack backend planned next) */
+void w2c_env_psz_host_snd_init(struct w2c_env *env) { (void)env; }
+u32  w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 s, u32 p) { (void)env;(void)s;(void)p; return 1u; }
+void w2c_env_psz_host_snd_select_sdat(struct w2c_env *env, u32 s) { (void)env;(void)s; }
+u32  w2c_env_psz_host_snd_play_seq(struct w2c_env *env, u32 h, u32 n) { (void)env;(void)h;(void)n; return 0u; }
+u32  w2c_env_psz_host_snd_play_seqarc(struct w2c_env *env, u32 h, u32 a, u32 i) { (void)env;(void)h;(void)a;(void)i; return 0u; }
+u32  w2c_env_psz_host_snd_play_strm(struct w2c_env *env, u32 h, u32 n, u32 p) { (void)env;(void)h;(void)n;(void)p; return 0u; }
+void w2c_env_psz_host_snd_stop(struct w2c_env *env, u32 h, u32 f) { (void)env;(void)h;(void)f; }
+void w2c_env_psz_host_snd_stop_all(struct w2c_env *env, u32 f) { (void)env;(void)f; }
+void w2c_env_psz_host_snd_set_vol(struct w2c_env *env, u32 h, u32 v, u32 f) { (void)env;(void)h;(void)v;(void)f; }
+void w2c_env_psz_host_snd_set_pan(struct w2c_env *env, u32 h, u32 m, u32 p) { (void)env;(void)h;(void)m;(void)p; }
+void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *env, u32 v) { (void)env;(void)v; }
+u32  w2c_env_psz_host_snd_is_active(struct w2c_env *env, u32 h) { (void)env;(void)h; return 0u; }
+u32  w2c_env_psz_host_snd_var(struct w2c_env *env, u32 h, u32 v, u32 w, u32 val) { (void)env;(void)h;(void)v;(void)w;(void)val; return 0u; }
+u32  w2c_env_psz_host_fps_mode(struct w2c_env *env) { (void)env; return 30u; }
+
 /* ---- JNI Entry Points ---- */
 JNIEXPORT jint JNICALL
 Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring jRomPath, jstring jSavePath) {

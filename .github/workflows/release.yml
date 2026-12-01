@@ -1,4 +1,4 @@
-name: Build & Publish Releases (Windows .exe, Android .apk, macOS .app)
+name: Build & Publish Releases (Windows, Linux, macOS, Android)
 
 on:
   push:
@@ -176,6 +176,62 @@ jobs:
           path: port/dist/psz-decomp-v*-windows-x64.zip
           retention-days: 7
 
+  build-linux:
+    name: Build Linux x64 (.tar.gz)
+    needs: build-w2c
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download shared w2c artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: psz-w2c
+          path: port/build/w2c
+
+      - name: Install clang, SDL2, OpenSSL and fetch wabt 1.0.42 runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang libsdl2-dev libssl-dev pkg-config
+          curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
+          tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
+
+      - name: Build & package Linux x64 release
+        run: |
+          python3 tools/port/build_linux.py \
+            --version "${{ needs.build-w2c.outputs.version }}" \
+            --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c \
+            --workers "$(nproc)"
+          ldd port/build/psz-linux
+
+      - name: Smoke-test packaged Linux x64 tarball
+        run: |
+          rm -rf /tmp/psz-linux-smoke /tmp/psz-linux-data
+          mkdir -p /tmp/psz-linux-smoke /tmp/psz-linux-data
+          tar -xzf port/dist/psz-decomp-v*-linux-x64.tar.gz -C /tmp/psz-linux-smoke
+          BIN="/tmp/psz-linux-smoke/psz-linux"
+          "$BIN" --help
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy RECOMPLAUNCHER=1 "$BIN" --data /tmp/psz-linux-data --self-test
+          cat /tmp/psz-linux-data/logs/psz.log
+          set +e
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy RECOMPLAUNCHER=1 "$BIN" --data /tmp/psz-linux-data --rom /tmp/psz-linux-smoke/missing.nds
+          RC_MISS=$?
+          head -c 1024 /dev/zero > /tmp/psz-linux-smoke/bad.nds
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy RECOMPLAUNCHER=1 "$BIN" --data /tmp/psz-linux-data --rom /tmp/psz-linux-smoke/bad.nds
+          RC_BAD=$?
+          set -e
+          test "$RC_MISS" -eq 10
+          test "$RC_BAD" -eq 11
+          echo "[PASS] All Linux x64 smoke tests passed!"
+
+      - name: Upload Linux x64 release tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x64
+          path: port/dist/psz-decomp-v*-linux-x64.tar.gz
+          retention-days: 7
+
   build-android:
     name: Build Android arm64 (.apk)
     needs: build-w2c
@@ -253,7 +309,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-w2c, build-windows, build-android, build-macos]
+    needs: [build-w2c, build-windows, build-linux, build-android, build-macos]
     if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true') }}
     runs-on: ubuntu-latest
     steps:
@@ -280,6 +336,7 @@ jobs:
 
             ### Included Builds
             - **Windows (`x64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-windows-x64.zip` (`psz-win.exe` + `SDL2.dll` + `recomplauncher.json`)
+            - **Linux / Steam Deck (`x64`, glibc 2.35+):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-linux-x64.tar.gz` (`psz-linux` + `recomplauncher.json`)
             - **macOS (`Apple Silicon arm64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-macos-arm64.zip` (`Phantasy Star Zero.app` + `recomplauncher.json`)
             - **Android (`arm64-v8a`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-android-arm64.apk` (BYO-ROM picker + touch & gamepad controls)
             - **Browser (WebAssembly):** Live on GitHub Pages at https://kion-dgl.github.io/psz-decomp/

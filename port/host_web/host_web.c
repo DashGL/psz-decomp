@@ -732,6 +732,22 @@ u32 w2c_env_psz_host_net_poll(struct w2c_env *env, u32 out_ptr, u32 max_len) {
     return (u32)js_net_poll((uint32_t)(uintptr_t)p, max_len);
 }
 
+/* DS Audio & 60 FPS hooks (WebAudio backend next) */
+void w2c_env_psz_host_snd_init(struct w2c_env *env) { (void)env; }
+u32  w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 s, u32 p) { (void)env;(void)s;(void)p; return 1u; }
+void w2c_env_psz_host_snd_select_sdat(struct w2c_env *env, u32 s) { (void)env;(void)s; }
+u32  w2c_env_psz_host_snd_play_seq(struct w2c_env *env, u32 h, u32 n) { (void)env;(void)h;(void)n; return 0u; }
+u32  w2c_env_psz_host_snd_play_seqarc(struct w2c_env *env, u32 h, u32 a, u32 i) { (void)env;(void)h;(void)a;(void)i; return 0u; }
+u32  w2c_env_psz_host_snd_play_strm(struct w2c_env *env, u32 h, u32 n, u32 p) { (void)env;(void)h;(void)n;(void)p; return 0u; }
+void w2c_env_psz_host_snd_stop(struct w2c_env *env, u32 h, u32 f) { (void)env;(void)h;(void)f; }
+void w2c_env_psz_host_snd_stop_all(struct w2c_env *env, u32 f) { (void)env;(void)f; }
+void w2c_env_psz_host_snd_set_vol(struct w2c_env *env, u32 h, u32 v, u32 f) { (void)env;(void)h;(void)v;(void)f; }
+void w2c_env_psz_host_snd_set_pan(struct w2c_env *env, u32 h, u32 m, u32 p) { (void)env;(void)h;(void)m;(void)p; }
+void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *env, u32 v) { (void)env;(void)v; }
+u32  w2c_env_psz_host_snd_is_active(struct w2c_env *env, u32 h) { (void)env;(void)h; return 0u; }
+u32  w2c_env_psz_host_snd_var(struct w2c_env *env, u32 h, u32 v, u32 w, u32 val) { (void)env;(void)h;(void)v;(void)w;(void)val; return 0u; }
+u32  w2c_env_psz_host_fps_mode(struct w2c_env *env) { (void)env; return 30u; }
+
 /* ---- Exported Web API ---- */
 __attribute__((export_name("psz_web_fb_top_ptr")))
 uint32_t psz_web_fb_top_ptr(void) {

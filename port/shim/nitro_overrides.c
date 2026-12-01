@@ -184,18 +184,7 @@ int FUN_020bc294(int *rect) {
 
 /* ---- Sound / ARM7 PXI init stubs (avoid waiting on ARM7 FIFO!) ---- */
 void FUN_0205a45c(u32 mask) { (void)mask; } /* SND / GX IRQ wait */
-void FUN_020c1624(u32 sz) { psz_host_log_hex((u32)(unsigned long)"[shim] SND_Init", sz, 0); }
-void FUN_020c1bb4(u32 a, u32 b) { (void)a; (void)b; }
-void FUN_020c16e8(int n, const u32 *t) { (void)n; (void)t; }
-void FUN_020c19b0(const void *p) { (void)p; }
-void FUN_020c1a08(const void *p, u32 idx) { (void)p; (void)idx; }
-u32 FUN_020c1a78(u32 a, int b) { (void)a; (void)b; return 0; }
-void FUN_020c1828(void) {}
-void FUN_020c1654(void) {}
-void FUN_020c1988(int a) { (void)a; }
-void FUN_020c199c(int a) { (void)a; }
 void FUN_02066c68(u32 ms) { (void)ms; } /* OS_Sleep: frame pacing is handled by host SDL VSync */
-void FUN_020c163c(void) {}
 
 /* ---- NitroFS File I/O -> native macOS host ROM + NitroSDK mounted NARC archives ---- */
 struct PsZFSFile {
@@ -429,16 +418,8 @@ u32 FUN_0206a210(void) {
     return DAT_02118600[8];
 }
 
-/* Sound-heap / player helpers (0x020c1814..020c1b50):
- * safe no-ops while NNS_SndManager (DAT_0211c85c) is shimmed out. */
-int  FUN_020c1814(void) { return 0; }
-void FUN_020c183c(int level) { (void)level; }
-int  FUN_020c186c(u32 index) { (void)index; return 0; }
-int  FUN_020c1884(u32 index) { (void)index; return 0; }
-void FUN_020c189c(int a, int b) { (void)a; (void)b; }
-int  FUN_020c1ae0(u32 arg, int index) { (void)arg; (void)index; return 0; }
-void FUN_020c1b30(u32 index) { (void)index; }
-void FUN_020c1b50(u32 index) { (void)index; }
+/* Sound-heap / player helpers (0x020c1814..020c1b50) now run natively from src/arm9/
+ * via port/shim/snd_shim.c (NNS_Snd* -> host SDAT/SSEQ/SWAR/STRM audio engine). */
 
 /* Ghidra-missed 7-instruction ARM helper FUN_0205e4ac */
 void FUN_0205e4ac(u32 *dst, u32 a, u32 b, u32 c, u32 d) {

@@ -70,6 +70,8 @@ SHIM_FILES = [
     REPO / "port" / "shim" / "crt_shims.c",
     REPO / "port" / "shim" / "nitro_sdk_shims.c",
     REPO / "port" / "shim" / "nitro_overrides.c",
+    REPO / "port" / "shim" / "snd_shim.c",
+    REPO / "port" / "shim" / "fps60_shim.c",
     REPO / "port" / "shim" / "net_wm_shim.c",
     REPO / "port" / "shim" / "ov013_multiplay.c",
     REPO / "port" / "shim" / "gamestate_entries.c",
@@ -747,6 +749,11 @@ def _run_w2c_frontend(args, t_total):
         "psz_host_net_host", "psz_host_net_scan", "psz_host_net_join",
         "psz_host_net_disconnect", "psz_host_net_set_entry",
         "psz_host_net_send", "psz_host_net_poll",
+        "psz_host_snd_init", "psz_host_snd_open_sdat", "psz_host_snd_select_sdat",
+        "psz_host_snd_play_seq", "psz_host_snd_play_seqarc", "psz_host_snd_play_strm",
+        "psz_host_snd_stop", "psz_host_snd_stop_all", "psz_host_snd_set_vol",
+        "psz_host_snd_set_pan", "psz_host_snd_set_master_vol", "psz_host_snd_is_active",
+        "psz_host_snd_var", "psz_host_fps_mode",
     }
     # Remove host imports (env) and WASM linker-reserved globals from undef
     wasm_reserved = {

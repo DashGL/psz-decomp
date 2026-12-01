@@ -51,4 +51,22 @@ PSZ_HOST_IMPORT(psz_host_net_poll) s32 psz_host_net_poll(u32 out_ptr, u32 max_le
 #define PSZ_NET_EV_DATA         6
 #define PSZ_NET_EV_DISCONNECTED 7
 
+/* DS Audio Engine (NitroSDK NNS_Snd -> SDAT/SSEQ/SWAR/STRM mixer) */
+PSZ_HOST_IMPORT(psz_host_snd_init) void psz_host_snd_init(void);
+PSZ_HOST_IMPORT(psz_host_snd_open_sdat) s32 psz_host_snd_open_sdat(u32 slot, u32 path_ptr);
+PSZ_HOST_IMPORT(psz_host_snd_select_sdat) void psz_host_snd_select_sdat(u32 slot);
+PSZ_HOST_IMPORT(psz_host_snd_play_seq) s32 psz_host_snd_play_seq(u32 handle, u32 seq_no);
+PSZ_HOST_IMPORT(psz_host_snd_play_seqarc) s32 psz_host_snd_play_seqarc(u32 handle, u32 arc_no, u32 idx);
+PSZ_HOST_IMPORT(psz_host_snd_play_strm) s32 psz_host_snd_play_strm(u32 handle, u32 strm_no, u32 start_pos);
+PSZ_HOST_IMPORT(psz_host_snd_stop) void psz_host_snd_stop(u32 handle, s32 fade_frames);
+PSZ_HOST_IMPORT(psz_host_snd_stop_all) void psz_host_snd_stop_all(s32 fade_frames);
+PSZ_HOST_IMPORT(psz_host_snd_set_vol) void psz_host_snd_set_vol(u32 handle, s32 vol, s32 fade_frames);
+PSZ_HOST_IMPORT(psz_host_snd_set_pan) void psz_host_snd_set_pan(u32 handle, u32 track_mask, s32 pan);
+PSZ_HOST_IMPORT(psz_host_snd_set_master_vol) void psz_host_snd_set_master_vol(s32 vol);
+PSZ_HOST_IMPORT(psz_host_snd_is_active) s32 psz_host_snd_is_active(u32 handle);
+PSZ_HOST_IMPORT(psz_host_snd_var) s32 psz_host_snd_var(u32 handle, s32 var_no, s32 write_flag, s32 val);
+
+/* 60 FPS Mode query (returns 60 when 60 FPS 3D interpolation is enabled, else 30) */
+PSZ_HOST_IMPORT(psz_host_fps_mode) u32 psz_host_fps_mode(void);
+
 #endif

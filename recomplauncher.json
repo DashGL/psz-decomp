@@ -33,6 +33,7 @@
   "start": {
     "program": [
       "psz-win.exe",
+      "psz-linux",
       "Phantasy Star Zero.app",
       "Phantasy Star Zero.app/Contents/MacOS/psz-mac",
       "psz-mac"
@@ -56,7 +57,10 @@
       "new": {
         "layout": "vertical",
         "fullscreen": "false",
-        "res_scale": "2"
+        "res_scale": "2",
+        "fps": "60",
+        "volume": "100",
+        "mute": "false"
       }
     }
   ],
@@ -141,6 +145,45 @@
       "defaults": {
         "fullscreen": "false"
       }
+    },
+    {
+      "id": "fps",
+      "label": "Frame Rate",
+      "group": "Display",
+      "help": "60 FPS interpolates 3D camera, models, and animations at authentic 1.0x game speed. Press F7 in-game to toggle.",
+      "choices": [
+        {
+          "label": "60 FPS (Smooth)",
+          "set": {
+            "fps": "60"
+          }
+        },
+        {
+          "label": "30 FPS (Classic DS)",
+          "set": {
+            "fps": "30"
+          }
+        }
+      ],
+      "defaults": {
+        "fps": "60"
+      }
+    },
+    {
+      "id": "volume",
+      "label": "Master Volume",
+      "group": "Audio",
+      "help": "Game music and sound effects volume (0 to 100%). Press M in-game to mute.",
+      "slider": {
+        "key": "volume",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "format": "%d"
+      },
+      "defaults": {
+        "volume": "100"
+      }
     }
   ],
   "saves": [
@@ -180,6 +223,9 @@
   "system": {
     "windows": {
       "version": "10"
+    },
+    "linux": {
+      "glibc": "2.35"
     },
     "macos": {
       "version": "13"
