@@ -12,6 +12,8 @@
 #include "wasm-rt.h"
 #include "psz_game.h"
 #include "psz_gx3d.h"
+#define PSZ_AUDIO_FREESTANDING
+#include "psz_audio.h"
 
 extern void psz_web_scratch_reset(void);
 
@@ -70,6 +72,19 @@ static uint8_t g_fnt_buf[MAX_FNT_BYTES];
 static uint8_t g_fat_buf[MAX_FAT_BYTES];
 static uint32_t g_fb_top_rgba[DS_W * DS_H];
 static uint32_t g_fb_bot_rgba[DS_W * DS_H];
+static uint32_t g_fb_top_v0_rgba[DS_W * DS_H];
+static uint32_t g_fb_bot_v0_rgba[DS_W * DS_H];
+static int16_t  g_web_audio_buf[4096 * 2];
+static uint32_t g_web_fps_mode = 60u;
+
+/* Cache SDAT ROM slices in g_aud_pool by NitroFS file_id so re-opening never grows RAM */
+#define WEB_MAX_SDAT_CACHE 16
+static struct {
+    int      fid;
+    uint8_t *buf;
+    uint32_t sz;
+} g_web_sdat_cache[WEB_MAX_SDAT_CACHE];
+static int g_web_sdat_cache_cnt = 0;
 
 struct w2c_env {
     w2c_psz__game *game;
@@ -574,8 +589,13 @@ void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) {
 
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
     /* PSZ's App_TickFrame waits 2 DS VBlanks per 30fps logic tick (FUN_0200d024(2)).
-     * Render once per game tick and return the exact VBlank count so JS paces 1.0x speed. */
+     * In 60 FPS mode, VBlank 0 captures state[N-1] into fb_*_v0 and VBlank 1 captures
+     * the interpolated midpoint state[N-0.5] into fb_* so JS presents both at 60 Hz! */
     if (env->vblank_pumped_this_frame == 0) {
+        pump_input_and_render(env);
+        memcpy(g_fb_top_v0_rgba, g_fb_top_rgba, sizeof(g_fb_top_rgba));
+        memcpy(g_fb_bot_v0_rgba, g_fb_bot_rgba, sizeof(g_fb_bot_rgba));
+    } else if (env->vblank_pumped_this_frame == 1 && g_web_fps_mode == 60u) {
         pump_input_and_render(env);
     } else {
         env->frame_count++;
@@ -732,21 +752,134 @@ u32 w2c_env_psz_host_net_poll(struct w2c_env *env, u32 out_ptr, u32 max_len) {
     return (u32)js_net_poll((uint32_t)(uintptr_t)p, max_len);
 }
 
-/* DS Audio & 60 FPS hooks (WebAudio backend next) */
-void w2c_env_psz_host_snd_init(struct w2c_env *env) { (void)env; }
-u32  w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 s, u32 p) { (void)env;(void)s;(void)p; return 1u; }
-void w2c_env_psz_host_snd_select_sdat(struct w2c_env *env, u32 s) { (void)env;(void)s; }
-u32  w2c_env_psz_host_snd_play_seq(struct w2c_env *env, u32 h, u32 n) { (void)env;(void)h;(void)n; return 0u; }
-u32  w2c_env_psz_host_snd_play_seqarc(struct w2c_env *env, u32 h, u32 a, u32 i) { (void)env;(void)h;(void)a;(void)i; return 0u; }
-u32  w2c_env_psz_host_snd_play_strm(struct w2c_env *env, u32 h, u32 n, u32 p) { (void)env;(void)h;(void)n;(void)p; return 0u; }
-void w2c_env_psz_host_snd_stop(struct w2c_env *env, u32 h, u32 f) { (void)env;(void)h;(void)f; }
-void w2c_env_psz_host_snd_stop_all(struct w2c_env *env, u32 f) { (void)env;(void)f; }
-void w2c_env_psz_host_snd_set_vol(struct w2c_env *env, u32 h, u32 v, u32 f) { (void)env;(void)h;(void)v;(void)f; }
-void w2c_env_psz_host_snd_set_pan(struct w2c_env *env, u32 h, u32 m, u32 p) { (void)env;(void)h;(void)m;(void)p; }
-void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *env, u32 v) { (void)env;(void)v; }
-u32  w2c_env_psz_host_snd_is_active(struct w2c_env *env, u32 h) { (void)env;(void)h; return 0u; }
-u32  w2c_env_psz_host_snd_var(struct w2c_env *env, u32 h, u32 v, u32 w, u32 val) { (void)env;(void)h;(void)v;(void)w;(void)val; return 0u; }
-u32  w2c_env_psz_host_fps_mode(struct w2c_env *env) { (void)env; return 30u; }
+/* ---- DS Audio Engine & 60 FPS (WebAssembly freestanding psz_audio.h) ---- */
+void w2c_env_psz_host_snd_init(struct w2c_env *env) {
+    (void)env;
+    g_web_sdat_cache_cnt = 0;
+    psz_audio_init_state();
+}
+
+u32 w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 slot, u32 path_ptr) {
+    const char *raw = (const char *)mem_ptr(env, path_ptr);
+    if (!raw) return 0u;
+    const char *rel = raw;
+    if (rel[0] == 'r' && rel[1] == 'o' && rel[2] == 'm' && rel[3] == ':') rel += 4;
+    while (*rel == '/') rel++;
+
+    int fid = nds_fnt_find_file_id(env, rel);
+    if (fid < 0) return 0u;
+
+    /* Reuse already-cached SDAT buffer if previously loaded from ROM */
+    for (int i = 0; i < g_web_sdat_cache_cnt; i++) {
+        if (g_web_sdat_cache[i].fid == fid) {
+            return (u32)psz_audio_load_sdat_mem((int)slot, rel, g_web_sdat_cache[i].buf, g_web_sdat_cache[i].sz, 0);
+        }
+    }
+
+    uint32_t fstart = 0, fsize = 0;
+    if (!rom_fid_bounds(env, (uint32_t)fid, &fstart, &fsize) || fsize < 0x40u) return 0u;
+    uint8_t *buf = (uint8_t *)aud_malloc(fsize);
+    if (!buf) return 0u;
+    js_rom_read(fstart, (uint32_t)(uintptr_t)buf, fsize);
+
+    if (g_web_sdat_cache_cnt < WEB_MAX_SDAT_CACHE) {
+        g_web_sdat_cache[g_web_sdat_cache_cnt].fid = fid;
+        g_web_sdat_cache[g_web_sdat_cache_cnt].buf = buf;
+        g_web_sdat_cache[g_web_sdat_cache_cnt].sz  = fsize;
+        g_web_sdat_cache_cnt++;
+    }
+    return (u32)psz_audio_load_sdat_mem((int)slot, rel, buf, fsize, 0);
+}
+
+void w2c_env_psz_host_snd_select_sdat(struct w2c_env *env, u32 slot) {
+    (void)env;
+    if (slot < PSZ_AUDIO_MAX_SDATS) g_audio.cur_sdat = (int)slot;
+}
+
+u32 w2c_env_psz_host_snd_play_seq(struct w2c_env *env, u32 handle, u32 seq_no) {
+    (void)env;
+    return (u32)psz_audio_start_seq(handle, seq_no);
+}
+
+u32 w2c_env_psz_host_snd_play_seqarc(struct w2c_env *env, u32 handle, u32 arc_no, u32 idx) {
+    (void)env;
+    return (u32)psz_audio_start_seqarc(handle, arc_no, idx);
+}
+
+u32 w2c_env_psz_host_snd_play_strm(struct w2c_env *env, u32 handle, u32 strm_no, u32 start_pos) {
+    (void)env;
+    return (u32)psz_audio_start_strm(handle, strm_no, start_pos);
+}
+
+void w2c_env_psz_host_snd_stop(struct w2c_env *env, u32 handle, u32 fade_frames) {
+    (void)env;
+    psz_audio_stop_handle(handle, (int)fade_frames);
+}
+
+void w2c_env_psz_host_snd_stop_all(struct w2c_env *env, u32 fade_frames) {
+    (void)env;
+    psz_audio_stop_all((int)fade_frames);
+}
+
+void w2c_env_psz_host_snd_set_vol(struct w2c_env *env, u32 handle, u32 vol, u32 fade_frames) {
+    (void)env;
+    if ((int)fade_frames > 0) psz_audio_move_vol(handle, (int)vol, (int)fade_frames);
+    else                      psz_audio_set_vol(handle, (int)vol);
+}
+
+void w2c_env_psz_host_snd_set_pan(struct w2c_env *env, u32 handle, u32 track_mask, u32 pan) {
+    (void)env;
+    psz_audio_set_pan(handle, track_mask, (int)pan);
+}
+
+void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *env, u32 vol) {
+    (void)env;
+    int v = (int)vol;
+    if (v < 0) v = 0;
+    if (v > 127) v = 127;
+    g_audio.master_vol = (float)v / 127.0f;
+}
+
+u32 w2c_env_psz_host_snd_is_active(struct w2c_env *env, u32 handle) {
+    (void)env;
+    return (u32)psz_audio_is_active(handle);
+}
+
+u32 w2c_env_psz_host_snd_var(struct w2c_env *env, u32 handle, u32 var_no, u32 write_flag, u32 val) {
+    (void)env;
+    if (write_flag) { psz_audio_write_var(handle, (int)var_no, (int16_t)val); return 0u; }
+    return (u32)(int32_t)psz_audio_read_var(handle, (int)var_no);
+}
+
+u32 w2c_env_psz_host_fps_mode(struct w2c_env *env) {
+    (void)env;
+    return g_web_fps_mode;
+}
+
+__attribute__((export_name("psz_web_fb_top_v0_ptr")))
+uint32_t psz_web_fb_top_v0_ptr(void) { return (uint32_t)(uintptr_t)g_fb_top_v0_rgba; }
+
+__attribute__((export_name("psz_web_fb_bot_v0_ptr")))
+uint32_t psz_web_fb_bot_v0_ptr(void) { return (uint32_t)(uintptr_t)g_fb_bot_v0_rgba; }
+
+__attribute__((export_name("psz_web_audio_mix")))
+uint32_t psz_web_audio_mix(uint32_t num_frames) {
+    if (num_frames > 4096u) num_frames = 4096u;
+    psz_audio_mix_s16(g_web_audio_buf, (int)num_frames);
+    return (uint32_t)(uintptr_t)g_web_audio_buf;
+}
+
+__attribute__((export_name("psz_web_set_audio")))
+void psz_web_set_audio(uint32_t muted, uint32_t vol_pct) {
+    g_audio.user_muted = muted ? 1 : 0;
+    if (vol_pct > 100u) vol_pct = 100u;
+    g_audio.user_vol = (float)vol_pct / 100.0f;
+}
+
+__attribute__((export_name("psz_web_set_fps")))
+void psz_web_set_fps(uint32_t fps) {
+    g_web_fps_mode = (fps >= 60u) ? 60u : 30u;
+}
 
 /* ---- Exported Web API ---- */
 __attribute__((export_name("psz_web_fb_top_ptr")))

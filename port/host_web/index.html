@@ -126,6 +126,8 @@
       <span class="badge">WebAssembly · BYO ROM</span>
     </div>
     <div class="controls">
+      <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">60 FPS</button>
+      <button id="btnMute" title="Toggle Audio Mute (M)">Sound: ON</button>
       <button id="btnLayout" title="Toggle Vertical / Side-by-Side (F2)">Layout: Vertical</button>
       <button id="btnFull" title="Fullscreen (F11)">Fullscreen</button>
       <button id="btnExportSav" title="Download psz_save.sav">Export .sav</button>
@@ -168,7 +170,7 @@
   <div id="logDrawer"></div>
 
   <footer>
-    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout</span>
+    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>F7</kbd> FPS · <kbd>M</kbd> Mute</span>
     <span id="padStatus">Gamepad: none</span>
   </footer>
 </div>
@@ -638,13 +640,83 @@
 
     const fbTopPtr = wasmInst.exports.psz_web_fb_top_ptr();
     const fbBotPtr = wasmInst.exports.psz_web_fb_bot_ptr();
+    const fbTopV0Ptr = wasmInst.exports.psz_web_fb_top_v0_ptr();
+    const fbBotV0Ptr = wasmInst.exports.psz_web_fb_bot_v0_ptr();
     const topImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbTopPtr, 256 * 192 * 4), 256, 192);
     const botImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbBotPtr, 256 * 192 * 4), 256, 192);
+    const topImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbTopV0Ptr, 256 * 192 * 4), 256, 192);
+    const botImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbBotV0Ptr, 256 * 192 * 4), 256, 192);
 
-    // Nintendo DS VBlank is 60Hz; PSZ waits 2 VBlanks per logic frame (30 FPS).
-    // psz_web_step_frame() returns the exact VBlank count waited (usually 2, or 0 on quit).
+    // WebAudio 44.1 kHz stereo stream backed by psz_audio.h (unlocked on user gesture)
+    let audioCtx = null;
+    let audioNode = null;
+    let audioMuted = false;
+    let fpsMode = 60;
+    wasmInst.exports.psz_web_set_fps(fpsMode);
+    wasmInst.exports.psz_web_set_audio(0, 100);
+
+    function ensureWebAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        audioCtx = new AC({ sampleRate: 44100 });
+        audioNode = audioCtx.createScriptProcessor(1024, 0, 2);
+        audioNode.onaudioprocess = (ev) => {
+          const outL = ev.outputBuffer.getChannelData(0);
+          const outR = ev.outputBuffer.getChannelData(1);
+          const n = outL.length;
+          if (!running || audioMuted || !wasmInst) {
+            outL.fill(0); outR.fill(0);
+            return;
+          }
+          const ptr = wasmInst.exports.psz_web_audio_mix(n);
+          const pcm = new Int16Array(wasmMem.buffer, ptr, n * 2);
+          const inv = 1.0 / 32768.0;
+          for (let i = 0; i < n; i++) {
+            outL[i] = pcm[i * 2] * inv;
+            outR[i] = pcm[i * 2 + 1] * inv;
+          }
+        };
+        audioNode.connect(audioCtx.destination);
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        appendLog(`[audio] WebAudio opened (${audioCtx.sampleRate} Hz stereo)`);
+      } catch (e) {
+        appendLog(`[audio] WebAudio unavailable: ${e}`);
+      }
+    }
+    ensureWebAudio();
+    window.addEventListener("pointerdown", ensureWebAudio, { passive: true });
+    window.addEventListener("keydown", ensureWebAudio, { passive: true });
+
+    function toggleMute() {
+      audioMuted = !audioMuted;
+      wasmInst.exports.psz_web_set_audio(audioMuted ? 1 : 0, 100);
+      $("btnMute").textContent = audioMuted ? "Sound: OFF" : "Sound: ON";
+      ensureWebAudio();
+    }
+    function toggleFps() {
+      fpsMode = (fpsMode === 60) ? 30 : 60;
+      wasmInst.exports.psz_web_set_fps(fpsMode);
+      $("btnFps").textContent = `${fpsMode} FPS`;
+    }
+    $("btnMute").onclick = toggleMute;
+    $("btnFps").onclick = toggleFps;
+    window.addEventListener("keydown", (e) => {
+      if (!running) return;
+      if (e.code === "F7") { e.preventDefault(); toggleFps(); }
+      else if (e.code === "KeyM" && !e.ctrlKey && !e.metaKey && !e.altKey) { toggleMute(); }
+    });
+
+    // Nintendo DS VBlank is 60Hz; PSZ waits 2 VBlanks per logic tick (30 Hz logic).
+    // In 60 FPS mode, psz_web_step_frame() renders VBlank 0 (topImgV0) and interpolated
+    // VBlank 1 (topImg) so we display VBlank 0 at 0ms and VBlank 1 at +16.67ms!
     const VBLANK_MS = 1000 / 60;
     let stepVblanks = 2;
+    let pendingMidFrame = false;
     let lastTs = performance.now();
     let acc = 0;
     let fpsFrames = 0;
@@ -656,11 +728,15 @@
       lastTs = ts;
       acc += dt;
 
-      let stepped = false;
-      let guard = 0;
-      while (acc >= stepVblanks * VBLANK_MS - 0.5 && guard < 2) {
-        acc -= stepVblanks * VBLANK_MS;
-        guard++;
+      if (pendingMidFrame && acc >= VBLANK_MS - 0.5) {
+        acc -= VBLANK_MS;
+        pendingMidFrame = false;
+        topCtx.putImageData(topImg, 0, 0);
+        botCtx.putImageData(botImg, 0, 0);
+        fpsFrames++;
+      } else if (!pendingMidFrame && acc >= (fpsMode === 60 && stepVblanks === 2 ? VBLANK_MS : stepVblanks * VBLANK_MS) - 0.5) {
+        const stepCost = (fpsMode === 60 && stepVblanks === 2) ? VBLANK_MS : stepVblanks * VBLANK_MS;
+        acc -= stepCost;
         const [klo, kxy] = sampleInputs();
         const vblanks = wasmInst.exports.psz_web_step_frame(klo, kxy, touchX, touchY, touchDown);
         if (touchLatched) {
@@ -671,16 +747,18 @@
           return;
         }
         stepVblanks = vblanks;
-        stepped = true;
+        if (fpsMode === 60 && vblanks === 2) {
+          topCtx.putImageData(topImgV0, 0, 0);
+          botCtx.putImageData(botImgV0, 0, 0);
+          pendingMidFrame = true;
+        } else {
+          topCtx.putImageData(topImg, 0, 0);
+          botCtx.putImageData(botImg, 0, 0);
+        }
         fpsFrames++;
       }
-      const maxAcc = stepVblanks * VBLANK_MS * 2;
+      const maxAcc = VBLANK_MS * 4;
       if (acc > maxAcc) acc = maxAcc;
-
-      if (stepped) {
-        topCtx.putImageData(topImg, 0, 0);
-        botCtx.putImageData(botImg, 0, 0);
-      }
 
       if (ts - fpsT0 >= 500) {
         const fps = (fpsFrames * 1000) / (ts - fpsT0);
