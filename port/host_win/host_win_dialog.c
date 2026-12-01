@@ -1,8 +1,19 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
+#include <stdlib.h>
 #include <string.h>
 #include "host_mac_dialog.h"
+
+extern int main(int argc, char **argv);
+
+int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
+    (void)hInst;
+    (void)hPrev;
+    (void)lpCmd;
+    (void)nShow;
+    return main(__argc, __argv);
+}
 
 int psz_mac_pick_rom_dialog(char *out_path, size_t out_cap) {
     if (!out_path || out_cap == 0) return 0;

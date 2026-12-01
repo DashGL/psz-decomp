@@ -148,7 +148,7 @@ jobs:
   build-macos:
     name: Build macOS arm64 (.app zip)
     needs: build-w2c
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
