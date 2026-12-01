@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
+#include <shellapi.h>
 #include <stdlib.h>
 #include <string.h>
 #include "host_mac_dialog.h"
@@ -12,7 +13,35 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     (void)hPrev;
     (void)lpCmd;
     (void)nShow;
-    return main(__argc, __argv);
+
+    /* Parse the real UTF-16 command line into UTF-8 argv (works reliably on
+     * all Windows CRTs including UCRT64 -mwindows, and supports Unicode paths). */
+    int wargc = 0;
+    LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
+    if (!wargv || wargc <= 0) {
+        char *fallback[2] = { "psz-win.exe", NULL };
+        return main(1, fallback);
+    }
+
+    char **argv = (char **)calloc((size_t)wargc + 1u, sizeof(char *));
+    if (!argv) {
+        LocalFree(wargv);
+        return 1;
+    }
+    for (int i = 0; i < wargc; i++) {
+        int need = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, NULL, 0, NULL, NULL);
+        if (need <= 0) need = 1;
+        argv[i] = (char *)calloc((size_t)need, 1u);
+        if (argv[i]) {
+            WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, argv[i], need, NULL, NULL);
+        }
+    }
+    LocalFree(wargv);
+
+    int rc = main(wargc, argv);
+    for (int i = 0; i < wargc; i++) free(argv[i]);
+    free(argv);
+    return rc;
 }
 
 int psz_mac_pick_rom_dialog(char *out_path, size_t out_cap) {

@@ -46,7 +46,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld llvm curl ca-certificates
-          curl -fsSL https://github.com/WebAssembly/wabt/releases/download/1.0.42/wabt-1.0.42-linux-x64.tar.gz -o /tmp/wabt.tar.gz
+          curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://github.com/WebAssembly/wabt/releases/download/1.0.42/wabt-1.0.42-linux-x64.tar.gz -o /tmp/wabt.tar.gz
           tar -xzf /tmp/wabt.tar.gz -C /tmp
           sudo install -m 0755 /tmp/wabt-1.0.42/bin/wasm2c /usr/local/bin/
 
@@ -101,7 +101,7 @@ jobs:
 
       - name: Fetch wabt 1.0.42 wasm2c runtime sources
         run: |
-          curl -fsSL https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
+          curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
           tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
 
       - name: Build & package Windows x64 release
@@ -122,28 +122,51 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath $testDir
           $exe = Join-Path $testDir "psz-win.exe"
 
-          # Strip MSYS2 from PATH so any missing bundled DLL fails immediately!
-          $env:PATH = "C:\Windows\System32;C:\Windows"
+          # Inspect PE imports & stack size before stripping PATH
+          & "C:\msys64\ucrt64\bin\llvm-readobj.exe" --coff-imports --file-headers $exe | Select-String -Pattern "Name:|Subsystem:|SizeOfStack" | ForEach-Object { Write-Host $_.Line }
+
+          function Run-Smoke([string]$label, [string[]]$argList, [int]$expectCode, [hashtable]$extraEnv = @{}) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $exe
+            $psi.WorkingDirectory = $testDir
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            foreach ($a in $argList) { [void]$psi.ArgumentList.Add($a) }
+            $psi.Environment["PATH"] = "C:\Windows\System32;C:\Windows"
+            $psi.Environment["SDL_VIDEODRIVER"] = "dummy"
+            foreach ($k in $extraEnv.Keys) { $psi.Environment[$k] = $extraEnv[$k] }
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $outTask = $proc.StandardOutput.ReadToEndAsync()
+            $errTask = $proc.StandardError.ReadToEndAsync()
+            if (-not $proc.WaitForExit(15000)) {
+              $proc.Kill($true)
+              throw "[$label] HUNG > 15s (likely modal dialog or deadlock)! stdout=$($outTask.Result) stderr=$($errTask.Result)"
+            }
+            $rc = $proc.ExitCode
+            Write-Host "[$label] ExitCode=$rc (0x$($rc.ToString('X8')))"
+            if ($outTask.Result) { Write-Host "  stdout: $($outTask.Result.Trim().Substring(0, [Math]::Min(300, $outTask.Result.Trim().Length)))" }
+            if ($errTask.Result) { Write-Host "  stderr: $($errTask.Result.Trim().Substring(0, [Math]::Min(300, $errTask.Result.Trim().Length)))" }
+            if ($rc -ne $expectCode) {
+              throw "[$label] Expected exit code $expectCode, got $rc (0x$($rc.ToString('X8')))"
+            }
+          }
 
           # 1. --help must exit 0 (catches stack overflow 0xC00000FD, missing DLL 0xC0000135, CRT crashes)
-          $p1 = Start-Process -FilePath $exe -ArgumentList "--help" -Wait -PassThru -NoNewWindow
-          if ($p1.ExitCode -ne 0) { throw "psz-win.exe --help failed with exit code $($p1.ExitCode) (0x$($p1.ExitCode.ToString('X8')))" }
-          Write-Host "[PASS] psz-win.exe --help exited 0"
+          Run-Smoke "help" @("--help") 0
 
           # 2. Missing ROM under RecompLauncher must exit 10 and write logs/psz.log
-          $env:RECOMPLAUNCHER = "1"
-          $p2 = Start-Process -FilePath $exe -ArgumentList "--data", $dataDir, "--rom", (Join-Path $testDir "missing.nds") -Wait -PassThru -NoNewWindow
-          if ($p2.ExitCode -ne 10) { throw "Expected exit code 10 for missing ROM, got $($p2.ExitCode) (0x$($p2.ExitCode.ToString('X8')))" }
+          Run-Smoke "missing-rom" @("--data", $dataDir, "--rom", (Join-Path $testDir "missing.nds")) 10 @{ "RECOMPLAUNCHER" = "1" }
           $logFile = Join-Path $dataDir "logs\psz.log"
           if (-not (Test-Path $logFile)) { throw "Expected log file not created at $logFile" }
-          Write-Host "[PASS] Missing ROM exited 10 and created logs/psz.log"
+          Write-Host "[PASS] logs/psz.log contents: $(Get-Content $logFile -Raw)"
 
           # 3. Invalid dummy ROM must exit 11 (PSZ_EXIT_WRONG_ROM)
           $badRom = Join-Path $testDir "bad.nds"
           [System.IO.File]::WriteAllBytes($badRom, (New-Object byte[] 1024))
-          $p3 = Start-Process -FilePath $exe -ArgumentList "--data", $dataDir, "--rom", $badRom -Wait -PassThru -NoNewWindow
-          if ($p3.ExitCode -ne 11) { throw "Expected exit code 11 for invalid ROM, got $($p3.ExitCode) (0x$($p3.ExitCode.ToString('X8')))" }
-          Write-Host "[PASS] Invalid ROM exited 11"
+          Run-Smoke "bad-rom" @("--data", $dataDir, "--rom", $badRom) 11 @{ "RECOMPLAUNCHER" = "1" }
+
+          Write-Host "[PASS] All Windows x64 smoke tests passed!"
 
       - name: Upload Windows x64 release zip
         uses: actions/upload-artifact@v4
@@ -168,7 +191,7 @@ jobs:
 
       - name: Fetch wabt 1.0.42 wasm2c runtime sources
         run: |
-          curl -fsSL https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
+          curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
           tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
 
       - name: Build & sign Android arm64-v8a APK
@@ -202,7 +225,7 @@ jobs:
       - name: Install SDL2 and fetch wabt 1.0.42 wasm2c runtime sources
         run: |
           brew install sdl2 pkg-config
-          curl -fsSL https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
+          curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
           tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
 
       - name: Build & package macOS arm64 .app release

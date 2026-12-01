@@ -155,7 +155,7 @@ def main():
         args.cc, "-O2", "-mwindows",
         "-Wl,--stack,8388608",
         *objs, *sdl_libs,
-        "-lcomdlg32", "-luser32", "-lwinhttp", "-lm",
+        "-lcomdlg32", "-lshell32", "-luser32", "-lwinhttp", "-lm",
         "-o", str(BUILD_EXE),
     ], check=True)
     print(f"[OK] Linked {BUILD_EXE} ({BUILD_EXE.stat().st_size / (1024*1024):.2f} MiB)")
