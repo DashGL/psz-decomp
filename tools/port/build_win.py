@@ -15,6 +15,7 @@ import concurrent.futures
 import os
 import pathlib
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -76,6 +77,71 @@ def find_wabt_rt(wabt_dir_arg):
         if (c / "wasm-rt-impl.c").is_file():
             return c
     raise FileNotFoundError(f"Could not find wasm-rt-impl.c in {cands}; pass --wabt-rt-dir")
+
+
+def verify_pe_image(exe_path: pathlib.Path, stage_dir: pathlib.Path) -> None:
+    """Parse PE32+ header + import table (pure Python) and check stack reserve & DLLs."""
+    data = exe_path.read_bytes()
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe:pe + 4] != b"PE\0\0":
+        raise RuntimeError(f"{exe_path}: not a PE image")
+    num_sec = struct.unpack_from("<H", data, pe + 6)[0]
+    opt_size = struct.unpack_from("<H", data, pe + 20)[0]
+    opt = pe + 24
+    magic = struct.unpack_from("<H", data, opt)[0]
+    if magic != 0x20B:
+        raise RuntimeError(f"{exe_path}: expected PE32+ (0x20b), got 0x{magic:x}")
+    subsystem = struct.unpack_from("<H", data, opt + 68)[0]
+    stack_reserve = struct.unpack_from("<Q", data, opt + 72)[0]
+    stack_commit = struct.unpack_from("<Q", data, opt + 80)[0]
+    imp_rva, _imp_sz = struct.unpack_from("<II", data, opt + 120)
+
+    sections = []
+    sec_off = opt + opt_size
+    for i in range(num_sec):
+        off = sec_off + i * 40
+        vsize, va, rsize, rptr = struct.unpack_from("<IIII", data, off + 8)
+        sections.append((va, max(vsize, rsize), rptr))
+
+    def rva_to_off(rva: int) -> int:
+        for va, span, rptr in sections:
+            if va <= rva < va + span:
+                return rptr + (rva - va)
+        raise RuntimeError(f"RVA 0x{rva:x} outside PE sections")
+
+    dlls = []
+    if imp_rva:
+        cur = rva_to_off(imp_rva)
+        while cur + 20 <= len(data):
+            orig_thunk, _ts, _fwd, name_rva, first_thunk = struct.unpack_from("<IIIII", data, cur)
+            if orig_thunk == 0 and name_rva == 0 and first_thunk == 0:
+                break
+            if name_rva:
+                noff = rva_to_off(name_rva)
+                end = data.index(b"\0", noff)
+                dlls.append(data[noff:end].decode("ascii", errors="replace"))
+            cur += 20
+
+    print(f"[PE] {exe_path.name}: Subsystem={subsystem}, StackReserve={stack_reserve} ({stack_reserve // (1024*1024)} MiB), StackCommit={stack_commit}")
+    print(f"[PE] Imported DLLs ({len(dlls)}): {', '.join(dlls)}")
+    if stack_reserve < 8 * 1024 * 1024:
+        raise RuntimeError(f"StackReserve {stack_reserve} < 8 MiB!")
+
+    staged = {p.name.lower() for p in stage_dir.iterdir() if p.is_file()}
+    win_sys = {
+        "kernel32.dll", "user32.dll", "gdi32.dll", "comdlg32.dll", "shell32.dll",
+        "winhttp.dll", "advapi32.dll", "ole32.dll", "msvcrt.dll", "ws2_32.dll",
+        "ucrtbase.dll", "ntdll.dll", "winmm.dll", "imm32.dll", "version.dll",
+        "setupapi.dll", "cfgmgr32.dll", "oleaut32.dll", "shlwapi.dll",
+    }
+    missing = [
+        d for d in dlls
+        if d.lower() not in staged
+        and d.lower() not in win_sys
+        and not d.lower().startswith("api-ms-win-")
+    ]
+    if missing:
+        raise RuntimeError(f"Unbundled non-system DLLs imported by {exe_path.name}: {missing}")
 
 
 def main():
@@ -176,6 +242,7 @@ def main():
 
     shutil.copy2(MANIFEST, STAGE_DIR / "recomplauncher.json")
     (STAGE_DIR / "README.txt").write_text(README_TEXT, encoding="utf-8")
+    verify_pe_image(BUILD_EXE, STAGE_DIR)
 
     out_zip = DIST_DIR / f"psz-decomp-v{version}-windows-x64.zip"
     if out_zip.exists():

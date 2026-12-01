@@ -109,8 +109,6 @@ jobs:
           python3 tools/port/build_win.py \
             --version "${{ needs.build-w2c.outputs.version }}" \
             --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c
-          echo "=== PE Headers & DLL Imports ==="
-          llvm-readobj --coff-imports --file-headers port/build/psz-win.exe | grep -E "Name:|Subsystem:|SizeOfStack"
 
       - name: Smoke-test packaged Windows x64 zip (clean PATH, no MSYS2 DLLs)
         shell: pwsh
