@@ -1886,12 +1886,20 @@ static int load_rom_arenas(struct w2c_env *env) {
 }
 
 static void print_usage(const char *prog) {
+#ifdef _WIN32
+    printf("Phantasy Star Zero — Native Windows x64 Port\n"
+#else
     printf("Phantasy Star Zero — Native Apple Silicon (macOS arm64) Port\n"
+#endif
            "Usage: %s [options]\n\n"
            "Options:\n"
            "  --rom <path>, --game <path>   Path to your legal Phantasy Star 0 (USA).nds ROM\n"
            "  --data <dir>                  Data directory for saves, settings, logs, and installed ROM\n"
+#ifdef _WIN32
+           "                                (defaults to %%RECOMPLAUNCHER_DATA%% or %%LOCALAPPDATA%%\\DashGL\\PhantasyStarZero)\n"
+#else
            "                                (defaults to $RECOMPLAUNCHER_DATA or ~/Library/Application Support/DashGL/PhantasyStarZero)\n"
+#endif
            "  --layout vertical|horizontal  Dual-screen layout (toggle live with F2)\n"
            "  --scale <1..4>                Internal 3D resolution scale: 1x..4x (cycle live with F6)\n"
            "  --server <ws/wss url>         Online Multi-Play relay server URL\n"
@@ -1899,6 +1907,7 @@ static void print_usage(const char *prog) {
            "  --save-path <file>            Override save file path\n"
            "  --rom-dir <dir>               Load from dsd-extracted folder instead of raw .nds\n"
            "  --debug                       Enable developer debug hotkeys (3:1-Hit 4:3x 5:KillAll 9:Credits)\n"
+           "  --self-test                   Verify SDL2, 3D renderer, and WASM runtime startup without a ROM\n"
            "  --headless <frames>           Run headless for N frames\n"
            "  --verify <suite>              Run automated suite (facilities|events|story|side|tower)\n"
            "  -h, --help                    Show this help message\n",
@@ -1925,6 +1934,7 @@ int main(int argc, char **argv) {
     snprintf(env.extracted_dir, sizeof(env.extracted_dir), "assets/extracted");
     env.running = 1;
     int headless = 0;
+    int self_test = 0;
     int explicit_rom_dir = 0;
     int explicit_rom = 0;
     int cli_layout = -1;
@@ -1984,6 +1994,8 @@ int main(int argc, char **argv) {
             cli_fullscreen = 0;
         } else if (strcmp(argv[i], "--debug") == 0) {
             env.debug_hotkeys = 1;
+        } else if (strcmp(argv[i], "--self-test") == 0) {
+            self_test = 1;
         } else if (strcmp(argv[i], "--press-start") == 0 && i + 1 < argc) {
             env.auto_start_frame = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--press-a") == 0 && i + 1 < argc) {
@@ -2047,7 +2059,9 @@ int main(int argc, char **argv) {
     }
 
     /* Resolve & validate ROM (or run First-Boot Easy Install picker when standalone!) */
-    if (explicit_rom) {
+    if (self_test) {
+        HOST_LOG("[self-test] Running startup self-test (no ROM required)...\n");
+    } else if (explicit_rom) {
         char err[512];
         int vrc = validate_nds_rom(env.rom_path, err, sizeof(err));
         if (vrc != 0) {
@@ -2176,6 +2190,36 @@ int main(int argc, char **argv) {
     w2c_psz__game *game = (w2c_psz__game *)calloc(1, sizeof(w2c_psz__game));
     env.game = game;
     wasm2c_psz__game_instantiate(game, &env);
+
+    if (self_test) {
+        wasm_rt_memory_t *m = w2c_psz__game_memory(game);
+        u32 arenas = w2c_psz__game_psz_port_arena_count(game);
+        int ok_self = (m && m->data && m->size >= (64u * 1024u * 1024u) && arenas == 33u);
+        if (!headless) {
+            if (!env.win || !env.ren || !env.tex_eng0 || !env.tex_eng1) ok_self = 0;
+            else {
+                SDL_SetRenderDrawColor(env.ren, 0, 0, 0, 255);
+                SDL_RenderClear(env.ren);
+                SDL_RenderPresent(env.ren);
+            }
+        }
+        HOST_LOG("[self-test] mem=%llu MiB arenas=%u sdl_win=%d sdl_ren=%d tex0=%d tex1=%d -> %s\n",
+                 m ? (unsigned long long)(m->size >> 20) : 0ULL,
+                 arenas, env.win != NULL, env.ren != NULL,
+                 env.tex_eng0 != NULL, env.tex_eng1 != NULL,
+                 ok_self ? "PASS" : "FAIL");
+        wasm2c_psz__game_free(game);
+        free(game);
+        wasm_rt_free();
+        if (env.pad) SDL_GameControllerClose(env.pad);
+        if (env.tex_eng0) SDL_DestroyTexture(env.tex_eng0);
+        if (env.tex_eng1) SDL_DestroyTexture(env.tex_eng1);
+        if (env.ren) SDL_DestroyRenderer(env.ren);
+        if (env.win) SDL_DestroyWindow(env.win);
+        if (!headless) SDL_Quit();
+        host_log_close();
+        return ok_self ? 0 : 1;
+    }
 
     int load_rc = load_rom_arenas(&env);
     if (load_rc != 0) {

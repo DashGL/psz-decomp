@@ -109,6 +109,8 @@ jobs:
           python3 tools/port/build_win.py \
             --version "${{ needs.build-w2c.outputs.version }}" \
             --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c
+          echo "=== PE Headers & DLL Imports ==="
+          llvm-readobj --coff-imports --file-headers port/build/psz-win.exe | grep -E "Name:|Subsystem:|SizeOfStack"
 
       - name: Smoke-test packaged Windows x64 zip (clean PATH, no MSYS2 DLLs)
         shell: pwsh
@@ -122,9 +124,6 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath $testDir
           $exe = Join-Path $testDir "psz-win.exe"
 
-          # Inspect PE imports & stack size before stripping PATH
-          & "C:\msys64\ucrt64\bin\llvm-readobj.exe" --coff-imports --file-headers $exe | Select-String -Pattern "Name:|Subsystem:|SizeOfStack" | ForEach-Object { Write-Host $_.Line }
-
           function Run-Smoke([string]$label, [string[]]$argList, [int]$expectCode, [hashtable]$extraEnv = @{}) {
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = $exe
@@ -135,6 +134,7 @@ jobs:
             foreach ($a in $argList) { [void]$psi.ArgumentList.Add($a) }
             $psi.Environment["PATH"] = "C:\Windows\System32;C:\Windows"
             $psi.Environment["SDL_VIDEODRIVER"] = "dummy"
+            $psi.Environment["SDL_AUDIODRIVER"] = "dummy"
             foreach ($k in $extraEnv.Keys) { $psi.Environment[$k] = $extraEnv[$k] }
             $proc = [System.Diagnostics.Process]::Start($psi)
             $outTask = $proc.StandardOutput.ReadToEndAsync()
@@ -145,8 +145,8 @@ jobs:
             }
             $rc = $proc.ExitCode
             Write-Host "[$label] ExitCode=$rc (0x$($rc.ToString('X8')))"
-            if ($outTask.Result) { Write-Host "  stdout: $($outTask.Result.Trim().Substring(0, [Math]::Min(300, $outTask.Result.Trim().Length)))" }
-            if ($errTask.Result) { Write-Host "  stderr: $($errTask.Result.Trim().Substring(0, [Math]::Min(300, $errTask.Result.Trim().Length)))" }
+            if ($outTask.Result) { Write-Host "  stdout: $($outTask.Result.Trim().Substring(0, [Math]::Min(400, $outTask.Result.Trim().Length)))" }
+            if ($errTask.Result) { Write-Host "  stderr: $($errTask.Result.Trim().Substring(0, [Math]::Min(400, $errTask.Result.Trim().Length)))" }
             if ($rc -ne $expectCode) {
               throw "[$label] Expected exit code $expectCode, got $rc (0x$($rc.ToString('X8')))"
             }
@@ -155,13 +155,16 @@ jobs:
           # 1. --help must exit 0 (catches stack overflow 0xC00000FD, missing DLL 0xC0000135, CRT crashes)
           Run-Smoke "help" @("--help") 0
 
-          # 2. Missing ROM under RecompLauncher must exit 10 and write logs/psz.log
-          Run-Smoke "missing-rom" @("--data", $dataDir, "--rom", (Join-Path $testDir "missing.nds")) 10 @{ "RECOMPLAUNCHER" = "1" }
+          # 2. --self-test boots SDL2 + window + renderer + textures + wasm_rt_init + wasm2c instantiate
+          Run-Smoke "self-test" @("--data", $dataDir, "--self-test") 0 @{ "RECOMPLAUNCHER" = "1" }
           $logFile = Join-Path $dataDir "logs\psz.log"
           if (-not (Test-Path $logFile)) { throw "Expected log file not created at $logFile" }
-          Write-Host "[PASS] logs/psz.log contents: $(Get-Content $logFile -Raw)"
+          Write-Host "[PASS] self-test logs/psz.log:`n$(Get-Content $logFile -Raw)"
 
-          # 3. Invalid dummy ROM must exit 11 (PSZ_EXIT_WRONG_ROM)
+          # 3. Missing ROM under RecompLauncher must exit 10 (PSZ_EXIT_NO_ROM)
+          Run-Smoke "missing-rom" @("--data", $dataDir, "--rom", (Join-Path $testDir "missing.nds")) 10 @{ "RECOMPLAUNCHER" = "1" }
+
+          # 4. Invalid dummy ROM must exit 11 (PSZ_EXIT_WRONG_ROM)
           $badRom = Join-Path $testDir "bad.nds"
           [System.IO.File]::WriteAllBytes($badRom, (New-Object byte[] 1024))
           Run-Smoke "bad-rom" @("--data", $dataDir, "--rom", $badRom) 11 @{ "RECOMPLAUNCHER" = "1" }
@@ -232,6 +235,16 @@ jobs:
         run: |
           python3 tools/port/build_mac.py --host-only --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c
           python3 tools/port/package_mac_release.py --version "${{ needs.build-w2c.outputs.version }}"
+
+      - name: Smoke-test packaged macOS arm64 .app bundle
+        run: |
+          rm -rf /tmp/psz-mac-smoke /tmp/psz-mac-data
+          ditto -x -k port/dist/psz-decomp-v*-macos-arm64.zip /tmp/psz-mac-smoke
+          BIN="/tmp/psz-mac-smoke/Phantasy Star Zero.app/Contents/MacOS/psz-mac"
+          "$BIN" --help
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy RECOMPLAUNCHER=1 "$BIN" --data /tmp/psz-mac-data --self-test
+          cat /tmp/psz-mac-data/logs/psz.log
+          echo "[PASS] macOS arm64 smoke tests passed!"
 
       - name: Upload macOS arm64 release zip
         uses: actions/upload-artifact@v4
