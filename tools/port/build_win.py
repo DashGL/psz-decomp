@@ -58,6 +58,7 @@ Controls
   Start / Select  Enter / Right Shift / Gamepad Start & Back
   Touchscreen     Left Mouse Click & Drag on the Bottom Screen
   Layout Toggle   F2 (switches between Vertical and Side-by-Side live)
+  3D Resolution   F6 or F3 (cycles 1x Native / 2x HD / 3x Full HD / 4x Ultra)
   Fullscreen      F11 / Alt+Enter
 """
 
@@ -99,16 +100,32 @@ def main():
     # Filter out -lSDL2main since host_mac.c defines SDL_MAIN_HANDLED
     sdl_libs = [tok for tok in sdl_libs if tok not in ("-lSDL2main", "-mwindows")]
 
+    rl_ach_dir = REPO / "port" / "third_party" / "rl_achievements"
+    rl_ach_srcs = (
+        [rl_ach_dir / "src" / "rl_achievements.c", rl_ach_dir / "third_party" / "cjson" / "cJSON.c"]
+        + sorted((rl_ach_dir / "third_party" / "rcheevos" / "src" / "runtime").glob("*.c"))
+        + sorted((rl_ach_dir / "third_party" / "rcheevos" / "src" / "util").glob("*.c"))
+    )
+    rl_ach_inc = [
+        f"-I{rl_ach_dir / 'include'}",
+        f"-I{rl_ach_dir / 'third_party' / 'cjson'}",
+        f"-I{rl_ach_dir / 'third_party' / 'rcheevos' / 'include'}",
+        f"-I{rl_ach_dir / 'third_party' / 'rcheevos' / 'src'}",
+        "-DRC_DISABLE_LUA",
+    ]
+
     c_units = sorted(W2C_DIR.glob("psz_game*.c")) + [
         wabt_rt / "wasm-rt-impl.c",
         wabt_rt / "wasm-rt-mem-impl.c",
         REPO / "port" / "host_mac" / "host_mac.c",
         REPO / "port" / "host_win" / "host_win_dialog.c",
-    ]
+    ] + rl_ach_srcs
 
     def compile_one(cf: pathlib.Path):
         co = WIN_OBJ_DIR / (cf.stem + ".o")
         extra = list(sdl_cflags) if cf.name == "host_mac.c" else []
+        if cf.name == "host_mac.c" or rl_ach_dir in cf.parents:
+            extra.extend(rl_ach_inc)
         if cf.name == "wasm-rt-impl.c":
             extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
         opt = "-O1" if cf.name.startswith("psz_game") else "-O2"

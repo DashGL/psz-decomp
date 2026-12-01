@@ -575,16 +575,32 @@ def main():
     sdl_cflags = subprocess.check_output(["pkg-config", "--cflags", "sdl2"], text=True).split()
     sdl_libs = subprocess.check_output(["pkg-config", "--libs", "sdl2"], text=True).split()
 
+    rl_ach_dir = REPO / "port" / "third_party" / "rl_achievements"
+    rl_ach_srcs = (
+        [rl_ach_dir / "src" / "rl_achievements.c", rl_ach_dir / "third_party" / "cjson" / "cJSON.c"]
+        + sorted((rl_ach_dir / "third_party" / "rcheevos" / "src" / "runtime").glob("*.c"))
+        + sorted((rl_ach_dir / "third_party" / "rcheevos" / "src" / "util").glob("*.c"))
+    )
+    rl_ach_inc = [
+        f"-I{rl_ach_dir / 'include'}",
+        f"-I{rl_ach_dir / 'third_party' / 'cjson'}",
+        f"-I{rl_ach_dir / 'third_party' / 'rcheevos' / 'include'}",
+        f"-I{rl_ach_dir / 'third_party' / 'rcheevos' / 'src'}",
+        "-DRC_DISABLE_LUA",
+    ]
+
     c_units = sorted(W2C_DIR.glob("psz_game*.c")) + [
         wabt_rt / "wasm-rt-impl.c",
         wabt_rt / "wasm-rt-mem-impl.c",
         REPO / "port" / "host_mac" / "host_mac.c",
         REPO / "port" / "host_mac" / "host_mac_dialog.m",
-    ]
+    ] + rl_ach_srcs
 
     def compile_host_one(cf):
         co = HOST_OBJ_DIR / (cf.stem + ".o")
         extra = list(sdl_cflags) if cf.name == "host_mac.c" else []
+        if cf.name == "host_mac.c" or rl_ach_dir in cf.parents:
+            extra.extend(rl_ach_inc)
         if cf.name == "wasm-rt-impl.c":
             extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
         if cf.suffix == ".m":

@@ -54,11 +54,47 @@
       ],
       "new": {
         "layout": "vertical",
-        "fullscreen": "false"
+        "fullscreen": "false",
+        "res_scale": "2"
       }
     }
   ],
   "settings": [
+    {
+      "id": "res_scale",
+      "label": "3D Resolution",
+      "group": "Display",
+      "help": "Internal 3D rendering resolution scale. Press F6 (or F3) in-game to cycle live.",
+      "choices": [
+        {
+          "label": "1x Native (256x192)",
+          "set": {
+            "res_scale": "1"
+          }
+        },
+        {
+          "label": "2x HD (512x384)",
+          "set": {
+            "res_scale": "2"
+          }
+        },
+        {
+          "label": "3x Full HD (768x576)",
+          "set": {
+            "res_scale": "3"
+          }
+        },
+        {
+          "label": "4x Ultra (1024x768)",
+          "set": {
+            "res_scale": "4"
+          }
+        }
+      ],
+      "defaults": {
+        "res_scale": "2"
+      }
+    },
     {
       "id": "layout",
       "label": "Screen Layout",

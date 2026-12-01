@@ -1,6 +1,6 @@
 # Phantasy Star Zero Decompilation (`psz-us` / `C24E`)
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recomplauncher.com/game/psz-decomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 A from-scratch, clean-room decompilation of **Phantasy Star Zero** (`NTR-C24E-USA`,
 `Phantasy Star 0 (USA).nds`, MD5 `0ef2ab31b0068c0832bd6a5ef901dd0c`, released
@@ -36,7 +36,7 @@ This repository includes a clean-room native Apple Silicon (`macOS arm64`) port 
 
 ### Play (Bring Your Own Legal ROM)
 
-- **Via [RecompLauncher](https://recomplauncher.com):** Install the latest `psz-decomp-v*-macos-arm64.zip` release, drop in your legal `Phantasy Star 0 (USA).nds` (`C24E`) ROM during Easy Setup, and press Play.
+- **Via [RecompLauncher](https://recomplauncher.com/game/psz-decomp):** Install *Phantasy Star Zero* directly in RecompLauncher, drop in your legal `Phantasy Star 0 (USA).nds` (`C24E`) ROM during Easy Setup, and press Play.
 - **Standalone (`Phantasy Star Zero.app`):** Unzip the release and double-click `Phantasy Star Zero.app`. On first launch, a native macOS file picker asks for your legal `Phantasy Star 0 (USA).nds` ROM, verifies its header (`C24E`), and saves it into `~/Library/Application Support/DashGL/PhantasyStarZero/` so every future launch boots straight into the game (zero DS BIOS needed).
 
 ### Build & Package from Source (Zero ROM Needed at Build Time)

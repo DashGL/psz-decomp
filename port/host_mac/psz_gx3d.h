@@ -11,6 +11,11 @@
 
 #define GX_W 256
 #define GX_H 192
+#ifndef GX_MAX_SCALE
+#define GX_MAX_SCALE 1
+#endif
+#define GX_MAX_W (GX_W * GX_MAX_SCALE)
+#define GX_MAX_H (GX_H * GX_MAX_SCALE)
 
 typedef struct {
     float x, y, z, w; /* clip space */
@@ -70,10 +75,15 @@ typedef struct {
     int    prim_cnt;
     int    strip_parity;
 
+    /* Internal 3D resolution scale (1..GX_MAX_SCALE: 256x192 up to 1024x768) */
+    int      scale;
+    int      w;
+    int      h;
+
     /* Framebuffers (ARGB8888; alpha=0 means transparent to 2D BGs behind BG0) */
-    uint32_t fb_draw[GX_W * GX_H];
-    float    zbuf[GX_W * GX_H];
-    uint32_t fb_front[GX_W * GX_H];
+    uint32_t fb_draw[GX_MAX_W * GX_MAX_H];
+    float    zbuf[GX_MAX_W * GX_MAX_H];
+    uint32_t fb_front[GX_MAX_W * GX_MAX_H];
     int      has_front;
     uint32_t tri_drawn_frame;
     uint32_t tri_drawn_last;
@@ -137,6 +147,19 @@ static inline void gx_sync_clip_to_ram(uint8_t *ram) {
     }
 }
 
+static void gx_set_scale(int scale) {
+    if (scale < 1) scale = 1;
+    if (scale > GX_MAX_SCALE) scale = GX_MAX_SCALE;
+    g_gx.scale = scale;
+    g_gx.w = GX_W * scale;
+    g_gx.h = GX_H * scale;
+    g_gx.has_front = 0;
+    int npix = g_gx.w * g_gx.h;
+    memset(g_gx.fb_draw, 0, (size_t)npix * sizeof(uint32_t));
+    memset(g_gx.fb_front, 0, (size_t)npix * sizeof(uint32_t));
+    for (int i = 0; i < npix; i++) g_gx.zbuf[i] = 1.0e9f;
+}
+
 static void gx_init(void) {
     memset(&g_gx, 0, sizeof(g_gx));
     gx_mtx_identity(g_gx.mtx_proj);
@@ -147,7 +170,7 @@ static void gx_init(void) {
     g_gx.cur_r = g_gx.cur_g = g_gx.cur_b = 1.0f;
     g_gx.vp_x0 = 0; g_gx.vp_y0 = 0; g_gx.vp_x1 = 255; g_gx.vp_y1 = 191;
     g_gx.poly_attr = g_gx.poly_attr_next = 0x001f00c0u; /* alpha=31, front+back */
-    for (int i = 0; i < GX_W * GX_H; i++) g_gx.zbuf[i] = 1.0e9f;
+    gx_set_scale(1);
 }
 
 static inline int gx_cmd_param_count(uint8_t cmd) {
@@ -394,21 +417,27 @@ static inline GxVert gx_lerp_vert(const GxVert *a, const GxVert *b, float t) {
 static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const GxVert *v1, const GxVert *v2) {
     if (v0->w <= 1e-5f || v1->w <= 1e-5f || v2->w <= 1e-5f) { g_gx.dbg_clipped_out++; return; }
 
+    int gx_w = g_gx.w > 0 ? g_gx.w : GX_W;
+    int gx_h = g_gx.h > 0 ? g_gx.h : GX_H;
+    float sf = (float)(g_gx.scale > 0 ? g_gx.scale : 1);
+
     float invw0 = 1.0f / v0->w, invw1 = 1.0f / v1->w, invw2 = 1.0f / v2->w;
-    float vw = (float)(g_gx.vp_x1 - g_gx.vp_x0 + 1);
-    float vh = (float)(g_gx.vp_y1 - g_gx.vp_y0 + 1);
+    float vw = (float)(g_gx.vp_x1 - g_gx.vp_x0 + 1) * sf;
+    float vh = (float)(g_gx.vp_y1 - g_gx.vp_y0 + 1) * sf;
+    float vpx = (float)g_gx.vp_x0 * sf;
+    float vpy_bot = (float)(192 - g_gx.vp_y0) * sf;
 
     /* DS viewport Y=0 is bottom of screen, Y=191 is top of screen! */
-    float x0 = (float)g_gx.vp_x0 + (v0->x * invw0 * 0.5f + 0.5f) * vw;
-    float y0 = (float)(191 - g_gx.vp_y0) - (v0->y * invw0 * 0.5f + 0.5f) * vh;
+    float x0 = vpx + (v0->x * invw0 * 0.5f + 0.5f) * vw;
+    float y0 = vpy_bot - (v0->y * invw0 * 0.5f + 0.5f) * vh;
     float z0 = v0->z * invw0 * 0.5f + 0.5f;
 
-    float x1 = (float)g_gx.vp_x0 + (v1->x * invw1 * 0.5f + 0.5f) * vw;
-    float y1 = (float)(191 - g_gx.vp_y0) - (v1->y * invw1 * 0.5f + 0.5f) * vh;
+    float x1 = vpx + (v1->x * invw1 * 0.5f + 0.5f) * vw;
+    float y1 = vpy_bot - (v1->y * invw1 * 0.5f + 0.5f) * vh;
     float z1 = v1->z * invw1 * 0.5f + 0.5f;
 
-    float x2 = (float)g_gx.vp_x0 + (v2->x * invw2 * 0.5f + 0.5f) * vw;
-    float y2 = (float)(191 - g_gx.vp_y0) - (v2->y * invw2 * 0.5f + 0.5f) * vh;
+    float x2 = vpx + (v2->x * invw2 * 0.5f + 0.5f) * vw;
+    float y2 = vpy_bot - (v2->y * invw2 * 0.5f + 0.5f) * vh;
     float z2 = v2->z * invw2 * 0.5f + 0.5f;
 
     float area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
@@ -426,8 +455,8 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
     int maxy = (int)ceilf(fmaxf(fmaxf(y0, y1), y2));
     if (minx < 0) minx = 0;
     if (miny < 0) miny = 0;
-    if (maxx >= GX_W) maxx = GX_W - 1;
-    if (maxy >= GX_H) maxy = GX_H - 1;
+    if (maxx >= gx_w) maxx = gx_w - 1;
+    if (maxy >= gx_h) maxy = gx_h - 1;
     if (minx > maxx || miny > maxy) return;
 
     float inv_area = 1.0f / area;
@@ -443,22 +472,28 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
     float g0w = v0->g * invw0, g1w = v1->g * invw1, g2w = v2->g * invw2;
     float b0w = v0->b * invw0, b1w = v1->b * invw1, b2w = v2->b * invw2;
 
+    /* Incremental edge-function deltas for fast high-resolution software rasterization */
+    float de0_dx = -(y1 - y0) * inv_area, de0_dy = (x1 - x0) * inv_area;
+    float de1_dx = -(y2 - y1) * inv_area, de1_dy = (x2 - x1) * inv_area;
+    float de2_dx = -(y0 - y2) * inv_area, de2_dy = (x0 - x2) * inv_area;
+    float sx0 = (float)minx + 0.5f, sy0 = (float)miny + 0.5f;
+    float e0_row = ((x1 - x0) * (sy0 - y0) - (y1 - y0) * (sx0 - x0)) * inv_area;
+    float e1_row = ((x2 - x1) * (sy0 - y1) - (y2 - y1) * (sx0 - x1)) * inv_area;
+    float e2_row = ((x0 - x2) * (sy0 - y2) - (y0 - y2) * (sx0 - x2)) * inv_area;
+
     g_gx.tri_drawn_frame++;
 
-    for (int py = miny; py <= maxy; py++) {
-        float cy = (float)py + 0.5f;
-        for (int px = minx; px <= maxx; px++) {
-            float cx = (float)px + 0.5f;
-            float e0 = ((x1 - x0) * (cy - y0) - (y1 - y0) * (cx - x0)) * inv_area;
-            float e1 = ((x2 - x1) * (cy - y1) - (y2 - y1) * (cx - x1)) * inv_area;
-            float e2 = ((x0 - x2) * (cy - y2) - (y0 - y2) * (cx - x2)) * inv_area;
+    for (int py = miny; py <= maxy; py++, e0_row += de0_dy, e1_row += de1_dy, e2_row += de2_dy) {
+        float e0 = e0_row, e1 = e1_row, e2 = e2_row;
+        int row_off = py * gx_w;
+        for (int px = minx; px <= maxx; px++, e0 += de0_dx, e1 += de1_dx, e2 += de2_dx) {
             if (e0 < -1e-4f || e1 < -1e-4f || e2 < -1e-4f) continue;
 
             float w0 = e1, w1 = e2, w2 = e0;
             float z = w0 * z0 + w1 * z1 + w2 * z2;
             if (z < 0.0f || z > 1.0f) continue;
 
-            int pidx = py * GX_W + px;
+            int pidx = row_off + px;
             if (z > g_gx.zbuf[pidx]) continue;
 
             float iw = w0 * invw0 + w1 * invw1 + w2 * invw2;
@@ -912,7 +947,8 @@ static void gx_exec_cmd(uint8_t *ram, uint8_t cmd, const uint32_t *p) {
         g_gx.prim_cnt = 0;
         break;
     case 0x50: { /* SWAP_BUFFERS */
-        memcpy(g_gx.fb_front, g_gx.fb_draw, sizeof(g_gx.fb_front));
+        int npix = (g_gx.w > 0 && g_gx.h > 0) ? (g_gx.w * g_gx.h) : (GX_W * GX_H);
+        memcpy(g_gx.fb_front, g_gx.fb_draw, (size_t)npix * sizeof(uint32_t));
         g_gx.has_front = 1;
         g_gx.tri_drawn_last = g_gx.tri_drawn_frame;
         g_gx.tri_drawn_frame = 0;
@@ -925,7 +961,7 @@ static void gx_exec_cmd(uint8_t *ram, uint8_t cmd, const uint32_t *p) {
         }
         uint32_t ca5 = (cc >> 16) & 31u;
         uint32_t clear_px = (ca5 == 0) ? 0u : gx_bgr555_to_argb((uint16_t)(cc & 0x7fffu), (uint8_t)(ca5 * 255u / 31u));
-        for (int i = 0; i < GX_W * GX_H; i++) {
+        for (int i = 0; i < npix; i++) {
             g_gx.fb_draw[i] = clear_px;
             g_gx.zbuf[i] = 1.0f;
         }

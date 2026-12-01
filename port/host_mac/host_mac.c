@@ -37,10 +37,12 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#define GX_MAX_SCALE 4
 #include "wasm-rt.h"
 #include "psz_game.h"
 #include "psz_gx3d.h"
 #include "host_mac_dialog.h"
+#include "rl_achievements.h"
 
 #define PSZ_EXIT_NO_ROM     10
 #define PSZ_EXIT_WRONG_ROM  11
@@ -132,14 +134,20 @@ struct w2c_env {
     w2c_psz__game *game;
     SDL_Window *win;
     SDL_Renderer *ren;
-    SDL_Texture *tex_top;
-    SDL_Texture *tex_bot;
+    SDL_Texture *tex_eng0; /* Main 3D+2D engine (256*res_scale x 192*res_scale) */
+    SDL_Texture *tex_eng1; /* Sub 2D engine (256 x 192) */
     SDL_GameController *pad;
     int layout_horiz; /* 0 = vertical (512x768), 1 = side-by-side (1024x384) */
     int fullscreen;
+    int res_scale;    /* 1..4 internal 3D resolution scale (default 2 = 512x384) */
     int debug_hotkeys;
+    int save_loaded_reported;
+    uint32_t arm9_arena_ptr; /* WASM linear offset of 0x02000000 (g_arm9_mem) */
+    uint32_t active_ov0_ptr; /* WASM linear offset of active Slot-0 overlay (0x0211e640) */
     uint32_t fb_top[DS_W * DS_H];
     uint32_t fb_bot[DS_W * DS_H];
+    uint32_t fb_eng0_hd[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
+    uint32_t fb_2d_front[DS_W * DS_H];
     char data_dir[1024];
     char settings_path[1024];
     char rom_path[1024];
@@ -601,6 +609,176 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     }
 }
 
+/* Composite Main Engine (eng 0) at native HD 3D scale (256*S x 192*S) with crisp 2D layers
+ * properly Z-ordered behind and in front of the 3D BG0 layer. */
+static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
+                              uint32_t *tmp_behind, uint32_t *tmp_front, int scale) {
+    if (scale <= 1) {
+        render_ds_screen(mem, 0, out_hd);
+        return;
+    }
+    const int hd_w = DS_W * scale;
+    const int hd_h = DS_H * scale;
+    uint32_t io  = DS_IO_BASE;
+    uint32_t pal = DS_PAL_BASE;
+    uint32_t bg_vram_base = 0x06000000u;
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+
+    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) && g_gx.has_front && g_gx.scale == scale);
+    if (!has_3d) {
+        render_ds_screen(mem, 0, tmp_behind);
+        for (int sy = 0; sy < DS_H; sy++) {
+            for (int sx = 0; sx < DS_W; sx++) {
+                uint32_t px = tmp_behind[sy * DS_W + sx];
+                for (int dy = 0; dy < scale; dy++) {
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    for (int dx = 0; dx < scale; dx++) row[dx] = px;
+                }
+            }
+        }
+        return;
+    }
+
+    uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
+    for (int i = 0; i < DS_W * DS_H; i++) {
+        tmp_behind[i] = backdrop;
+        tmp_front[i] = 0u;
+    }
+
+    uint32_t char_step = ((dispcnt >> 24) & 7u) * 0x10000u;
+    uint32_t scr_step  = ((dispcnt >> 27) & 7u) * 0x10000u;
+    int seen_3d = 0;
+    for (int prio = 3; prio >= 0; prio--) {
+        for (int bg = 3; bg >= 0; bg--) {
+            if (!(dispcnt & (1u << (8 + bg)))) continue;
+            uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+            if ((bgcnt & 3u) != (uint32_t)prio) continue;
+            if (bg == 0 && (dispcnt & 8u)) {
+                seen_3d = 1;
+                continue;
+            }
+            uint32_t *dst2d = seen_3d ? tmp_front : tmp_behind;
+            uint32_t char_base = bg_vram_base + char_step + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+            uint32_t scr_base  = bg_vram_base + scr_step  + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+            int is_8bpp = (bgcnt >> 7) & 1;
+            uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, 0, bg) : 0u;
+            uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t sz = (bgcnt >> 14) & 3u;
+            uint32_t w_mask = (sz & 1) ? 511u : 255u;
+            uint32_t h_mask = (sz & 2) ? 511u : 255u;
+
+            for (int y = 0; y < DS_H; y++) {
+                uint32_t sy = ((uint32_t)y + vofs) & h_mask;
+                uint32_t ty = sy >> 3;
+                uint32_t py = sy & 7u;
+                for (int x = 0; x < DS_W; x++) {
+                    uint32_t sx = ((uint32_t)x + hofs) & w_mask;
+                    uint32_t tx = sx >> 3;
+                    uint32_t px = sx & 7u;
+                    uint32_t sb = 0;
+                    if (tx >= 32) sb += 1;
+                    if (ty >= 32) sb += (sz & 1) ? 2 : 1;
+                    uint32_t map_addr = scr_base + sb * 0x800u + (((ty & 31u) * 32u + (tx & 31u)) * 2u);
+                    uint16_t entry = rd16(mem, map_addr);
+                    uint32_t tile = entry & 0x3ffu;
+                    uint32_t fx = (entry & 0x400u) ? (7u - px) : px;
+                    uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+                    uint32_t cidx;
+                    if (is_8bpp) {
+                        cidx = mem[char_base + tile * 64u + fy * 8u + fx];
+                        if (cidx == 0) continue;
+                        if (ext_pal_base) {
+                            uint32_t pslot = (entry >> 12) & 0xfu;
+                            dst2d[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, ext_pal_base + (pslot * 256u + cidx) * 2u));
+                        } else {
+                            dst2d[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + cidx * 2u));
+                        }
+                    } else {
+                        uint8_t b = mem[char_base + tile * 32u + fy * 4u + (fx >> 1)];
+                        cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                        if (cidx == 0) continue;
+                        uint32_t pbank = (entry >> 12) & 0xfu;
+                        dst2d[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + (pbank * 16u + cidx) * 2u));
+                    }
+                }
+            }
+        }
+        if (dispcnt & (1u << 12)) {
+            render_ds_oam_prio(mem, 0, dispcnt, prio, seen_3d ? tmp_front : tmp_behind);
+        }
+    }
+
+    for (int sy = 0; sy < DS_H; sy++) {
+        for (int sx = 0; sx < DS_W; sx++) {
+            uint32_t fg = tmp_front[sy * DS_W + sx];
+            if (fg != 0u) {
+                for (int dy = 0; dy < scale; dy++) {
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    for (int dx = 0; dx < scale; dx++) row[dx] = fg;
+                }
+            } else {
+                uint32_t bg = tmp_behind[sy * DS_W + sx];
+                for (int dy = 0; dy < scale; dy++) {
+                    int hy = sy * scale + dy;
+                    uint32_t *row = out_hd + hy * hd_w + sx * scale;
+                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + sx * scale;
+                    for (int dx = 0; dx < scale; dx++) {
+                        uint32_t px3 = gxr[dx];
+                        uint32_t a = px3 >> 24;
+                        if (a == 0u) {
+                            row[dx] = bg;
+                        } else if (a >= 250u) {
+                            row[dx] = 0xff000000u | (px3 & 0x00ffffffu);
+                        } else {
+                            uint32_t ia = 255u - a;
+                            uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
+                            uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
+                            uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
+                            row[dx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+    if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+        int npix = hd_w * hd_h;
+        for (int i = 0; i < npix; i++) {
+            uint32_t p = out_hd[i];
+            uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+            if (mb_mode == 1) {
+                r += ((255u - r) * evy) >> 4;
+                g += ((255u - g) * evy) >> 4;
+                b += ((255u - b) * evy) >> 4;
+            } else {
+                r -= (r * evy) >> 4;
+                g -= (g * evy) >> 4;
+                b -= (b * evy) >> 4;
+            }
+            out_hd[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+        }
+    }
+}
+
+static void recreate_eng0_texture(struct w2c_env *env) {
+    if (!env->ren) return;
+    if (env->tex_eng0) {
+        SDL_DestroyTexture(env->tex_eng0);
+        env->tex_eng0 = NULL;
+    }
+    int s = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
+    env->tex_eng0 = SDL_CreateTexture(env->ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                                      DS_W * s, DS_H * s);
+}
+
 static void save_settings_ini(const struct w2c_env *env);
 
 static void apply_window_layout(struct w2c_env *env) {
@@ -622,12 +800,18 @@ static void apply_fullscreen_state(struct w2c_env *env) {
 
 static void update_window_title(struct w2c_env *env) {
     if (!env->win) return;
+    char title[192];
     if (!env->debug_hotkeys) {
-        SDL_SetWindowTitle(env->win, "Phantasy Star Zero");
+        if (env->res_scale > 1) {
+            snprintf(title, sizeof(title), "Phantasy Star Zero [%dx HD]", env->res_scale);
+            SDL_SetWindowTitle(env->win, title);
+        } else {
+            SDL_SetWindowTitle(env->win, "Phantasy Star Zero");
+        }
         return;
     }
-    char title[160];
-    snprintf(title, sizeof(title), "Phantasy Star Zero (F2:Layout 3:1-Hit 4:3x 5:KillAll)%s%s",
+    snprintf(title, sizeof(title), "Phantasy Star Zero [%dx] (F2:Layout F6:Scale 3:1-Hit 4:3x 5:KillAll)%s%s",
+             env->res_scale,
              env->dbg_one_hit ? " [1-HIT]" : "", env->dbg_turbo ? " [3x]" : "");
     SDL_SetWindowTitle(env->win, title);
 }
@@ -689,23 +873,35 @@ static void pump_input_and_render(struct w2c_env *env) {
                     env->layout_horiz = !env->layout_horiz;
                     apply_window_layout(env);
                     save_settings_ini(env);
+                } else if (sym == SDLK_F6 || (!env->debug_hotkeys && sym == SDLK_F3)) {
+                    env->res_scale = (env->res_scale % GX_MAX_SCALE) + 1;
+                    gx_set_scale(env->res_scale);
+                    recreate_eng0_texture(env);
+                    update_window_title(env);
+                    save_settings_ini(env);
+                    HOST_LOG("[host] 3D resolution scale -> %dx (%dx%d)\n",
+                             env->res_scale, DS_W * env->res_scale, DS_H * env->res_scale);
                 } else if (sym == SDLK_F11 || (sym == SDLK_f && (mod & KMOD_GUI)) || (sym == SDLK_RETURN && (mod & KMOD_ALT))) {
                     env->fullscreen = !env->fullscreen;
                     apply_fullscreen_state(env);
                     save_settings_ini(env);
                 } else if (env->debug_hotkeys && (sym == SDLK_F3 || sym == SDLK_3)) {
                     env->dbg_one_hit = !env->dbg_one_hit;
+                    if (env->dbg_one_hit) rl_ach_casual("debug");
                     fprintf(stderr, "[DEBUG] 1-Hit Kill mode: %s\n", env->dbg_one_hit ? "ON" : "OFF");
                     update_window_title(env);
                 } else if (env->debug_hotkeys && (sym == SDLK_F4 || sym == SDLK_4)) {
                     env->dbg_turbo = !env->dbg_turbo;
+                    if (env->dbg_turbo) rl_ach_casual("debug");
                     fprintf(stderr, "[DEBUG] Turbo 3x speed: %s\n", env->dbg_turbo ? "ON" : "OFF");
                     update_window_title(env);
                 } else if (env->debug_hotkeys && (sym == SDLK_F5 || sym == SDLK_5)) {
                     env->dbg_kill_wave = 1;
+                    rl_ach_casual("debug");
                     fprintf(stderr, "[DEBUG] 5: Kill active wave requested\n");
                 } else if (env->debug_hotkeys && (sym == SDLK_F9 || sym == SDLK_9)) {
                     env->dbg_play_credits = 1;
+                    rl_ach_casual("debug");
                     fprintf(stderr, "[DEBUG] 9: Replay Ending & Credits requested\n");
                 }
             } else if (ev.type == SDL_CONTROLLERDEVICEADDED && !env->pad) {
@@ -795,17 +991,18 @@ static void pump_input_and_render(struct w2c_env *env) {
     m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(keyxy >> 8);
 
     int skip_present = (env->dbg_turbo && ((env->frame_count % 3u) != 0u));
-    if (!skip_present && (env->tex_top || (env->save_frame_num > 0 && env->frame_count + 1 == (uint64_t)env->save_frame_num))) {
+    if (!skip_present && (env->tex_eng0 || (env->save_frame_num > 0 && env->frame_count + 1 == (uint64_t)env->save_frame_num))) {
         uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
         int swap_lcd = (powcnt >> 15) & 1;
-        render_ds_screen(m->data, 0, swap_lcd ? env->fb_top : env->fb_bot);
-        render_ds_screen(m->data, 1, swap_lcd ? env->fb_bot : env->fb_top);
+        int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
 
-        if (env->tex_top && env->tex_bot) {
+        if (env->tex_eng0 && env->tex_eng1) {
+            render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc);
+            render_ds_screen(m->data, 1, env->fb_bot);
             int ww = 0, wh = 0;
             SDL_GetRendererOutputSize(env->ren, &ww, &wh);
-            SDL_UpdateTexture(env->tex_top, NULL, env->fb_top, DS_W * (int)sizeof(uint32_t));
-            SDL_UpdateTexture(env->tex_bot, NULL, env->fb_bot, DS_W * (int)sizeof(uint32_t));
+            SDL_UpdateTexture(env->tex_eng0, NULL, env->fb_eng0_hd, (DS_W * sc) * (int)sizeof(uint32_t));
+            SDL_UpdateTexture(env->tex_eng1, NULL, env->fb_bot, DS_W * (int)sizeof(uint32_t));
             SDL_RenderClear(env->ren);
             SDL_Rect r_top, r_bot;
             if (env->layout_horiz) {
@@ -815,11 +1012,13 @@ static void pump_input_and_render(struct w2c_env *env) {
                 r_top = (SDL_Rect){ 0, 0, ww, wh / 2 };
                 r_bot = (SDL_Rect){ 0, wh / 2, ww, wh - wh / 2 };
             }
-            SDL_RenderCopy(env->ren, env->tex_top, NULL, &r_top);
-            SDL_RenderCopy(env->ren, env->tex_bot, NULL, &r_bot);
+            SDL_RenderCopy(env->ren, swap_lcd ? env->tex_eng0 : env->tex_eng1, NULL, &r_top);
+            SDL_RenderCopy(env->ren, swap_lcd ? env->tex_eng1 : env->tex_eng0, NULL, &r_bot);
             SDL_RenderPresent(env->ren);
         }
         if (env->save_frame_num > 0 && env->frame_count + 1 == (uint64_t)env->save_frame_num) {
+            render_ds_screen(m->data, 0, swap_lcd ? env->fb_top : env->fb_bot);
+            render_ds_screen(m->data, 1, swap_lcd ? env->fb_bot : env->fb_top);
             FILE *pf = fopen(env->save_frame_path, "wb");
             if (pf) {
                 fprintf(pf, "P6\n%d %d\n255\n", DS_W, DS_H * 2);
@@ -1095,9 +1294,59 @@ u32 w2c_env_psz_host_debug_flags(struct w2c_env *env) {
     return flags;
 }
 
+/* RecompAchievements Nintendo DS main RAM reader (0x000000..0x3fffff or 0x02000000..0x023fffff).
+ * Maps DS ARM9 static RAM (0x02000000..0x0211e640) to g_arm9_mem and active Slot-0 overlay
+ * (0x0211e640..0x02197f80) to the active overlay arena so rcheevos memory rules see real DS RAM. */
+static uint32_t psz_ach_read_ds_ram(uint32_t address, uint8_t *buffer, uint32_t num_bytes, void *ud) {
+    struct w2c_env *env = (struct w2c_env *)ud;
+    if (!env || !env->game || !buffer || num_bytes == 0) return 0;
+    uint32_t off = address;
+    if (address >= 0x02000000u && address < 0x02400000u) {
+        off = address - 0x02000000u;
+    } else if (address >= 0x00400000u) {
+        return 0;
+    }
+    if (off + num_bytes > 0x00400000u) return 0;
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    if (!m) return 0;
+    const uint32_t arm9_cap = 0x0011e640u;
+    const uint32_t ov0_cap  = 0x00079940u;
+    if (off + num_bytes <= arm9_cap && env->arm9_arena_ptr != 0) {
+        if ((uint64_t)env->arm9_arena_ptr + off + num_bytes > m->size) return 0;
+        memcpy(buffer, m->data + env->arm9_arena_ptr + off, num_bytes);
+        return num_bytes;
+    }
+    if (off >= arm9_cap && (off - arm9_cap) + num_bytes <= ov0_cap && env->active_ov0_ptr != 0) {
+        uint32_t o = off - arm9_cap;
+        if ((uint64_t)env->active_ov0_ptr + o + num_bytes > m->size) return 0;
+        memcpy(buffer, m->data + env->active_ov0_ptr + o, num_bytes);
+        return num_bytes;
+    }
+    memset(buffer, 0, num_bytes);
+    return num_bytes;
+}
+
 u32 w2c_env_psz_host_overlay_load(struct w2c_env *env, u32 ov_id) {
-    (void)env;
     fprintf(stderr, "[OVERLAY] Activated statically-linked ov%03u\n", ov_id);
+    if (env && env->game && ov_id <= 18u) {
+        env->active_ov0_ptr = w2c_psz__game_psz_port_arena_ptr(env->game, ov_id + 1u);
+    }
+    switch (ov_id) {
+    case 0:  rl_ach_presence("Title Screen"); break;
+    case 4:  rl_ach_presence("Dairon City / Field"); rl_ach_event("entered_gameplay"); break;
+    case 6:  rl_ach_presence("Ending & Credits"); rl_ach_event("beat_game"); break;
+    case 11: rl_ach_presence("Character Creation"); break;
+    case 12: rl_ach_presence("Dairon City Facility"); break;
+    case 13: rl_ach_presence("Multi-Play Lobby"); break;
+    case 14: rl_ach_presence("Main Menu"); break;
+    case 17: rl_ach_presence("Story Cutscene"); break;
+    case 19: rl_ach_presence("Boss: Dark Falz"); rl_ach_event("encounter_dark_falz"); break;
+    case 20: rl_ach_presence("Boss: Reyburn"); rl_ach_event("encounter_reyburn"); break;
+    case 21: rl_ach_presence("Boss: Octo Diablo"); rl_ach_event("encounter_octo_diablo"); break;
+    case 22: rl_ach_presence("Boss: Chaos & Mobius"); rl_ach_event("encounter_chaos_mobius"); break;
+    case 31: rl_ach_presence("Boss: Mother Trinity"); rl_ach_event("encounter_mother_trinity"); break;
+    default: break;
+    }
     return 1;
 }
 
@@ -1113,6 +1362,10 @@ u32 w2c_env_psz_host_save_read(struct w2c_env *env, u32 off, u32 dst_ptr, u32 le
     fseek(f, off, SEEK_SET);
     size_t n = fread(dst, 1, len, f);
     fclose(f);
+    if (n > 0 && !env->save_loaded_reported) {
+        env->save_loaded_reported = 1;
+        rl_ach_save_loaded();
+    }
     return (u32)n;
 }
 
@@ -1228,6 +1481,9 @@ static void load_settings_ini(struct w2c_env *env) {
             else if (strcasecmp(v, "vertical") == 0) env->layout_horiz = 0;
         } else if (strcasecmp(k, "fullscreen") == 0) {
             env->fullscreen = (strcasecmp(v, "true") == 0 || strcmp(v, "1") == 0 || strcasecmp(v, "yes") == 0) ? 1 : 0;
+        } else if (strcasecmp(k, "res_scale") == 0) {
+            int s = atoi(v);
+            if (s >= 1 && s <= GX_MAX_SCALE) env->res_scale = s;
         }
     }
     fclose(f);
@@ -1240,6 +1496,7 @@ static void save_settings_ini(const struct w2c_env *env) {
     fprintf(f, "# Phantasy Star Zero Settings\n");
     fprintf(f, "layout = %s\n", env->layout_horiz ? "horizontal" : "vertical");
     fprintf(f, "fullscreen = %s\n", env->fullscreen ? "true" : "false");
+    fprintf(f, "res_scale = %d\n", (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 2);
     fclose(f);
 }
 
@@ -1594,6 +1851,7 @@ static void print_usage(const char *prog) {
            "  --data <dir>                  Data directory for saves, settings, logs, and installed ROM\n"
            "                                (defaults to $RECOMPLAUNCHER_DATA or ~/Library/Application Support/DashGL/PhantasyStarZero)\n"
            "  --layout vertical|horizontal  Dual-screen layout (toggle live with F2)\n"
+           "  --scale <1..4>                Internal 3D resolution scale: 1x..4x (cycle live with F6)\n"
            "  --fullscreen | --windowed     Start fullscreen or windowed (toggle live with F11 / Cmd+F)\n"
            "  --save-path <file>            Override save file path\n"
            "  --rom-dir <dir>               Load from dsd-extracted folder instead of raw .nds\n"
@@ -1614,6 +1872,8 @@ int main(int argc, char **argv) {
     int explicit_rom = 0;
     int cli_layout = -1;
     int cli_fullscreen = -1;
+    int cli_scale = -1;
+    env.res_scale = 2; /* Default 2x HD (512x384) 3D resolution on desktop */
     char cli_data_dir[1024];
     cli_data_dir[0] = '\0';
 
@@ -1656,6 +1916,9 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--layout") == 0 && i + 1 < argc) {
             const char *l = argv[++i];
             cli_layout = (strcmp(l, "horizontal") == 0 || strcmp(l, "side") == 0) ? 1 : 0;
+        } else if (strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {
+            int s = atoi(argv[++i]);
+            if (s >= 1 && s <= GX_MAX_SCALE) cli_scale = s;
         } else if (strcmp(argv[i], "--fullscreen") == 0) {
             cli_fullscreen = 1;
         } else if (strcmp(argv[i], "--windowed") == 0) {
@@ -1716,6 +1979,8 @@ int main(int argc, char **argv) {
     }
     if (cli_layout >= 0) env.layout_horiz = cli_layout;
     if (cli_fullscreen >= 0) env.fullscreen = cli_fullscreen;
+    if (cli_scale >= 1) env.res_scale = cli_scale;
+    else if (headless) env.res_scale = 1;
 
     /* Default save file inside unified data directory unless --save-path was passed */
     if (!env.save_path[0]) {
@@ -1815,8 +2080,8 @@ int main(int argc, char **argv) {
         );
         update_window_title(&env);
         env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-        env.tex_top = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
-        env.tex_bot = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
+        recreate_eng0_texture(&env);
+        env.tex_eng1 = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
         for (int j = 0; j < SDL_NumJoysticks(); j++) {
             if (SDL_IsGameController(j)) {
                 env.pad = SDL_GameControllerOpen(j);
@@ -1827,6 +2092,7 @@ int main(int argc, char **argv) {
 
     wasm_rt_init();
     gx_init();
+    gx_set_scale(env.res_scale);
     w2c_psz__game *game = (w2c_psz__game *)calloc(1, sizeof(w2c_psz__game));
     env.game = game;
     wasm2c_psz__game_instantiate(game, &env);
@@ -1843,8 +2109,14 @@ int main(int argc, char **argv) {
 
     u32 patched = w2c_psz__game_psz_port_apply_relocs(game);
     HOST_LOG("[host] Runtime relocator patched %u internal data/vtable/dispatch pointers.\n", patched);
+    env.arm9_arena_ptr = w2c_psz__game_psz_port_arena_ptr(game, 0);
 
-    HOST_LOG("[host] Booting native compiled Phantasy Star Zero (arm64 Mach-O)...\n");
+    rl_ach_set_info("psz-decomp", "0.2.0");
+    if (rl_ach_init("nds", psz_ach_read_ds_ram, &env)) {
+        HOST_LOG("[ach] Connected to RecompLauncher Achievements.\n");
+    }
+
+    HOST_LOG("[host] Booting native compiled Phantasy Star Zero (%dx 3D)...\n", env.res_scale);
     u32 ok = w2c_psz__game_psz_boot_init(game);
     HOST_LOG("[host] psz_boot_init returned %u\n", ok);
 
@@ -1854,6 +2126,7 @@ int main(int argc, char **argv) {
         if (!env.vblank_pumped_this_frame) {
             pump_input_and_render(&env);
         }
+        rl_ach_frame();
         if (env.verify_mode != 0) {
             u32 vr = w2c_psz__game_psz_verify_tick(game, (u32)env.verify_mode);
             env.verify_keys = (uint16_t)(vr & 0xffffu);
@@ -1865,6 +2138,7 @@ int main(int argc, char **argv) {
         if (!cont) break;
     }
 
+    rl_ach_shutdown();
     HOST_LOG("[host] Shutting down after %llu frames (%d unique stubs hit, gx_mmio=%llu, gx_fifo=%llu, swaps=%u, begins=%u, verts=%u, submits=%u, tris=%u, clip0=%u, cull=%u, area0=%u)\n",
              (unsigned long long)env.frame_count, env.logged_stub_count,
              (unsigned long long)g_gx_mmio_writes, (unsigned long long)g_gx_fifo_words,
@@ -1876,8 +2150,8 @@ int main(int argc, char **argv) {
     free(env.rom_buf);
 
     if (env.pad) SDL_GameControllerClose(env.pad);
-    if (env.tex_top) SDL_DestroyTexture(env.tex_top);
-    if (env.tex_bot) SDL_DestroyTexture(env.tex_bot);
+    if (env.tex_eng0) SDL_DestroyTexture(env.tex_eng0);
+    if (env.tex_eng1) SDL_DestroyTexture(env.tex_eng1);
     if (env.ren) SDL_DestroyRenderer(env.ren);
     if (env.win) SDL_DestroyWindow(env.win);
     if (!headless) SDL_Quit();

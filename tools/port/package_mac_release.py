@@ -56,6 +56,7 @@ Optional flags:
   --rom <path> / --game <path>   Explicit path to Phantasy Star 0 (USA).nds
   --data <dir>                   Override data directory (saves, settings, logs)
   --layout vertical|horizontal   Dual-screen layout (default: vertical)
+  --scale <1..4>                 Internal 3D resolution scale: 1x..4x (default: 2)
   --fullscreen / --windowed      Start in fullscreen or windowed mode
 
 Controls
@@ -68,6 +69,7 @@ Controls
   L / R           Q / W / Gamepad Left & Right Shoulders
   Start / Select  Enter / Right Shift / Gamepad Start & Back
   Touchscreen     Left Mouse Click & Drag on the Bottom Screen
+  3D Resolution   F6 or F3 (cycles 1x Native / 2x HD / 3x Full HD / 4x Ultra)
   Layout Toggle   F2 (switches between Vertical and Side-by-Side live)
   Fullscreen      F11 / Cmd+F
   Quit            Cmd+Q
