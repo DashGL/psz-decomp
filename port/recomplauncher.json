@@ -2,7 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Phantasy Star Zero",
-  "repo": "DashGL/psz-decomp",
+  "repo": "kion-dgl/psz-decomp",
   "inputs": [
     {
       "id": "game",

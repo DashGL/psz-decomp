@@ -60,7 +60,7 @@ This repository includes a clean-room native Apple Silicon (`macOS arm64`) port 
 
 ## WebAssembly Browser Port (BYO ROM)
 
-Play directly in Safari, Chrome, or Firefox via **[GitHub Pages](https://dashgl.github.io/psz-decomp/)** (automatically built clean-room and deployed by [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml) with zero copyrighted ROM bytes hosted):
+Play directly in Safari, Chrome, or Firefox via **[GitHub Pages](https://kion-dgl.github.io/psz-decomp/)** (automatically built clean-room and deployed by [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml) with zero copyrighted ROM bytes hosted):
 
 - Drag and drop your legally obtained `Phantasy Star 0 (USA).nds` (`C24E`) ROM onto the page — everything runs 100% locally in your browser with optional IndexedDB ROM caching, `localStorage` saves, `.sav` export/import, touch, keyboard, and Gamepad API support.
 - To build and serve locally:

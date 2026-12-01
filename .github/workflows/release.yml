@@ -207,4 +207,4 @@ jobs:
             - **Windows (`x64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-windows-x64.zip` (`psz-win.exe` + `SDL2.dll` + `recomplauncher.json`)
             - **macOS (`Apple Silicon arm64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-macos-arm64.zip` (`Phantasy Star Zero.app` + `recomplauncher.json`)
             - **Android (`arm64-v8a`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-android-arm64.apk` (BYO-ROM picker + touch & gamepad controls)
-            - **Browser (WebAssembly):** Live on GitHub Pages at https://dashgl.github.io/psz-decomp/
+            - **Browser (WebAssembly):** Live on GitHub Pages at https://kion-dgl.github.io/psz-decomp/
