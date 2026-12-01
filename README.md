@@ -1,5 +1,7 @@
 # Phantasy Star Zero Decompilation (`psz-us` / `C24E`)
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A from-scratch, clean-room decompilation of **Phantasy Star Zero** (`NTR-C24E-USA`,
 `Phantasy Star 0 (USA).nds`, MD5 `0ef2ab31b0068c0832bd6a5ef901dd0c`, released
 2009-11-10 in North America) into **byte-matching C/C++**.
@@ -30,27 +32,42 @@ and `python tools/progress_map.py`):
 
 ## Native macOS (Apple Silicon) Port
 
-This repository also includes a clean-room native Apple Silicon (`macOS arm64`) port built directly from the decompiled C/C++ in `src/` plus pure-C NitroSDK/CRT/hardware shims in `port/shim/` and an SDL2 + software 3D GX host in `port/host_mac/` (zero inline assembly, zero tracked `.s`/`.S` files).
+This repository includes a clean-room native Apple Silicon (`macOS arm64`) port built directly from the decompiled C/C++ in `src/` plus pure-C NitroSDK/CRT/hardware shims in `port/shim/` and an SDL2 + software 3D GX host in `port/host_mac/` (zero inline assembly, zero tracked `.s`/`.S` files, and **zero ROM files required at build time**).
 
-### Build & Run (Bring Your Own Legal ROM)
+### Play (Bring Your Own Legal ROM)
+
+- **Via [RecompLauncher](https://recomplauncher.com):** Install the latest `psz-decomp-v*-macos-arm64.zip` release, drop in your legal `Phantasy Star 0 (USA).nds` (`C24E`) ROM during Easy Setup, and press Play.
+- **Standalone (`Phantasy Star Zero.app`):** Unzip the release and double-click `Phantasy Star Zero.app`. On first launch, a native macOS file picker asks for your legal `Phantasy Star 0 (USA).nds` ROM, verifies its header (`C24E`), and saves it into `~/Library/Application Support/DashGL/PhantasyStarZero/` so every future launch boots straight into the game (zero DS BIOS needed).
+
+### Build & Package from Source (Zero ROM Needed at Build Time)
 
 1. Install build tools via Homebrew:
    ```sh
    brew install llvm lld wabt sdl2
    ```
-2. Extract your legally obtained `assets/psz-us.nds` + `assets/bios7.bin` into `assets/extracted/` using `dsd` (see Setup below).
-3. Build the native executable (`tools/port/gen_data_c.py` generates `port/generated/` locally at build time):
+2. Build the native executable (`tools/port/gen_data_c.py` generates the clean-room runtime relocator under `port/generated/`):
    ```sh
    python3 tools/port/build_mac.py
    ```
-4. Run directly with your ROM (no BIOS needed at runtime):
+3. Run directly (prompts for your `.nds` ROM on first boot, or pass `--rom`):
    ```sh
    ./port/build/psz-mac --rom "Phantasy Star 0 (USA).nds"
    ```
-5. Optionally package a self-contained [RecompLauncher](https://recomplauncher.com)-compatible archive under `port/dist/`:
+4. Package a self-contained `.app` + [RecompLauncher](https://recomplauncher.com) release archive under `port/dist/`:
    ```sh
-   python3 tools/port/package_mac_release.py
+   python3 tools/port/package_mac_release.py --version 0.1.0
    ```
+
+## WebAssembly Browser Port (BYO ROM)
+
+Play directly in Safari, Chrome, or Firefox via **[GitHub Pages](https://dashgl.github.io/psz-decomp/)** (automatically built clean-room and deployed by [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml) with zero copyrighted ROM bytes hosted):
+
+- Drag and drop your legally obtained `Phantasy Star 0 (USA).nds` (`C24E`) ROM onto the page — everything runs 100% locally in your browser with optional IndexedDB ROM caching, `localStorage` saves, `.sav` export/import, touch, keyboard, and Gamepad API support.
+- To build and serve locally:
+  ```sh
+  python3 tools/port/build_web.py
+  python3 -m http.server 8420 --directory port/web
+  ```
 
 ## What "Matching" Means
 

@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Package a self-contained RecompLauncher-compatible macOS arm64 release archive.
 
-Output: port/dist/psz-decomp-macOS-arm64.zip containing:
-  - psz-mac                (arm64 Mach-O, rpath rewritten to @executable_path)
-  - libSDL2-2.0.0.dylib    (bundled SDL2 shim)
-  - libSDL3.dylib          (bundled SDL3 runtime dlopen'd by sdl2-compat)
-  - recomplauncher.json    (RecompLauncher manifest + verified USA ROM hashes)
-  - README.txt             (controls & usage)
+Output: port/dist/psz-decomp-v<version>-macos-arm64.zip containing:
+  - Phantasy Star Zero.app/
+      Contents/Info.plist
+      Contents/MacOS/psz-mac                (arm64 Mach-O, @executable_path rpath)
+      Contents/MacOS/libSDL2-2.0.0.dylib    (bundled SDL2 shim)
+      Contents/MacOS/libSDL3.dylib          (bundled SDL3 runtime dlopen'd by sdl2-compat)
+  - recomplauncher.json                     (RecompLauncher format-1 manifest)
+  - README.txt                              (first-boot setup & controls)
 
-Zero copyrighted ROM bytes or BIOS files are included; users supply their own
-Phantasy Star 0 (USA).nds dump (placed next to psz-mac or via RecompLauncher).
+Zero copyrighted ROM bytes or BIOS files are included; players supply their own
+legally obtained Phantasy Star 0 (USA).nds dump on first boot or via RecompLauncher.
 """
+import argparse
 import os
 import shutil
 import stat
@@ -23,26 +26,37 @@ REPO = Path(__file__).resolve().parents[2]
 BUILD_BIN = REPO / "port" / "build" / "psz-mac"
 MANIFEST = REPO / "port" / "recomplauncher.json"
 DIST_DIR = REPO / "port" / "dist"
-STAGE_DIR = DIST_DIR / "macOS-arm64"
-OUT_ZIP = DIST_DIR / "psz-decomp-macOS-arm64.zip"
+STAGE_DIR = DIST_DIR / "macos-arm64"
+APP_NAME = "Phantasy Star Zero.app"
 
 README_TEXT = """Phantasy Star Zero — Native Apple Silicon (macOS arm64) Port
 ===========================================================
 
-Setup
------
-Place your legally dumped retail ROM named:
-  Phantasy Star 0 (USA).nds   (or psz-us.nds)
-in the same folder as `psz-mac` (or launch via RecompLauncher, which verifies
-and places the ROM automatically). Zero Nintendo DS BIOS files are needed.
+Quick Start (Bring Your Own Legal ROM)
+--------------------------------------
+1. Double-click "Phantasy Star Zero.app" (or install via RecompLauncher).
+2. On first launch, select your legally obtained retail dump of:
+     Phantasy Star 0 (USA).nds   (Nintendo DS game code: C24E)
+   The app verifies the ROM and saves a copy in your app data folder so every
+   future launch boots straight into the game. Zero DS BIOS files are needed.
 
-Run from Terminal
------------------
-  ./psz-mac --rom "Phantasy Star 0 (USA).nds"
+Where Your Data Is Stored
+-------------------------
+  Standalone:      ~/Library/Application Support/DashGL/PhantasyStarZero/
+  RecompLauncher:  {install}/recompdata/  (via RECOMPLAUNCHER_DATA)
+    - saves/psz_save.sav   (game saves)
+    - settings.ini         (layout & fullscreen preferences)
+    - logs/psz.log         (diagnostic log)
+
+Run from Terminal (Optional)
+----------------------------
+  "./Phantasy Star Zero.app/Contents/MacOS/psz-mac" --rom "Phantasy Star 0 (USA).nds"
 
 Optional flags:
-  --layout vertical      Vertical dual-screen stack (default, 512x768)
-  --layout horizontal    Side-by-side dual-screen layout (1024x384)
+  --rom <path> / --game <path>   Explicit path to Phantasy Star 0 (USA).nds
+  --data <dir>                   Override data directory (saves, settings, logs)
+  --layout vertical|horizontal   Dual-screen layout (default: vertical)
+  --fullscreen / --windowed      Start in fullscreen or windowed mode
 
 Controls
 --------
@@ -55,7 +69,40 @@ Controls
   Start / Select  Enter / Right Shift / Gamepad Start & Back
   Touchscreen     Left Mouse Click & Drag on the Bottom Screen
   Layout Toggle   F2 (switches between Vertical and Side-by-Side live)
-  Quit            Esc / Cmd+Q
+  Fullscreen      F11 / Cmd+F
+  Quit            Cmd+Q
+"""
+
+
+def make_info_plist(version: str) -> str:
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Phantasy Star Zero</string>
+    <key>CFBundleExecutable</key>
+    <string>psz-mac</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.dashgl.psz-decomp</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Phantasy Star Zero</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>{version}</string>
+    <key>CFBundleVersion</key>
+    <string>{version}</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>
 """
 
 
@@ -70,7 +117,23 @@ def find_brew_prefix():
     return Path("/opt/homebrew")
 
 
+def verify_portable_deps(binary: Path):
+    ot = subprocess.run(["otool", "-L", str(binary)], capture_output=True, text=True, check=True).stdout
+    bad = []
+    for line in ot.splitlines()[1:]:
+        dep = line.strip().split(" ", 1)[0]
+        if dep.startswith(("/opt/homebrew", "/usr/local")):
+            bad.append(dep)
+    if bad:
+        raise RuntimeError(f"{binary.name} still references non-portable libraries: {bad}")
+
+
 def main():
+    ap = argparse.ArgumentParser(description="Package portable macOS arm64 .app release for RecompLauncher")
+    ap.add_argument("--version", default="0.1.0", help="Release version string (default: 0.1.0)")
+    args = ap.parse_args()
+    version = args.version.lstrip("v")
+
     if not BUILD_BIN.is_file():
         print(f"[ERROR] {BUILD_BIN} not found; run python3 tools/port/build_mac.py first.", file=sys.stderr)
         sys.exit(1)
@@ -80,27 +143,28 @@ def main():
     sdl3_src = brew / "opt" / "sdl3" / "lib" / "libSDL3.0.dylib"
     if not sdl2_src.is_file():
         sdl2_src = brew / "lib" / "libSDL2-2.0.0.dylib"
-
-    saved_sav = None
-    sav_path = STAGE_DIR / "psz_save.sav"
-    if sav_path.is_file():
-        saved_sav = sav_path.read_bytes()
+    if not sdl3_src.is_file():
+        sdl3_src = brew / "lib" / "libSDL3.dylib"
 
     if STAGE_DIR.exists():
         shutil.rmtree(STAGE_DIR)
-    STAGE_DIR.mkdir(parents=True, exist_ok=True)
+    app_dir = STAGE_DIR / APP_NAME
+    contents_dir = app_dir / "Contents"
+    macos_dir = contents_dir / "MacOS"
+    macos_dir.mkdir(parents=True, exist_ok=True)
 
-    dst_bin = STAGE_DIR / "psz-mac"
+    (contents_dir / "Info.plist").write_text(make_info_plist(version), encoding="utf-8")
+
+    dst_bin = macos_dir / "psz-mac"
     shutil.copy2(BUILD_BIN, dst_bin)
     os.chmod(dst_bin, dst_bin.stat().st_mode | stat.S_IWUSR | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
     bundled_libs = []
     if sdl2_src.is_file():
-        dst_sdl2 = STAGE_DIR / "libSDL2-2.0.0.dylib"
+        dst_sdl2 = macos_dir / "libSDL2-2.0.0.dylib"
         shutil.copy2(sdl2_src, dst_sdl2)
         os.chmod(dst_sdl2, 0o755)
         bundled_libs.append(dst_sdl2)
-        # Inspect exact install name currently recorded in psz-mac
         ot = subprocess.run(["otool", "-L", str(dst_bin)], capture_output=True, text=True, check=True).stdout
         for line in ot.splitlines():
             line = line.strip()
@@ -113,34 +177,37 @@ def main():
             run(["install_name_tool", "-add_rpath", "@executable_path", str(dst_bin)])
 
     if sdl3_src.is_file():
-        # sdl2-compat dlopens @loader_path/libSDL3.dylib and @executable_path/libSDL3.dylib (no .0 suffix)
-        dst_sdl3 = STAGE_DIR / "libSDL3.dylib"
+        # sdl2-compat dlopens @loader_path/libSDL3.dylib and @executable_path/libSDL3.dylib
+        dst_sdl3 = macos_dir / "libSDL3.dylib"
         shutil.copy2(sdl3_src, dst_sdl3)
         os.chmod(dst_sdl3, 0o755)
         bundled_libs.append(dst_sdl3)
         run(["install_name_tool", "-id", "@executable_path/libSDL3.dylib", str(dst_sdl3)])
 
-    # Ad-hoc codesign modified arm64 Mach-O binaries (required on Apple Silicon macOS)
     for target in bundled_libs + [dst_bin]:
+        verify_portable_deps(target)
         run(["codesign", "--force", "--sign", "-", str(target)])
+    run(["codesign", "--force", "--sign", "-", str(app_dir)])
+    run(["codesign", "--verify", "--deep", "--strict", str(app_dir)])
 
     shutil.copy2(MANIFEST, STAGE_DIR / "recomplauncher.json")
     (STAGE_DIR / "README.txt").write_text(README_TEXT, encoding="utf-8")
 
-    if OUT_ZIP.exists():
-        OUT_ZIP.unlink()
-    with zipfile.ZipFile(OUT_ZIP, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for p in sorted(STAGE_DIR.iterdir()):
-            zf.write(p, arcname=p.name)
+    out_zip = DIST_DIR / f"psz-decomp-v{version}-macos-arm64.zip"
+    if out_zip.exists():
+        out_zip.unlink()
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for p in sorted(STAGE_DIR.rglob("*")):
+            if p.is_file():
+                rel = p.relative_to(STAGE_DIR).as_posix()
+                zf.write(p, arcname=rel)
 
-    print(f"[OK] Packaged portable macOS arm64 release -> {OUT_ZIP} ({OUT_ZIP.stat().st_size / (1024*1024):.2f} MiB)")
-    print("Contents:")
-    for p in sorted(STAGE_DIR.iterdir()):
-        print(f"  {p.name:28s} {p.stat().st_size / (1024*1024):6.2f} MiB")
-
-    if saved_sav is not None:
-        sav_path.write_bytes(saved_sav)
-        print(f"[OK] Preserved local {sav_path.name} (excluded from zip)")
+    print(f"[OK] Packaged portable macOS arm64 release -> {out_zip} ({out_zip.stat().st_size / (1024*1024):.2f} MiB)")
+    print("Archive contents:")
+    for p in sorted(STAGE_DIR.rglob("*")):
+        if p.is_file():
+            rel = p.relative_to(STAGE_DIR).as_posix()
+            print(f"  {rel:56s} {p.stat().st_size / (1024*1024):6.2f} MiB")
 
 
 if __name__ == "__main__":

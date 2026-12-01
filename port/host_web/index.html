@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phantasy Star Zero — WebAssembly Port (BYO ROM)</title>
+<style>
+  :root {
+    --bg: #0b0f18;
+    --panel: #131a29;
+    --border: #24324d;
+    --accent: #38bdf8;
+    --accent-dim: #1d4ed8;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --err: #f87171;
+    --ok: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(circle at top, #131e36 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: flex; flex-direction: column; height: 100vh; width: 100vw;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px; background: rgba(19,26,41,0.92);
+    border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.02em; }
+  .badge {
+    font-size: 11px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.35);
+    font-weight: 600;
+  }
+  .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  button, .file-btn {
+    background: #1b253b; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover, .file-btn:hover { background: #243352; border-color: var(--accent); }
+  button.primary { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #2563eb; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  #fps { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 68px; text-align: right; }
+
+  main {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden; padding: 12px;
+  }
+  #dropOverlay {
+    max-width: 540px; width: 100%; padding: 34px 28px; text-align: center;
+    background: rgba(19,26,41,0.94); border: 2px dashed var(--border);
+    border-radius: 16px; box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+    transition: border-color 0.15s, background 0.15s, transform 0.15s;
+  }
+  #dropOverlay.dragover {
+    border-color: var(--accent); background: rgba(24,38,64,0.98); transform: scale(1.015);
+  }
+  #dropOverlay h1 { margin: 0 0 8px; font-size: 22px; }
+  #dropOverlay p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .drop-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .error-box {
+    margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 13px;
+    background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.45);
+    color: var(--err); display: none; text-align: left;
+  }
+  .status-line {
+    margin-top: 12px; font-size: 13px; color: var(--accent); min-height: 18px;
+  }
+  .cache-opt {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted);
+    margin-top: 10px; cursor: pointer;
+  }
+
+  #stage {
+    display: none; align-items: center; justify-content: center; gap: 4px;
+    max-width: 100%; max-height: 100%; user-select: none; -webkit-user-select: none;
+  }
+  #stage.vertical { flex-direction: column; }
+  #stage.horizontal { flex-direction: row; }
+  canvas.ds {
+    background: #000; border: 1px solid #1e293b; border-radius: 4px;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    touch-action: none;
+  }
+  #stage.vertical canvas.ds {
+    height: min(calc((100vh - 96px) / 2), calc((100vw - 32px) * 0.75));
+    width: auto; aspect-ratio: 256 / 192;
+  }
+  #stage.horizontal canvas.ds {
+    width: min(calc((100vw - 36px) / 2), calc((100vh - 96px) * 4 / 3));
+    height: auto; aspect-ratio: 256 / 192;
+  }
+
+  #logDrawer {
+    display: none; height: 150px; background: #070b12;
+    border-top: 1px solid var(--border); padding: 8px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    color: #93c5fd; overflow-y: auto; white-space: pre-wrap;
+  }
+  footer {
+    padding: 5px 14px; font-size: 11px; color: var(--muted);
+    background: rgba(11,15,24,0.92); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  kbd {
+    background: #1e293b; border: 1px solid #334155; border-radius: 4px;
+    padding: 1px 4px; font-size: 10px; color: var(--text);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span>Phantasy Star Zero</span>
+      <span class="badge">WebAssembly · BYO ROM</span>
+    </div>
+    <div class="controls">
+      <button id="btnLayout" title="Toggle Vertical / Side-by-Side (F2)">Layout: Vertical</button>
+      <button id="btnFull" title="Fullscreen (F11)">Fullscreen</button>
+      <button id="btnExportSav" title="Download psz_save.sav">Export .sav</button>
+      <button id="btnImportSav" title="Load psz_save.sav">Import .sav</button>
+      <button id="btnClearRom" style="display:none" title="Remove cached ROM from IndexedDB">Forget ROM</button>
+      <button id="btnLogs">Logs</button>
+      <span id="fps">-- FPS</span>
+    </div>
+  </header>
+
+  <main id="dropZone">
+    <div id="dropOverlay">
+      <h1>Drop your Phantasy Star 0 (USA).nds ROM</h1>
+      <p>
+        100% local in your browser — your ROM never leaves your device.<br>
+        Requires the USA retail dump (Nintendo DS game code <strong>C24E</strong>). Zero BIOS needed.
+      </p>
+      <div class="drop-actions">
+        <button id="btnBrowse" class="primary">Choose .nds ROM…</button>
+        <button id="btnResumeCached" class="primary" style="display:none">Boot Cached ROM</button>
+      </div>
+      <label class="cache-opt">
+        <input id="chkCacheRom" type="checkbox" checked>
+        Remember ROM locally in browser (IndexedDB) for instant reload
+      </label>
+      <div id="statusLine" class="status-line">Loading WebAssembly engine…</div>
+      <div id="errorBox" class="error-box"></div>
+      <p class="hint" style="margin-top:16px;margin-bottom:0">
+        Controls: <kbd>Arrows</kbd> D-Pad · <kbd>Z</kbd> A · <kbd>X</kbd> B · <kbd>A</kbd> Y · <kbd>S</kbd> X ·
+        <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>RShift</kbd> Select · Mouse/Touch on bottom screen · Gamepad supported
+      </p>
+    </div>
+
+    <div id="stage" class="vertical">
+      <canvas id="topCanvas" class="ds" width="256" height="192"></canvas>
+      <canvas id="botCanvas" class="ds" width="256" height="192"></canvas>
+    </div>
+  </main>
+
+  <div id="logDrawer"></div>
+
+  <footer>
+    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout</span>
+    <span id="padStatus">Gamepad: none</span>
+  </footer>
+</div>
+
+<input id="romInput" type="file" accept=".nds" style="display:none">
+<input id="savInput" type="file" accept=".sav" style="display:none">
+
+<script>
+(() => {
+  const SAVE_SIZE = 65536;
+  const SAVE_KEY = "psz_web_save_v1";
+  const DB_NAME = "psz_web_db";
+  const DB_STORE = "roms";
+
+  const $ = (id) => document.getElementById(id);
+  const dropZone = $("dropZone");
+  const dropOverlay = $("dropOverlay");
+  const stage = $("stage");
+  const topCanvas = $("topCanvas");
+  const botCanvas = $("botCanvas");
+  const topCtx = topCanvas.getContext("2d", { alpha: false });
+  const botCtx = botCanvas.getContext("2d", { alpha: false });
+  const statusLine = $("statusLine");
+  const errorBox = $("errorBox");
+  const logDrawer = $("logDrawer");
+  const fpsEl = $("fps");
+  const padStatus = $("padStatus");
+
+  let wasmModule = null;
+  let wasmInst = null;
+  let wasmMem = null;
+  let romBytes = null;
+  let running = false;
+  let layoutHoriz = false;
+
+  // Persistent 64 KiB DS save buffer
+  const saveBuf = new Uint8Array(SAVE_SIZE);
+  saveBuf.fill(0xff);
+  let saveDirtyTimer = null;
+
+  function loadSaveFromStorage() {
+    try {
+      const b64 = localStorage.getItem(SAVE_KEY);
+      if (!b64) return;
+      const bin = atob(b64);
+      const n = Math.min(bin.length, SAVE_SIZE);
+      for (let i = 0; i < n; i++) saveBuf[i] = bin.charCodeAt(i);
+      appendLog(`[save] Restored ${n} bytes from localStorage`);
+    } catch (e) {
+      appendLog(`[save] localStorage read skipped: ${e}`);
+    }
+  }
+
+  function flushSaveToStorage() {
+    saveDirtyTimer = null;
+    try {
+      let s = "";
+      for (let i = 0; i < SAVE_SIZE; i += 0x8000) {
+        s += String.fromCharCode.apply(null, saveBuf.subarray(i, Math.min(i + 0x8000, SAVE_SIZE)));
+      }
+      localStorage.setItem(SAVE_KEY, btoa(s));
+    } catch (e) {
+      appendLog(`[save] localStorage write failed: ${e}`);
+    }
+  }
+
+  function appendLog(msg) {
+    const line = document.createTextNode(msg + "\n");
+    logDrawer.appendChild(line);
+    if (logDrawer.childNodes.length > 400) logDrawer.removeChild(logDrawer.firstChild);
+    logDrawer.scrollTop = logDrawer.scrollHeight;
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = msg ? "block" : "none";
+  }
+
+  // IndexedDB helpers for optional ROM caching
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function idbGetRom() {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const r = tx.objectStore(DB_STORE).get("usa_rom");
+        r.onsuccess = () => resolve(r.result || null);
+        r.onerror = () => reject(r.error);
+      });
+    } catch { return null; }
+  }
+  async function idbPutRom(buf) {
+    try {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).put(buf, "usa_rom");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      $("btnClearRom").style.display = "";
+    } catch (e) {
+      appendLog(`[idb] Cache save failed: ${e}`);
+    }
+  }
+  async function idbClearRom() {
+    try {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).delete("usa_rom");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      $("btnClearRom").style.display = "none";
+      $("btnResumeCached").style.display = "none";
+      appendLog("[idb] Cleared cached ROM.");
+    } catch {}
+  }
+
+  function validateRom(bytes) {
+    if (!bytes || bytes.length < 0x100000) {
+      return "File is too small to be a Phantasy Star 0 Nintendo DS ROM.";
+    }
+    const code = String.fromCharCode(bytes[0x0c], bytes[0x0d], bytes[0x0e], bytes[0x0f]);
+    if (code !== "C24E") {
+      if (code === "C24P") return "This is the European version (C24P). This port requires the USA release (C24E — Phantasy Star 0 (USA).nds).";
+      if (code === "C24J") return "This is the Japanese version (C24J). This port requires the USA release (C24E — Phantasy Star 0 (USA).nds).";
+      return `Unsupported ROM (game code '${code.replace(/[^\x20-\x7e]/g, "?")}'). Requires Phantasy Star 0 (USA) [C24E].`;
+    }
+    return null;
+  }
+
+  // Input state
+  const keysDown = new Set();
+  let touchX = 0, touchY = 0, touchDown = 0, touchLatched = false;
+
+  function updateTouchFromPointer(e) {
+    const rect = botCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = Math.floor(((e.clientX - rect.left) * 256) / rect.width);
+    const y = Math.floor(((e.clientY - rect.top) * 192) / rect.height);
+    if (x >= 0 && x < 256 && y >= 0 && y < 192) {
+      touchX = x;
+      touchY = y;
+      touchDown = 1;
+    }
+  }
+  botCanvas.addEventListener("pointerdown", (e) => {
+    botCanvas.setPointerCapture(e.pointerId);
+    updateTouchFromPointer(e);
+    touchLatched = true;
+  });
+  botCanvas.addEventListener("pointermove", (e) => {
+    if (e.buttons & 1) updateTouchFromPointer(e);
+  });
+  botCanvas.addEventListener("pointerup", () => {
+    if (!touchLatched) touchDown = 0;
+  });
+  botCanvas.addEventListener("pointercancel", () => { touchDown = 0; touchLatched = false; });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "F2") {
+      e.preventDefault();
+      toggleLayout();
+      return;
+    }
+    if (e.code === "F11") {
+      e.preventDefault();
+      toggleFullscreen();
+      return;
+    }
+    if (running && ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+    keysDown.add(e.code);
+  });
+  window.addEventListener("keyup", (e) => keysDown.delete(e.code));
+  window.addEventListener("blur", () => { keysDown.clear(); touchDown = 0; });
+
+  function sampleInputs() {
+    let keyinput = 0x03ff; // active-low bits 0..9
+    let keyxy = 0x2c00;    // active-low X=bit10, Y=bit11
+    if (keysDown.has("KeyZ"))       keyinput &= ~(1 << 0); // A
+    if (keysDown.has("KeyX"))       keyinput &= ~(1 << 1); // B
+    if (keysDown.has("ShiftRight")) keyinput &= ~(1 << 2); // Select
+    if (keysDown.has("Enter"))      keyinput &= ~(1 << 3); // Start
+    if (keysDown.has("ArrowRight")) keyinput &= ~(1 << 4);
+    if (keysDown.has("ArrowLeft"))  keyinput &= ~(1 << 5);
+    if (keysDown.has("ArrowUp"))    keyinput &= ~(1 << 6);
+    if (keysDown.has("ArrowDown"))  keyinput &= ~(1 << 7);
+    if (keysDown.has("KeyW"))       keyinput &= ~(1 << 8); // R
+    if (keysDown.has("KeyQ"))       keyinput &= ~(1 << 9); // L
+    if (keysDown.has("KeyS"))       keyxy    &= ~(1 << 10); // X
+    if (keysDown.has("KeyA"))       keyxy    &= ~(1 << 11); // Y
+
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let activePad = null;
+    for (const p of pads) { if (p && p.connected) { activePad = p; break; } }
+    if (activePad) {
+      padStatus.textContent = `Gamepad: ${activePad.id.slice(0, 32)}`;
+      const b = activePad.buttons;
+      if (b[1]?.pressed)  keyinput &= ~(1 << 0); // East -> DS A
+      if (b[0]?.pressed)  keyinput &= ~(1 << 1); // South -> DS B
+      if (b[8]?.pressed)  keyinput &= ~(1 << 2); // Back -> Select
+      if (b[9]?.pressed)  keyinput &= ~(1 << 3); // Start
+      if (b[15]?.pressed) keyinput &= ~(1 << 4); // D-Right
+      if (b[14]?.pressed) keyinput &= ~(1 << 5); // D-Left
+      if (b[12]?.pressed) keyinput &= ~(1 << 6); // D-Up
+      if (b[13]?.pressed) keyinput &= ~(1 << 7); // D-Down
+      if (b[5]?.pressed)  keyinput &= ~(1 << 8); // RB -> R
+      if (b[4]?.pressed)  keyinput &= ~(1 << 9); // LB -> L
+      if (b[3]?.pressed)  keyxy    &= ~(1 << 10); // North -> DS X
+      if (b[2]?.pressed)  keyxy    &= ~(1 << 11); // West -> DS Y
+      const ax = activePad.axes[0] || 0, ay = activePad.axes[1] || 0;
+      if (ax >  0.35) keyinput &= ~(1 << 4);
+      if (ax < -0.35) keyinput &= ~(1 << 5);
+      if (ay < -0.35) keyinput &= ~(1 << 6);
+      if (ay >  0.35) keyinput &= ~(1 << 7);
+    } else {
+      padStatus.textContent = "Gamepad: none";
+    }
+    return [keyinput, keyxy];
+  }
+
+  function toggleLayout() {
+    layoutHoriz = !layoutHoriz;
+    stage.className = layoutHoriz ? "horizontal" : "vertical";
+    $("btnLayout").textContent = layoutHoriz ? "Layout: Side-by-Side" : "Layout: Vertical";
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
+  async function bootWithRom(bytes, cacheIt) {
+    showError("");
+    const err = validateRom(bytes);
+    if (err) {
+      showError(err);
+      return;
+    }
+    if (!wasmModule) {
+      showError("WebAssembly module is still loading — please wait a second and try again.");
+      return;
+    }
+    romBytes = bytes;
+    if (cacheIt) {
+      idbPutRom(bytes);
+    }
+
+    statusLine.textContent = "Instantiating WebAssembly & patching relocations…";
+    await new Promise((r) => setTimeout(r, 10));
+
+    const decoder = new TextDecoder("utf-8");
+    const imports = {
+      env: {
+        js_rom_read(romOff, dstPtr, len) {
+          const u8 = new Uint8Array(wasmMem.buffer, dstPtr, len);
+          u8.set(romBytes.subarray(romOff, romOff + len));
+        },
+        js_now_ms() {
+          return performance.now();
+        },
+        js_log(ptr, len) {
+          const s = decoder.decode(new Uint8Array(wasmMem.buffer, ptr, len));
+          appendLog(s);
+        },
+        js_save_read(off, dstPtr, len) {
+          if (off >= SAVE_SIZE) return 0;
+          const n = Math.min(len, SAVE_SIZE - off);
+          new Uint8Array(wasmMem.buffer, dstPtr, n).set(saveBuf.subarray(off, off + n));
+          return n;
+        },
+        js_save_write(off, srcPtr, len) {
+          if (off >= SAVE_SIZE) return 0;
+          const n = Math.min(len, SAVE_SIZE - off);
+          saveBuf.set(new Uint8Array(wasmMem.buffer, srcPtr, n), off);
+          if (!saveDirtyTimer) saveDirtyTimer = setTimeout(flushSaveToStorage, 500);
+          return n;
+        },
+        js_trap(code) {
+          running = false;
+          const msg = `WASM runtime trap (code=${code}). Open Logs for details.`;
+          appendLog(`[TRAP] ${msg}`);
+          showError(msg);
+          dropOverlay.style.display = "block";
+        },
+      },
+    };
+
+    try {
+      wasmInst = await WebAssembly.instantiate(wasmModule, imports);
+      wasmMem = wasmInst.exports.memory;
+      const rc = wasmInst.exports.psz_web_init(romBytes.length);
+      if (rc !== 1) {
+        showError(`Failed to boot ROM (init returned ${rc}).`);
+        return;
+      }
+    } catch (e) {
+      showError(`Boot exception: ${e.message || e}`);
+      appendLog(String(e.stack || e));
+      return;
+    }
+
+    dropOverlay.style.display = "none";
+    stage.style.display = "flex";
+    running = true;
+
+    const fbTopPtr = wasmInst.exports.psz_web_fb_top_ptr();
+    const fbBotPtr = wasmInst.exports.psz_web_fb_bot_ptr();
+    const topImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbTopPtr, 256 * 192 * 4), 256, 192);
+    const botImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbBotPtr, 256 * 192 * 4), 256, 192);
+
+    const STEP_MS = 1000 / 60;
+    let lastTs = performance.now();
+    let acc = 0;
+    let fpsFrames = 0;
+    let fpsT0 = lastTs;
+
+    function rafLoop(ts) {
+      if (!running) return;
+      const dt = Math.min(ts - lastTs, 100);
+      lastTs = ts;
+      acc += dt;
+
+      let stepped = false;
+      let guard = 0;
+      while (acc >= STEP_MS && guard < 3) {
+        acc -= STEP_MS;
+        guard++;
+        const [klo, kxy] = sampleInputs();
+        const cont = wasmInst.exports.psz_web_step_frame(klo, kxy, touchX, touchY, touchDown);
+        if (touchLatched) {
+          touchLatched = false;
+        }
+        stepped = true;
+        fpsFrames++;
+        if (!cont) {
+          running = false;
+          return;
+        }
+      }
+
+      if (stepped) {
+        topCtx.putImageData(topImg, 0, 0);
+        botCtx.putImageData(botImg, 0, 0);
+      }
+
+      if (ts - fpsT0 >= 500) {
+        const fps = (fpsFrames * 1000) / (ts - fpsT0);
+        fpsEl.textContent = `${fps.toFixed(1)} FPS`;
+        fpsFrames = 0;
+        fpsT0 = ts;
+      }
+      requestAnimationFrame(rafLoop);
+    }
+    requestAnimationFrame(rafLoop);
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    statusLine.textContent = `Reading ${file.name}…`;
+    const buf = new Uint8Array(await file.arrayBuffer());
+    await bootWithRom(buf, $("chkCacheRom").checked);
+  }
+
+  // Drag-and-drop handlers on whole window
+  ["dragenter", "dragover"].forEach((ev) => {
+    window.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add("dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach((ev) => {
+    window.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove("dragover");
+    });
+  });
+  window.addEventListener("drop", (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFile(file);
+  });
+
+  $("btnBrowse").addEventListener("click", () => $("romInput").click());
+  $("romInput").addEventListener("change", (e) => {
+    if (e.target.files?.[0]) handleFile(e.target.files[0]);
+  });
+  $("btnLayout").addEventListener("click", toggleLayout);
+  $("btnFull").addEventListener("click", toggleFullscreen);
+  $("btnLogs").addEventListener("click", () => {
+    logDrawer.style.display = logDrawer.style.display === "block" ? "none" : "block";
+  });
+  $("btnClearRom").addEventListener("click", idbClearRom);
+
+  $("btnExportSav").addEventListener("click", () => {
+    const blob = new Blob([saveBuf], { type: "application/octet-stream" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "psz_save.sav";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $("btnImportSav").addEventListener("click", () => $("savInput").click());
+  $("savInput").addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const data = new Uint8Array(await f.arrayBuffer());
+    saveBuf.fill(0xff);
+    saveBuf.set(data.subarray(0, SAVE_SIZE));
+    flushSaveToStorage();
+    appendLog(`[save] Imported ${data.length} bytes from ${f.name}`);
+  });
+
+  // Startup: restore save, check IndexedDB ROM cache, compile psz_web.wasm
+  loadSaveFromStorage();
+  (async () => {
+    try {
+      const resp = await fetch("psz_web.wasm");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching psz_web.wasm`);
+      const bytes = await resp.arrayBuffer();
+      wasmModule = await WebAssembly.compile(bytes);
+      statusLine.textContent = `Ready! (${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MiB WASM loaded — drop your .nds ROM)`;
+
+      const cached = await idbGetRom();
+      if (cached && cached.length >= 0x100000) {
+        $("btnClearRom").style.display = "";
+        $("btnResumeCached").style.display = "";
+        $("btnResumeCached").onclick = () => bootWithRom(cached, false);
+      }
+    } catch (e) {
+      statusLine.textContent = "";
+      showError(`Failed to load psz_web.wasm: ${e.message}. Serve this folder over HTTP (e.g. python3 -m http.server 8080 --directory port/web).`);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

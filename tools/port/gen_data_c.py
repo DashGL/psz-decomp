@@ -29,6 +29,13 @@ ARM9_BASE = 0x02000000
 ARM9_DATA_START = 0x020EB940  # 16-byte aligned start of ARM9 rodata/data tail
 ARM9_BSS_START = 0x02101880   # arm9.yaml bss_start
 ARM9_BSS_END = 0x0211E640     # arm9.yaml bss_end
+ARM9_ROM_SIZE_DEFAULT = ARM9_BSS_START - ARM9_BASE
+ARM9_BSS_SIZE_DEFAULT = ARM9_BSS_END - ARM9_BSS_START
+
+OV_SLOT0_BASE = 0x0211E640    # ov000..ov018 base address (immediately after arm9 .bss)
+OV_SLOT1_BASE = 0x02197F80    # ov019..ov031 base address (immediately after ov004 .bss)
+OV_SLOT0_CAP = OV_SLOT1_BASE - OV_SLOT0_BASE  # 0x79940 (486.3 KiB exact slot-0 extent)
+OV_SLOT1_CAP = 0x20000        # 128 KiB (>3x max slot-1 overlay)
 
 GAMESTATE_TABLE_ADDR = 0x020EBBBC
 GAMESTATE_COUNT = 19
@@ -48,25 +55,20 @@ FUNC_SYM_RE = re.compile(
 )
 
 
-def parse_overlays_yaml():
-    yml = (REPO / "assets/extracted/arm9_overlays/overlays.yaml").read_text(encoding="utf-8")
+def default_overlay_specs():
+    """Return fixed-capacity overlay arena metadata requiring zero ROM files at build time."""
     overlays = {}
-    cur = {}
-    for line in yml.splitlines():
-        s = line.strip()
-        if s.startswith("- id:"):
-            if "id" in cur:
-                overlays[cur["id"]] = cur
-            cur = {"id": int(s.split(":")[1].strip())}
-        elif ":" in s and cur:
-            k, v = s.split(":", 1)
-            k, v = k.strip(), v.strip()
-            if k in ("base_address", "code_size", "bss_size", "ctor_start", "ctor_end", "file_id"):
-                cur[k] = int(v)
-            elif k == "file_name":
-                cur[k] = v
-    if "id" in cur:
-        overlays[cur["id"]] = cur
+    for oid in range(32):
+        if oid <= 18:
+            base, cap = OV_SLOT0_BASE, OV_SLOT0_CAP
+        else:
+            base, cap = OV_SLOT1_BASE, OV_SLOT1_CAP
+        overlays[oid] = {
+            "id": oid,
+            "base_address": base,
+            "capacity": cap,
+            "file_name": f"ov{oid:03d}.bin",
+        }
     return overlays
 
 
@@ -418,119 +420,19 @@ def collect_referenced_data_symbols():
     return arm9_syms, ov_syms, {k: sorted(v) for k, v in global_name_collisions.items() if len(v) > 1}
 
 
-def resolve_enemy_factory_overlays(ov_funcs):
-    """Map each enemy factory slot 0..68 to its exact Slot-1 overlay ID using DAT_020f2740 stage grouping."""
-    arm9_bin = (REPO / "assets/extracted/arm9/arm9.bin").read_bytes()
-    enemy_overlay_by_id = {}
-    for eid in range(1, 9):    enemy_overlay_by_id[eid] = 24  # Gurhacia Valley
-    for eid in range(9, 15):   enemy_overlay_by_id[eid] = 25  # Ozette Wetlands
-    for eid in range(15, 22):  enemy_overlay_by_id[eid] = 26  # Rioh Snowfield
-    for eid in range(22, 28):  enemy_overlay_by_id[eid] = 27  # Makara Ruins
-    for eid in range(28, 35):  enemy_overlay_by_id[eid] = 28  # Oblivion City Paru
-    for eid in range(35, 42):  enemy_overlay_by_id[eid] = 29  # Arca Plant
-    for eid in range(42, 52):  enemy_overlay_by_id[eid] = 30  # Dark Shrine
-    for eid in range(52, 61):  enemy_overlay_by_id[eid] = 23  # Special / Eternal Tower
-    enemy_overlay_by_id[61] = 20  # boss_dragon (Reyburn)
-    enemy_overlay_by_id[62] = 21  # boss_octopus (Octo Diablo)
-    enemy_overlay_by_id[63] = 22  # boss_robot (Chaos & Mobius / Humilias)
-    enemy_overlay_by_id[65] = 22  # boss_robot_cmb
-    enemy_overlay_by_id[66] = 31  # boss_mother (Mother Trinity)
-    enemy_overlay_by_id[67] = 31  # boss_mother_piece
-    enemy_overlay_by_id[68] = 19  # boss_darkfalz (Dark Falz)
-
-    slot_map = {}  # addr_of_table_word -> (oid, target_addr, sym_or_None)
-    for i in range(ENEMY_FACTORY_COUNT):
-        word_addr = ENEMY_FACTORY_TABLE_ADDR + 4 * i
-        w = struct.unpack_from("<I", arm9_bin, word_addr - ARM9_BASE)[0]
-        if w == 0:
-            continue
-        target = w & ~1
-        expected_oid = enemy_overlay_by_id.get(i)
-        if expected_oid is not None and target in ov_funcs.get(expected_oid, {}):
-            slot_map[word_addr] = (expected_oid, target, ov_funcs[expected_oid][target][0])
-            continue
-        matches = [oid for oid in range(19, 32) if target in ov_funcs.get(oid, {})]
-        if len(matches) == 1:
-            oid = matches[0]
-            slot_map[word_addr] = (oid, target, ov_funcs[oid][target][0])
-        elif expected_oid is not None:
-            slot_map[word_addr] = (expected_oid, target, None)
-        elif len(matches) > 1:
-            oid = matches[0]
-            slot_map[word_addr] = (oid, target, ov_funcs[oid][target][0])
+def merge_ranges(ranges):
+    """Sort and coalesce overlapping/adjacent [start, end) address intervals."""
+    if not ranges:
+        return []
+    sr = sorted(ranges)
+    out = [list(sr[0])]
+    for s, e in sr[1:]:
+        if s <= out[-1][1]:
+            if e > out[-1][1]:
+                out[-1][1] = e
         else:
-            slot_map[word_addr] = (None, target, None)
-    return slot_map
-
-
-def scan_module_relocs(mod_name, oid, blob, base, data_start, code_end, bss_end,
-                       arm9_funcs, ov_funcs, banked_funcs,
-                       gamestate_map=None, enemy_factory_map=None):
-    """Scan aligned 4-byte words in [data_start, code_end) for internal pointers."""
-    relocs = []
-    missing_funcs = []
-    my_funcs = arm9_funcs if oid is None else ov_funcs.get(oid, {})
-    func_ranges = [(a, a + sz) for a, (_, sz) in my_funcs.items()] if oid is not None else []
-
-    start_off = ((data_start - base) + 3) & ~3
-    end_off = len(blob) & ~3
-
-    for off in range(start_off, end_off, 4):
-        src_addr = base + off
-        if func_ranges and any(fa <= src_addr < fe for fa, fe in func_ranges):
-            continue
-        w = struct.unpack_from("<I", blob, off)[0]
-        if w == 0:
-            continue
-
-        # 1. Explicit GameStateTable[19] overlay callbacks (ARM9 only)
-        if gamestate_map and src_addr in gamestate_map:
-            t_oid, t_addr, t_sym = gamestate_map[src_addr]
-            if t_sym and t_sym in banked_funcs:
-                relocs.append((off, "func", t_sym, t_addr))
-            else:
-                missing_funcs.append({"from": f"0x{src_addr:08x}", "module": f"ov{t_oid:03d}", "target": f"0x{t_addr:08x}", "source": "GameStateTable"})
-            continue
-
-        # 2. Explicit EnemyFactoryTable[69] overlay callbacks (ARM9 only)
-        if enemy_factory_map and src_addr in enemy_factory_map:
-            t_oid, t_addr, t_sym = enemy_factory_map[src_addr]
-            if t_sym and t_sym in banked_funcs:
-                relocs.append((off, "func", t_sym, t_addr))
-            else:
-                missing_funcs.append({"from": f"0x{src_addr:08x}", "module": f"ov{t_oid:03d}" if t_oid is not None else "slot1", "target": f"0x{t_addr:08x}", "source": "EnemyFactoryTable"})
-            continue
-
-        # 3. ARM9 function pointer (exact or Thumb |1)
-        t_even = w & ~1
-        if w in arm9_funcs or ((w & 1) and t_even in arm9_funcs):
-            fname = arm9_funcs[t_even][0]
-            if fname in banked_funcs:
-                relocs.append((off, "func", fname, t_even))
-            else:
-                missing_funcs.append({"from": f"0x{src_addr:08x}", "module": "arm9", "target": f"0x{t_even:08x}", "source": mod_name})
-            continue
-
-        # 4. Overlay-local function pointer
-        if oid is not None and (w in my_funcs or ((w & 1) and t_even in my_funcs)):
-            fname = my_funcs[t_even][0]
-            if fname in banked_funcs:
-                relocs.append((off, "func", fname, t_even))
-            else:
-                missing_funcs.append({"from": f"0x{src_addr:08x}", "module": mod_name, "target": f"0x{t_even:08x}", "source": mod_name})
-            continue
-
-        # 5. ARM9 data/rodata/bss pointer
-        if ARM9_DATA_START <= w < ARM9_BSS_END:
-            relocs.append((off, "arm9_data", "g_arm9_mem", w - ARM9_DATA_START))
-            continue
-
-        # 6. Overlay-local data/rodata/bss pointer
-        if oid is not None and data_start <= w < bss_end:
-            relocs.append((off, "ov_data", f"g_ov{oid:03d}_mem", w - data_start))
-            continue
-
-    return relocs, missing_funcs
+            out.append([s, e])
+    return [(s, e) for s, e in out]
 
 
 def main():
@@ -541,287 +443,51 @@ def main():
     out_dir = REPO / args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    overlays = parse_overlays_yaml()
+    overlays = default_overlay_specs()
     arm9_funcs, ov_funcs = load_function_inventory()
     banked_funcs = load_banked_src_funcs()
     arm9_syms, ov_syms, collisions = collect_referenced_data_symbols()
 
-    arm9_bin = (REPO / "assets/extracted/arm9/arm9.bin").read_bytes()
-
-    # Build exact GameStateTable[19] callback map + ov004 HUD mode table (DAT_020f2610[19][4])
-    gamestate_map = {}
-    for i in range(GAMESTATE_COUNT):
-        row_addr = GAMESTATE_TABLE_ADDR + 20 * i
-        ov_id, fn_e, fn_u, fn_x, _ = struct.unpack_from("<5I", arm9_bin, row_addr - ARM9_BASE)
-        for field_idx, w in enumerate((fn_e, fn_u, fn_x), 1):
-            if w == 0:
-                continue
-            t_addr = w & ~1
-            sym = ov_funcs.get(ov_id, {}).get(t_addr, (None, 0))[0]
-            gamestate_map[row_addr + 4 * field_idx] = (ov_id, t_addr, sym)
-    for i in range(HUD_MODE_COUNT):
-        row_addr = HUD_MODE_TABLE_ADDR + 16 * i
-        fn_e, fn_u, fn_x, _ = struct.unpack_from("<4I", arm9_bin, row_addr - ARM9_BASE)
-        for field_idx, w in enumerate((fn_e, fn_u, fn_x)):
-            if w == 0:
-                continue
-            t_addr = w & ~1
-            sym = ov_funcs.get(4, {}).get(t_addr, (None, 0))[0]
-            if not sym or sym not in banked_funcs:
-                sym = "FUN_overlay_4__021202ff"  # safe no-op HUD fallback
-            gamestate_map[row_addr + 4 * field_idx] = (4, t_addr, sym)
-
-    enemy_factory_map = resolve_enemy_factory_overlays(ov_funcs)
-
-    # Compute arenas for ARM9 + ov000..ov031
-    arenas = []
-    all_relocs = {}
-    all_missing = []
-
-    # ARM9 arena: covers [ARM9_DATA_START, ARM9_BSS_END)
-    # Also check if any referenced ARM9 DAT_ symbol sits below ARM9_DATA_START (in .text gaps)
-    low_arm9_syms = {s: a for s, a in arm9_syms.items() if a < ARM9_DATA_START}
-    arm9_arena_base = min(low_arm9_syms.values()) & ~0xF if low_arm9_syms else ARM9_DATA_START
-    # Actually keep ARM9 data arena starting at ARM9_BASE if low symbols exist, or separate?
-    # Better: keep g_arm9_mem covering [ARM9_BASE, ARM9_BSS_END) = 1.17 MiB! That way even
-    # literal-pool / in-text rodata symbols (like 0x0200xxxx tables) resolve seamlessly with
-    # zero special cases!
-    arm9_arena_base = ARM9_BASE
-    arm9_arena_size = ARM9_BSS_END - ARM9_BASE
-    arm9_rom_size = len(arm9_bin)
-
-    arm9_relocs, arm9_miss = scan_module_relocs(
-        "arm9", None, arm9_bin, ARM9_BASE, ARM9_DATA_START, ARM9_BSS_START, ARM9_BSS_END,
-        arm9_funcs, ov_funcs, banked_funcs, gamestate_map, enemy_factory_map,
-    )
-    # Adjust arm9_data target offsets to be relative to ARM9_BASE
-    arm9_relocs_adj = []
-    for off, kind, sym, arg in arm9_relocs:
-        if kind == "arm9_data":
-            arg = (ARM9_DATA_START - ARM9_BASE) + arg
-        arm9_relocs_adj.append((off, kind, sym, arg))
-
-    arenas.append({
-        "name": "arm9",
-        "c_var": "g_arm9_mem",
-        "rom_file": "arm9/arm9.bin",
-        "base": arm9_arena_base,
-        "rom_size": arm9_rom_size,
-        "total_size": arm9_arena_size,
-        "data_start": ARM9_DATA_START,
-        "reloc_count": len(arm9_relocs_adj),
-        "symbol_count": len(arm9_syms),
-    })
-    all_relocs["arm9"] = arm9_relocs_adj
-    all_missing.extend(arm9_miss)
-
-    # Overlays ov000..ov031
+    # Fixed-capacity arenas requiring ZERO copyrighted ROM files at build time.
+    # Exact per-overlay rom_size/bss_size/ctor_start/ctor_end are populated at
+    # runtime from the user's legally supplied .nds ROM via psz_port_set_arena_meta().
+    arenas = [
+        {
+            "name": "arm9",
+            "c_var": "g_arm9_mem",
+            "base": ARM9_BASE,
+            "rom_size": ARM9_ROM_SIZE_DEFAULT,
+            "bss_size": ARM9_BSS_SIZE_DEFAULT,
+            "capacity": ARM9_BSS_END - ARM9_BASE,
+            "data_start_base": ARM9_DATA_START,
+            "symbol_count": len(arm9_syms),
+        }
+    ]
     for oid in range(32):
         ov = overlays[oid]
         base = ov["base_address"]
-        code_size = ov["code_size"]
-        bss_size = ov["bss_size"]
-        total_size = code_size + bss_size
-        ov_bin = (REPO / "assets/extracted/arm9_overlays" / ov["file_name"]).read_bytes()
-
-        # Find end of last known function in this overlay to locate its rodata/data tail
+        cap = ov["capacity"]
         of = ov_funcs.get(oid, {})
         if of:
             last_addr = max(of.keys())
-            data_start = (last_addr + of[last_addr][1] + 3) & ~3
-            # Clamp in case ctor_start or referenced .rodata symbols sit BEFORE .init ctors!
-            if ov["ctor_start"] and ov["ctor_start"] < data_start:
-                data_start = ov["ctor_start"] & ~3
-            osym_addrs = [a for a in ov_syms.get(oid, {}).values() if base <= a < base + code_size]
+            ds = (last_addr + of[last_addr][1] + 3) & ~3
+            osym_addrs = [a for a in ov_syms.get(oid, {}).values() if base <= a < ds]
             if osym_addrs:
                 min_ro = min(osym_addrs) & ~3
-                if min_ro < data_start:
-                    data_start = min_ro
+                if min_ro < ds:
+                    ds = min_ro
         else:
-            data_start = base
-
-        ov_relocs, ov_miss = scan_module_relocs(
-            f"ov{oid:03d}", oid, ov_bin, base, data_start, base + code_size, base + total_size,
-            arm9_funcs, ov_funcs, banked_funcs,
-        )
-        ov_relocs_adj = []
-        for off, kind, sym, arg in ov_relocs:
-            if kind == "arm9_data":
-                arg = (ARM9_DATA_START - ARM9_BASE) + arg
-            elif kind == "ov_data":
-                arg = (data_start - base) + arg
-            ov_relocs_adj.append((off, kind, sym, arg))
-
+            ds = base
         arenas.append({
             "name": f"ov{oid:03d}",
             "c_var": f"g_ov{oid:03d}_mem",
-            "rom_file": f"arm9_overlays/{ov['file_name']}",
             "base": base,
-            "rom_size": code_size,
-            "total_size": total_size,
-            "data_start": data_start,
-            "ctor_start": ov["ctor_start"],
-            "ctor_end": ov["ctor_end"],
-            "reloc_count": len(ov_relocs_adj),
+            "rom_size": 0,
+            "bss_size": 0,
+            "capacity": cap,
+            "data_start_base": ds,
             "symbol_count": len(ov_syms.get(oid, {})),
         })
-        all_relocs[f"ov{oid:03d}"] = ov_relocs_adj
-        all_missing.extend(ov_miss)
-
-    # ---- Emit port/generated/psz_data_mem.h ----
-    h_lines = [
-        "/* Auto-generated by tools/port/gen_data_c.py — DO NOT HAND-EDIT. */",
-        "#ifndef PSZ_PORT_DATA_MEM_H",
-        "#define PSZ_PORT_DATA_MEM_H",
-        "",
-        "#include <stdint.h>",
-        "#include <stddef.h>",
-        "",
-        "#ifdef __cplusplus",
-        'extern "C" {',
-        "#endif",
-        "",
-    ]
-    for a in arenas:
-        h_lines.append(
-            f"extern unsigned char {a['c_var']}[0x{a['total_size']:x}]; "
-            f"/* {a['name']}: base=0x{a['base']:08x}, rom=0x{a['rom_size']:x} */"
-        )
-    h_lines += [
-        "",
-        "/* Loads raw module .rodata/.data images from an extracted ROM directory */",
-        "int psz_port_load_extracted_data(const char *extracted_dir);",
-        "",
-        "/* Patches all internal vtable/dispatch/string pointers in ARM9 + ov000..ov031 */",
-        "void psz_port_apply_relocs(void);",
-        "",
-        "#ifdef __cplusplus",
-        "}",
-        "#endif",
-        "#endif /* PSZ_PORT_DATA_MEM_H */",
-        "",
-    ]
-    (out_dir / "psz_data_mem.h").write_text("\n".join(h_lines), encoding="utf-8")
-
-    # ---- Emit port/generated/psz_data_mem.c ----
-    # Gather all unique function symbols referenced in relocs
-    ext_funcs = sorted({
-        sym for rlist in all_relocs.values() for (_, kind, sym, _) in rlist if kind == "func"
-    })
-    c_lines = [
-        "/* Auto-generated by tools/port/gen_data_c.py — DO NOT HAND-EDIT.",
-        " * Zero copyrighted ROM bytes are embedded here: call psz_port_load_extracted_data()",
-        " * against your legal extracted retail ROM, then psz_port_apply_relocs().",
-        " */",
-        '#include "psz_data_mem.h"',
-        "#include <stdio.h>",
-        "#include <string.h>",
-        "",
-        "/* Backing contiguous memory arenas (16-byte aligned) */",
-    ]
-    for a in arenas:
-        c_lines.append(f"__attribute__((aligned(16))) unsigned char {a['c_var']}[0x{a['total_size']:x}];")
-    c_lines += [
-        "",
-        "/* External function declarations for vtables, dispatch tables, and ctors */",
-    ]
-    for fn in ext_funcs:
-        c_lines.append(f"extern void {fn}(void);")
-    c_lines += [
-        "",
-        "typedef struct PszArenaLoadSpec {",
-        "    unsigned char *buf;",
-        "    const char *rel_path;",
-        "    size_t rom_size;",
-        "    size_t total_size;",
-        "} PszArenaLoadSpec;",
-        "",
-        "static const PszArenaLoadSpec k_arena_specs[] = {",
-    ]
-    for a in arenas:
-        c_lines.append(
-            f'    {{ {a["c_var"]}, "{a["rom_file"]}", 0x{a["rom_size"]:x}u, 0x{a["total_size"]:x}u }},'
-        )
-    c_lines += [
-        "};",
-        "",
-        "int psz_port_load_extracted_data(const char *extracted_dir) {",
-        "    char path[512];",
-        "    size_t i;",
-        "    for (i = 0; i < sizeof(k_arena_specs) / sizeof(k_arena_specs[0]); i++) {",
-        "        FILE *f;",
-        "        size_t nread;",
-        "        memset(k_arena_specs[i].buf, 0, k_arena_specs[i].total_size);",
-        '        snprintf(path, sizeof(path), "%s/%s", extracted_dir, k_arena_specs[i].rel_path);',
-        '        f = fopen(path, "rb");',
-        "        if (!f) return -(int)(i + 1);",
-        "        nread = fread(k_arena_specs[i].buf, 1, k_arena_specs[i].rom_size, f);",
-        "        fclose(f);",
-        "        if (nread != k_arena_specs[i].rom_size) return -(int)(i + 100);",
-        "    }",
-        "    return 0;",
-        "}",
-        "",
-        "static inline void write_ptr32(unsigned char *arena, uint32_t off, uintptr_t val) {",
-        "    uint32_t v32 = (uint32_t)val;",
-        "    memcpy(arena + off, &v32, sizeof(v32));",
-        "}",
-        "",
-        "void psz_port_apply_relocs(void) {",
-    ]
-    for a in arenas:
-        rlist = all_relocs[a["name"]]
-        if not rlist:
-            continue
-        c_lines.append(f"    /* {a['name']}: {len(rlist)} relocations */")
-        for off, kind, sym, arg in rlist:
-            if kind == "func":
-                c_lines.append(f"    write_ptr32({a['c_var']}, 0x{off:x}u, (uintptr_t)&{sym});")
-            else:
-                c_lines.append(f"    write_ptr32({a['c_var']}, 0x{off:x}u, (uintptr_t)({sym} + 0x{arg:x}u));")
-    c_lines += [
-        "}",
-        "",
-    ]
-    (out_dir / "psz_data_mem.c").write_text("\n".join(c_lines), encoding="utf-8")
-
-    # ---- Emit port/generated/psz_data_aliases.S ----
-    # Portable ELF/WASM symbol aliases (note: Mach-O adds leading '_' automatically if compiled with macro)
-    s_lines = [
-        "/* Auto-generated by tools/port/gen_data_c.py — DO NOT HAND-EDIT.",
-        " * Maps every DAT_xxxxxxxx / DAT_overlay_N__xxxxxxxx symbol to its exact",
-        " * byte offset inside g_arm9_mem / g_ovNNN_mem so overlapping accesses match.",
-        " */",
-        "#ifdef __APPLE__",
-        "#define PSZ_SYM(x) _##x",
-        "#else",
-        "#define PSZ_SYM(x) x",
-        "#endif",
-        "",
-        ".macro PSZ_ALIAS name, base, off",
-        "    .globl PSZ_SYM(\\name)",
-        "    .set PSZ_SYM(\\name), PSZ_SYM(\\base) + \\off",
-        ".endm",
-        "",
-        "/* ARM9 data symbols */",
-    ]
-    for sym, addr in sorted(arm9_syms.items(), key=lambda kv: (kv[1], kv[0])):
-        s_lines.append(f"PSZ_ALIAS {sym}, g_arm9_mem, 0x{addr - ARM9_BASE:x}")
-
-    emitted_global = set(arm9_syms.keys())
-    for oid in range(32):
-        osym = ov_syms.get(oid, {})
-        if not osym:
-            continue
-        base = overlays[oid]["base_address"]
-        s_lines.append(f"\n/* ov{oid:03d} data symbols */")
-        for sym, addr in sorted(osym.items(), key=lambda kv: (kv[1], kv[0])):
-            if sym in emitted_global:
-                continue  # skip legacy colliding unqualified overlay names until de-rawed
-            emitted_global.add(sym)
-            s_lines.append(f"PSZ_ALIAS {sym}, g_ov{oid:03d}_mem, 0x{addr - base:x}")
-    s_lines.append("")
-    (out_dir / "psz_data_aliases.S").write_text("\n".join(s_lines), encoding="utf-8")
 
     # ---- Emit port/generated/psz_data_arenas_wasm.S ----
     # Defines contiguous .bss arenas + every DAT_* label at its exact byte offset
@@ -829,7 +495,8 @@ def main():
     # on every global data symbol and disallows cross-object .set base+offset).
     ws_lines = [
         "/* Auto-generated by tools/port/gen_data_c.py — DO NOT HAND-EDIT.",
-        " * Contiguous wasm32 .bss arenas with exact-offset DAT_* labels.",
+        " * Clean-room contiguous wasm32 .bss arenas with exact-offset DAT_* labels.",
+        " * Zero copyrighted ROM bytes or ROM-derived tables are embedded.",
         " */",
     ]
     sym_by_arena = {"arm9": arm9_syms}
@@ -841,7 +508,7 @@ def main():
         aname = a["name"]
         c_var = a["c_var"]
         base = a["base"]
-        tot = a["total_size"]
+        tot = a["capacity"]
         ws_lines.append(f'\n.section .bss.{aname},"",@')
         ws_lines.append(".p2align 4")
         ws_lines.append(f".globl {c_var}")
@@ -868,52 +535,178 @@ def main():
     (out_dir / "psz_data_arenas_wasm.S").write_text("\n".join(ws_lines), encoding="utf-8")
 
     # ---- Emit port/generated/psz_data_mem_wasm.c ----
-    # Freestanding wasm32 relocator + arena descriptor table (no libc required).
+    # Clean-room freestanding wasm32 runtime relocator + arena descriptor table.
+    # Scans the user's legally supplied ROM in RAM at boot to patch all ~6,403
+    # internal data/vtable/GameState/HUD/EnemyFactory pointers.
+    ext_funcs = set()
+    arm9_tbl = []
+    for addr in sorted(arm9_funcs.keys()):
+        fname = arm9_funcs[addr][0]
+        if fname in banked_funcs:
+            ext_funcs.add(fname)
+            arm9_tbl.append((addr, fname))
+        else:
+            arm9_tbl.append((addr, None))
+
+    ov_tbls = {}
+    ov_ranges = {}
+    for oid in range(32):
+        of = ov_funcs.get(oid, {})
+        tbl = []
+        rng = []
+        for addr in sorted(of.keys()):
+            fname, sz = of[addr]
+            if sz > 0:
+                rng.append((addr, addr + sz))
+            if fname in banked_funcs:
+                ext_funcs.add(fname)
+                tbl.append((addr, fname))
+            else:
+                tbl.append((addr, None))
+        ov_tbls[oid] = tbl
+        ov_ranges[oid] = merge_ranges(rng)
+
+    if "FUN_overlay_4__021202ff" in banked_funcs:
+        ext_funcs.add("FUN_overlay_4__021202ff")
+
     wc_lines = [
         "/* Auto-generated by tools/port/gen_data_c.py — DO NOT HAND-EDIT.",
-        " * Freestanding wasm32 arena table + internal vtable/data pointer patcher.",
+        " * Clean-room freestanding wasm32 arena table + runtime pointer relocator.",
+        " * Zero copyrighted ROM bytes or ROM-derived tables are embedded.",
         " */",
         "typedef unsigned char u8;",
         "typedef unsigned int u32;",
+        "typedef int s32;",
         "",
     ]
     for a in arenas:
-        wc_lines.append(f"extern u8 {a['c_var']}[0x{a['total_size']:x}];")
+        wc_lines.append(f"extern u8 {a['c_var']}[0x{a['capacity']:x}];")
     wc_lines.append("")
-    for fn in ext_funcs:
+    for fn in sorted(ext_funcs):
         wc_lines.append(f"extern void {fn}(void);")
+
     wc_lines += [
+        "",
+        "typedef struct PszFuncEntry {",
+        "    u32 addr;",
+        "    const void *fn;",
+        "} PszFuncEntry;",
+        "",
+        "typedef struct PszAddrRange {",
+        "    u32 start;",
+        "    u32 end;",
+        "} PszAddrRange;",
         "",
         "typedef struct PszWasmArena {",
         "    u8 *buf;",
         "    u32 base;",
         "    u32 rom_size;",
-        "    u32 total_size;",
+        "    u32 bss_size;",
+        "    u32 capacity;",
+        "    u32 data_start_base;",
         "    u32 ctor_start;",
         "    u32 ctor_end;",
         "} PszWasmArena;",
         "",
-        "static const PszWasmArena k_wasm_arenas[] = {",
+        "static PszWasmArena g_wasm_arenas[33] = {",
     ]
     for a in arenas:
-        cs = a.get("ctor_start", 0)
-        ce = a.get("ctor_end", 0)
         wc_lines.append(
-            f"    {{ {a['c_var']}, 0x{a['base']:x}u, 0x{a['rom_size']:x}u, 0x{a['total_size']:x}u, 0x{cs:x}u, 0x{ce:x}u }},"
+            f"    {{ {a['c_var']}, 0x{a['base']:x}u, 0x{a['rom_size']:x}u, 0x{a['bss_size']:x}u, "
+            f"0x{a['capacity']:x}u, 0x{a['data_start_base']:x}u, 0u, 0u }},"
         )
     wc_lines += [
         "};",
         "",
-        "u32 psz_port_arena_count(void) { return (u32)(sizeof(k_wasm_arenas) / sizeof(k_wasm_arenas[0])); }",
-        "u32 psz_port_arena_ptr(u32 idx) { return (u32)(unsigned long)k_wasm_arenas[idx].buf; }",
-        "u32 psz_port_arena_rom_size(u32 idx) { return k_wasm_arenas[idx].rom_size; }",
-        "u32 psz_port_arena_total_size(u32 idx) { return k_wasm_arenas[idx].total_size; }",
+        "static const PszFuncEntry k_arm9_funcs[] = {",
+    ]
+    for addr, fname in arm9_tbl:
+        if fname is not None:
+            wc_lines.append(f"    {{ 0x{addr:08x}u, (const void *)&{fname} }},")
+        else:
+            wc_lines.append(f"    {{ 0x{addr:08x}u, (const void *)0 }},")
+    wc_lines.append("};")
+
+    for oid in range(32):
+        tbl = ov_tbls[oid]
+        wc_lines.append(f"\nstatic const PszFuncEntry k_ov{oid:03d}_funcs[] = {{")
+        if tbl:
+            for addr, fname in tbl:
+                if fname is not None:
+                    wc_lines.append(f"    {{ 0x{addr:08x}u, (const void *)&{fname} }},")
+                else:
+                    wc_lines.append(f"    {{ 0x{addr:08x}u, (const void *)0 }},")
+        else:
+            wc_lines.append("    { 0u, (const void *)0 },")
+        wc_lines.append("};")
+
+    wc_lines.append("\nstatic const PszFuncEntry *const k_ov_func_tbls[32] = {")
+    for oid in range(32):
+        wc_lines.append(f"    k_ov{oid:03d}_funcs,")
+    wc_lines.append("};")
+    wc_lines.append("static const u32 k_ov_func_counts[32] = {")
+    wc_lines.append("    " + ", ".join(f"{len(ov_tbls[oid])}u" for oid in range(32)))
+    wc_lines.append("};")
+
+    for oid in range(32):
+        rng = ov_ranges[oid]
+        wc_lines.append(f"\nstatic const PszAddrRange k_ov{oid:03d}_ranges[] = {{")
+        if rng:
+            for s, e in rng:
+                wc_lines.append(f"    {{ 0x{s:08x}u, 0x{e:08x}u }},")
+        else:
+            wc_lines.append("    { 0u, 0u },")
+        wc_lines.append("};")
+
+    wc_lines.append("\nstatic const PszAddrRange *const k_ov_range_tbls[32] = {")
+    for oid in range(32):
+        wc_lines.append(f"    k_ov{oid:03d}_ranges,")
+    wc_lines.append("};")
+    wc_lines.append("static const u32 k_ov_range_counts[32] = {")
+    wc_lines.append("    " + ", ".join(f"{len(ov_ranges[oid])}u" for oid in range(32)))
+    wc_lines.append("};")
+
+    enemy_ov = [-1] * ENEMY_FACTORY_COUNT
+    for eid in range(1, 9):    enemy_ov[eid] = 24
+    for eid in range(9, 15):   enemy_ov[eid] = 25
+    for eid in range(15, 22):  enemy_ov[eid] = 26
+    for eid in range(22, 28):  enemy_ov[eid] = 27
+    for eid in range(28, 35):  enemy_ov[eid] = 28
+    for eid in range(35, 42):  enemy_ov[eid] = 29
+    for eid in range(42, 52):  enemy_ov[eid] = 30
+    for eid in range(52, 61):  enemy_ov[eid] = 23
+    enemy_ov[61] = 20
+    enemy_ov[62] = 21
+    enemy_ov[63] = 22
+    enemy_ov[65] = 22
+    enemy_ov[66] = 31
+    enemy_ov[67] = 31
+    enemy_ov[68] = 19
+
+    wc_lines += [
+        "",
+        "static const s32 k_enemy_factory_ov[69] = {",
+        "    " + ", ".join(str(x) for x in enemy_ov),
+        "};",
+        "",
+        "u32 psz_port_arena_count(void) { return 33u; }",
+        "u32 psz_port_arena_ptr(u32 idx) { return idx < 33u ? (u32)(unsigned long)g_wasm_arenas[idx].buf : 0u; }",
+        "u32 psz_port_arena_rom_size(u32 idx) { return idx < 33u ? g_wasm_arenas[idx].rom_size : 0u; }",
+        "u32 psz_port_arena_total_size(u32 idx) { return idx < 33u ? g_wasm_arenas[idx].capacity : 0u; }",
+        "",
+        "void psz_port_set_arena_meta(u32 idx, u32 rom_size, u32 bss_size, u32 ctor_start, u32 ctor_end) {",
+        "    if (idx >= 33u) return;",
+        "    g_wasm_arenas[idx].rom_size = rom_size;",
+        "    g_wasm_arenas[idx].bss_size = bss_size;",
+        "    g_wasm_arenas[idx].ctor_start = ctor_start;",
+        "    g_wasm_arenas[idx].ctor_end = ctor_end;",
+        "}",
         "",
         "static u8 g_ov_ctor_done[32];",
         "void psz_port_run_overlay_ctors(u32 ov_id) {",
         "    if (ov_id >= 32u || g_ov_ctor_done[ov_id]) return;",
         "    g_ov_ctor_done[ov_id] = 1;",
-        "    const PszWasmArena *a = &k_wasm_arenas[ov_id + 1u];",
+        "    const PszWasmArena *a = &g_wasm_arenas[ov_id + 1u];",
         "    if (a->ctor_start >= a->base && a->ctor_end > a->ctor_start) {",
         "        u32 off = a->ctor_start - a->base;",
         "        u32 end = a->ctor_end - a->base;",
@@ -928,6 +721,11 @@ def main():
         "    }",
         "}",
         "",
+        "static inline u32 read_u32_unaligned(const u8 *arena, u32 off) {",
+        "    return (u32)arena[off + 0] | ((u32)arena[off + 1] << 8) |",
+        "           ((u32)arena[off + 2] << 16) | ((u32)arena[off + 3] << 24);",
+        "}",
+        "",
         "static inline void write_u32_unaligned(u8 *arena, u32 off, u32 val) {",
         "    arena[off + 0] = (u8)(val & 0xffu);",
         "    arena[off + 1] = (u8)((val >> 8) & 0xffu);",
@@ -935,52 +733,198 @@ def main():
         "    arena[off + 3] = (u8)((val >> 24) & 0xffu);",
         "}",
         "",
-        "void psz_port_apply_relocs(void) {",
-    ]
-    for a in arenas:
-        rlist = all_relocs[a["name"]]
-        if not rlist:
-            continue
-        wc_lines.append(f"    /* {a['name']}: {len(rlist)} relocations */")
-        for off, kind, sym, arg in rlist:
-            if kind == "func":
-                wc_lines.append(f"    write_u32_unaligned({a['c_var']}, 0x{off:x}u, (u32)(unsigned long)&{sym});")
-            else:
-                wc_lines.append(f"    write_u32_unaligned({a['c_var']}, 0x{off:x}u, (u32)(unsigned long)({sym} + 0x{arg:x}u));")
-    wc_lines += [
+        "static int find_func(const PszFuncEntry *tbl, u32 count, u32 addr, const void **out_fn) {",
+        "    u32 lo = 0u, hi = count;",
+        "    while (lo < hi) {",
+        "        u32 mid = lo + ((hi - lo) >> 1);",
+        "        u32 a = tbl[mid].addr;",
+        "        if (a == addr) { *out_fn = tbl[mid].fn; return 1; }",
+        "        if (a < addr) lo = mid + 1u;",
+        "        else hi = mid;",
+        "    }",
+        "    return 0;",
+        "}",
+        "",
+        "static int in_ranges(const PszAddrRange *r, u32 count, u32 addr) {",
+        "    u32 lo = 0u, hi = count;",
+        "    while (lo < hi) {",
+        "        u32 mid = lo + ((hi - lo) >> 1);",
+        "        if (addr < r[mid].start) hi = mid;",
+        "        else if (addr >= r[mid].end) lo = mid + 1u;",
+        "        else return 1;",
+        "    }",
+        "    return 0;",
+        "}",
+        "",
+        "static int is_arm9_special_slot(u32 addr) {",
+        "    if (addr >= 0x020ebbbcu && addr < (0x020ebbbcu + 19u * 20u)) {",
+        "        u32 rem = (addr - 0x020ebbbcu) % 20u;",
+        "        if (rem == 4u || rem == 8u || rem == 12u) return 1;",
+        "    }",
+        "    if (addr >= 0x020f2610u && addr < (0x020f2610u + 19u * 16u)) {",
+        "        u32 rem = (addr - 0x020f2610u) % 16u;",
+        "        if (rem == 0u || rem == 4u || rem == 8u) return 1;",
+        "    }",
+        "    if (addr >= 0x020f24c0u && addr < (0x020f24c0u + 69u * 4u)) {",
+        "        return 1;",
+        "    }",
+        "    return 0;",
+        "}",
+        "",
+        "u32 psz_port_apply_relocs(void) {",
+        "    u32 total_patched = 0u;",
+        "    const u32 arm9_func_cnt = (u32)(sizeof(k_arm9_funcs) / sizeof(k_arm9_funcs[0]));",
+        "    u32 arm9_rom_size = g_wasm_arenas[0].rom_size;",
+        "    if (arm9_rom_size > g_wasm_arenas[0].capacity) arm9_rom_size = g_wasm_arenas[0].capacity;",
+        "",
+        "    /* 1. Patch GameStateTable[19] (0x020EBBBC) */",
+        "    for (u32 i = 0u; i < 19u; i++) {",
+        "        u32 row_off = (0x020ebbbcu - 0x02000000u) + 20u * i;",
+        "        u32 ov_id = read_u32_unaligned(g_arm9_mem, row_off);",
+        "        for (u32 f = 1u; f <= 3u; f++) {",
+        "            u32 w = read_u32_unaligned(g_arm9_mem, row_off + 4u * f);",
+        "            if (w == 0u) continue;",
+        "            if (ov_id < 32u) {",
+        "                const void *fn = (const void *)0;",
+        "                if (find_func(k_ov_func_tbls[ov_id], k_ov_func_counts[ov_id], w & ~1u, &fn) && fn) {",
+        "                    write_u32_unaligned(g_arm9_mem, row_off + 4u * f, (u32)(unsigned long)fn);",
+        "                    total_patched++;",
+        "                }",
+        "            }",
+        "        }",
+        "    }",
+        "",
+        "    /* 2. Patch HUD mode table (0x020F2610, ov004) */",
+        "    for (u32 i = 0u; i < 19u; i++) {",
+        "        u32 row_off = (0x020f2610u - 0x02000000u) + 16u * i;",
+        "        for (u32 f = 0u; f < 3u; f++) {",
+        "            u32 w = read_u32_unaligned(g_arm9_mem, row_off + 4u * f);",
+        "            if (w == 0u) continue;",
+        "            const void *fn = (const void *)0;",
+        "            if (!find_func(k_ov_func_tbls[4], k_ov_func_counts[4], w & ~1u, &fn) || !fn) {",
+        "                fn = (const void *)&FUN_overlay_4__021202ff;",
+        "            }",
+        "            write_u32_unaligned(g_arm9_mem, row_off + 4u * f, (u32)(unsigned long)fn);",
+        "            total_patched++;",
+        "        }",
+        "    }",
+        "",
+        "    /* 3. Patch EnemyFactoryTable[69] (0x020F24C0, ov019..ov031) */",
+        "    for (u32 i = 0u; i < 69u; i++) {",
+        "        u32 off = (0x020f24c0u - 0x02000000u) + 4u * i;",
+        "        u32 w = read_u32_unaligned(g_arm9_mem, off);",
+        "        if (w == 0u) continue;",
+        "        u32 target = w & ~1u;",
+        "        s32 exp_oid = k_enemy_factory_ov[i];",
+        "        const void *fn = (const void *)0;",
+        "        if (exp_oid >= 0 && find_func(k_ov_func_tbls[exp_oid], k_ov_func_counts[exp_oid], target, &fn)) {",
+        "            if (fn) { write_u32_unaligned(g_arm9_mem, off, (u32)(unsigned long)fn); total_patched++; }",
+        "            continue;",
+        "        }",
+        "        u32 match_cnt = 0u;",
+        "        const void *first_fn = (const void *)0;",
+        "        for (u32 oid = 19u; oid < 32u; oid++) {",
+        "            const void *cand = (const void *)0;",
+        "            if (find_func(k_ov_func_tbls[oid], k_ov_func_counts[oid], target, &cand)) {",
+        "                if (match_cnt == 0u) first_fn = cand;",
+        "                match_cnt++;",
+        "            }",
+        "        }",
+        "        if (match_cnt == 1u || (exp_oid < 0 && match_cnt > 1u)) {",
+        "            if (first_fn) { write_u32_unaligned(g_arm9_mem, off, (u32)(unsigned long)first_fn); total_patched++; }",
+        "        }",
+        "    }",
+        "",
+        "    /* 4. Scan ARM9 rodata/data tail [0x020EB940, arm9_rom_size) */",
+        "    {",
+        "        u32 start_off = 0x020eb940u - 0x02000000u;",
+        "        u32 end_off = arm9_rom_size & ~3u;",
+        "        for (u32 off = start_off; off < end_off; off += 4u) {",
+        "            u32 src_addr = 0x02000000u + off;",
+        "            if (is_arm9_special_slot(src_addr)) continue;",
+        "            u32 w = read_u32_unaligned(g_arm9_mem, off);",
+        "            if (w == 0u) continue;",
+        "            const void *fn = (const void *)0;",
+        "            if (find_func(k_arm9_funcs, arm9_func_cnt, w & ~1u, &fn)) {",
+        "                if (fn) { write_u32_unaligned(g_arm9_mem, off, (u32)(unsigned long)fn); total_patched++; }",
+        "                continue;",
+        "            }",
+        "            if (w >= 0x020eb940u && w < 0x0211e640u) {",
+        "                write_u32_unaligned(g_arm9_mem, off, (u32)(unsigned long)(g_arm9_mem + (w - 0x02000000u)));",
+        "                total_patched++;",
+        "            }",
+        "        }",
+        "    }",
+        "",
+        "    /* 5. Scan overlays ov000..ov031 */",
+        "    for (u32 oid = 0u; oid < 32u; oid++) {",
+        "        PszWasmArena *a = &g_wasm_arenas[oid + 1u];",
+        "        u32 rom_sz = a->rom_size;",
+        "        if (rom_sz == 0u) continue;",
+        "        if (rom_sz > a->capacity) rom_sz = a->capacity;",
+        "        u32 base = a->base;",
+        "        u32 bss_end = base + rom_sz + a->bss_size;",
+        "        if (bss_end > base + a->capacity) bss_end = base + a->capacity;",
+        "        u32 data_start = a->data_start_base;",
+        "        if (a->ctor_start != 0u && a->ctor_start >= base && a->ctor_start < data_start) {",
+        "            data_start = a->ctor_start & ~3u;",
+        "        }",
+        "        if (data_start < base) data_start = base;",
+        "        u32 start_off = ((data_start - base) + 3u) & ~3u;",
+        "        u32 end_off = rom_sz & ~3u;",
+        "        const PszFuncEntry *my_tbl = k_ov_func_tbls[oid];",
+        "        u32 my_cnt = k_ov_func_counts[oid];",
+        "        const PszAddrRange *my_rng = k_ov_range_tbls[oid];",
+        "        u32 my_rcnt = k_ov_range_counts[oid];",
+        "        for (u32 off = start_off; off < end_off; off += 4u) {",
+        "            u32 src_addr = base + off;",
+        "            if (my_rcnt && in_ranges(my_rng, my_rcnt, src_addr)) continue;",
+        "            u32 w = read_u32_unaligned(a->buf, off);",
+        "            if (w == 0u) continue;",
+        "            const void *fn = (const void *)0;",
+        "            if (find_func(k_arm9_funcs, arm9_func_cnt, w & ~1u, &fn)) {",
+        "                if (fn) { write_u32_unaligned(a->buf, off, (u32)(unsigned long)fn); total_patched++; }",
+        "                continue;",
+        "            }",
+        "            if (my_cnt && find_func(my_tbl, my_cnt, w & ~1u, &fn)) {",
+        "                if (fn) { write_u32_unaligned(a->buf, off, (u32)(unsigned long)fn); total_patched++; }",
+        "                continue;",
+        "            }",
+        "            if (w >= 0x020eb940u && w < 0x0211e640u) {",
+        "                write_u32_unaligned(a->buf, off, (u32)(unsigned long)(g_arm9_mem + (w - 0x02000000u)));",
+        "                total_patched++;",
+        "                continue;",
+        "            }",
+        "            if (w >= data_start && w < bss_end) {",
+        "                write_u32_unaligned(a->buf, off, (u32)(unsigned long)(a->buf + (w - base)));",
+        "                total_patched++;",
+        "                continue;",
+        "            }",
+        "        }",
+        "    }",
+        "    return total_patched;",
         "}",
         "",
     ]
     (out_dir / "psz_data_mem_wasm.c").write_text("\n".join(wc_lines), encoding="utf-8")
 
     # ---- Emit port/generated/psz_data_manifest.json ----
-    total_relocs = sum(len(v) for v in all_relocs.values())
     total_data_syms = len(arm9_syms) + sum(len(v) for v in ov_syms.values())
-    # Deduplicate missing indirect funcs
-    uniq_missing = {}
-    for m in all_missing:
-        k = (m["module"], m["target"])
-        uniq_missing.setdefault(k, m)
-
     manifest = {
+        "mode": "clean-room-runtime-relocator",
         "total_arenas": len(arenas),
-        "total_arena_bytes": sum(a["total_size"] for a in arenas),
-        "total_relocs": total_relocs,
-        "unique_reloc_funcs": len(ext_funcs),
+        "total_arena_capacity_bytes": sum(a["capacity"] for a in arenas),
+        "unique_banked_table_funcs": len(ext_funcs),
         "total_referenced_data_symbols": total_data_syms,
         "legacy_overlay_symbol_collisions": len(collisions),
-        "missing_indirect_func_count": len(uniq_missing),
         "arenas": arenas,
-        "missing_indirect_funcs": sorted(uniq_missing.values(), key=lambda x: (x["module"], x["target"])),
-        "collision_sample": dict(list(collisions.items())[:20]),
     }
     (out_dir / "psz_data_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-    print(f"Generated {out_dir}:")
-    print(f"  Arenas: {len(arenas)} ({manifest['total_arena_bytes']:,} bytes total)")
-    print(f"  Internal data/vtable relocations: {total_relocs:,} ({len(ext_funcs):,} unique functions)")
+    print(f"Generated {out_dir} (zero-ROM clean-room runtime relocator):")
+    print(f"  Arenas: {len(arenas)} ({manifest['total_arena_capacity_bytes']:,} bytes total capacity)")
+    print(f"  Banked runtime-relocatable functions: {len(ext_funcs):,}")
     print(f"  Referenced data symbols: {total_data_syms:,} (legacy ov collisions: {len(collisions)})")
-    print(f"  Missing indirect entry-point funcs: {len(uniq_missing)}")
 
 
 if __name__ == "__main__":

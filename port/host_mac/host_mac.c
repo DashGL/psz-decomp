@@ -9,8 +9,12 @@
  * or side-by-side layout (press F2 to toggle) and keyboard + gamepad + touch.
  */
 #include <SDL.h>
+#include <copyfile.h>
 #include <ctype.h>
+#include <errno.h>
 #include <execinfo.h>
+#include <limits.h>
+#include <mach-o/dyld.h>
 #include <mach/mach_time.h>
 #include <signal.h>
 #include <stdint.h>
@@ -23,6 +27,28 @@
 #include "wasm-rt.h"
 #include "psz_game.h"
 #include "psz_gx3d.h"
+#include "host_mac_dialog.h"
+
+#define PSZ_EXIT_NO_ROM     10
+#define PSZ_EXIT_WRONG_ROM  11
+#define PSZ_EXIT_BAD_ROM    12
+
+static FILE *g_log_fp = NULL;
+
+static void host_log_open(const char *log_path) {
+    if (!log_path || !log_path[0]) return;
+    g_log_fp = fopen(log_path, "w");
+    if (g_log_fp) setvbuf(g_log_fp, NULL, _IOLBF, 0);
+}
+
+static void host_log_close(void) {
+    if (g_log_fp) { fclose(g_log_fp); g_log_fp = NULL; }
+}
+
+#define HOST_LOG(...) do { \
+    fprintf(stderr, __VA_ARGS__); \
+    if (g_log_fp) fprintf(g_log_fp, __VA_ARGS__); \
+} while (0)
 
 static void psz_sigalrm_handler(int sig) {
     void *bt[32];
@@ -93,10 +119,14 @@ struct w2c_env {
     SDL_Texture *tex_bot;
     SDL_GameController *pad;
     int layout_horiz; /* 0 = vertical (512x768), 1 = side-by-side (1024x384) */
+    int fullscreen;
+    int debug_hotkeys;
     uint32_t fb_top[DS_W * DS_H];
     uint32_t fb_bot[DS_W * DS_H];
-    char rom_path[512];
-    char extracted_dir[512];
+    char data_dir[1024];
+    char settings_path[1024];
+    char rom_path[1024];
+    char extracted_dir[1024];
     uint8_t *rom_buf;
     size_t rom_size;
     uint32_t fnt_off, fnt_sz;
@@ -123,13 +153,13 @@ struct w2c_env {
     /* Deduplicated stub log */
     char logged_stubs[256][48];
     int logged_stub_count;
-    /* Story-testing convenience toggles (F3: 1-Hit Kill, F4: 3x Turbo, F5: Clear Wave) */
+    /* Story-testing convenience toggles (--debug: F3/3 1-Hit, F4/4 3x Turbo, F5/5 Clear Wave) */
     int dbg_one_hit;
     int dbg_turbo;
     int dbg_kill_wave;
     int dbg_play_credits;
     /* Automated headless verification mode (--verify=..., --save-path=...) */
-    char save_path[512];
+    char save_path[1024];
     int verify_mode;
     uint16_t verify_keys;
     int verify_rc;
@@ -544,13 +574,35 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     }
 }
 
+static void save_settings_ini(const struct w2c_env *env);
+
 static void apply_window_layout(struct w2c_env *env) {
-    if (!env->win) return;
+    if (!env->win || env->fullscreen) return;
     if (env->layout_horiz) {
         SDL_SetWindowSize(env->win, DS_W * 2 * WIN_SCALE, DS_H * WIN_SCALE);
     } else {
         SDL_SetWindowSize(env->win, DS_W * WIN_SCALE, DS_H * 2 * WIN_SCALE);
     }
+}
+
+static void apply_fullscreen_state(struct w2c_env *env) {
+    if (!env->win) return;
+    SDL_SetWindowFullscreen(env->win, env->fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    if (!env->fullscreen) {
+        apply_window_layout(env);
+    }
+}
+
+static void update_window_title(struct w2c_env *env) {
+    if (!env->win) return;
+    if (!env->debug_hotkeys) {
+        SDL_SetWindowTitle(env->win, "Phantasy Star Zero");
+        return;
+    }
+    char title[160];
+    snprintf(title, sizeof(title), "Phantasy Star Zero (F2:Layout 3:1-Hit 4:3x 5:KillAll)%s%s",
+             env->dbg_one_hit ? " [1-HIT]" : "", env->dbg_turbo ? " [3x]" : "");
+    SDL_SetWindowTitle(env->win, title);
 }
 
 static void update_touch_from_mouse(struct w2c_env *env, int mx, int my, uint32_t btns) {
@@ -605,27 +657,27 @@ static void pump_input_and_render(struct w2c_env *env) {
                 env->running = 0;
             } else if (ev.type == SDL_KEYDOWN) {
                 SDL_Keycode sym = ev.key.keysym.sym;
-                if (sym == SDLK_F2 || sym == SDLK_2) {
+                SDL_Keymod mod = ev.key.keysym.mod;
+                if (sym == SDLK_F2 || (env->debug_hotkeys && sym == SDLK_2)) {
                     env->layout_horiz = !env->layout_horiz;
                     apply_window_layout(env);
-                } else if (sym == SDLK_F3 || sym == SDLK_3) {
+                    save_settings_ini(env);
+                } else if (sym == SDLK_F11 || (sym == SDLK_f && (mod & KMOD_GUI)) || (sym == SDLK_RETURN && (mod & KMOD_ALT))) {
+                    env->fullscreen = !env->fullscreen;
+                    apply_fullscreen_state(env);
+                    save_settings_ini(env);
+                } else if (env->debug_hotkeys && (sym == SDLK_F3 || sym == SDLK_3)) {
                     env->dbg_one_hit = !env->dbg_one_hit;
                     fprintf(stderr, "[DEBUG] 1-Hit Kill mode: %s\n", env->dbg_one_hit ? "ON" : "OFF");
-                    char title[160];
-                    snprintf(title, sizeof(title), "Phantasy Star Zero (2:Layout 3:1-Hit 4:3x 5:KillAll)%s%s",
-                             env->dbg_one_hit ? " [1-HIT]" : "", env->dbg_turbo ? " [3x]" : "");
-                    SDL_SetWindowTitle(env->win, title);
-                } else if (sym == SDLK_F4 || sym == SDLK_4) {
+                    update_window_title(env);
+                } else if (env->debug_hotkeys && (sym == SDLK_F4 || sym == SDLK_4)) {
                     env->dbg_turbo = !env->dbg_turbo;
                     fprintf(stderr, "[DEBUG] Turbo 3x speed: %s\n", env->dbg_turbo ? "ON" : "OFF");
-                    char title[160];
-                    snprintf(title, sizeof(title), "Phantasy Star Zero (2:Layout 3:1-Hit 4:3x 5:KillAll)%s%s",
-                             env->dbg_one_hit ? " [1-HIT]" : "", env->dbg_turbo ? " [3x]" : "");
-                    SDL_SetWindowTitle(env->win, title);
-                } else if (sym == SDLK_F5 || sym == SDLK_5) {
+                    update_window_title(env);
+                } else if (env->debug_hotkeys && (sym == SDLK_F5 || sym == SDLK_5)) {
                     env->dbg_kill_wave = 1;
                     fprintf(stderr, "[DEBUG] 5: Kill active wave requested\n");
-                } else if (sym == SDLK_F9 || sym == SDLK_9) {
+                } else if (env->debug_hotkeys && (sym == SDLK_F9 || sym == SDLK_9)) {
                     env->dbg_play_credits = 1;
                     fprintf(stderr, "[DEBUG] 9: Replay Ending & Credits requested\n");
                 }
@@ -1056,21 +1108,230 @@ u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
     return env->touch_down;
 }
 
+/* ---- Data directory, settings.ini, and First-Boot Easy Install helpers ---- */
+static void ensure_dir_recursive(const char *path) {
+    if (!path || !path[0]) return;
+    char tmp[1024];
+    snprintf(tmp, sizeof(tmp), "%s", path);
+    size_t len = strlen(tmp);
+    while (len > 1 && tmp[len - 1] == '/') tmp[--len] = '\0';
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p == '/') {
+            *p = '\0';
+            mkdir(tmp, 0755);
+            *p = '/';
+        }
+    }
+    mkdir(tmp, 0755);
+}
+
+static void resolve_data_dir(const char *cli_data, char *out, size_t cap) {
+    if (cli_data && cli_data[0]) {
+        snprintf(out, cap, "%s", cli_data);
+    } else {
+        const char *rl_data = getenv("RECOMPLAUNCHER_DATA");
+        if (rl_data && rl_data[0]) {
+            snprintf(out, cap, "%s", rl_data);
+        } else {
+            const char *home = getenv("HOME");
+            if (home && home[0]) {
+                snprintf(out, cap, "%s/Library/Application Support/DashGL/PhantasyStarZero", home);
+            } else {
+                snprintf(out, cap, ".");
+            }
+        }
+    }
+    size_t len = strlen(out);
+    while (len > 1 && out[len - 1] == '/') out[--len] = '\0';
+    ensure_dir_recursive(out);
+    char sub[1024];
+    snprintf(sub, sizeof(sub), "%s/saves", out);
+    ensure_dir_recursive(sub);
+    snprintf(sub, sizeof(sub), "%s/logs", out);
+    ensure_dir_recursive(sub);
+}
+
+static void trim_ws(char *s) {
+    char *p = s;
+    while (*p && isspace((unsigned char)*p)) p++;
+    if (p != s) memmove(s, p, strlen(p) + 1);
+    size_t len = strlen(s);
+    while (len > 0 && isspace((unsigned char)s[len - 1])) s[--len] = '\0';
+}
+
+static void load_settings_ini(struct w2c_env *env) {
+    if (!env->settings_path[0]) return;
+    FILE *f = fopen(env->settings_path, "r");
+    if (!f) return;
+    char line[512];
+    while (fgets(line, sizeof(line), f)) {
+        trim_ws(line);
+        if (!line[0] || line[0] == '#' || line[0] == ';' || line[0] == '[') continue;
+        char *eq = strchr(line, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        char *k = line;
+        char *v = eq + 1;
+        trim_ws(k);
+        trim_ws(v);
+        if (strcasecmp(k, "layout") == 0) {
+            if (strcasecmp(v, "horizontal") == 0 || strcasecmp(v, "side") == 0) env->layout_horiz = 1;
+            else if (strcasecmp(v, "vertical") == 0) env->layout_horiz = 0;
+        } else if (strcasecmp(k, "fullscreen") == 0) {
+            env->fullscreen = (strcasecmp(v, "true") == 0 || strcmp(v, "1") == 0 || strcasecmp(v, "yes") == 0) ? 1 : 0;
+        }
+    }
+    fclose(f);
+}
+
+static void save_settings_ini(const struct w2c_env *env) {
+    if (!env->settings_path[0]) return;
+    FILE *f = fopen(env->settings_path, "w");
+    if (!f) return;
+    fprintf(f, "# Phantasy Star Zero Settings\n");
+    fprintf(f, "layout = %s\n", env->layout_horiz ? "horizontal" : "vertical");
+    fprintf(f, "fullscreen = %s\n", env->fullscreen ? "true" : "false");
+    fclose(f);
+}
+
+/* Validate a .nds file as Phantasy Star 0 (USA) [C24E].
+ * Returns 0 on success, PSZ_EXIT_NO_ROM / PSZ_EXIT_WRONG_ROM / PSZ_EXIT_BAD_ROM on error.
+ */
+static int validate_nds_rom(const char *path, char *err_buf, size_t err_cap) {
+    struct stat st;
+    if (!path || !path[0] || stat(path, &st) != 0) {
+        snprintf(err_buf, err_cap, "ROM file not found: %s", path ? path : "(none)");
+        return PSZ_EXIT_NO_ROM;
+    }
+    if (st.st_size < 0x100000) {
+        snprintf(err_buf, err_cap, "File is too small to be a Phantasy Star 0 Nintendo DS ROM (%lld bytes).",
+                 (long long)st.st_size);
+        return PSZ_EXIT_WRONG_ROM;
+    }
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        snprintf(err_buf, err_cap, "Cannot open ROM file: %s (%s)", path, strerror(errno));
+        return PSZ_EXIT_NO_ROM;
+    }
+    uint8_t hdr[0x170];
+    size_t nr = fread(hdr, 1, sizeof(hdr), f);
+    fclose(f);
+    if (nr != sizeof(hdr)) {
+        snprintf(err_buf, err_cap, "Failed to read Nintendo DS ROM header from %s.", path);
+        return PSZ_EXIT_BAD_ROM;
+    }
+
+    char code[5];
+    for (int i = 0; i < 4; i++) {
+        uint8_t c = hdr[0x0c + i];
+        code[i] = (c >= 0x20 && c < 0x7f) ? (char)c : '?';
+    }
+    code[4] = '\0';
+
+    if (memcmp(hdr + 0x0c, "C24E", 4) != 0) {
+        if (memcmp(hdr + 0x0c, "C24P", 4) == 0) {
+            snprintf(err_buf, err_cap,
+                     "This is the European version (game code C24P). "
+                     "This port requires the USA release (game code C24E — Phantasy Star 0 (USA).nds).");
+        } else if (memcmp(hdr + 0x0c, "C24J", 4) == 0) {
+            snprintf(err_buf, err_cap,
+                     "This is the Japanese version (game code C24J). "
+                     "This port requires the USA release (game code C24E — Phantasy Star 0 (USA).nds).");
+        } else {
+            snprintf(err_buf, err_cap,
+                     "Unsupported ROM (detected game code '%s'). "
+                     "This port requires Phantasy Star 0 (USA) (game code C24E).", code);
+        }
+        return PSZ_EXIT_WRONG_ROM;
+    }
+
+    uint32_t arm9_off  = rd32(hdr, 0x20);
+    uint32_t arm9_size = rd32(hdr, 0x2c);
+    uint32_t ov9_off   = rd32(hdr, 0x50);
+    uint32_t ov9_sz    = rd32(hdr, 0x54);
+    if (arm9_size == 0 || (uint64_t)arm9_off + arm9_size > (uint64_t)st.st_size ||
+        ov9_sz < 32u * 32u || (uint64_t)ov9_off + ov9_sz > (uint64_t)st.st_size) {
+        snprintf(err_buf, err_cap,
+                 "ROM header tables are out of bounds (corrupt or truncated .nds dump).");
+        return PSZ_EXIT_BAD_ROM;
+    }
+    return 0;
+}
+
+static int install_rom_to_data_dir(const char *src_path, const char *dst_path) {
+    char tmp_path[1088];
+    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", dst_path);
+    unlink(tmp_path);
+    int rc = copyfile(src_path, tmp_path, NULL, COPYFILE_CLONE | COPYFILE_DATA | COPYFILE_UNLINK);
+    if (rc != 0) {
+        unlink(tmp_path);
+        return -1;
+    }
+    if (rename(tmp_path, dst_path) != 0) {
+        unlink(tmp_path);
+        return -1;
+    }
+    return 0;
+}
+
+static void get_exe_dir(char *out, size_t cap) {
+    uint32_t sz = (uint32_t)cap;
+    if (_NSGetExecutablePath(out, &sz) == 0) {
+        char realp[PATH_MAX];
+        if (realpath(out, realp)) {
+            snprintf(out, cap, "%s", realp);
+        }
+        char *slash = strrchr(out, '/');
+        if (slash) *slash = '\0';
+        else snprintf(out, cap, ".");
+    } else {
+        snprintf(out, cap, ".");
+    }
+}
+
+static int try_autodetect_rom(const struct w2c_env *env, char *out_path, size_t cap) {
+    char exe_dir[1024];
+    get_exe_dir(exe_dir, sizeof(exe_dir));
+
+    char cands[8][1088];
+    int n = 0;
+    /* 1. Previously installed ROM in user data folder */
+    snprintf(cands[n++], sizeof(cands[0]), "%s/Phantasy Star 0 (USA).nds", env->data_dir);
+    /* 2. Current working directory */
+    snprintf(cands[n++], sizeof(cands[0]), "Phantasy Star 0 (USA).nds");
+    snprintf(cands[n++], sizeof(cands[0]), "psz-us.nds");
+    snprintf(cands[n++], sizeof(cands[0]), "assets/psz-us.nds");
+    /* 3. Beside executable (and beside .app bundle if running from *.app/Contents/MacOS/) */
+    snprintf(cands[n++], sizeof(cands[0]), "%s/Phantasy Star 0 (USA).nds", exe_dir);
+    snprintf(cands[n++], sizeof(cands[0]), "%s/psz-us.nds", exe_dir);
+    snprintf(cands[n++], sizeof(cands[0]), "%s/../../../Phantasy Star 0 (USA).nds", exe_dir);
+    snprintf(cands[n++], sizeof(cands[0]), "%s/../../../psz-us.nds", exe_dir);
+
+    char err[256];
+    for (int i = 0; i < n; i++) {
+        if (validate_nds_rom(cands[i], err, sizeof(err)) == 0) {
+            snprintf(out_path, cap, "%s", cands[i]);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Load directly from a raw .nds ROM (zero BIOS, zero pre-extraction!) */
 static int load_from_nds_rom(struct w2c_env *env) {
     wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
     FILE *f = fopen(env->rom_path, "rb");
     if (!f) {
-        fprintf(stderr, "[host] ERROR: cannot open ROM %s\n", env->rom_path);
-        return -1;
+        HOST_LOG("[host] ERROR: cannot open ROM %s\n", env->rom_path);
+        return PSZ_EXIT_NO_ROM;
     }
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
     fseek(f, 0, SEEK_SET);
-    if (sz < 0x4000) { fclose(f); return -2; }
+    if (sz < 0x4000) { fclose(f); return PSZ_EXIT_BAD_ROM; }
     env->rom_buf = (uint8_t *)malloc((size_t)sz);
-    if (!env->rom_buf) { fclose(f); return -3; }
-    if (fread(env->rom_buf, 1, (size_t)sz, f) != (size_t)sz) { fclose(f); return -4; }
+    if (!env->rom_buf) { fclose(f); return PSZ_EXIT_BAD_ROM; }
+    if (fread(env->rom_buf, 1, (size_t)sz, f) != (size_t)sz) { fclose(f); return PSZ_EXIT_BAD_ROM; }
     fclose(f);
     env->rom_size = (size_t)sz;
 
@@ -1085,13 +1346,14 @@ static int load_from_nds_rom(struct w2c_env *env) {
     uint32_t ov9_sz    = rd32(env->rom_buf, 0x54);
     uint32_t num_ov    = ov9_sz / 32u;
 
-    fprintf(stderr, "[host] Direct .nds ROM mode: %s (%.1f MiB, %u overlays, zero BIOS)\n",
-            env->rom_path, (double)env->rom_size / (1024.0 * 1024.0), num_ov);
+    HOST_LOG("[host] Direct .nds ROM mode: %s (%.1f MiB, %u overlays, zero BIOS)\n",
+             env->rom_path, (double)env->rom_size / (1024.0 * 1024.0), num_ov);
 
     /* 1. Copy DS ROM header -> 0x027ffe00 */
     memcpy(m->data + DS_HEADER_BASE, env->rom_buf, 0x170);
 
-    /* 2. BLZ-decompress ARM9 binary into arena 0 */
+    /* 2. BLZ-decompress ARM9 binary into arena 0 (clamp to static ROM size 0x101880 so
+     *    appended ITCM/DTCM autoload bytes never spill into ARM9 .bss at 0x02101880!) */
     u32 a0_ptr = w2c_psz__game_psz_port_arena_ptr(env->game, 0);
     u32 a0_rsz = w2c_psz__game_psz_port_arena_rom_size(env->game, 0);
     u32 a0_tsz = w2c_psz__game_psz_port_arena_total_size(env->game, 0);
@@ -1114,27 +1376,41 @@ static int load_from_nds_rom(struct w2c_env *env) {
         dec_arm9 = (uint8_t *)malloc(arm9_size);
         if (dec_arm9) memcpy(dec_arm9, raw_arm9, arm9_size);
     }
-    if (!dec_arm9 || dec_arm9_len < a0_rsz) {
-        fprintf(stderr, "[host] ERROR: ARM9 BLZ decompress failed (got %zu, need %u)\n", dec_arm9_len, a0_rsz);
+    if (!dec_arm9 || dec_arm9_len < a0_rsz || a0_rsz > a0_tsz) {
+        HOST_LOG("[host] ERROR: ARM9 BLZ decompress failed (got %zu, need %u)\n", dec_arm9_len, a0_rsz);
         free(dec_arm9);
-        return -5;
+        return PSZ_EXIT_BAD_ROM;
     }
     memcpy(m->data + a0_ptr, dec_arm9, a0_rsz);
     free(dec_arm9);
+    w2c_psz__game_psz_port_set_arena_meta(env->game, 0u, a0_rsz, a0_tsz - a0_rsz, 0u, 0u);
 
-    /* 3. BLZ-decompress all 32 overlays -> arenas 1..32 */
+    /* 3. BLZ-decompress all 32 overlays -> arenas 1..32 and record exact ROM metadata */
     u32 count = w2c_psz__game_psz_port_arena_count(env->game);
     for (uint32_t i = 0; i < num_ov && (i + 1u) < count; i++) {
-        uint32_t oid   = rd32(env->rom_buf, ov9_off + i * 32u + 0);
-        uint32_t fid   = rd32(env->rom_buf, ov9_off + i * 32u + 24);
-        uint32_t flags = rd32(env->rom_buf, ov9_off + i * 32u + 28);
+        uint32_t oid    = rd32(env->rom_buf, ov9_off + i * 32u + 0);
+        uint32_t rsz    = rd32(env->rom_buf, ov9_off + i * 32u + 8);
+        uint32_t bsz    = rd32(env->rom_buf, ov9_off + i * 32u + 12);
+        uint32_t ctor_s = rd32(env->rom_buf, ov9_off + i * 32u + 16);
+        uint32_t ctor_e = rd32(env->rom_buf, ov9_off + i * 32u + 20);
+        uint32_t fid    = rd32(env->rom_buf, ov9_off + i * 32u + 24);
+        uint32_t flags  = rd32(env->rom_buf, ov9_off + i * 32u + 28);
         if (oid + 1u >= count) continue;
         u32 ptr = w2c_psz__game_psz_port_arena_ptr(env->game, oid + 1u);
-        u32 rsz = w2c_psz__game_psz_port_arena_rom_size(env->game, oid + 1u);
         u32 tsz = w2c_psz__game_psz_port_arena_total_size(env->game, oid + 1u);
+        if ((uint64_t)rsz + bsz > tsz) {
+            HOST_LOG("[host] ERROR: ov%03u exceeds arena capacity (%u + %u > %u)\n", oid, rsz, bsz, tsz);
+            return PSZ_EXIT_BAD_ROM;
+        }
         memset(m->data + ptr, 0, tsz);
+        if ((uint64_t)env->fat_off + (uint64_t)(fid + 1u) * 8u > env->rom_size) {
+            return PSZ_EXIT_BAD_ROM;
+        }
         uint32_t fo = rd32(env->rom_buf, env->fat_off + fid * 8u);
         uint32_t fe = rd32(env->rom_buf, env->fat_off + fid * 8u + 4u);
+        if (fo > fe || fe > env->rom_size) {
+            return PSZ_EXIT_BAD_ROM;
+        }
         const uint8_t *raw_ov = env->rom_buf + fo;
         size_t raw_len = fe - fo;
         if (flags & 0x01000000u) {
@@ -1142,20 +1418,21 @@ static int load_from_nds_rom(struct w2c_env *env) {
             size_t dlen = 0;
             uint8_t *dec = blz_decompress(raw_ov, csz <= raw_len ? csz : raw_len, &dlen);
             if (!dec || dlen < rsz) {
-                fprintf(stderr, "[host] ERROR: ov%03u BLZ decompress failed (%zu < %u)\n", oid, dlen, rsz);
+                HOST_LOG("[host] ERROR: ov%03u BLZ decompress failed (%zu < %u)\n", oid, dlen, rsz);
                 free(dec);
-                return -6;
+                return PSZ_EXIT_BAD_ROM;
             }
             memcpy(m->data + ptr, dec, rsz);
             free(dec);
         } else {
             memcpy(m->data + ptr, raw_ov, rsz <= raw_len ? rsz : raw_len);
         }
+        w2c_psz__game_psz_port_set_arena_meta(env->game, oid + 1u, rsz, bsz, ctor_s, ctor_e);
     }
     return 0;
 }
 
-/* Load extracted ROM arenas + header directly into linear memory */
+/* Load extracted ROM arenas + header directly into linear memory (--rom-dir fallback) */
 static int load_rom_arenas(struct w2c_env *env) {
     wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
     int rc = 0;
@@ -1163,29 +1440,64 @@ static int load_rom_arenas(struct w2c_env *env) {
         rc = load_from_nds_rom(env);
     } else {
         u32 count = w2c_psz__game_psz_port_arena_count(env->game);
-        fprintf(stderr, "[host] Loading %u ROM arenas from %s (linear mem = %llu MiB)...\n",
-                count, env->extracted_dir, (unsigned long long)(m->size >> 20));
+        HOST_LOG("[host] Loading %u ROM arenas from %s (linear mem = %llu MiB)...\n",
+                 count, env->extracted_dir, (unsigned long long)(m->size >> 20));
+        /* Optional overlays.yaml parse for exact bss_size / ctor_start / ctor_end */
+        u32 ov_bss[32], ov_cs[32], ov_ce[32];
+        memset(ov_bss, 0, sizeof(ov_bss));
+        memset(ov_cs, 0, sizeof(ov_cs));
+        memset(ov_ce, 0, sizeof(ov_ce));
+        {
+            char ypath[1088];
+            snprintf(ypath, sizeof(ypath), "%s/arm9_overlays/overlays.yaml", env->extracted_dir);
+            FILE *yf = fopen(ypath, "r");
+            if (yf) {
+                char line[256];
+                int cur_id = -1;
+                while (fgets(line, sizeof(line), yf)) {
+                    trim_ws(line);
+                    if (strncmp(line, "- id:", 5) == 0) {
+                        cur_id = atoi(line + 5);
+                    } else if (cur_id >= 0 && cur_id < 32) {
+                        if (strncmp(line, "bss_size:", 9) == 0) ov_bss[cur_id] = (u32)strtoul(line + 9, NULL, 0);
+                        else if (strncmp(line, "ctor_start:", 11) == 0) ov_cs[cur_id] = (u32)strtoul(line + 11, NULL, 0);
+                        else if (strncmp(line, "ctor_end:", 9) == 0) ov_ce[cur_id] = (u32)strtoul(line + 9, NULL, 0);
+                    }
+                }
+                fclose(yf);
+            }
+        }
         for (u32 i = 0; i < count && i < 33; i++) {
             u32 ptr = w2c_psz__game_psz_port_arena_ptr(env->game, i);
-            u32 rsz = w2c_psz__game_psz_port_arena_rom_size(env->game, i);
             u32 tsz = w2c_psz__game_psz_port_arena_total_size(env->game, i);
-            if ((uint64_t)ptr + tsz > m->size) return -1;
+            if ((uint64_t)ptr + tsz > m->size) return PSZ_EXIT_BAD_ROM;
             memset(m->data + ptr, 0, tsz);
-            char path[1024];
+            char path[1088];
             snprintf(path, sizeof(path), "%s/%s", env->extracted_dir, k_arena_files[i]);
             FILE *f = fopen(path, "rb");
-            if (!f) { fprintf(stderr, "[host] ERROR: cannot open %s\n", path); return -2; }
-            size_t nr = fread(m->data + ptr, 1, rsz, f);
+            if (!f) { HOST_LOG("[host] ERROR: cannot open %s\n", path); return PSZ_EXIT_NO_ROM; }
+            fseek(f, 0, SEEK_END);
+            long fsz = ftell(f);
+            fseek(f, 0, SEEK_SET);
+            if (fsz <= 0 || (u32)fsz > tsz) { fclose(f); return PSZ_EXIT_BAD_ROM; }
+            size_t nr = fread(m->data + ptr, 1, (size_t)fsz, f);
             fclose(f);
-            if (nr != rsz) return -3;
+            if (nr != (size_t)fsz) return PSZ_EXIT_BAD_ROM;
+            if (i == 0) {
+                w2c_psz__game_psz_port_set_arena_meta(env->game, 0u, (u32)fsz, tsz - (u32)fsz, 0u, 0u);
+            } else {
+                u32 oid = i - 1u;
+                u32 bsz = ov_bss[oid] ? ov_bss[oid] : (tsz - (u32)fsz);
+                w2c_psz__game_psz_port_set_arena_meta(env->game, i, (u32)fsz, bsz, ov_cs[oid], ov_ce[oid]);
+            }
         }
-        char hpath[1024];
+        char hpath[1088];
         snprintf(hpath, sizeof(hpath), "%s/header.bin", env->extracted_dir);
         FILE *hf = fopen(hpath, "rb");
         if (hf) {
             size_t nr = fread(m->data + DS_HEADER_BASE, 1, 0x170, hf);
             fclose(hf);
-            fprintf(stderr, "[host] Loaded DS header.bin (%zu bytes) -> 0x%08x\n", nr, DS_HEADER_BASE);
+            HOST_LOG("[host] Loaded DS header.bin (%zu bytes) -> 0x%08x\n", nr, DS_HEADER_BASE);
         }
     }
     if (rc != 0) return rc;
@@ -1200,6 +1512,24 @@ static int load_rom_arenas(struct w2c_env *env) {
     return 0;
 }
 
+static void print_usage(const char *prog) {
+    printf("Phantasy Star Zero — Native Apple Silicon (macOS arm64) Port\n"
+           "Usage: %s [options]\n\n"
+           "Options:\n"
+           "  --rom <path>, --game <path>   Path to your legal Phantasy Star 0 (USA).nds ROM\n"
+           "  --data <dir>                  Data directory for saves, settings, logs, and installed ROM\n"
+           "                                (defaults to $RECOMPLAUNCHER_DATA or ~/Library/Application Support/DashGL/PhantasyStarZero)\n"
+           "  --layout vertical|horizontal  Dual-screen layout (toggle live with F2)\n"
+           "  --fullscreen | --windowed     Start fullscreen or windowed (toggle live with F11 / Cmd+F)\n"
+           "  --save-path <file>            Override save file path\n"
+           "  --rom-dir <dir>               Load from dsd-extracted folder instead of raw .nds\n"
+           "  --debug                       Enable developer debug hotkeys (3:1-Hit 4:3x 5:KillAll 9:Credits)\n"
+           "  --headless <frames>           Run headless for N frames\n"
+           "  --verify <suite>              Run automated suite (facilities|events|story|side|tower)\n"
+           "  -h, --help                    Show this help message\n",
+           prog);
+}
+
 int main(int argc, char **argv) {
     struct w2c_env env;
     memset(&env, 0, sizeof(env));
@@ -1207,11 +1537,21 @@ int main(int argc, char **argv) {
     env.running = 1;
     int headless = 0;
     int explicit_rom_dir = 0;
+    int explicit_rom = 0;
+    int cli_layout = -1;
+    int cli_fullscreen = -1;
+    char cli_data_dir[1024];
+    cli_data_dir[0] = '\0';
 
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--headless") == 0 && i + 1 < argc) {
+        if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            print_usage(argv[0]);
+            return 0;
+        } else if (strcmp(argv[i], "--headless") == 0 && i + 1 < argc) {
             headless = 1;
             env.headless_frames = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) {
+            snprintf(cli_data_dir, sizeof(cli_data_dir), "%s", argv[++i]);
         } else if (strcmp(argv[i], "--save-path") == 0 && i + 1 < argc) {
             snprintf(env.save_path, sizeof(env.save_path), "%s", argv[++i]);
         } else if (strcmp(argv[i], "--verify") == 0 && i + 1 < argc) {
@@ -1229,14 +1569,21 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--save-frame") == 0 && i + 2 < argc) {
             env.save_frame_num = atoi(argv[++i]);
             snprintf(env.save_frame_path, sizeof(env.save_frame_path), "%s", argv[++i]);
-        } else if (strcmp(argv[i], "--rom") == 0 && i + 1 < argc) {
+        } else if ((strcmp(argv[i], "--rom") == 0 || strcmp(argv[i], "--game") == 0) && i + 1 < argc) {
             snprintf(env.rom_path, sizeof(env.rom_path), "%s", argv[++i]);
+            explicit_rom = 1;
         } else if (strcmp(argv[i], "--rom-dir") == 0 && i + 1 < argc) {
             snprintf(env.extracted_dir, sizeof(env.extracted_dir), "%s", argv[++i]);
             explicit_rom_dir = 1;
         } else if (strcmp(argv[i], "--layout") == 0 && i + 1 < argc) {
             const char *l = argv[++i];
-            env.layout_horiz = (strcmp(l, "horizontal") == 0 || strcmp(l, "side") == 0) ? 1 : 0;
+            cli_layout = (strcmp(l, "horizontal") == 0 || strcmp(l, "side") == 0) ? 1 : 0;
+        } else if (strcmp(argv[i], "--fullscreen") == 0) {
+            cli_fullscreen = 1;
+        } else if (strcmp(argv[i], "--windowed") == 0) {
+            cli_fullscreen = 0;
+        } else if (strcmp(argv[i], "--debug") == 0) {
+            env.debug_hotkeys = 1;
         } else if (strcmp(argv[i], "--press-start") == 0 && i + 1 < argc) {
             env.auto_start_frame = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--press-a") == 0 && i + 1 < argc) {
@@ -1271,15 +1618,97 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* Auto-detect raw .nds ROM if no explicit --rom or --rom-dir was passed */
-    if (!env.rom_path[0] && !explicit_rom_dir) {
-        const char *cands[] = { "Phantasy Star 0 (USA).nds", "psz-us.nds", "assets/psz-us.nds", NULL };
-        for (int c = 0; cands[c]; c++) {
-            struct stat st;
-            if (stat(cands[c], &st) == 0 && st.st_size > 0x100000) {
-                snprintf(env.rom_path, sizeof(env.rom_path), "%s", cands[c]);
-                break;
+    int under_recomp = (getenv("RECOMPLAUNCHER") != NULL && getenv("RECOMPLAUNCHER")[0] != '\0');
+    resolve_data_dir(cli_data_dir, env.data_dir, sizeof(env.data_dir));
+    snprintf(env.settings_path, sizeof(env.settings_path), "%s/settings.ini", env.data_dir);
+
+    if (!headless) {
+        char log_path[1088];
+        snprintf(log_path, sizeof(log_path), "%s/logs/psz.log", env.data_dir);
+        host_log_open(log_path);
+    }
+
+    /* Load persisted settings.ini, then apply RecompLauncher Big Picture & CLI overrides */
+    load_settings_ini(&env);
+    {
+        const char *rl_mode = getenv("RECOMPLAUNCHER_MODE");
+        if (rl_mode && strcmp(rl_mode, "bigpicture") == 0) {
+            env.fullscreen = 1;
+        }
+    }
+    if (cli_layout >= 0) env.layout_horiz = cli_layout;
+    if (cli_fullscreen >= 0) env.fullscreen = cli_fullscreen;
+
+    /* Default save file inside unified data directory unless --save-path was passed */
+    if (!env.save_path[0]) {
+        snprintf(env.save_path, sizeof(env.save_path), "%s/saves/psz_save.sav", env.data_dir);
+    }
+
+    /* Resolve & validate ROM (or run First-Boot Easy Install picker when standalone!) */
+    if (explicit_rom) {
+        char err[512];
+        int vrc = validate_nds_rom(env.rom_path, err, sizeof(err));
+        if (vrc != 0) {
+            HOST_LOG("[host] ERROR: %s\n", err);
+            if (!headless && !under_recomp) {
+                psz_mac_alert_error("Invalid Phantasy Star Zero ROM", err);
             }
+            host_log_close();
+            return vrc;
+        }
+    } else if (!explicit_rom_dir) {
+        if (!try_autodetect_rom(&env, env.rom_path, sizeof(env.rom_path))) {
+            /* Also check if a local extracted folder exists for developer workflows */
+            char ext_arm9[1088];
+            struct stat st;
+            snprintf(ext_arm9, sizeof(ext_arm9), "%s/arm9/arm9.bin", env.extracted_dir);
+            if (stat(ext_arm9, &st) != 0) {
+                if (headless || under_recomp) {
+                    HOST_LOG("[host] ERROR: No Phantasy Star 0 (USA).nds ROM found. Pass --rom <path> or select your ROM in RecompLauncher.\n");
+                    host_log_close();
+                    return PSZ_EXIT_NO_ROM;
+                }
+                /* Standalone First-Boot Easy Install: prompt user for their legal .nds ROM */
+                char picked[1024];
+                char err[512];
+                for (;;) {
+                    if (!psz_mac_pick_rom_dialog(picked, sizeof(picked))) {
+                        HOST_LOG("[host] First-time setup cancelled by user.\n");
+                        host_log_close();
+                        return PSZ_EXIT_NO_ROM;
+                    }
+                    int vrc = validate_nds_rom(picked, err, sizeof(err));
+                    if (vrc == 0) {
+                        char installed_rom[1088];
+                        snprintf(installed_rom, sizeof(installed_rom), "%s/Phantasy Star 0 (USA).nds", env.data_dir);
+                        if (install_rom_to_data_dir(picked, installed_rom) == 0) {
+                            snprintf(env.rom_path, sizeof(env.rom_path), "%s", installed_rom);
+                            HOST_LOG("[host] First-time setup: installed verified USA ROM -> %s\n", installed_rom);
+                        } else {
+                            snprintf(env.rom_path, sizeof(env.rom_path), "%s", picked);
+                            HOST_LOG("[host] First-time setup: using ROM in place -> %s\n", picked);
+                        }
+                        struct stat sst;
+                        if (stat(env.settings_path, &sst) != 0) {
+                            save_settings_ini(&env);
+                        }
+                        break;
+                    }
+                    HOST_LOG("[host] Selected ROM rejected: %s\n", err);
+                    if (!psz_mac_alert_retry("Unsupported ROM", err)) {
+                        host_log_close();
+                        return vrc;
+                    }
+                }
+            }
+        }
+    }
+
+    /* Ensure default settings.ini exists so RecompLauncher & users can see/edit it */
+    {
+        struct stat sst;
+        if (!headless && stat(env.settings_path, &sst) != 0) {
+            save_settings_ini(&env);
         }
     }
 
@@ -1288,17 +1717,21 @@ int main(int argc, char **argv) {
 
     if (!headless) {
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
-            fprintf(stderr, "[host] SDL_Init failed: %s\n", SDL_GetError());
+            HOST_LOG("[host] SDL_Init failed: %s\n", SDL_GetError());
+            host_log_close();
             return 1;
         }
         int init_w = env.layout_horiz ? (DS_W * 2 * WIN_SCALE) : (DS_W * WIN_SCALE);
         int init_h = env.layout_horiz ? (DS_H * WIN_SCALE)     : (DS_H * 2 * WIN_SCALE);
+        uint32_t win_flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
+        if (env.fullscreen) win_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
         env.win = SDL_CreateWindow(
-            "Phantasy Star Zero (2:Layout 3:1-Hit 4:3x 5:KillAll)",
+            "Phantasy Star Zero",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
             init_w, init_h,
-            SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE
+            win_flags
         );
+        update_window_title(&env);
         env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
         env.tex_top = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
         env.tex_bot = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
@@ -1316,16 +1749,22 @@ int main(int argc, char **argv) {
     env.game = game;
     wasm2c_psz__game_instantiate(game, &env);
 
-    if (load_rom_arenas(&env) != 0) {
-        return 2;
+    int load_rc = load_rom_arenas(&env);
+    if (load_rc != 0) {
+        HOST_LOG("[host] Failed to load ROM arenas (code %d)\n", load_rc);
+        if (!headless && !under_recomp) {
+            psz_mac_alert_error("Failed to Load ROM", "Could not decompress game data from the supplied .nds ROM.");
+        }
+        host_log_close();
+        return load_rc;
     }
 
-    fprintf(stderr, "[host] Patching internal data/vtable/dispatch relocations...\n");
-    w2c_psz__game_psz_port_apply_relocs(game);
+    u32 patched = w2c_psz__game_psz_port_apply_relocs(game);
+    HOST_LOG("[host] Runtime relocator patched %u internal data/vtable/dispatch pointers.\n", patched);
 
-    fprintf(stderr, "[host] Booting native compiled Phantasy Star Zero (arm64 Mach-O)...\n");
+    HOST_LOG("[host] Booting native compiled Phantasy Star Zero (arm64 Mach-O)...\n");
     u32 ok = w2c_psz__game_psz_boot_init(game);
-    fprintf(stderr, "[host] psz_boot_init returned %u\n", ok);
+    HOST_LOG("[host] psz_boot_init returned %u\n", ok);
 
     while (env.running && ok == 1) {
         env.vblank_pumped_this_frame = 0;
@@ -1344,11 +1783,11 @@ int main(int argc, char **argv) {
         if (!cont) break;
     }
 
-    fprintf(stderr, "[host] Shutting down after %llu frames (%d unique stubs hit, gx_mmio=%llu, gx_fifo=%llu, swaps=%u, begins=%u, verts=%u, submits=%u, tris=%u, clip0=%u, cull=%u, area0=%u)\n",
-            (unsigned long long)env.frame_count, env.logged_stub_count,
-            (unsigned long long)g_gx_mmio_writes, (unsigned long long)g_gx_fifo_words,
-            g_gx.swap_count, g_gx.dbg_begins, g_gx.dbg_verts, g_gx.dbg_submits,
-            g_gx.tri_drawn_last, g_gx.dbg_clipped_out, g_gx.dbg_culled, g_gx.dbg_area0);
+    HOST_LOG("[host] Shutting down after %llu frames (%d unique stubs hit, gx_mmio=%llu, gx_fifo=%llu, swaps=%u, begins=%u, verts=%u, submits=%u, tris=%u, clip0=%u, cull=%u, area0=%u)\n",
+             (unsigned long long)env.frame_count, env.logged_stub_count,
+             (unsigned long long)g_gx_mmio_writes, (unsigned long long)g_gx_fifo_words,
+             g_gx.swap_count, g_gx.dbg_begins, g_gx.dbg_verts, g_gx.dbg_submits,
+             g_gx.tri_drawn_last, g_gx.dbg_clipped_out, g_gx.dbg_culled, g_gx.dbg_area0);
     wasm2c_psz__game_free(game);
     free(game);
     wasm_rt_free();
@@ -1360,5 +1799,6 @@ int main(int argc, char **argv) {
     if (env.ren) SDL_DestroyRenderer(env.ren);
     if (env.win) SDL_DestroyWindow(env.win);
     if (!headless) SDL_Quit();
+    host_log_close();
     return env.verify_rc;
 }

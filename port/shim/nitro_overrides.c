@@ -6,8 +6,8 @@
 
 extern void *memset(void *dst, int c, unsigned long n);
 
-/* ---- OS Arena (22 MiB contiguous RAM inside 128 MiB linear memory) ---- */
-static u32 g_arena_lo = 0x00800000u;
+/* ---- OS Arena (14 MiB contiguous RAM inside 128 MiB linear memory, above static module arenas) ---- */
+static u32 g_arena_lo = 0x01000000u;
 static u32 g_arena_hi = 0x01e00000u;
 
 u32 FUN_02067650(int id) { (void)id; return g_arena_lo; } /* OS_GetArenaLo */

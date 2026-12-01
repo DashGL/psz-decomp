@@ -349,8 +349,8 @@ void FUN_01ff8138(u32 chan, const u32 *src, u32 size) {
     if (src && size) psz_host_gx_fifo((u32)(unsigned long)src, size);
 }
 
-/* OS Main Arena bounds override: give PSZ 22 MiB contiguous native RAM (0x00800000..0x01e00000)! */
-u32 psz_port_arena_lo_override(int id) { (void)id; return 0x00800000u; }
+/* OS Main Arena bounds override: give PSZ 14 MiB contiguous native RAM (0x01000000..0x01e00000)! */
+u32 psz_port_arena_lo_override(int id) { (void)id; return 0x01000000u; }
 u32 psz_port_arena_hi_override(int id) { (void)id; return 0x01e00000u; }
 
 /* ---- Ghidra-missed NNS OAM loaders & Fnd Allocator vtable callbacks ---- */

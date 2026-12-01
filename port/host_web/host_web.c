@@ -1,0 +1,822 @@
+/* Browser WebAssembly host for Phantasy Star Zero (clean-room BYO-ROM).
+ *
+ * Runs the full 13,600-function decompiled C/C++ game + 3D GX software renderer
+ * + dual-screen 2D compositor directly in any modern browser. Players drag and
+ * drop their own legal Phantasy Star 0 (USA).nds ROM (C24E) locally.
+ */
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+
+#include "wasm-rt.h"
+#include "psz_game.h"
+#include "psz_gx3d.h"
+
+extern void psz_web_scratch_reset(void);
+
+/* ---- JS Host Imports ---- */
+__attribute__((import_module("env"), import_name("js_rom_read")))
+extern void js_rom_read(uint32_t rom_off, uint32_t dst_ptr, uint32_t len);
+
+__attribute__((import_module("env"), import_name("js_now_ms")))
+extern double js_now_ms(void);
+
+__attribute__((import_module("env"), import_name("js_log")))
+extern void js_log(uint32_t ptr, uint32_t len);
+
+__attribute__((import_module("env"), import_name("js_save_read")))
+extern uint32_t js_save_read(uint32_t off, uint32_t dst_ptr, uint32_t len);
+
+__attribute__((import_module("env"), import_name("js_save_write")))
+extern uint32_t js_save_write(uint32_t off, uint32_t src_ptr, uint32_t len);
+
+/* ---- DS Screen & Memory Map Constants ---- */
+#define DS_W 256
+#define DS_H 192
+#define DS_IO_BASE       0x04000000u
+#define DS_PAL_BASE      0x05000000u
+#define DS_VRAM_BASE     0x06000000u
+#define DS_OAM_BASE      0x07000000u
+#define DS_HEADER_BASE   0x027ffe00u
+#define DS_KEYXY_ADDR    0x027fffa8u
+#define DS_KEYINPUT_ADDR 0x04000130u
+
+#define MAX_FNT_BYTES (512u * 1024u)
+#define MAX_FAT_BYTES (256u * 1024u)
+
+static uint8_t g_fnt_buf[MAX_FNT_BYTES];
+static uint8_t g_fat_buf[MAX_FAT_BYTES];
+static uint32_t g_fb_top_rgba[DS_W * DS_H];
+static uint32_t g_fb_bot_rgba[DS_W * DS_H];
+
+struct w2c_env {
+    w2c_psz__game *game;
+    uint32_t rom_size;
+    uint32_t fnt_off, fnt_sz;
+    uint32_t fat_off, fat_sz;
+    uint32_t rom_seek_pos;
+    uint64_t frame_count;
+    double t0_ms;
+    int vblank_pumped_this_frame;
+    uint16_t cur_keyinput;
+    uint16_t cur_keyxy;
+    uint16_t touch_x, touch_y, touch_down;
+    int dbg_one_hit;
+    int dbg_turbo;
+    int dbg_kill_wave;
+    int dbg_play_credits;
+    char logged_stubs[128][48];
+    int logged_stub_count;
+};
+
+static w2c_psz__game g_game_inst;
+static struct w2c_env g_env;
+static int g_booted = 0;
+
+static void web_log_str(const char *s) {
+    if (!s) return;
+    js_log((uint32_t)(uintptr_t)s, (uint32_t)strlen(s));
+}
+
+void psz_log_call_indirect_fail(unsigned int idx, unsigned int table_size) {
+    (void)idx;
+    (void)table_size;
+    web_log_str("[CALL_INDIRECT FAIL]");
+}
+
+static inline uint8_t *mem_ptr(struct w2c_env *env, uint32_t addr) {
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    if (addr >= m->size) return NULL;
+    return m->data + addr;
+}
+
+static inline uint16_t rd16(const uint8_t *m, uint32_t addr) {
+    return (uint16_t)m[addr] | ((uint16_t)m[addr + 1] << 8);
+}
+
+static inline uint32_t rd32(const uint8_t *m, uint32_t addr) {
+    return (uint32_t)m[addr] | ((uint32_t)m[addr + 1] << 8) |
+           ((uint32_t)m[addr + 2] << 16) | ((uint32_t)m[addr + 3] << 24);
+}
+
+static uint64_t ds_ticks(struct w2c_env *env) {
+    double elapsed_ms = js_now_ms() - env->t0_ms;
+    if (elapsed_ms < 0.0) elapsed_ms = 0.0;
+    /* DS OS_GetTick runs at 523,655.97 Hz */
+    return (uint64_t)(elapsed_ms * 523.65597);
+}
+
+/* ---- BLZ Decompressor ---- */
+static uint8_t *blz_decompress(const uint8_t *src_buf, size_t src_len, size_t *out_len) {
+    if (src_len < 8) {
+        uint8_t *copy = (uint8_t *)malloc(src_len);
+        if (copy) memcpy(copy, src_buf, src_len);
+        *out_len = src_len;
+        return copy;
+    }
+    uint32_t extra_sz = rd32(src_buf, (uint32_t)(src_len - 4));
+    uint32_t info = rd32(src_buf, (uint32_t)(src_len - 8));
+    uint32_t top_len = info & 0xffffffu;
+    uint32_t hdr_len = (info >> 24) & 0xffu;
+    if (hdr_len < 8 || top_len > src_len || top_len < hdr_len) {
+        uint8_t *copy = (uint8_t *)malloc(src_len);
+        if (copy) memcpy(copy, src_buf, src_len);
+        *out_len = src_len;
+        return copy;
+    }
+    size_t total = src_len + extra_sz;
+    uint8_t *out = (uint8_t *)calloc(1, total);
+    if (!out) return NULL;
+    size_t base_len = src_len - top_len;
+    memcpy(out, src_buf, base_len);
+    size_t src = src_len - hdr_len;
+    size_t dst = total;
+    while (dst > base_len && src > base_len) {
+        uint8_t flags = src_buf[--src];
+        for (int bit = 0; bit < 8; bit++) {
+            if (dst <= base_len || src <= base_len) break;
+            if (flags & (0x80u >> bit)) {
+                if (src < 2) break;
+                src -= 2;
+                uint16_t v = (uint16_t)src_buf[src] | ((uint16_t)src_buf[src + 1] << 8);
+                uint32_t len = ((v >> 12) & 0xfu) + 3u;
+                uint32_t disp = (v & 0xfffu) + 3u;
+                for (uint32_t k = 0; k < len && dst > base_len; k++) {
+                    dst--;
+                    out[dst] = (dst + disp < total) ? out[dst + disp] : 0;
+                }
+            } else {
+                out[--dst] = src_buf[--src];
+            }
+        }
+    }
+    *out_len = total;
+    return out;
+}
+
+static inline int to_lower_ascii(int c) {
+    return (c >= 'A' && c <= 'Z') ? (c + ('a' - 'A')) : c;
+}
+
+static int nds_ci_eq(const char *a, const char *b, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (to_lower_ascii((unsigned char)a[i]) != to_lower_ascii((unsigned char)b[i])) return 0;
+    }
+    return 1;
+}
+
+static int nds_fnt_find_file_id(const struct w2c_env *env, const char *rel) {
+    if (env->fnt_sz < 8) return -1;
+    while (*rel == '/') rel++;
+    uint16_t dir_id = 0xf000u;
+    const uint8_t *fnt = g_fnt_buf;
+
+    for (;;) {
+        const char *slash = strchr(rel, '/');
+        size_t comp_len = slash ? (size_t)(slash - rel) : strlen(rel);
+        if (comp_len == 0) return -1;
+
+        uint32_t dir_idx = (uint32_t)(dir_id & 0x0fffu);
+        if ((dir_idx + 1u) * 8u > env->fnt_sz) return -1;
+        uint32_t sub_off = rd32(fnt, dir_idx * 8u);
+        uint16_t cur_fid = rd16(fnt, dir_idx * 8u + 4u);
+        if (sub_off >= env->fnt_sz) return -1;
+
+        uint32_t p = sub_off;
+        int found = 0;
+        while (p < env->fnt_sz) {
+            uint8_t tag = fnt[p++];
+            if (tag == 0) break;
+            int is_dir = (tag & 0x80u) != 0;
+            size_t nlen = (size_t)(tag & 0x7fu);
+            if (p + nlen + (is_dir ? 2u : 0u) > env->fnt_sz) return -1;
+            const char *name = (const char *)(fnt + p);
+            p += (uint32_t)nlen;
+            if (is_dir) {
+                uint16_t child_dir = rd16(fnt, p);
+                p += 2;
+                if (slash && nlen == comp_len && nds_ci_eq(name, rel, comp_len)) {
+                    dir_id = child_dir;
+                    rel = slash + 1;
+                    while (*rel == '/') rel++;
+                    found = 1;
+                    break;
+                }
+            } else {
+                if (!slash && nlen == comp_len && nds_ci_eq(name, rel, comp_len)) {
+                    return (int)cur_fid;
+                }
+                cur_fid++;
+            }
+        }
+        if (!found) return -1;
+    }
+}
+
+/* ---- DS 2D + 3D GX Compositor (matches host_mac.c) ---- */
+static inline uint32_t rgb555_to_argb8888(uint16_t c) {
+    uint32_t r = ((c >> 0) & 31) * 255 / 31;
+    uint32_t g = ((c >> 5) & 31) * 255 / 31;
+    uint32_t b = ((c >> 10) & 31) * 255 / 31;
+    return 0xff000000u | (r << 16) | (g << 8) | b;
+}
+
+static inline uint32_t argb_to_rgba(uint32_t p) {
+    return (p & 0xff00ff00u) | ((p & 0xffu) << 16) | ((p >> 16) & 0xffu);
+}
+
+static uint32_t find_bg_ext_pltt_base(const uint8_t *mem, int eng, int bg) {
+    uint8_t vE = mem[DS_IO_BASE + 0x244];
+    uint8_t vF = mem[DS_IO_BASE + 0x245];
+    uint8_t vG = mem[DS_IO_BASE + 0x246];
+    uint8_t vH = mem[DS_IO_BASE + 0x248];
+    if (eng == 0) {
+        if ((vE & 0x87) == 0x84) return 0x06880000u + (uint32_t)bg * 0x2000u;
+        if ((vF & 0x87) == 0x84) {
+            int ofs = (vF >> 3) & 1;
+            if ((ofs == 0 && bg < 2) || (ofs == 1 && bg >= 2))
+                return 0x06890000u + (uint32_t)(bg & 1) * 0x2000u;
+        }
+        if ((vG & 0x87) == 0x84) {
+            int ofs = (vG >> 3) & 1;
+            if ((ofs == 0 && bg < 2) || (ofs == 1 && bg >= 2))
+                return 0x06894000u + (uint32_t)(bg & 1) * 0x2000u;
+        }
+    } else {
+        if ((vH & 0x87) == 0x82) return 0x06898000u + (uint32_t)bg * 0x2000u;
+    }
+    return 0;
+}
+
+static uint32_t find_obj_ext_pltt_base(const uint8_t *mem, int eng) {
+    uint8_t vF = mem[DS_IO_BASE + 0x245];
+    uint8_t vG = mem[DS_IO_BASE + 0x246];
+    uint8_t vI = mem[DS_IO_BASE + 0x249];
+    if (eng == 0) {
+        if ((vF & 0x87) == 0x85) return 0x06890000u;
+        if ((vG & 0x87) == 0x85) return 0x06894000u;
+    } else {
+        if ((vI & 0x87) == 0x83) return 0x068a0000u;
+    }
+    return 0;
+}
+
+static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, int prio, uint32_t *out) {
+    static const uint8_t kObjW[3][4] = { {8, 16, 32, 64}, {16, 32, 32, 64}, {8, 8, 16, 32} };
+    static const uint8_t kObjH[3][4] = { {8, 16, 32, 64}, {8, 8, 16, 32},  {16, 32, 32, 64} };
+    uint32_t oam_base = eng ? 0x07000400u : 0x07000000u;
+    uint32_t obj_vram = eng ? 0x06600000u : 0x06400000u;
+    uint32_t obj_pal  = DS_PAL_BASE + (eng ? 0x0600u : 0x0200u);
+    uint32_t obj_ext_en = (dispcnt >> 31) & 1u;
+    uint32_t obj_ext_base = obj_ext_en ? find_obj_ext_pltt_base(mem, eng) : 0u;
+    int obj_1d = (int)((dispcnt >> 4) & 1u);
+    uint32_t bnd = (dispcnt >> 20) & 3u;
+    if (eng == 1 && bnd == 3u) bnd = 2u;
+    uint32_t tile_step = obj_1d ? (32u << bnd) : 32u;
+
+    for (int i = 127; i >= 0; i--) {
+        uint32_t o = oam_base + (uint32_t)i * 8u;
+        uint16_t a0 = rd16(mem, o + 0);
+        uint16_t a1 = rd16(mem, o + 2);
+        uint16_t a2 = rd16(mem, o + 4);
+        int obj_prio = (a2 >> 10) & 3;
+        if (obj_prio != prio) continue;
+
+        int affine = (a0 >> 8) & 1;
+        int dbl_or_dis = (a0 >> 9) & 1;
+        if (!affine && dbl_or_dis) continue;
+        int mode = (a0 >> 10) & 3;
+        if (mode == 2 || mode == 3) continue;
+
+        int shape = (a0 >> 14) & 3;
+        int size  = (a1 >> 14) & 3;
+        if (shape >= 3) continue;
+        int w = kObjW[shape][size];
+        int h = kObjH[shape][size];
+        int bw = (affine && dbl_or_dis) ? (w * 2) : w;
+        int bh = (affine && dbl_or_dis) ? (h * 2) : h;
+
+        int oy = (int)(a0 & 0xffu);
+        if (oy >= 192) oy -= 256;
+        int ox = (int)(a1 & 0x1ffu);
+        if (ox >= 256) ox -= 512;
+
+        int is_8bpp = (a0 >> 13) & 1;
+        uint32_t tile0 = a2 & 0x3ffu;
+        uint32_t pbank = (a2 >> 12) & 0xfu;
+        int hflip = (!affine) && ((a1 >> 12) & 1);
+        int vflip = (!affine) && ((a1 >> 13) & 1);
+
+        int16_t pa = 256, pb = 0, pc = 0, pd = 256;
+        if (affine) {
+            uint32_t mat = (a1 >> 9) & 31u;
+            pa = (int16_t)rd16(mem, oam_base + mat * 32u + 6u);
+            pb = (int16_t)rd16(mem, oam_base + mat * 32u + 14u);
+            pc = (int16_t)rd16(mem, oam_base + mat * 32u + 22u);
+            pd = (int16_t)rd16(mem, oam_base + mat * 32u + 30u);
+        }
+
+        int tiles_per_row = w >> 3;
+        for (int dy = 0; dy < bh; dy++) {
+            int sy = oy + dy;
+            if (sy < 0 || sy >= DS_H) continue;
+            for (int dx = 0; dx < bw; dx++) {
+                int sx = ox + dx;
+                if (sx < 0 || sx >= DS_W) continue;
+                int tx_p, ty_p;
+                if (affine) {
+                    int rx = dx - (bw >> 1);
+                    int ry = dy - (bh >> 1);
+                    tx_p = ((pa * rx + pb * ry) >> 8) + (w >> 1);
+                    ty_p = ((pc * rx + pd * ry) >> 8) + (h >> 1);
+                    if (tx_p < 0 || tx_p >= w || ty_p < 0 || ty_p >= h) continue;
+                } else {
+                    tx_p = hflip ? (w - 1 - dx) : dx;
+                    ty_p = vflip ? (h - 1 - dy) : dy;
+                }
+                int tx = tx_p >> 3, ty = ty_p >> 3;
+                int px = tx_p & 7,  py = ty_p & 7;
+                uint32_t addr;
+                if (is_8bpp) {
+                    if (obj_1d) {
+                        addr = obj_vram + tile0 * tile_step + (uint32_t)(ty * tiles_per_row + tx) * 64u + (uint32_t)py * 8u + (uint32_t)px;
+                    } else {
+                        uint32_t t = (tile0 & ~1u) + (uint32_t)ty * 32u + (uint32_t)tx * 2u;
+                        addr = obj_vram + t * 32u + (uint32_t)py * 8u + (uint32_t)px;
+                    }
+                    uint32_t cidx = mem[addr];
+                    if (cidx == 0) continue;
+                    uint16_t col = obj_ext_base
+                        ? rd16(mem, obj_ext_base + (pbank * 256u + cidx) * 2u)
+                        : rd16(mem, obj_pal + cidx * 2u);
+                    out[sy * DS_W + sx] = rgb555_to_argb8888(col);
+                } else {
+                    if (obj_1d) {
+                        addr = obj_vram + tile0 * tile_step + (uint32_t)(ty * tiles_per_row + tx) * 32u + (uint32_t)py * 4u + (uint32_t)(px >> 1);
+                    } else {
+                        uint32_t t = tile0 + (uint32_t)ty * 32u + (uint32_t)tx;
+                        addr = obj_vram + t * 32u + (uint32_t)py * 4u + (uint32_t)(px >> 1);
+                    }
+                    uint8_t b = mem[addr];
+                    uint32_t cidx = (px & 1) ? (b >> 4) : (b & 0xfu);
+                    if (cidx == 0) continue;
+                    out[sy * DS_W + sx] = rgb555_to_argb8888(rd16(mem, obj_pal + (pbank * 16u + cidx) * 2u));
+                }
+            }
+        }
+    }
+}
+
+static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
+    uint32_t io = DS_IO_BASE + (eng ? 0x1000u : 0x0000u);
+    uint32_t pal = DS_PAL_BASE + (eng ? 0x0400u : 0x0000u);
+    uint32_t bg_vram_base = eng ? 0x06200000u : 0x06000000u;
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+
+    uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
+    if (disp_mode == 0) backdrop = 0xff101420u;
+    for (int i = 0; i < DS_W * DS_H; i++) out[i] = backdrop;
+
+    if (eng == 0 && disp_mode == 2) {
+        uint32_t bank = (dispcnt >> 18) & 3u;
+        uint32_t vbase = 0x06800000u + bank * 0x20000u;
+        for (int i = 0; i < DS_W * DS_H; i++) {
+            out[i] = rgb555_to_argb8888(rd16(mem, vbase + (uint32_t)i * 2u));
+        }
+    } else if (disp_mode == 1) {
+        uint32_t char_step = eng ? 0u : ((dispcnt >> 24) & 7u) * 0x10000u;
+        uint32_t scr_step  = eng ? 0u : ((dispcnt >> 27) & 7u) * 0x10000u;
+        for (int prio = 3; prio >= 0; prio--) {
+            for (int bg = 3; bg >= 0; bg--) {
+                if (!(dispcnt & (1u << (8 + bg)))) continue;
+                uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+                if ((bgcnt & 3u) != (uint32_t)prio) continue;
+                if (eng == 0 && bg == 0 && (dispcnt & 8u)) {
+                    if (g_gx.has_front) {
+                        for (int i = 0; i < DS_W * DS_H; i++) {
+                            uint32_t px3 = g_gx.fb_front[i];
+                            uint32_t a = px3 >> 24;
+                            if (a == 0) continue;
+                            if (a >= 250u) {
+                                out[i] = 0xff000000u | (px3 & 0x00ffffffu);
+                            } else {
+                                uint32_t dst = out[i];
+                                uint32_t ia = 255u - a;
+                                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
+                                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
+                                uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
+                                out[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                uint32_t char_base = bg_vram_base + char_step + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+                uint32_t scr_base  = bg_vram_base + scr_step  + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+                int is_8bpp = (bgcnt >> 7) & 1;
+                uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, eng, bg) : 0u;
+                uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+                uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+                uint32_t sz = (bgcnt >> 14) & 3u;
+                uint32_t w_mask = (sz & 1) ? 511u : 255u;
+                uint32_t h_mask = (sz & 2) ? 511u : 255u;
+
+                for (int y = 0; y < DS_H; y++) {
+                    uint32_t sy = ((uint32_t)y + vofs) & h_mask;
+                    uint32_t ty = sy >> 3;
+                    uint32_t py = sy & 7u;
+                    for (int x = 0; x < DS_W; x++) {
+                        uint32_t sx = ((uint32_t)x + hofs) & w_mask;
+                        uint32_t tx = sx >> 3;
+                        uint32_t px = sx & 7u;
+                        uint32_t sb = 0;
+                        if (tx >= 32) sb += 1;
+                        if (ty >= 32) sb += (sz & 1) ? 2 : 1;
+                        uint32_t map_addr = scr_base + sb * 0x800u + (((ty & 31u) * 32u + (tx & 31u)) * 2u);
+                        uint16_t entry = rd16(mem, map_addr);
+                        uint32_t tile = entry & 0x3ffu;
+                        uint32_t fx = (entry & 0x400u) ? (7u - px) : px;
+                        uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+                        uint32_t cidx;
+                        if (is_8bpp) {
+                            cidx = mem[char_base + tile * 64u + fy * 8u + fx];
+                            if (cidx == 0) continue;
+                            if (ext_pal_base) {
+                                uint32_t pslot = (entry >> 12) & 0xfu;
+                                out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, ext_pal_base + (pslot * 256u + cidx) * 2u));
+                            } else {
+                                out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + cidx * 2u));
+                            }
+                        } else {
+                            uint8_t b = mem[char_base + tile * 32u + fy * 4u + (fx >> 1)];
+                            cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                            if (cidx == 0) continue;
+                            uint32_t pbank = (entry >> 12) & 0xfu;
+                            out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + (pbank * 16u + cidx) * 2u));
+                        }
+                    }
+                }
+            }
+            if (dispcnt & (1u << 12)) {
+                render_ds_oam_prio(mem, eng, dispcnt, prio, out);
+            }
+        }
+    }
+
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+    if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+        for (int i = 0; i < DS_W * DS_H; i++) {
+            uint32_t p = out[i];
+            uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+            if (mb_mode == 1) {
+                r += ((255u - r) * evy) >> 4;
+                g += ((255u - g) * evy) >> 4;
+                b += ((255u - b) * evy) >> 4;
+            } else {
+                r -= (r * evy) >> 4;
+                g -= (g * evy) >> 4;
+                b -= (b * evy) >> 4;
+            }
+            out[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+        }
+    }
+
+    /* Swizzle ARGB -> RGBA for zero-copy HTML5 Canvas ImageData */
+    for (int i = 0; i < DS_W * DS_H; i++) {
+        out[i] = argb_to_rgba(out[i]);
+    }
+}
+
+static void pump_input_and_render(struct w2c_env *env) {
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(env->cur_keyinput & 0xffu);
+    m->data[DS_KEYINPUT_ADDR + 1] = (uint8_t)(env->cur_keyinput >> 8);
+    m->data[DS_KEYXY_ADDR + 0]    = (uint8_t)(env->cur_keyxy & 0xffu);
+    m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(env->cur_keyxy >> 8);
+
+    uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
+    int swap_lcd = (powcnt >> 15) & 1;
+    render_ds_screen(m->data, 0, swap_lcd ? g_fb_top_rgba : g_fb_bot_rgba);
+    render_ds_screen(m->data, 1, swap_lcd ? g_fb_bot_rgba : g_fb_top_rgba);
+    env->frame_count++;
+}
+
+/* ---- 3D GX MMIO + FIFO Hooks ---- */
+void psz_gx_mmio_write32(uint8_t *ram, uint32_t addr, uint32_t val) {
+    gx_process_mmio_write32(ram, addr, val);
+}
+
+void w2c_env_psz_host_gx_fifo(struct w2c_env *env, u32 src_ptr, u32 byte_len) {
+    if (!env || !env->game || !src_ptr || byte_len < 4) return;
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    uint32_t words = byte_len >> 2;
+    if ((uint64_t)src_ptr + (uint64_t)words * 4u > m->size) return;
+    for (uint32_t i = 0; i < words; i++) {
+        uint32_t w = rd32(m->data, src_ptr + i * 4u);
+        psz_gx_mmio_write32(m->data, 0x04000400u, w);
+    }
+}
+
+/* ---- wasm2c Host Import Implementations (env module) ---- */
+void w2c_env_psz_host_log(struct w2c_env *env, u32 msg_ptr) {
+    const char *s = (const char *)mem_ptr(env, msg_ptr);
+    if (s) web_log_str(s);
+}
+
+void w2c_env_psz_host_log_hex(struct w2c_env *env, u32 tag_ptr, u32 a, u32 b) {
+    (void)a;
+    (void)b;
+    const char *s = (const char *)mem_ptr(env, tag_ptr);
+    if (s) web_log_str(s);
+}
+
+void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) {
+    const char *s = (const char *)mem_ptr(env, name_ptr);
+    if (!s) return;
+    for (int i = 0; i < env->logged_stub_count; i++) {
+        if (strcmp(env->logged_stubs[i], s) == 0) return;
+    }
+    if (env->logged_stub_count < 128) {
+        size_t n = strlen(s);
+        if (n > 47) n = 47;
+        memcpy(env->logged_stubs[env->logged_stub_count], s, n);
+        env->logged_stubs[env->logged_stub_count][n] = '\0';
+        env->logged_stub_count++;
+    }
+}
+
+void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    pump_input_and_render(env);
+    env->vblank_pumped_this_frame = 1;
+}
+
+u32 w2c_env_psz_host_get_ticks_lo(struct w2c_env *env) {
+    return (u32)(ds_ticks(env) & 0xffffffffu);
+}
+
+u32 w2c_env_psz_host_get_ticks_hi(struct w2c_env *env) {
+    return (u32)(ds_ticks(env) >> 32);
+}
+
+static int rom_fid_bounds(struct w2c_env *env, uint32_t fid, uint32_t *out_start, uint32_t *out_size) {
+    if ((fid + 1u) * 8u > env->fat_sz) return 0;
+    uint32_t fstart = rd32(g_fat_buf, fid * 8u);
+    uint32_t fend   = rd32(g_fat_buf, fid * 8u + 4u);
+    if (fend < fstart || fend > env->rom_size) return 0;
+    *out_start = fstart;
+    *out_size = fend - fstart;
+    return 1;
+}
+
+u32 w2c_env_psz_host_fs_open(struct w2c_env *env, u32 path_ptr) {
+    const char *rel = (const char *)mem_ptr(env, path_ptr);
+    if (!rel) return (u32)-1;
+    while (*rel == '/') rel++;
+    int fid = nds_fnt_find_file_id(env, rel);
+    if (fid < 0) return (u32)-1;
+    uint32_t fs = 0, fsz = 0;
+    if (!rom_fid_bounds(env, (uint32_t)fid, &fs, &fsz)) return (u32)-1;
+    return 0x40000000u | (uint32_t)fid;
+}
+
+u32 w2c_env_psz_host_fs_open_by_id(struct w2c_env *env, u32 file_id) {
+    uint32_t fs = 0, fsz = 0;
+    if (!rom_fid_bounds(env, file_id, &fs, &fsz)) return (u32)-1;
+    return 0x40000000u | file_id;
+}
+
+u32 w2c_env_psz_host_fs_close(struct w2c_env *env, u32 handle) {
+    (void)env;
+    return (handle & 0x40000000u) ? 1u : 0u;
+}
+
+u32 w2c_env_psz_host_fs_read(struct w2c_env *env, u32 handle, u32 dst_ptr, u32 len) {
+    uint8_t *dst = mem_ptr(env, dst_ptr);
+    if (!dst || !(handle & 0x40000000u)) return (u32)-1;
+    uint32_t fstart = 0, fsize = 0;
+    if (!rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize)) return (u32)-1;
+    if (env->rom_seek_pos >= fsize) return 0;
+    uint32_t avail = fsize - env->rom_seek_pos;
+    uint32_t to_read = (len < avail) ? len : avail;
+    js_rom_read(fstart + env->rom_seek_pos, (uint32_t)(uintptr_t)dst, to_read);
+    env->rom_seek_pos += to_read;
+    return to_read;
+}
+
+u32 w2c_env_psz_host_fs_seek(struct w2c_env *env, u32 handle, u32 off, u32 mode) {
+    int32_t soff = (int32_t)off;
+    if (!(handle & 0x40000000u)) return 0;
+    uint32_t fstart = 0, fsize = 0;
+    if (!rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize)) return 0;
+    int64_t np = env->rom_seek_pos;
+    if (mode == 0) np = soff;
+    else if (mode == 1) np += soff;
+    else if (mode == 2) np = (int64_t)fsize + soff;
+    if (np < 0) np = 0;
+    if (np > (int64_t)fsize) np = fsize;
+    env->rom_seek_pos = (uint32_t)np;
+    return 1;
+}
+
+u32 w2c_env_psz_host_fs_size(struct w2c_env *env, u32 handle) {
+    if (!(handle & 0x40000000u)) return 0;
+    uint32_t fstart = 0, fsize = 0;
+    return rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize) ? fsize : 0u;
+}
+
+u32 w2c_env_psz_host_fs_tell(struct w2c_env *env, u32 handle) {
+    return (handle & 0x40000000u) ? env->rom_seek_pos : 0u;
+}
+
+u32 w2c_env_psz_host_debug_flags(struct w2c_env *env) {
+    u32 flags = 0;
+    if (env->dbg_one_hit) flags |= 1u;
+    if (env->dbg_kill_wave) flags |= 2u;
+    if (env->dbg_play_credits) flags |= 4u;
+    return flags;
+}
+
+u32 w2c_env_psz_host_overlay_load(struct w2c_env *env, u32 ov_id) {
+    (void)env;
+    (void)ov_id;
+    return 1;
+}
+
+u32 w2c_env_psz_host_save_read(struct w2c_env *env, u32 off, u32 dst_ptr, u32 len) {
+    uint8_t *dst = mem_ptr(env, dst_ptr);
+    if (!dst) return 0;
+    return js_save_read(off, (uint32_t)(uintptr_t)dst, len);
+}
+
+u32 w2c_env_psz_host_save_write(struct w2c_env *env, u32 off, u32 src_ptr, u32 len) {
+    const uint8_t *src = mem_ptr(env, src_ptr);
+    if (!src) return 0;
+    return js_save_write(off, (uint32_t)(uintptr_t)src, len);
+}
+
+u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
+    uint8_t *p = mem_ptr(env, out_ptr);
+    if (!p) return 0;
+    uint16_t vals[4] = { env->touch_x, env->touch_y, env->touch_down, 0 };
+    memcpy(p, vals, sizeof(vals));
+    return env->touch_down;
+}
+
+/* ---- Exported Web API ---- */
+__attribute__((export_name("psz_web_fb_top_ptr")))
+uint32_t psz_web_fb_top_ptr(void) {
+    return (uint32_t)(uintptr_t)g_fb_top_rgba;
+}
+
+__attribute__((export_name("psz_web_fb_bot_ptr")))
+uint32_t psz_web_fb_bot_ptr(void) {
+    return (uint32_t)(uintptr_t)g_fb_bot_rgba;
+}
+
+__attribute__((export_name("psz_web_set_debug")))
+void psz_web_set_debug(uint32_t one_hit, uint32_t turbo, uint32_t kill_wave) {
+    g_env.dbg_one_hit = (int)(one_hit != 0);
+    g_env.dbg_turbo = (int)(turbo != 0);
+    g_env.dbg_kill_wave = (int)(kill_wave != 0);
+}
+
+__attribute__((export_name("psz_web_init")))
+int32_t psz_web_init(uint32_t rom_size) {
+    if (rom_size < 0x100000u) return -1;
+    memset(&g_env, 0, sizeof(g_env));
+    memset(&g_game_inst, 0, sizeof(g_game_inst));
+    g_env.game = &g_game_inst;
+    g_env.rom_size = rom_size;
+    g_env.cur_keyinput = 0x03ffu;
+    g_env.cur_keyxy = 0x2c00u;
+    g_env.t0_ms = js_now_ms();
+
+    wasm_rt_init();
+    gx_init();
+    wasm2c_psz__game_instantiate(&g_game_inst, &g_env);
+    wasm_rt_memory_t *m = w2c_psz__game_memory(&g_game_inst);
+
+    /* 1. Read DS ROM header -> 0x027ffe00 */
+    uint8_t hdr[0x170];
+    js_rom_read(0u, (uint32_t)(uintptr_t)hdr, sizeof(hdr));
+    if (memcmp(hdr + 0x0c, "C24E", 4) != 0) return -2;
+    memcpy(m->data + DS_HEADER_BASE, hdr, sizeof(hdr));
+
+    uint32_t arm9_off  = rd32(hdr, 0x20);
+    uint32_t arm9_ram  = rd32(hdr, 0x28);
+    uint32_t arm9_size = rd32(hdr, 0x2c);
+    g_env.fnt_off      = rd32(hdr, 0x40);
+    g_env.fnt_sz       = rd32(hdr, 0x44);
+    g_env.fat_off      = rd32(hdr, 0x48);
+    g_env.fat_sz       = rd32(hdr, 0x4c);
+    uint32_t ov9_off   = rd32(hdr, 0x50);
+    uint32_t ov9_sz    = rd32(hdr, 0x54);
+    uint32_t num_ov    = ov9_sz / 32u;
+
+    if (g_env.fnt_sz > MAX_FNT_BYTES || g_env.fat_sz > MAX_FAT_BYTES) return -3;
+    js_rom_read(g_env.fnt_off, (uint32_t)(uintptr_t)g_fnt_buf, g_env.fnt_sz);
+    js_rom_read(g_env.fat_off, (uint32_t)(uintptr_t)g_fat_buf, g_env.fat_sz);
+
+    /* 2. BLZ-decompress ARM9 binary into arena 0 (clamped to static size 0x101880) */
+    psz_web_scratch_reset();
+    u32 a0_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
+    u32 a0_rsz = w2c_psz__game_psz_port_arena_rom_size(&g_game_inst, 0);
+    u32 a0_tsz = w2c_psz__game_psz_port_arena_total_size(&g_game_inst, 0);
+    memset(m->data + a0_ptr, 0, a0_tsz);
+    uint8_t *raw_arm9 = (uint8_t *)malloc(arm9_size);
+    if (!raw_arm9) return -4;
+    js_rom_read(arm9_off, (uint32_t)(uintptr_t)raw_arm9, arm9_size);
+    uint32_t comp_end = 0;
+    for (uint32_t k = 0x20; k + 0x20 < arm9_size && k < 0x4000; k += 4) {
+        if (rd32(raw_arm9, k) == 0xdec00621u) {
+            comp_end = rd32(raw_arm9, k - 0x10);
+            break;
+        }
+    }
+    size_t dec_arm9_len = arm9_size;
+    uint8_t *dec_arm9 = NULL;
+    if (comp_end > arm9_ram) {
+        size_t clen = ((comp_end - arm9_ram) <= arm9_size) ? (size_t)(comp_end - arm9_ram) : (size_t)arm9_size;
+        dec_arm9 = blz_decompress(raw_arm9, clen, &dec_arm9_len);
+    } else {
+        dec_arm9 = raw_arm9;
+    }
+    if (!dec_arm9 || dec_arm9_len < a0_rsz || a0_rsz > a0_tsz) return -5;
+    memcpy(m->data + a0_ptr, dec_arm9, a0_rsz);
+    w2c_psz__game_psz_port_set_arena_meta(&g_game_inst, 0u, a0_rsz, a0_tsz - a0_rsz, 0u, 0u);
+
+    /* 3. BLZ-decompress all 32 overlays -> arenas 1..32 */
+    uint8_t ov_tbl[32 * 32];
+    if (num_ov > 32) num_ov = 32;
+    js_rom_read(ov9_off, (uint32_t)(uintptr_t)ov_tbl, num_ov * 32u);
+    u32 count = w2c_psz__game_psz_port_arena_count(&g_game_inst);
+    for (uint32_t i = 0; i < num_ov && (i + 1u) < count; i++) {
+        uint32_t oid    = rd32(ov_tbl, i * 32u + 0);
+        uint32_t rsz    = rd32(ov_tbl, i * 32u + 8);
+        uint32_t bsz    = rd32(ov_tbl, i * 32u + 12);
+        uint32_t ctor_s = rd32(ov_tbl, i * 32u + 16);
+        uint32_t ctor_e = rd32(ov_tbl, i * 32u + 20);
+        uint32_t fid    = rd32(ov_tbl, i * 32u + 24);
+        uint32_t flags  = rd32(ov_tbl, i * 32u + 28);
+        if (oid + 1u >= count) continue;
+        u32 ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, oid + 1u);
+        u32 tsz = w2c_psz__game_psz_port_arena_total_size(&g_game_inst, oid + 1u);
+        if ((uint64_t)rsz + bsz > tsz) return -6;
+        memset(m->data + ptr, 0, tsz);
+        uint32_t fo = 0, raw_len = 0;
+        if (!rom_fid_bounds(&g_env, fid, &fo, &raw_len)) return -7;
+        psz_web_scratch_reset();
+        uint8_t *raw_ov = (uint8_t *)malloc(raw_len);
+        if (!raw_ov) return -8;
+        js_rom_read(fo, (uint32_t)(uintptr_t)raw_ov, raw_len);
+        if (flags & 0x01000000u) {
+            uint32_t csz = flags & 0x00ffffffu;
+            size_t dlen = 0;
+            uint8_t *dec = blz_decompress(raw_ov, csz <= raw_len ? csz : raw_len, &dlen);
+            if (!dec || dlen < rsz) return -9;
+            memcpy(m->data + ptr, dec, rsz);
+        } else {
+            memcpy(m->data + ptr, raw_ov, rsz <= raw_len ? rsz : raw_len);
+        }
+        w2c_psz__game_psz_port_set_arena_meta(&g_game_inst, oid + 1u, rsz, bsz, ctor_s, ctor_e);
+    }
+
+    /* Default DS I/O register states */
+    m->data[DS_IO_BASE + 0x304 + 0] = 0x0f;
+    m->data[DS_IO_BASE + 0x304 + 1] = 0x82;
+    m->data[DS_KEYINPUT_ADDR + 0] = 0xff;
+    m->data[DS_KEYINPUT_ADDR + 1] = 0x03;
+    m->data[DS_KEYXY_ADDR + 0] = 0x00;
+    m->data[DS_KEYXY_ADDR + 1] = 0x2c;
+
+    /* 4. Apply all runtime data/vtable/dispatch relocations & boot! */
+    w2c_psz__game_psz_port_apply_relocs(&g_game_inst);
+    web_log_str("[web] Runtime relocations applied; booting Phantasy Star Zero...");
+    u32 ok = w2c_psz__game_psz_boot_init(&g_game_inst);
+    g_booted = (ok == 1u);
+    return g_booted ? 1 : -10;
+}
+
+__attribute__((export_name("psz_web_step_frame")))
+uint32_t psz_web_step_frame(uint32_t keyinput_lo, uint32_t keyxy_hi,
+                            uint32_t touch_x, uint32_t touch_y, uint32_t touch_down) {
+    if (!g_booted) return 0;
+    g_env.cur_keyinput = (uint16_t)(keyinput_lo & 0x03ffu);
+    g_env.cur_keyxy = (uint16_t)(keyxy_hi & 0xffffu);
+    g_env.touch_x = (uint16_t)touch_x;
+    g_env.touch_y = (uint16_t)touch_y;
+    g_env.touch_down = (uint16_t)(touch_down ? 1u : 0u);
+    g_env.vblank_pumped_this_frame = 0;
+
+    u32 cont = w2c_psz__game_psz_boot_frame(&g_game_inst);
+    if (!g_env.vblank_pumped_this_frame) {
+        pump_input_and_render(&g_env);
+    }
+    return cont;
+}

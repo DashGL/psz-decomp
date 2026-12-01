@@ -27,8 +27,9 @@ asm/
 src-asm/
 scratch/
 
-# Native port build, generated data arenas, release archives, and save data
+# Native port build, generated data arenas, release archives, web build, and save data
 port/build/
 port/dist/
 port/generated/
+port/web/
 psz_save.sav

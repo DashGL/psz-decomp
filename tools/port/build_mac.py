@@ -30,20 +30,39 @@ SHIM_OBJ_DIR = BUILD / "shim_obj"
 W2C_DIR = BUILD / "w2c"
 HOST_OBJ_DIR = BUILD / "host_obj"
 
-# Locate Homebrew LLVM, lld, wabt, SDL2 portably (no hardcoded machine paths beyond brew prefix)
+# Locate LLVM (wasm32), lld, wabt portably across macOS (Homebrew) and Linux (CI/system)
 def find_brew_prefix():
+    if sys.platform != "darwin":
+        return None
     for cand in ("/opt/homebrew", "/usr/local"):
         if pathlib.Path(cand).is_dir():
             return pathlib.Path(cand)
-    r = subprocess.run(["brew", "--prefix"], capture_output=True, text=True)
-    return pathlib.Path(r.stdout.strip()) if r.returncode == 0 else pathlib.Path("/opt/homebrew")
+    if shutil.which("brew"):
+        r = subprocess.run(["brew", "--prefix"], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return pathlib.Path(r.stdout.strip())
+    return pathlib.Path("/opt/homebrew")
+
+
+def find_wasm_tool(env_var, brew_rel, names):
+    if os.environ.get(env_var):
+        return os.environ[env_var]
+    if BREW is not None:
+        cand = BREW / brew_rel
+        if cand.is_file():
+            return str(cand)
+    for name in names:
+        p = shutil.which(name)
+        if p:
+            return p
+    return str(BREW / brew_rel) if BREW is not None else names[0]
 
 
 BREW = find_brew_prefix()
-WASM_CLANG = str(BREW / "opt" / "llvm" / "bin" / "clang")
-WASM_NM = str(BREW / "opt" / "llvm" / "bin" / "llvm-nm")
-WASM_LD = shutil.which("wasm-ld") or str(BREW / "bin" / "wasm-ld")
-WASM2C = shutil.which("wasm2c") or str(BREW / "bin" / "wasm2c")
+WASM_CLANG = find_wasm_tool("WASM_CLANG", "opt/llvm/bin/clang", ("clang", "clang-19", "clang-18"))
+WASM_NM = find_wasm_tool("WASM_NM", "opt/llvm/bin/llvm-nm", ("llvm-nm", "llvm-nm-19", "llvm-nm-18"))
+WASM_LD = find_wasm_tool("WASM_LD", "bin/wasm-ld", ("wasm-ld", "wasm-ld-19", "wasm-ld-18"))
+WASM2C = find_wasm_tool("WASM2C", "bin/wasm2c", ("wasm2c",))
 HOST_CLANG = shutil.which("clang") or "/usr/bin/clang"
 
 # Functions provided by port/shim/ (override src/ objects in macOS port build)
@@ -530,6 +549,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", action="store_true", help="Recompile all 13,600 src objects")
     ap.add_argument("--skip-data-gen", action="store_true")
+    ap.add_argument("--w2c-only", action="store_true", help="Stop after generating & patching port/build/w2c/ (for web/Linux builds)")
     ap.add_argument("--workers", type=int, default=max(1, min(10, os.cpu_count() or 8)))
     args = ap.parse_args()
 
@@ -604,6 +624,7 @@ def main():
     raw_mem_c = (REPO / "port/generated/psz_data_mem_wasm.c").read_text(encoding="utf-8")
     ext_decl_re = re.compile(r"^extern void (FUN_[A-Za-z0-9_]+)\(void\);$", re.M)
     matched_sigs = 0
+    dropped_fns = set()
 
     def rep_ext_decl(m):
         nonlocal matched_sigs
@@ -613,12 +634,16 @@ def main():
             ps = ", ".join(params_c) if params_c else "void"
             matched_sigs += 1
             return f"extern {ret_c} {fn}({ps});"
-        return m.group(0)
+        dropped_fns.add(fn)
+        return f"/* omitted uncompiled/skipped: {fn} */"
 
     typed_mem_c = ext_decl_re.sub(rep_ext_decl, raw_mem_c)
+    if dropped_fns:
+        drop_re = re.compile(r"\(const void \*\)&(" + "|".join(re.escape(f) for f in sorted(dropped_fns)) + r")\b")
+        typed_mem_c = drop_re.sub("(const void *)0", typed_mem_c)
     typed_mem_path = BUILD / "psz_data_mem_wasm_typed.c"
     typed_mem_path.write_text(typed_mem_c, encoding="utf-8")
-    print(f"[OK] Extracted {len(all_func_sigs)} real WASM function signatures; typed {matched_sigs} vtable/dispatch reloc decls ({time.time() - t0:.1f}s)")
+    print(f"[OK] Extracted {len(all_func_sigs)} real WASM function signatures; typed {matched_sigs} table decls (dropped {len(dropped_fns)} skipped) ({time.time() - t0:.1f}s)")
     run_step("compile psz_data_mem_wasm_typed.c", [
         WASM_CLANG, "--target=wasm32-unknown-unknown", "-c", "-O2",
         str(typed_mem_path), "-o", str(mem_o),
@@ -690,7 +715,7 @@ def main():
     # CRITICAL wasm-ld ordering: place defining .o files for all functions referenced by
     # psz_data_mem_wasm_typed.c BEFORE mem_o and BEFORE other src .o files, so any earlier
     # mismatched extern caller cannot poison the symbol's table index to 0!
-    _ref_fns = set(re.findall(r"&(FUN_[A-Za-z0-9_]+)\)", typed_mem_c))
+    _ref_fns = set(re.findall(r"&(FUN_[A-Za-z0-9_]+)\b", typed_mem_c))
     _table_src_objs = [str(o) for o in active_src_objs if o.stem in _ref_fns]
     _other_src_objs = [str(o) for o in active_src_objs if o.stem not in _ref_fns]
     all_link_objs = [str(arenas_o)] + [str(o) for o in shim_objs] + _table_src_objs + [str(mem_o)] + _other_src_objs + [str(stub_o)]
@@ -713,6 +738,7 @@ def main():
         "--export=psz_port_arena_ptr",
         "--export=psz_port_arena_rom_size",
         "--export=psz_port_arena_total_size",
+        "--export=psz_port_set_arena_meta",
         "--export=psz_port_apply_relocs",
         f"@{rsp}",
         "-o", str(wasm_out),
@@ -893,6 +919,10 @@ def main():
             cf.write_text(new_txt, encoding="utf-8")
     print(f"[OK] Patched {patched_cnt} signature_mismatch + {bitcast_cnt} bitcast trampolines ({missed_cnt} unresolved) in {time.time() - t0:.1f}s")
 
+    if args.w2c_only:
+        print(f"\nSUCCESS! Generated & patched wasm2c C sources in {W2C_DIR} in {time.time() - t_total:.1f}s")
+        return
+
     # 7. Compile all generated C + wasm-rt + host_mac.c with Apple Clang (-O2 -arch arm64)!
     wabt_inc = BREW / "include"
     wabt_rt = BREW / "share" / "wabt" / "wasm2c"
@@ -903,6 +933,7 @@ def main():
         wabt_rt / "wasm-rt-impl.c",
         wabt_rt / "wasm-rt-mem-impl.c",
         REPO / "port" / "host_mac" / "host_mac.c",
+        REPO / "port" / "host_mac" / "host_mac_dialog.m",
     ]
 
     def compile_host_one(cf):
@@ -910,10 +941,13 @@ def main():
         extra = list(sdl_cflags) if cf.name == "host_mac.c" else []
         if cf.name == "wasm-rt-impl.c":
             extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
+        if cf.suffix == ".m":
+            extra.append("-fobjc-arc")
         opt = "-O1" if cf.name.startswith("psz_game") else "-O2"
         r = subprocess.run([
             HOST_CLANG, "-arch", "arm64", "-g", "-c", opt,
             f"-I{wabt_inc}", f"-I{wabt_rt}", f"-I{W2C_DIR}",
+            f"-I{REPO / 'port' / 'host_mac'}",
             "-Wno-unused-variable", "-Wno-unused-function", "-Wno-parentheses-equality",
             *extra, str(cf), "-o", str(co),
         ], capture_output=True, text=True)
@@ -933,7 +967,9 @@ def main():
     exe_out = BUILD / "psz-mac"
     run_step("link native macOS arm64 executable -> port/build/psz-mac", [
         HOST_CLANG, "-arch", "arm64", "-O2",
-        *host_objs, *sdl_libs, "-o", str(exe_out),
+        *host_objs, *sdl_libs,
+        "-framework", "AppKit", "-framework", "Foundation", "-framework", "UniformTypeIdentifiers",
+        "-o", str(exe_out),
     ])
     print(f"\nSUCCESS! Built native Apple Silicon macOS binary: {exe_out} ({exe_out.stat().st_size / (1024*1024):.2f} MiB) in {time.time() - t_total:.1f}s")
 
