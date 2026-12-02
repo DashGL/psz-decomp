@@ -49,7 +49,16 @@ typedef struct {
     psz_i32_t frame_tick;    /* Monotonic frame counter for blinking prompts */
     char      cc_name[16];   /* Live character name from ov011 */
     PszFrontendSlot slots[3]; /* 3 * 36 = 108 bytes */
-} PszFrontendUiState;        /* 64 + 16 + 108 = 188 bytes */
+    /* Live Gameplay HUD state (GS == 1: Story & Multi-Mode) — offsets 188..219 */
+    psz_i32_t hud_id;        /* FUN_02072af0()[2]: 0=Field/City HUD, 1=Start Menu, 2..18=Submenus (-1=none) */
+    psz_i32_t play_lv;       /* Live player level */
+    psz_i32_t play_hp;       /* Live current HP */
+    psz_i32_t play_max_hp;   /* Live max HP */
+    psz_i32_t play_pp;       /* Live current PP */
+    psz_i32_t play_max_pp;   /* Live max PP */
+    psz_i32_t play_pb;       /* Live Photon Blast gauge (0..100) */
+    psz_i32_t play_meseta;   /* Live Meseta */
+} PszFrontendUiState;        /* 188 + 32 = 220 bytes */
 
 /* Class ID 0..13 metadata (exact NTR-C24E retail ROM ordering) */
 static const char *const k_psz_class_names[14] = {

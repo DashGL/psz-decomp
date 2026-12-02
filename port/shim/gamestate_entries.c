@@ -1253,7 +1253,11 @@ void FUN_overlay_11__021221fc(void) {
  * ============================================================================ */
 #include "../host_mac/psz_frontend_state.h"
 
-extern u32 FUN_overlay_11__02123008(const void *, int);
+extern u32   FUN_overlay_11__02123008(const void *, int);
+extern void *FUN_02072af0(void);
+extern void *FUN_02077930(void);
+extern void  FUN_02077b30(void *, void *);
+extern void *DAT_02108d04;
 
 static PszFrontendUiState g_psz_frontend_ui;
 
@@ -1295,6 +1299,14 @@ u32 psz_port_query_frontend_ui(void) {
     st->active_slot = -1;
     st->dressing_room = ((s8)DAT_0211a208[1] == 1) ? 1 : 0;
     st->can_input = 0;
+    st->hud_id = -1;
+    st->play_lv = 0;
+    st->play_hp = 0;
+    st->play_max_hp = 0;
+    st->play_pp = 0;
+    st->play_max_pp = 0;
+    st->play_pb = 0;
+    st->play_meseta = 0;
     st->frame_tick++;
 
     if (sm && FUN_02087138(sm) != 0) {
@@ -1302,7 +1314,35 @@ u32 psz_port_query_frontend_ui(void) {
         if (aslot >= 0 && aslot < 3) st->active_slot = aslot;
     }
 
-    if (gs == 3) {
+    if (gs == 1) {
+        s32 *hm = (s32 *)FUN_02072af0();
+        void *hud_src = FUN_02077930();
+        if (hm) st->hud_id = hm[2];
+        if (DAT_02108d04 && hud_src) {
+            u32 stats_buf[10];
+            const u8 *sb = (const u8 *)stats_buf;
+            FUN_02077b30(hud_src, stats_buf);
+            st->play_lv     = (s32)sb[0];
+            st->play_pb     = (s32)sb[1];
+            st->play_max_hp = *(const s32 *)(sb + 4);
+            st->play_hp     = *(const s32 *)(sb + 8);
+            st->play_max_pp = *(const s32 *)(sb + 12);
+            st->play_pp     = *(const s32 *)(sb + 16);
+        }
+        if (sm && st->active_slot >= 0 && st->active_slot < 3) {
+            const u8 *src = (const u8 *)FUN_020870c4(sm);
+            if (src) {
+                PszFrontendSlot *sl = &st->slots[st->active_slot];
+                sl->occupied = (src[100] != 0) ? 1 : 0;
+                sl->level = (st->play_lv > 0) ? st->play_lv : (s32)src[86];
+                sl->class_id = (s32)src[36];
+                sl->meseta = *(const s32 *)(src + 52);
+                sl->playtime_sec = *(const s32 *)(src + 104);
+                st->play_meseta = sl->meseta;
+                fe_decode_utf16_name(sl->name, (int)sizeof(sl->name), src + 2, 7);
+            }
+        }
+    } else if (gs == 3) {
         u8 *g = DAT_overlay_14__0212218c;
         s32 pid = *(s32 *)(g + 12);
         u32 *pg = *(u32 **)(g + 16);

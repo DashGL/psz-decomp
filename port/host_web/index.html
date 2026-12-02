@@ -293,6 +293,56 @@
     border: 1px solid rgba(120, 172, 220, 0.75); cursor: pointer;
   }
   .psz-rotbtn:hover { background: rgba(34, 58, 96, 0.92); }
+  .psz-vn-prompts {
+    position: absolute; right: 18px; top: 14px;
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 6px 12px; border-radius: 8px;
+    background: rgba(10, 17, 32, 0.78);
+    border: 1px solid rgba(96, 165, 250, 0.65);
+    backdrop-filter: blur(4px); pointer-events: auto;
+  }
+  .psz-vn-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: transparent; border: none; color: #e2f1ff;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    cursor: pointer; padding: 2px 4px; border-radius: 4px;
+  }
+  .psz-vn-btn:hover { background: rgba(56, 189, 248, 0.22); }
+  .psz-vn-btn img { width: 20px; height: 20px; display: block; }
+  .psz-play-hud {
+    position: absolute; left: 16px; top: 14px; width: 248px;
+    background: linear-gradient(180deg, rgba(14, 24, 44, 0.84), rgba(8, 15, 30, 0.80));
+    border: 1px solid rgba(96, 165, 250, 0.68);
+    border-radius: 8px; padding: 8px 11px;
+    box-shadow: 0 4px 16px rgba(2, 8, 22, 0.55);
+    backdrop-filter: blur(4px); pointer-events: none;
+    color: #eef6ff;
+  }
+  .psz-play-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
+    margin-bottom: 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.03em;
+  }
+  .psz-play-lv { color: #fbbf24; font-size: 11px; font-weight: 800; }
+  .psz-bar-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .psz-bar-lbl { width: 20px; font-size: 10px; font-weight: 800; color: #93c5fd; }
+  .psz-bar-track {
+    flex: 1; height: 8px; border-radius: 4px; overflow: hidden;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.35);
+  }
+  .psz-bar-fill { height: 100%; border-radius: 3px; transition: width 0.08s linear; }
+  .psz-bar-fill.hp { background: linear-gradient(90deg, #16a34a, #4ade80); }
+  .psz-bar-fill.hp.low { background: linear-gradient(90deg, #dc2626, #f97316); }
+  .psz-bar-fill.pp { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .psz-bar-num {
+    width: 66px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; font-weight: 700; color: #e2e8f0;
+  }
+  .psz-play-foot {
+    display: flex; justify-content: space-between; margin-top: 4px; padding-top: 4px;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; color: #bae6fd;
+  }
   #singleHud {
     display: none;
     position: absolute; right: 20px; bottom: 18px; z-index: 6;
@@ -479,6 +529,7 @@
   let singleSwapped = false;
   let lastSubMode = ""; // "", "overlay", "opaque"
   let frontendActive = false;
+  let lastInGameplay = false;
   let lastFeSig = "";
   let lastFeSnap = null;
   let clickStartFrames = 0;
@@ -526,6 +577,8 @@
       const a = act.dataset.act;
       const row = parseInt(act.dataset.row || "0", 10);
       if (a === "back") { uiPulseQueue.length = 0; pushUiKey(1, false, 2, 4); return; }
+      if (a === "vn_skip") { uiPulseQueue.length = 0; pushUiKey(10, true, 3, 4); return; }
+      if (a === "vn_log") { uiPulseQueue.length = 0; pushUiKey(11, true, 3, 4); return; }
       if (a === "voice") { driveCustomizeArrow(4, 11); uiPulseQueue[uiPulseQueue.length - 1].xy = true; return; }
       if (a === "left")  { driveCustomizeArrow(row, 5); return; }
       if (a === "right") { driveCustomizeArrow(row, 4); return; }
@@ -603,7 +656,8 @@
       if (lastSubMode === "opaque") cls.push("sub-opaque");
       else if (lastSubMode === "overlay") cls.push("sub-overlay");
       if (frontendActive && lastSubMode !== "opaque") cls.push("fe-active");
-      else if (!lastSubMode && showHud) cls.push("hud-visible");
+      const inGameplay = lastFeSnap && lastFeSnap.gs === 1 && lastFeSnap.hud_id <= 0;
+      if (!lastSubMode && showHud && (inGameplay || !frontendActive)) cls.push("hud-visible");
     }
     stage.className = cls.join(" ");
     if (wasmInst && wasmInst.exports.psz_web_set_single_mode) {
@@ -1199,8 +1253,8 @@
     }
     function readFrontendUi() {
       if (!feUiPtr) return null;
-      const dv = new DataView(wasmMem.buffer, feUiPtr, 188);
-      const u8 = new Uint8Array(wasmMem.buffer, feUiPtr, 188);
+      const dv = new DataView(wasmMem.buffer, feUiPtr, 220);
+      const u8 = new Uint8Array(wasmMem.buffer, feUiPtr, 220);
       const slots = [];
       for (let i = 0; i < 3; i++) {
         const o = 80 + i * 36;
@@ -1232,6 +1286,14 @@
         frame_tick: dv.getInt32(60, true),
         cc_name: readCstr(u8, 64, 16),
         slots,
+        hud_id: dv.getInt32(188, true),
+        play_lv: dv.getInt32(192, true),
+        play_hp: dv.getInt32(196, true),
+        play_max_hp: dv.getInt32(200, true),
+        play_pp: dv.getInt32(204, true),
+        play_max_pp: dv.getInt32(208, true),
+        play_pb: dv.getInt32(212, true),
+        play_meseta: dv.getInt32(216, true),
       };
     }
     function hintBarHtml(items) {
@@ -1254,10 +1316,76 @@
         ${tagHtml}
       </div>`;
     }
-    // Returns { active: bool, subMode: "" | "overlay" }
+    // Returns { active: bool, subMode: "" | "overlay" | "opaque" }
     function updateFrontendUi(fe) {
       lastFeSnap = fe;
-      if (!fe || singleSwapped || (fe.gs !== 0 && fe.gs !== 3 && fe.gs !== 9)) {
+      if (!fe || singleSwapped) {
+        if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        return { active: false, subMode: "" };
+      }
+
+      // Story Visual Novel Cutscenes (GS 12): Top screen ONLY + sleek CC0 Skip/Log corner prompts!
+      if (fe.gs === 12) {
+        const sig = `12:${promptStyle}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          frontendUi.innerHTML = `
+            <div class="psz-vn-prompts">
+              <button class="psz-vn-btn" data-act="vn_skip"><img src="prompts/${promptStyle}/north.png" alt="skip">SKIP</button>
+              <button class="psz-vn-btn" data-act="vn_log"><img src="prompts/${promptStyle}/west.png" alt="log">LOG</button>
+            </div>`;
+        }
+        return { active: true, subMode: "" };
+      }
+
+      // Story & Multi-Mode Gameplay (GS 1):
+      // - hud_id >= 1 (Start Menu / Items / Equip / Palette / Mags / Techs / Save / Quit): float cleanly over live 3D game!
+      // - hud_id <= 0 (Walking / Combat): Top screen ONLY + live native Status HUD + CC0 Action Palette!
+      if (fe.gs === 1) {
+        if (fe.hud_id >= 1) {
+          if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+          return { active: false, subMode: "opaque" };
+        }
+        if (showHud && fe.play_max_hp > 0) {
+          const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
+          const pname = (sl && sl.name) ? sl.name : "HUNTER";
+          const pcls = (sl && sl.class_id >= 0 && sl.class_id < CLASS_NAMES.length) ? CLASS_NAMES[sl.class_id] : "";
+          const hp = Math.max(0, Math.min(fe.play_hp, fe.play_max_hp));
+          const pp = Math.max(0, Math.min(fe.play_pp, fe.play_max_pp));
+          const hpPct = fe.play_max_hp > 0 ? Math.round((hp * 100) / fe.play_max_hp) : 100;
+          const ppPct = fe.play_max_pp > 0 ? Math.round((pp * 100) / fe.play_max_pp) : 100;
+          const sig = `1:${pname}:${pcls}:${fe.play_lv}:${hp}/${fe.play_max_hp}:${pp}/${fe.play_max_pp}:${fe.play_pb}:${fe.play_meseta}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = `
+              <div class="psz-play-hud">
+                <div class="psz-play-head">
+                  <span>${escHtml(pname)} <span style="color:#93c5fd;font-weight:600;font-size:11px">${escHtml(pcls)}</span></span>
+                  <span class="psz-play-lv">Lv ${fe.play_lv}</span>
+                </div>
+                <div class="psz-bar-row">
+                  <span class="psz-bar-lbl">HP</span>
+                  <div class="psz-bar-track"><div class="psz-bar-fill hp${hpPct <= 25 ? " low" : ""}" style="width:${hpPct}%"></div></div>
+                  <span class="psz-bar-num">${hp}/${fe.play_max_hp}</span>
+                </div>
+                <div class="psz-bar-row">
+                  <span class="psz-bar-lbl">PP</span>
+                  <div class="psz-bar-track"><div class="psz-bar-fill pp" style="width:${ppPct}%"></div></div>
+                  <span class="psz-bar-num">${pp}/${fe.play_max_pp}</span>
+                </div>
+                <div class="psz-play-foot">
+                  <span>PB ${Math.max(0, Math.min(100, fe.play_pb))}%</span>
+                  <span>${fe.play_meseta.toLocaleString()} MST</span>
+                </div>
+              </div>`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        return { active: false, subMode: "" };
+      }
+
+      if (fe.gs !== 0 && fe.gs !== 3 && fe.gs !== 9) {
         if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
         return { active: false, subMode: "" };
       }
@@ -1531,11 +1659,13 @@
           const res = updateFrontendUi(fe);
           wantFe = res.active;
           if (res.subMode) wantMode = res.subMode;
-          else if (!wantFe && gs !== 1 && gs !== 14 && swap) wantMode = "overlay";
+          else if (!wantFe && gs !== 1 && gs !== 12 && gs !== 14 && swap) wantMode = "overlay";
         }
-        if (wantMode !== lastSubMode || wantFe !== frontendActive) {
+        const inGameplayNow = !!(fe && fe.gs === 1 && fe.hud_id <= 0 && !singleSwapped);
+        if (wantMode !== lastSubMode || wantFe !== frontendActive || inGameplayNow !== lastInGameplay) {
           lastSubMode = wantMode;
           frontendActive = wantFe;
+          lastInGameplay = inGameplayNow;
           syncStageClasses();
         }
         if (topCanvas.width !== w0 || topCanvas.height !== h0) { topCanvas.width = w0; topCanvas.height = h0; }

@@ -984,11 +984,12 @@ static void pump_input_and_render(struct w2c_env *env) {
 
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
     render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w, scene_mode);
-    if (!g_web_single_mode || g_web_single_swapped) {
+    if (!g_web_single_mode || g_web_single_swapped ||
+        (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 1)) {
         render_ds_screen(m->data, 1, g_fb_eng1_rgba);
     }
     if (g_web_single_mode && !g_web_single_swapped && scene_mode == PSZ_SCENE_NORMAL &&
-        g_web_gamestate != 1 && g_web_gamestate != 14 && g_web_swap_lcd) {
+        g_web_gamestate != 1 && g_web_gamestate != 12 && g_web_gamestate != 14 && g_web_swap_lcd) {
         render_ds_sub_transparent_rgba(m->data, g_fb_eng1_alpha_rgba);
     }
     env->frame_count++;

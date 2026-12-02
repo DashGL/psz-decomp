@@ -806,6 +806,80 @@ static void draw_single_screen_hud(struct w2c_env *env, SDL_Rect r_main, uint16_
     }
 }
 
+static void draw_single_screen_play_status(struct w2c_env *env, SDL_Rect r_main, const PszFrontendUiState *fe) {
+    if (!env->ren || !env->hud_prompts || !fe || fe->play_max_hp <= 0) return;
+    int margin = (r_main.w >= 800) ? 18 : 10;
+    int cw = 232, ch = 76;
+    int x0 = r_main.x + margin, y0 = r_main.y + margin;
+    const char *pname = "HUNTER";
+    const char *pcls = "";
+    if (fe->active_slot >= 0 && fe->active_slot < 3 && fe->slots[fe->active_slot].name[0]) {
+        pname = fe->slots[fe->active_slot].name;
+        pcls = psz_class_name_safe(fe->slots[fe->active_slot].class_id);
+    }
+    int hp = fe->play_hp < 0 ? 0 : (fe->play_hp > fe->play_max_hp ? fe->play_max_hp : fe->play_hp);
+    int pp = fe->play_pp < 0 ? 0 : (fe->play_pp > fe->play_max_pp ? fe->play_max_pp : fe->play_pp);
+    int hp_w = (fe->play_max_hp > 0) ? (116 * hp) / fe->play_max_hp : 116;
+    int pp_w = (fe->play_max_pp > 0) ? (116 * pp) / fe->play_max_pp : 116;
+    int low_hp = (fe->play_max_hp > 0 && hp * 4 <= fe->play_max_hp);
+
+    SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
+    SDL_Rect bg = { x0, y0, cw, ch };
+    SDL_SetRenderDrawColor(env->ren, 10, 17, 32, 196);
+    SDL_RenderFillRect(env->ren, &bg);
+    SDL_SetRenderDrawColor(env->ren, 96, 165, 250, 200);
+    SDL_RenderDrawRect(env->ren, &bg);
+
+    char hdr[64], num[32], foot[64];
+    snprintf(hdr, sizeof(hdr), "%s %s", pname, pcls);
+    psz_ui_draw_text(env->ren, x0 + 9, y0 + 8, 1, 238, 246, 255, 255, hdr);
+    snprintf(num, sizeof(num), "Lv%d", fe->play_lv);
+    psz_ui_draw_text(env->ren, x0 + cw - 9 - psz_ui_text_width(num, 1), y0 + 8, 1, 251, 191, 36, 255, num);
+
+    psz_ui_draw_text(env->ren, x0 + 9, y0 + 24, 1, 147, 197, 253, 255, "HP");
+    SDL_Rect htr = { x0 + 30, y0 + 24, 116, 8 };
+    SDL_SetRenderDrawColor(env->ren, 15, 23, 42, 230);
+    SDL_RenderFillRect(env->ren, &htr);
+    SDL_Rect hfl = { x0 + 30, y0 + 24, hp_w, 8 };
+    SDL_SetRenderDrawColor(env->ren, low_hp ? 239 : 52, low_hp ? 68 : 211, low_hp ? 68 : 153, 255);
+    SDL_RenderFillRect(env->ren, &hfl);
+    snprintf(num, sizeof(num), "%d/%d", hp, fe->play_max_hp);
+    psz_ui_draw_text(env->ren, x0 + cw - 9 - psz_ui_text_width(num, 1), y0 + 24, 1, 226, 232, 240, 255, num);
+
+    psz_ui_draw_text(env->ren, x0 + 9, y0 + 39, 1, 147, 197, 253, 255, "PP");
+    SDL_Rect ptr = { x0 + 30, y0 + 39, 116, 8 };
+    SDL_SetRenderDrawColor(env->ren, 15, 23, 42, 230);
+    SDL_RenderFillRect(env->ren, &ptr);
+    SDL_Rect pfl = { x0 + 30, y0 + 39, pp_w, 8 };
+    SDL_SetRenderDrawColor(env->ren, 56, 189, 248, 255);
+    SDL_RenderFillRect(env->ren, &pfl);
+    snprintf(num, sizeof(num), "%d/%d", pp, fe->play_max_pp);
+    psz_ui_draw_text(env->ren, x0 + cw - 9 - psz_ui_text_width(num, 1), y0 + 39, 1, 226, 232, 240, 255, num);
+
+    snprintf(foot, sizeof(foot), "PB %d%%   %d MST", fe->play_pb < 0 ? 0 : (fe->play_pb > 100 ? 100 : fe->play_pb), fe->play_meseta);
+    psz_ui_draw_text(env->ren, x0 + 9, y0 + 57, 1, 186, 230, 253, 255, foot);
+}
+
+static void draw_single_screen_vn_prompts(struct w2c_env *env, SDL_Rect r_main) {
+    if (!env->ren) return;
+    int plat = psz_resolve_prompt_platform(env->controller_style, env->pad);
+    int ic = 20, margin = (r_main.w >= 800) ? 16 : 10;
+    int cw = 136, ch = 30;
+    int x0 = r_main.x + r_main.w - cw - margin, y0 = r_main.y + margin;
+    SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
+    SDL_Rect bg = { x0, y0, cw, ch };
+    SDL_SetRenderDrawColor(env->ren, 10, 17, 32, 192);
+    SDL_RenderFillRect(env->ren, &bg);
+    SDL_SetRenderDrawColor(env->ren, 96, 165, 250, 200);
+    SDL_RenderDrawRect(env->ren, &bg);
+    SDL_Texture *tn = env->tex_prompts[plat][PSZ_PROMPT_NORTH];
+    SDL_Texture *tw = env->tex_prompts[plat][PSZ_PROMPT_WEST];
+    if (tn) { SDL_Rect d = { x0 + 8, y0 + 5, ic, ic }; SDL_RenderCopy(env->ren, tn, NULL, &d); }
+    psz_ui_draw_text(env->ren, x0 + 32, y0 + 11, 1, 226, 241, 255, 255, "SKIP");
+    if (tw) { SDL_Rect d = { x0 + 74, y0 + 5, ic, ic }; SDL_RenderCopy(env->ren, tw, NULL, &d); }
+    psz_ui_draw_text(env->ren, x0 + 98, y0 + 11, 1, 226, 241, 255, 255, "LOG");
+}
+
 /* Composite Main Engine (eng 0) at native HD 3D scale (base_w*S x 192*S, where base_w is
  * 256 for 4:3, 308 for 16:10, 342 for 16:9, 448 for 21:9, or dynamic Fit-to-Device width). */
 static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
@@ -1560,8 +1634,9 @@ static void pump_input_and_render(struct w2c_env *env) {
                 env->rect_top = r_main;
                 SDL_RenderCopy(env->ren, env->tex_eng0, NULL, &r_main);
 
-                if (env->single_swap) {
-                    /* Explicit Tab/R3 full sub-screen view (Map/Menu/Touch): dim edges + opaque crisp sub */
+                if (env->single_swap || (cur_gs == 1 && fe.hud_id >= 1)) {
+                    /* Explicit Tab/R3 full sub-screen view OR active in-game Start/Pause/Submenu (HUD[1..18]):
+                     * keep live 3D game behind, dim edges softly, float crisp menu on top! */
                     SDL_Rect r_sub = fit_aspect_rect(ww, wh, DS_W, DS_H);
                     env->rect_bot = r_sub;
                     SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
@@ -1569,6 +1644,10 @@ static void pump_input_and_render(struct w2c_env *env) {
                     SDL_Rect full = { 0, 0, ww, wh };
                     SDL_RenderFillRect(env->ren, &full);
                     SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_sub);
+                } else if (cur_gs == 12) {
+                    /* Story Visual Novel Cutscenes: Top screen ONLY + sleek CC0 Skip/Log corner prompts */
+                    env->rect_bot = r_main;
+                    draw_single_screen_vn_prompts(env, r_main);
                 } else {
                     int plat = psz_resolve_prompt_platform(env->controller_style, env->pad);
                     int fe_mode = psz_draw_single_screen_frontend(env->ren, r_main, env->tex_eng1_alpha,
@@ -1582,8 +1661,8 @@ static void pump_input_and_render(struct w2c_env *env) {
                         SDL_RenderCopy(env->ren, env->tex_eng1_alpha, NULL, &r_sub);
                     } else if (fe_mode == 1) {
                         env->rect_bot = r_main;
-                    } else if (cur_gs != 1 && cur_gs != 14 && swap_lcd && env->tex_eng1_alpha) {
-                        /* Facilities / VN Story Events / Multi-Play lobby: transparent centered DS sub-screen */
+                    } else if (cur_gs != 1 && cur_gs != 12 && cur_gs != 14 && swap_lcd && env->tex_eng1_alpha) {
+                        /* Facilities / Multi-Play lobby: transparent centered DS sub-screen */
                         SDL_Rect r_sub = fit_aspect_rect(ww, wh, DS_W, DS_H);
                         env->rect_bot = r_sub;
                         render_ds_sub_transparent(m->data, env->fb_bot);
@@ -1592,6 +1671,7 @@ static void pump_input_and_render(struct w2c_env *env) {
                     } else {
                         env->rect_bot = r_main;
                         if (cur_gs == 1) {
+                            draw_single_screen_play_status(env, r_main, &fe);
                             draw_single_screen_hud(env, r_main, keyinput);
                         }
                     }
