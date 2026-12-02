@@ -174,17 +174,32 @@ static int psz_draw_single_screen_frontend(SDL_Renderer *ren, SDL_Rect vp,
 
     /* ---- 1. TITLE SCREEN (GS 0 / ov000) ---- */
     if (st->gs == 0) {
-        /* Composite the real official PHANTASY STAR ZERO logo from DS Eng1 (top 68% of 256x192,
-         * cropping out the raw DS bottom-screen "PRESS START" text so our crisp HD prompt shines!). */
-        if (tex_eng1_alpha) {
-            int logo_w = (vp.w * 56) / 100;
-            if (logo_w < 320) logo_w = 320;
-            if (logo_w > (vp.h * 115) / 100) logo_w = (vp.h * 115) / 100;
-            int logo_h = (logo_w * 128) / 256;
-            SDL_Rect src = { 0, 0, 256, 128 };
-            SDL_Rect dst = { vp.x + (vp.w - logo_w) / 2, vp.y + (vp.h * 6) / 100, logo_w, logo_h };
-            SDL_RenderCopy(ren, tex_eng1_alpha, &src, &dst);
-        }
+        (void)tex_eng1_alpha;
+        /* Custom controlled Single-Screen Title Emblem rendered over the full-bleed widescreen
+         * 3D swirling clouds & celestial pillar (zero Eng1 slicing!). */
+        const char *main_title = "PHANTASY STAR";
+        const char *sub_zero   = "ZERO";
+        int tsc_big = (vp.h >= 620) ? 5 : ((vp.h >= 460) ? 4 : 3);
+        int zsc     = (vp.h >= 620) ? 3 : 2;
+        int tw = psz_ui_text_width(main_title, tsc_big);
+        int zw = psz_ui_text_width(sub_zero, zsc);
+        int tx0 = vp.x + (vp.w - tw) / 2;
+        int ty0 = vp.y + (vp.h * 11) / 100;
+
+        /* Luminous celestial ring accent behind the emblem */
+        int bar_w = tw + 52;
+        int bar_x = vp.x + (vp.w - bar_w) / 2;
+        int bar_y = ty0 + 7 * tsc_big + 10;
+        fe_fill_rect(ren, bar_x, bar_y, bar_w, 3, 56, 189, 248, 225);
+        fe_fill_rect(ren, bar_x + 24, bar_y - 2, bar_w - 48, 1, 224, 244, 255, 190);
+
+        /* Crisp metallic-ice title typography with deep celestial drop shadow */
+        psz_ui_draw_text(ren, tx0 + 3, ty0 + 3, tsc_big, 4, 12, 28, 220, main_title);
+        psz_ui_draw_text(ren, tx0, ty0, tsc_big, 238, 248, 255, 255, main_title);
+        int zx0 = vp.x + (vp.w - zw) / 2;
+        int zy0 = bar_y + 12;
+        psz_ui_draw_text(ren, zx0 + 2, zy0 + 2, zsc, 4, 12, 28, 220, sub_zero);
+        psz_ui_draw_text(ren, zx0, zy0, zsc, 125, 211, 252, 255, sub_zero);
 
         /* Blinking gold "PRESS START" prompt (exact psz-godot title_screen.gd cadence!) */
         int blink_gold = ((st->frame_tick / 28) & 1) == 0;

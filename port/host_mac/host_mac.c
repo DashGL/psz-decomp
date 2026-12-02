@@ -794,9 +794,10 @@ static void draw_single_screen_hud(struct w2c_env *env, SDL_Rect r_main, uint16_
 /* Composite Main Engine (eng 0) at native HD 3D scale (base_w*S x 192*S, where base_w is
  * 256 for 4:3, 308 for 16:10, 342 for 16:9, 448 for 21:9, or dynamic Fit-to-Device width). */
 static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
-                              uint32_t *tmp_behind, uint32_t *tmp_front, int scale, int base_w) {
+                              uint32_t *tmp_behind, uint32_t *tmp_front,
+                              int scale, int base_w, int scene_mode) {
     base_w = gx_clamp_base_w(base_w);
-    if (scale <= 1 && base_w == DS_W) {
+    if (scale <= 1 && base_w == DS_W && scene_mode == PSZ_SCENE_NORMAL) {
         render_ds_screen(mem, 0, out_hd);
         return;
     }
@@ -810,17 +811,128 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
     uint32_t disp_mode = (dispcnt >> 16) & 3u;
     uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
     uint16_t master_bright = rd16(mem, io + 0x6c);
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
 
     int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) &&
                   g_gx.has_front && g_gx.scale == scale && g_gx.w == hd_w && g_gx.h == hd_h);
+
+    /* Controlled Single-Screen 3D Scenes (Title clouds & Select/Create Character 3D Studio):
+     * Full-bleed widescreen backdrop + pure HD 3D layer only (zero magenta, zero raw DS 2D boxes). */
+    if (scene_mode == PSZ_SCENE_TITLE || scene_mode == PSZ_SCENE_STUDIO_3D) {
+        int starry = (scene_mode == PSZ_SCENE_TITLE) ? 1 : 0;
+        /* Cap blinding white fade in Character Studio so transitions feel crisp & instant */
+        uint32_t use_evy = evy;
+        if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
+        for (int hy = 0; hy < hd_h; hy++) {
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *gxr = has_3d ? (g_gx.fb_front + hy * hd_w) : NULL;
+            for (int hx = 0; hx < hd_w; hx++) {
+                uint32_t bg = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, starry);
+                uint32_t p = bg;
+                if (gxr) {
+                    uint32_t px3 = gxr[hx];
+                    uint32_t a = px3 >> 24;
+                    if (a >= 250u) {
+                        p = 0xff000000u | (px3 & 0x00ffffffu);
+                    } else if (a > 0u) {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
+                        p = 0xff000000u | (r << 16) | (g << 8) | b;
+                    }
+                }
+                if ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u) {
+                    uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+                    if (mb_mode == 1) {
+                        r += ((255u - r) * use_evy) >> 4;
+                        g += ((255u - g) * use_evy) >> 4;
+                        b += ((255u - b) * use_evy) >> 4;
+                    } else {
+                        r -= (r * use_evy) >> 4;
+                        g -= (g * use_evy) >> 4;
+                        b -= (b * use_evy) >> 4;
+                    }
+                    p = 0xff000000u | (r << 16) | (g << 8) | b;
+                }
+                dst[hx] = p;
+            }
+        }
+        return;
+    }
+
+    /* Controlled Single-Screen Race/Class Artwork Showcase (GS9 p0):
+     * Full-bleed icy-blue studio gradient + official DS Race/Class illustration framed cleanly on the right! */
+    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
+        render_ds_screen(mem, 0, tmp_behind);
+        for (int hy = 0; hy < hd_h; hy++) {
+            uint32_t *dst = out_hd + hy * hd_w;
+            for (int hx = 0; hx < hd_w; hx++) {
+                dst[hx] = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, 0);
+            }
+        }
+        /* Place the 256x192 artwork cleanly in the right showcase box (45%..96% X, 7%..87% Y) */
+        int box_x0 = (hd_w * 45) / 100;
+        int box_x1 = (hd_w * 96) / 100;
+        int box_y0 = (hd_h * 7) / 100;
+        int box_y1 = (hd_h * 87) / 100;
+        int bw_box = box_x1 - box_x0;
+        int bh_box = box_y1 - box_y0;
+        if (bw_box > 16 && bh_box > 16) {
+            /* Keep 4:3 aspect inside the right showcase frame */
+            int aw = bw_box;
+            int ah = (aw * DS_H) / DS_W;
+            if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+            int ax0 = box_x0 + (bw_box - aw) / 2;
+            int ay0 = box_y0 + (bh_box - ah) / 2;
+            for (int dy = -2; dy < ah + 2; dy++) {
+                int hy = ay0 + dy;
+                if (hy < 0 || hy >= hd_h) continue;
+                uint32_t *dst = out_hd + hy * hd_w;
+                for (int dx = -2; dx < aw + 2; dx++) {
+                    int hx = ax0 + dx;
+                    if (hx < 0 || hx >= hd_w) continue;
+                    if (dx < 0 || dx >= aw || dy < 0 || dy >= ah) {
+                        dst[hx] = 0xff5f87acu; /* Crisp icy-blue showcase frame */
+                        continue;
+                    }
+                    int sx = (dx * DS_W) / aw;
+                    int sy = (dy * DS_H) / ah;
+                    uint32_t p = tmp_behind[sy * DS_W + sx];
+                    if (!psz_is_ds_magenta_key(p)) {
+                        dst[hx] = p;
+                    }
+                }
+            }
+        }
+        return;
+    }
+
     if (!has_3d) {
         render_ds_screen(mem, 0, tmp_behind);
         if (x_off > 0) {
-            for (int i = 0; i < hd_w * hd_h; i++) out_hd[i] = 0xff000000u;
+            for (int hy = 0; hy < hd_h; hy++) {
+                int sy = hy / scale;
+                uint32_t *dst = out_hd + hy * hd_w;
+                uint32_t col_l = (scene_mode == PSZ_SCENE_SPLASH) ? 0xffffffffu : tmp_behind[sy * DS_W + 0];
+                uint32_t col_r = (scene_mode == PSZ_SCENE_SPLASH) ? 0xffffffffu : tmp_behind[sy * DS_W + (DS_W - 1)];
+                if (psz_is_ds_magenta_key(col_l)) col_l = (scene_mode == PSZ_SCENE_SPLASH) ? 0xffffffffu : 0xff0a1020u;
+                if (psz_is_ds_magenta_key(col_r)) col_r = (scene_mode == PSZ_SCENE_SPLASH) ? 0xffffffffu : 0xff0a1020u;
+                if (scene_mode == PSZ_SCENE_SPLASH && (mb_mode == 1 || mb_mode == 2) && evy > 0u) {
+                    uint32_t r = 255u, g = 255u, b = 255u;
+                    if (mb_mode == 2) { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+                    col_l = col_r = 0xff000000u | (r << 16) | (g << 8) | b;
+                }
+                for (int hx = 0; hx < x_off; hx++) dst[hx] = col_l;
+                for (int hx = x_off + DS_W * scale; hx < hd_w; hx++) dst[hx] = col_r;
+            }
         }
         for (int sy = 0; sy < DS_H; sy++) {
             for (int sx = 0; sx < DS_W; sx++) {
                 uint32_t px = tmp_behind[sy * DS_W + sx];
+                if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(px)) px = 0xffffffffu;
                 for (int dy = 0; dy < scale; dy++) {
                     uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = px;
@@ -831,6 +943,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
     }
 
     uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
+    if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(backdrop)) backdrop = 0xffffffffu;
     for (int i = 0; i < DS_W * DS_H; i++) {
         tmp_behind[i] = backdrop;
         tmp_front[i] = 0u;
@@ -900,26 +1013,35 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
         }
     }
 
-    /* Left & right widescreen 3D wings (when x_off > 0): composite 3D over backdrop */
+    /* Left & right widescreen 3D wings (when x_off > 0): composite 3D over clean non-magenta wing backdrop */
     if (x_off > 0) {
+        int bad_bg = psz_is_ds_magenta_key(backdrop);
         for (int hy = 0; hy < hd_h; hy++) {
+            int sy = hy / scale;
             uint32_t *dst = out_hd + hy * hd_w;
             const uint32_t *gxr = g_gx.fb_front + hy * hd_w;
             for (int side = 0; side < 2; side++) {
                 int x0 = side == 0 ? 0 : (x_off + DS_W * scale);
                 int x1 = side == 0 ? x_off : hd_w;
+                uint32_t wbg = backdrop;
+                if (scene_mode == PSZ_SCENE_SPLASH) {
+                    wbg = 0xffffffffu;
+                } else if (bad_bg) {
+                    uint32_t edge = tmp_behind[sy * DS_W + (side == 0 ? 0 : (DS_W - 1))];
+                    wbg = psz_is_ds_magenta_key(edge) ? 0xff0a1020u : edge;
+                }
                 for (int hx = x0; hx < x1; hx++) {
                     uint32_t px3 = gxr[hx];
                     uint32_t a = px3 >> 24;
                     if (a == 0u) {
-                        dst[hx] = backdrop;
+                        dst[hx] = wbg;
                     } else if (a >= 250u) {
                         dst[hx] = 0xff000000u | (px3 & 0x00ffffffu);
                     } else {
                         uint32_t ia = 255u - a;
-                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((backdrop >> 16) & 0xffu) * ia) / 255u;
-                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((backdrop >> 8) & 0xffu) * ia) / 255u;
-                        uint32_t b = ((px3 & 0xffu) * a + (backdrop & 0xffu) * ia) / 255u;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((wbg >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((wbg >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (wbg & 0xffu) * ia) / 255u;
                         dst[hx] = 0xff000000u | (r << 16) | (g << 8) | b;
                     }
                 }
@@ -961,9 +1083,6 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
         }
     }
 
-    uint32_t mb_mode = (master_bright >> 14) & 3u;
-    uint32_t evy = master_bright & 0x1fu;
-    if (evy > 16) evy = 16;
     if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
         int npix = hd_w * hd_h;
         for (int i = 0; i < npix; i++) {
@@ -1387,8 +1506,22 @@ static void pump_input_and_render(struct w2c_env *env) {
             if (bw != env->active_base_w || g_gx.base_w != bw || g_gx.scale != sc) {
                 sync_gx_and_textures(env);
             }
+            PszFrontendUiState fe;
+            memset(&fe, 0, sizeof(fe));
+            fe.gs = read_live_gamestate(m->data, m->size, env->arm9_arena_ptr);
+            fe.page_id = -1;
+            {
+                u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+                if (fe_ptr && (size_t)fe_ptr + sizeof(fe) <= m->size) {
+                    memcpy(&fe, m->data + fe_ptr, sizeof(fe));
+                }
+            }
+            int scene_mode = psz_select_single_scene_mode(env->screen_mode == PSZ_LAYOUT_SINGLE,
+                                                          env->single_swap, fe.gs, fe.page_id);
+            gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode));
+
             int eng0_w = bw * sc;
-            render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw);
+            render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw, scene_mode);
             render_ds_screen(m->data, 1, env->fb_bot);
             int ww = 0, wh = 0;
             SDL_GetRendererOutputSize(env->ren, &ww, &wh);
@@ -1405,17 +1538,7 @@ static void pump_input_and_render(struct w2c_env *env) {
             int bot_sh = swap_lcd ? DS_H : (DS_H * sc);
 
             if (env->screen_mode == PSZ_LAYOUT_SINGLE) {
-                /* Single-Screen Mode: ONE clean full viewport — ZERO Picture-in-Picture! */
-                PszFrontendUiState fe;
-                memset(&fe, 0, sizeof(fe));
-                fe.gs = read_live_gamestate(m->data, m->size, env->arm9_arena_ptr);
-                fe.page_id = -1;
-                {
-                    u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
-                    if (fe_ptr && (size_t)fe_ptr + sizeof(fe) <= m->size) {
-                        memcpy(&fe, m->data + fe_ptr, sizeof(fe));
-                    }
-                }
+                /* Single-Screen Mode: ONE clean controlled viewport — ZERO Picture-in-Picture! */
                 int cur_gs = fe.gs;
                 SDL_Rect r_main = fit_aspect_rect(ww, wh, eng0_w, DS_H * sc);
                 env->rect_top = r_main;
@@ -1432,11 +1555,6 @@ static void pump_input_and_render(struct w2c_env *env) {
                     SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_sub);
                 } else {
                     int plat = psz_resolve_prompt_platform(env->controller_style, env->pad);
-                    if (cur_gs == 0 && env->tex_eng1_alpha) {
-                        /* Prepare transparent DS Title logo for custom psz-godot Title overlay */
-                        render_ds_sub_transparent(m->data, env->fb_bot);
-                        SDL_UpdateTexture(env->tex_eng1_alpha, NULL, env->fb_bot, DS_W * (int)sizeof(uint32_t));
-                    }
                     int fe_mode = psz_draw_single_screen_frontend(env->ren, r_main, env->tex_eng1_alpha,
                                                                   env->tex_prompts, plat, env->confirm_south, &fe);
                     if (fe_mode == 2 && env->tex_eng1_alpha) {
@@ -1448,7 +1566,7 @@ static void pump_input_and_render(struct w2c_env *env) {
                         SDL_RenderCopy(env->ren, env->tex_eng1_alpha, NULL, &r_sub);
                     } else if (fe_mode == 1) {
                         env->rect_bot = r_main;
-                    } else if (cur_gs != 1 && swap_lcd && env->tex_eng1_alpha) {
+                    } else if (cur_gs != 1 && cur_gs != 14 && swap_lcd && env->tex_eng1_alpha) {
                         /* Facilities / VN Story Events / Multi-Play lobby: transparent centered DS sub-screen */
                         SDL_Rect r_sub = fit_aspect_rect(ww, wh, DS_W, DS_H);
                         env->rect_bot = r_sub;
@@ -1486,7 +1604,7 @@ static void pump_input_and_render(struct w2c_env *env) {
                 if (env->screen_mode == PSZ_LAYOUT_SINGLE && bw > DS_W) {
                     int sw = bw * sc;
                     int sh = DS_H * sc;
-                    render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw);
+                    render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw, PSZ_SCENE_NORMAL);
                     fprintf(pf, "P6\n%d %d\n255\n", sw, sh);
                     for (int i = 0; i < sw * sh; i++) {
                         uint32_t p = env->fb_eng0_hd[i];

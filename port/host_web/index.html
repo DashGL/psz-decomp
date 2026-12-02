@@ -142,14 +142,6 @@
   #stage.single.sub-overlay #botCanvas {
     display: block;
   }
-  #stage.single.title-logo #botCanvas {
-    display: block;
-    top: 4%;
-    transform: translate(-50%, 0);
-    height: min(calc((100vh - 92px) * 0.54), calc((100vw - 24px) * 0.44));
-    clip-path: inset(0 0 33% 0);
-    pointer-events: none;
-  }
   #stage.single.sub-opaque #botCanvas {
     display: block;
     background: #000;
@@ -176,6 +168,7 @@
     border-radius: 6px; padding: 10px 12px 12px;
     display: flex; flex-direction: column; gap: 8px;
     overflow: hidden;
+    pointer-events: auto;
   }
   .psz-win.modal {
     left: 50%; top: 50%; bottom: auto; width: 380px;
@@ -184,6 +177,7 @@
   .psz-win.topbar {
     left: 50%; top: 10px; bottom: auto; width: min(460px, 90%);
     transform: translateX(-50%); padding: 8px 14px;
+    pointer-events: none;
   }
   .psz-ribbon {
     background: linear-gradient(180deg, #2b3b5a, #1d283f);
@@ -193,8 +187,8 @@
     text-shadow: 0 1px 3px rgba(0,0,0,0.85);
   }
   .psz-inset {
-    background: rgba(242, 249, 255, 0.78);
-    border: 1px solid rgba(120, 154, 186, 0.7);
+    background: rgba(242, 249, 255, 0.82);
+    border: 1px solid rgba(120, 154, 186, 0.72);
     border-radius: 4px; padding: 8px 11px; color: #162238; font-size: 12px; line-height: 1.45;
   }
   .psz-list { display: flex; flex-direction: column; gap: 6px; flex: 1; justify-content: center; }
@@ -203,7 +197,10 @@
     padding: 8px 12px; border-radius: 4px;
     background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(130, 162, 192, 0.8);
     color: #182336; font-weight: 700; font-size: 13px;
+    cursor: pointer; user-select: none;
+    transition: transform 0.06s ease, filter 0.08s ease;
   }
+  .psz-pill:hover { filter: brightness(1.04); }
   .psz-pill.sel {
     background: linear-gradient(180deg, #f8b439, #ea9415);
     border: 2px solid #b86a08;
@@ -218,16 +215,55 @@
   .psz-pill .main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .psz-pill .sub { font-size: 11px; font-weight: 500; opacity: 0.78; margin-top: 1px; }
   .psz-pill.sel .sub { color: #3d1d02; opacity: 0.92; text-shadow: none; font-weight: 600; }
-  .psz-pill .tag { font-size: 12px; font-weight: 800; color: #2b5082; white-space: nowrap; }
+  .psz-pill .tag { font-size: 12px; font-weight: 800; color: #2b5082; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
   .psz-pill.sel .tag { color: #fffce8; }
+  .psz-arr {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 4px;
+    background: rgba(20, 42, 74, 0.16); border: 1px solid rgba(20, 42, 74, 0.28);
+    font-weight: 900; font-size: 12px; cursor: pointer;
+  }
+  .psz-pill.sel .psz-arr { background: rgba(90, 40, 0, 0.28); border-color: rgba(255, 245, 210, 0.55); color: #fff; }
+  .psz-title-emblem {
+    position: absolute; left: 50%; top: 7%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    pointer-events: none; user-select: none;
+  }
+  .psz-title-main {
+    font-size: clamp(30px, 5.2vw, 60px); font-weight: 900; letter-spacing: 0.16em;
+    background: linear-gradient(180deg, #ffffff 0%, #dbeafe 45%, #7dd3fc 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 12px rgba(2, 12, 32, 0.92)) drop-shadow(0 0 18px rgba(56, 189, 248, 0.55));
+    white-space: nowrap;
+  }
+  .psz-title-rule {
+    width: min(460px, 68vw); height: 2px; margin: 6px 0 8px;
+    background: linear-gradient(90deg, transparent, #38bdf8 22%, #e0f2fe 50%, #38bdf8 78%, transparent);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+  }
+  .psz-title-zero {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: clamp(18px, 2.4vw, 28px); font-weight: 800; letter-spacing: 0.34em;
+    color: #bae6fd; text-shadow: 0 2px 10px rgba(2, 12, 32, 0.95), 0 0 16px rgba(56, 189, 248, 0.65);
+  }
+  .psz-title-orb {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 3px solid #7dd3fc; box-shadow: 0 0 12px rgba(56, 189, 248, 0.9), inset 0 0 8px rgba(224, 242, 254, 0.8);
+    position: relative; display: inline-block;
+  }
+  .psz-title-orb::after {
+    content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px;
+    background: #e0f2fe; transform: translateX(-50%) rotate(32deg);
+  }
   .psz-title-prompt {
     position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; gap: 10px;
+    pointer-events: auto; cursor: pointer;
   }
   .psz-start-pill {
     display: inline-flex; align-items: center; gap: 12px;
     padding: 10px 26px; border-radius: 999px;
-    background: rgba(10, 18, 34, 0.76); border: 1px solid rgba(255, 204, 0, 0.8);
+    background: rgba(10, 18, 34, 0.78); border: 1px solid rgba(255, 204, 0, 0.85);
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
     font-size: 21px; font-weight: 800; letter-spacing: 0.12em; color: #ffcc00;
     text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
@@ -243,9 +279,20 @@
     position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
     display: inline-flex; align-items: center; gap: 16px; flex-wrap: nowrap;
     padding: 7px 18px; border-radius: 8px;
-    background: rgba(12, 20, 36, 0.84); border: 1px solid rgba(96, 152, 204, 0.72);
+    background: rgba(12, 20, 36, 0.86); border: 1px solid rgba(96, 152, 204, 0.72);
     box-shadow: 0 4px 16px rgba(0,0,0,0.45); white-space: nowrap;
   }
+  .psz-rotbar {
+    position: absolute; right: 26px; bottom: 64px;
+    display: inline-flex; align-items: center; gap: 8px;
+    pointer-events: auto;
+  }
+  .psz-rotbtn {
+    padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 700;
+    background: rgba(18, 30, 52, 0.82); color: #e2f1ff;
+    border: 1px solid rgba(120, 172, 220, 0.75); cursor: pointer;
+  }
+  .psz-rotbtn:hover { background: rgba(34, 58, 96, 0.92); }
   #singleHud {
     display: none;
     position: absolute; right: 20px; bottom: 18px; z-index: 6;
@@ -430,11 +477,68 @@
   let savedScale = parseInt(localStorage.getItem("psz_web_res_scale") || "2", 10);
   if (!(savedScale >= 1 && savedScale <= 4)) savedScale = 2;
   let singleSwapped = false;
-  let lastSubMode = ""; // "", "overlay", "opaque", "title-logo"
+  let lastSubMode = ""; // "", "overlay", "opaque"
   let frontendActive = false;
   let lastFeSig = "";
+  let lastFeSnap = null;
   let clickStartFrames = 0;
+  // Clean input pulse queue for clickable custom Single-Screen UI -> authoritative ov014/ov011 engine!
+  const uiPulseQueue = []; // entries: { bit, xy, hold, gap }
+  let uiRotHold = 0; // -1 = L, +1 = R
   let onLayoutChanged = null;
+
+  function pushUiKey(bit, xy = false, hold = 2, gap = 3) {
+    uiPulseQueue.push({ bit, xy, hold, gap });
+  }
+  function driveCursorTo(targetIdx, confirmAfter = true) {
+    if (!lastFeSnap) return;
+    uiPulseQueue.length = 0;
+    const cur = lastFeSnap.cursor | 0;
+    const diff = targetIdx - cur;
+    const steps = Math.abs(diff);
+    const dirBit = diff > 0 ? 7 : 6; // 7=Down, 6=Up
+    for (let i = 0; i < steps && i < 10; i++) pushUiKey(dirBit, false, 2, 3);
+    if (confirmAfter) pushUiKey(0, false, 2, 4); // A
+  }
+  function driveCustomizeArrow(rowIdx, dirBit) {
+    if (!lastFeSnap) return;
+    uiPulseQueue.length = 0;
+    const cur = lastFeSnap.cursor | 0;
+    const diff = rowIdx - cur;
+    const moveBit = diff > 0 ? 7 : 6;
+    for (let i = 0; i < Math.abs(diff) && i < 10; i++) pushUiKey(moveBit, false, 2, 3);
+    pushUiKey(dirBit, false, 2, 3);
+  }
+
+  frontendUi.addEventListener("pointerdown", (e) => {
+    const rot = e.target.closest("[data-rot]");
+    if (rot) {
+      e.preventDefault();
+      uiRotHold = parseInt(rot.dataset.rot, 10) || 0;
+    }
+  });
+  window.addEventListener("pointerup", () => { uiRotHold = 0; });
+  frontendUi.addEventListener("click", (e) => {
+    if (!running || !lastFeSnap) return;
+    if (e.target.closest(".psz-title-prompt")) { clickStartFrames = 4; return; }
+    const act = e.target.closest("[data-act]");
+    if (act) {
+      const a = act.dataset.act;
+      const row = parseInt(act.dataset.row || "0", 10);
+      if (a === "back") { uiPulseQueue.length = 0; pushUiKey(1, false, 2, 4); return; }
+      if (a === "voice") { driveCustomizeArrow(4, 11); uiPulseQueue[uiPulseQueue.length - 1].xy = true; return; }
+      if (a === "left")  { driveCustomizeArrow(row, 5); return; }
+      if (a === "right") { driveCustomizeArrow(row, 4); return; }
+    }
+    const pill = e.target.closest("[data-row]");
+    if (pill) {
+      const idx = parseInt(pill.dataset.row, 10);
+      if (!Number.isNaN(idx)) {
+        const confirm = pill.dataset.confirm !== "0";
+        driveCursorTo(idx, confirm || (lastFeSnap.cursor === idx));
+      }
+    }
+  });
 
   $("selScreenMode").value = screenMode;
   $("selAspect").value = aspectMode;
@@ -497,12 +601,14 @@
     const cls = [screenMode];
     if (screenMode === "single") {
       if (lastSubMode === "opaque") cls.push("sub-opaque");
-      else if (lastSubMode === "title-logo") cls.push("title-logo");
       else if (lastSubMode === "overlay") cls.push("sub-overlay");
       if (frontendActive && lastSubMode !== "opaque") cls.push("fe-active");
       else if (!lastSubMode && showHud) cls.push("hud-visible");
     }
     stage.className = cls.join(" ");
+    if (wasmInst && wasmInst.exports.psz_web_set_single_mode) {
+      wasmInst.exports.psz_web_set_single_mode(screenMode === "single" ? 1 : 0, singleSwapped ? 1 : 0);
+    }
     $("btnLayout").textContent = screenMode === "single"
       ? "Layout: Single"
       : (screenMode === "horizontal" ? "Layout: Side-by-Side" : "Layout: Vertical");
@@ -738,6 +844,20 @@
     if (clickStartFrames > 0) {
       clickStartFrames--;
       keyinput &= ~(1 << 3); // Click on Title Screen -> Start
+    }
+    if (uiRotHold < 0) keyinput &= ~(1 << 9); // L rotate
+    else if (uiRotHold > 0) keyinput &= ~(1 << 8); // R rotate
+    if (uiPulseQueue.length > 0) {
+      const cur = uiPulseQueue[0];
+      if (cur.hold > 0) {
+        if (cur.xy) keyxy &= ~(1 << cur.bit);
+        else keyinput &= ~(1 << cur.bit);
+        cur.hold--;
+      } else if (cur.gap > 0) {
+        cur.gap--;
+      } else {
+        uiPulseQueue.shift();
+      }
     }
     if (keysDown.has("KeyZ"))       keyinput &= ~(1 << 0); // A
     if (keysDown.has("KeyX"))       keyinput &= ~(1 << 1); // B
@@ -1120,15 +1240,23 @@
         `<span class="hud-item"><img src="prompts/${p}/${ic}.png" alt="${ic}">${escHtml(lbl)}</span>`
       ).join("")}</div>`;
     }
-    function pillHtml(sel, title, tag, sub) {
-      return `<div class="psz-pill${sel ? " sel" : ""}">
+    function pillHtml(sel, title, tag, sub, rowIdx = -1, confirm = true, arrows = false) {
+      const dataAttr = rowIdx >= 0 ? ` data-row="${rowIdx}" data-confirm="${confirm ? "1" : "0"}"` : "";
+      let tagHtml = "";
+      if (arrows && rowIdx >= 0) {
+        tagHtml = `<span class="tag"><span class="psz-arr" data-act="left" data-row="${rowIdx}">&lsaquo;</span><span>${escHtml(tag)}</span><span class="psz-arr" data-act="right" data-row="${rowIdx}">&rsaquo;</span></span>`;
+      } else if (tag) {
+        tagHtml = `<span class="tag">${escHtml(tag)}</span>`;
+      }
+      return `<div class="psz-pill${sel ? " sel" : ""}"${dataAttr}>
         <span class="pip"></span>
         <div class="main"><div>${escHtml(title)}</div>${sub ? `<div class="sub">${escHtml(sub)}</div>` : ""}</div>
-        ${tag ? `<span class="tag">${escHtml(tag)}</span>` : ""}
+        ${tagHtml}
       </div>`;
     }
-    // Returns { active: bool, subMode: "" | "title-logo" | "overlay" }
+    // Returns { active: bool, subMode: "" | "overlay" }
     function updateFrontendUi(fe) {
+      lastFeSnap = fe;
       if (!fe || singleSwapped || (fe.gs !== 0 && fe.gs !== 3 && fe.gs !== 9)) {
         if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
         return { active: false, subMode: "" };
@@ -1142,6 +1270,11 @@
         if (sig !== lastFeSig) {
           lastFeSig = sig;
           frontendUi.innerHTML = `
+            <div class="psz-title-emblem">
+              <div class="psz-title-main">PHANTASY STAR</div>
+              <div class="psz-title-rule"></div>
+              <div class="psz-title-zero"><span class="psz-title-orb"></span>ZERO</div>
+            </div>
             <div class="psz-title-prompt">
               <div class="psz-start-pill${blink ? "" : " dim"}">
                 <img src="prompts/${promptStyle}/start.png" alt="start">PRESS START
@@ -1149,7 +1282,7 @@
               <div class="psz-title-ver">PHANTASY STAR ZERO · SINGLE-SCREEN EDITION (CLICK OR PRESS START)</div>
             </div>`;
         }
-        return { active: true, subMode: "title-logo" };
+        return { active: true, subMode: "" };
       }
 
       if (fe.gs === 3) {
@@ -1164,17 +1297,21 @@
                 const cn = CLASS_NAMES[s.class_id] || "Hunter";
                 const cr = CLASS_RACE[s.class_id] || "Human";
                 const ca = CLASS_ARCH[s.class_id] || "Hunter";
-                rows.push(pillHtml(fe.cursor === i, `${i + 1}. ${s.name || "HUNTER"}`, `LV ${s.level || 1}`, `${cn} (${cr} ${ca})`));
+                rows.push(pillHtml(fe.cursor === i, `${i + 1}. ${s.name || "HUNTER"}`, `LV ${s.level || 1}`, `${cn} (${cr} ${ca})`, i, false));
               } else {
-                rows.push(pillHtml(fe.cursor === i, `${i + 1}. NEW CHARACTER`, "", "Empty Save Slot — Create a new Hunter"));
+                rows.push(pillHtml(fe.cursor === i, `${i + 1}. NEW CHARACTER`, "", "Empty Save Slot — Create a new Hunter", i, true));
               }
             }
-            rows.push(pillHtml(fe.cursor === 3, "OPTIONS / VISUAL CHAT", "", ""));
-            rows.push(pillHtml(fe.cursor === 4, "RETURN TO TITLE", "", ""));
+            rows.push(pillHtml(fe.cursor === 3, "OPTIONS / VISUAL CHAT", "", "", 3, true));
+            rows.push(pillHtml(fe.cursor === 4, "RETURN TO TITLE", "", "", 4, true));
             frontendUi.innerHTML = `
               <div class="psz-win">
                 <div class="psz-ribbon">SELECT FILE</div>
                 <div class="psz-list">${rows.join("")}</div>
+              </div>
+              <div class="psz-rotbar">
+                <button class="psz-rotbtn" data-rot="-1">&lsaquo; Rotate</button>
+                <button class="psz-rotbtn" data-rot="1">Rotate &rsaquo;</button>
               </div>
               ${hintBarHtml([[okIc, "SELECT"], [backIc, "TITLE"], ["l", "ROTATE"], ["r", "ROTATE"]])}`;
           }
@@ -1202,7 +1339,12 @@
                   <div style="font-size:15px;font-weight:800;color:#122038">${escHtml(sl.name || "HUNTER")} <span style="color:#2b5082;margin-left:8px">LV ${sl.level || 1}</span></div>
                   <div style="color:#36557c;margin-top:2px">${escHtml(cn)} (${escHtml(cr)}) · ${sl.meseta || 0} Meseta</div>
                 </div>
-                <div class="psz-list">${modes.map(([t, s], i) => pillHtml(fe.cursor === i, t, "", s)).join("")}</div>
+                <div class="psz-list">${modes.map(([t, s], i) => pillHtml(fe.cursor === i, t, "", s, i, true)).join("")}</div>
+              </div>
+              <div class="psz-rotbar">
+                <button class="psz-rotbtn" data-act="back">&lsaquo; Change File</button>
+                <button class="psz-rotbtn" data-rot="-1">&lsaquo; Rotate</button>
+                <button class="psz-rotbtn" data-rot="1">Rotate &rsaquo;</button>
               </div>
               ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "CHANGE FILE"], ["l", "ROTATE"], ["r", "ROTATE"]])}`;
           }
@@ -1217,8 +1359,8 @@
                 <div class="psz-ribbon">DELETE CHARACTER?</div>
                 <div class="psz-inset">Erase this character save file permanently?</div>
                 <div class="psz-list">
-                  ${pillHtml(fe.cursor === 0, "YES — DELETE", "", "")}
-                  ${pillHtml(fe.cursor !== 0, "NO — CANCEL", "", "")}
+                  ${pillHtml(fe.cursor === 0, "YES — DELETE", "", "", 0, true)}
+                  ${pillHtml(fe.cursor !== 0, "NO — CANCEL", "", "", 1, true)}
                 </div>
               </div>
               ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "CANCEL"]])}`;
@@ -1240,11 +1382,15 @@
                 <div class="psz-win">
                   <div class="psz-ribbon">CREATE CHARACTER · SELECT RACE</div>
                   <div class="psz-list">${RACE_NAMES.map((rn, r) =>
-                    pillHtml(fe.cursor === r, rn, `${RACE_CLASSES[r].length} CLASSES`, "")
+                    pillHtml(fe.cursor === r, rn, `${RACE_CLASSES[r].length} CLASSES`, "", r, false)
                   ).join("")}</div>
                   <div class="psz-inset">
                     <div style="font-weight:700;color:#14243e">${escHtml(RACE_DESC[rSel])}</div>
                     <div style="color:#365886;margin-top:4px;font-weight:600">${escHtml(RACE_PERK[rSel])}</div>
+                  </div>
+                  <div style="display:flex;gap:8px">
+                    <button class="psz-rotbtn" data-act="back" style="flex:1">&lsaquo; File Select</button>
+                    <button class="psz-rotbtn" data-row="${rSel}" data-confirm="1" style="flex:1;background:#d97706;border-color:#92400e">Next: Class &rsaquo;</button>
                   </div>
                 </div>
                 ${hintBarHtml([[okIc, "NEXT: CLASS"], [backIc, "FILE SELECT"]])}`;
@@ -1255,8 +1401,12 @@
                 <div class="psz-win">
                   <div class="psz-ribbon">SELECT CLASS · ${escHtml(RACE_NAMES[rIdx].toUpperCase())}</div>
                   <div class="psz-list">${clist.map((cid, i) =>
-                    pillHtml(fe.cursor === i, CLASS_NAMES[cid], CLASS_ARCH[cid], "")
+                    pillHtml(fe.cursor === i, CLASS_NAMES[cid], CLASS_ARCH[cid], "", i, false)
                   ).join("")}</div>
+                  <div style="display:flex;gap:8px">
+                    <button class="psz-rotbtn" data-act="back" style="flex:1">&lsaquo; Race Select</button>
+                    <button class="psz-rotbtn" data-row="${fe.cursor}" data-confirm="1" style="flex:1;background:#d97706;border-color:#92400e">Customize &rsaquo;</button>
+                  </div>
                 </div>
                 ${hintBarHtml([[okIc, "NEXT: CUSTOMIZE"], [backIc, "RACE SELECT"]])}`;
             }
@@ -1275,14 +1425,20 @@
             const rows = [];
             for (let i = 0; i < nrows; i++) {
               const isSave = (i === 5 && fe.dressing_room);
+              const isAction = (i === 6 || isSave);
               const lbl = isSave ? "Save Changes >" : labels[i];
-              const tag = (i < 6 && !isSave) ? `< ${(vals[i] % maxv[i]) + 1} / ${maxv[i]} >` : "";
-              rows.push(pillHtml(fe.cursor === i, lbl, tag, ""));
+              const tag = !isAction ? `${(vals[i] % maxv[i]) + 1} / ${maxv[i]}` : "";
+              rows.push(pillHtml(fe.cursor === i, lbl, tag, "", i, isAction, !isAction));
             }
             frontendUi.innerHTML = `
               <div class="psz-win">
                 <div class="psz-ribbon">${fe.dressing_room ? "DRESSING ROOM" : "CUSTOMIZE"} · ${escHtml(cn)}</div>
                 <div class="psz-list">${rows.join("")}</div>
+              </div>
+              <div class="psz-rotbar">
+                <button class="psz-rotbtn" data-act="voice">Test Voice</button>
+                <button class="psz-rotbtn" data-rot="-1">&lsaquo; Rotate</button>
+                <button class="psz-rotbtn" data-rot="1">Rotate &rsaquo;</button>
               </div>
               ${hintBarHtml([[okIc, "NEXT"], ["west", "TEST VOICE"], ["l", "ROTATE"], ["r", "ROTATE"], [backIc, "BACK"]])}`;
           }
@@ -1320,8 +1476,8 @@
                   <div style="color:#b86a08;font-weight:700;margin-top:8px">Create this character and save?</div>
                 </div>
                 <div class="psz-list">
-                  ${pillHtml(fe.cursor === 0, "YES — BEGIN ADVENTURE", "", "")}
-                  ${pillHtml(fe.cursor !== 0, "NO — EDIT NAME", "", "")}
+                  ${pillHtml(fe.cursor === 0, "YES — BEGIN ADVENTURE", "", "", 0, true)}
+                  ${pillHtml(fe.cursor !== 0, "NO — EDIT NAME", "", "", 1, true)}
                 </div>
               </div>
               ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "BACK"]])}`;
@@ -1336,6 +1492,9 @@
     let resScale = savedScale;
     wasmInst.exports.psz_web_set_base_w(computeBaseWidth());
     wasmInst.exports.psz_web_set_scale(resScale);
+    if (wasmInst.exports.psz_web_set_single_mode) {
+      wasmInst.exports.psz_web_set_single_mode(screenMode === "single" ? 1 : 0, singleSwapped ? 1 : 0);
+    }
     let eng0Img = null, eng0ImgV0 = null;
     const eng1Img = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1Ptr, 256 * 192 * 4), 256, 192);
     const eng1ImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1V0Ptr, 256 * 192 * 4), 256, 192);
@@ -1372,7 +1531,7 @@
           const res = updateFrontendUi(fe);
           wantFe = res.active;
           if (res.subMode) wantMode = res.subMode;
-          else if (!wantFe && gs !== 1 && swap) wantMode = "overlay";
+          else if (!wantFe && gs !== 1 && gs !== 14 && swap) wantMode = "overlay";
         }
         if (wantMode !== lastSubMode || wantFe !== frontendActive) {
           lastSubMode = wantMode;

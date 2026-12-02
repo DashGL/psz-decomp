@@ -98,6 +98,7 @@ typedef struct {
     int      widescreen;
     int      w;
     int      h;
+    float    scene_shift_x; /* Horizontal 3D showcase framing shift (fraction of gx_w; 0.0 = centered) */
 
     /* Framebuffers (ARGB8888; alpha=0 means transparent to 2D BGs behind BG0) */
     uint32_t fb_draw[GX_MAX_W * GX_MAX_H];
@@ -203,6 +204,10 @@ static void gx_set_mode(int scale, int widescreen) {
 
 static void gx_set_scale(int scale) {
     gx_set_viewport_mode(scale, g_gx.base_w > 0 ? g_gx.base_w : GX_W);
+}
+
+static inline void gx_set_scene_shift_x(float frac) {
+    g_gx.scene_shift_x = frac;
 }
 
 static void gx_init(void) {
@@ -473,7 +478,7 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
      * 16:9 framebuffer so perspective 3D world geometry extends naturally left/right
      * without stretching, while 2D/ortho 3D UI stays pixel-aligned with the centered 2D layer! */
     float x_off = (float)(gx_w - GX_W * (g_gx.scale > 0 ? g_gx.scale : 1)) * 0.5f;
-    float vpx = x_off + (float)g_gx.vp_x0 * sf;
+    float vpx = x_off + (float)g_gx.vp_x0 * sf + g_gx.scene_shift_x * (float)gx_w;
     float vpy_bot = (float)(192 - g_gx.vp_y0) * sf;
 
     /* DS viewport Y=0 is bottom of screen, Y=191 is top of screen! */
