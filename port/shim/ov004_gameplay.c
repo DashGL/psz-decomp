@@ -4532,3 +4532,31 @@ void *FUN_020a3b68(u8 *self, void *arg) {
     }
     return self;
 }
+
+/* ============================================================================
+ * 0x0203ef54: Player motion-bank readiness check (fixes zone-spawn A-pose bug)
+ *
+ * When entering Dairon City zones (s00e_sa1/sa2/sa3), FUN_020397d4 (case 24)
+ * calls FUN_02038404 -> FUN_0203ec54, which loads 99_city_{m,w}.narc
+ * synchronously via FUN_020bc3c0 (immediately setting obj->f4 = 2) while
+ * deferring NSBCA registration (FUN_0203ed5c -> ids[slot][0..21]) to the
+ * next tick of DAT_02108d08::FUN_0203f7d8 (fa[slot] = 0, state = 1).
+ *
+ * Later on that SAME frame, FUN_020397d4 calls FUN_02038e40, which checks
+ * FUN_0203ef54(mgr, slot). Because the original FUN_0203ef54 only checked
+ * obj->f4 == 2, FUN_02038e40 fired one tick before FUN_0203ed5c ran, flipped
+ * player+0xe8 from 2 to 4, and tried to attach ids[slot][0] == 0xFFFF, leaving
+ * the player model with anm0 == NULL (frozen 45-degree A-pose) until the first
+ * movement input. Waiting until FUN_0203ed5c has registered slot 0 (or fa[idx]
+ * is set) ensures FUN_02038e40 attaches the real idle NSBCA cleanly on spawn.
+ * ============================================================================ */
+int FUN_0203ef54(void *self, int idx) {
+    u8 *s = (u8 *)self;
+    if (!s || idx < 0 || idx >= 4) return 0;
+    u8 *obj = *(u8 **)(s + 0x43c + idx * 4);
+    if (!obj || *(s32 *)(obj + 4) != 2) return 0;
+    u16 id0 = *(u16 *)(s + 0x36c + idx * 48);
+    s32 fa  = *(s32 *)(s + 0x4d0 + idx * 4);
+    if (id0 == 0xffffu && fa == 0) return 0;
+    return 1;
+}
