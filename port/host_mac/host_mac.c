@@ -522,7 +522,7 @@ static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, in
 }
 
 /* Composite one Nintendo DS 2D engine screen (eng=0 Main, eng=1 Sub) */
-static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
+static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint32_t max_white_evy) {
     uint32_t io = DS_IO_BASE + (eng ? 0x1000u : 0x0000u);
     uint32_t pal = DS_PAL_BASE + (eng ? 0x0400u : 0x0000u);
     uint32_t bg_vram_base = eng ? 0x06200000u : 0x06000000u;
@@ -552,20 +552,30 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
                 uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
                 if ((bgcnt & 3u) != (uint32_t)prio) continue;
                 if (eng == 0 && bg == 0 && (dispcnt & 8u)) { /* BG0 is 3D GX layer! */
-                    if (g_gx.has_front) {
-                        for (int i = 0; i < DS_W * DS_H; i++) {
-                            uint32_t px3 = g_gx.fb_front[i];
-                            uint32_t a = px3 >> 24;
-                            if (a == 0) continue;
-                            if (a >= 250u) {
-                                out[i] = 0xff000000u | (px3 & 0x00ffffffu);
-                            } else {
-                                uint32_t dst = out[i];
-                                uint32_t ia = 255u - a;
-                                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
-                                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
-                                uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
-                                out[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    if (g_gx.has_front && g_gx.w > 0 && g_gx.h > 0) {
+                        int gs_s = (g_gx.scale > 0) ? g_gx.scale : 1;
+                        int gx_x0 = (g_gx.w - DS_W * gs_s) / 2;
+                        for (int y = 0; y < DS_H; y++) {
+                            int gy = y * gs_s + (gs_s >> 1);
+                            if (gy < 0 || gy >= g_gx.h) continue;
+                            const uint32_t *gxr = g_gx.fb_front + gy * g_gx.w;
+                            for (int x = 0; x < DS_W; x++) {
+                                int gx = gx_x0 + x * gs_s + (gs_s >> 1);
+                                if (gx < 0 || gx >= g_gx.w) continue;
+                                uint32_t px3 = gxr[gx];
+                                uint32_t a = px3 >> 24;
+                                if (a == 0) continue;
+                                int idx = y * DS_W + x;
+                                if (a >= 250u) {
+                                    out[idx] = 0xff000000u | (px3 & 0x00ffffffu);
+                                } else {
+                                    uint32_t dst = out[idx];
+                                    uint32_t ia = 255u - a;
+                                    uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
+                                    uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
+                                    uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
+                                    out[idx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                                }
                             }
                         }
                     }
@@ -626,6 +636,7 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     uint32_t mb_mode = (master_bright >> 14) & 3u;
     uint32_t evy = master_bright & 0x1fu;
     if (evy > 16) evy = 16;
+    if (mb_mode == 1 && evy > max_white_evy) evy = max_white_evy;
     if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
         for (int i = 0; i < DS_W * DS_H; i++) {
             uint32_t p = out[i];
@@ -642,6 +653,10 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
             out[i] = 0xff000000u | (r << 16) | (g << 8) | b;
         }
     }
+}
+
+static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
+    render_ds_screen_ex(mem, eng, out, 16u);
 }
 
 /* Render Sub 2D engine (eng=1) with transparent backdrop (alpha=0 on untouched pixels)
@@ -866,14 +881,16 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
     /* Controlled Single-Screen Race/Class Artwork Showcase (GS9 p0):
      * Full-bleed icy-blue studio gradient + official DS Race/Class illustration framed cleanly on the right! */
     if (scene_mode == PSZ_SCENE_STUDIO_ART) {
-        render_ds_screen(mem, 0, tmp_behind);
+        render_ds_screen_ex(mem, 0, tmp_behind, 4u);
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
             for (int hx = 0; hx < hd_w; hx++) {
                 dst[hx] = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, 0);
             }
         }
-        /* Place the 256x192 artwork cleanly in the right showcase box (45%..96% X, 7%..87% Y) */
+        /* Crop out redundant top 24px DS "Create Character" header bar -> pure 256x168 character art */
+        const int src_y0 = 24;
+        const int src_h  = DS_H - src_y0;
         int box_x0 = (hd_w * 45) / 100;
         int box_x1 = (hd_w * 96) / 100;
         int box_y0 = (hd_h * 7) / 100;
@@ -881,10 +898,9 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
         int bw_box = box_x1 - box_x0;
         int bh_box = box_y1 - box_y0;
         if (bw_box > 16 && bh_box > 16) {
-            /* Keep 4:3 aspect inside the right showcase frame */
             int aw = bw_box;
-            int ah = (aw * DS_H) / DS_W;
-            if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+            int ah = (aw * src_h) / DS_W;
+            if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / src_h; }
             int ax0 = box_x0 + (bw_box - aw) / 2;
             int ay0 = box_y0 + (bh_box - ah) / 2;
             for (int dy = -2; dy < ah + 2; dy++) {
@@ -899,7 +915,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
                         continue;
                     }
                     int sx = (dx * DS_W) / aw;
-                    int sy = (dy * DS_H) / ah;
+                    int sy = src_y0 + (dy * src_h) / ah;
                     uint32_t p = tmp_behind[sy * DS_W + sx];
                     if (!psz_is_ds_magenta_key(p)) {
                         dst[hx] = p;

@@ -1672,7 +1672,10 @@
             running = false;
             return;
           }
-          stepVblanks = vblanks;
+          // Clamp pacing to 1..2 VBlanks: synchronous overlay loads (e.g. GS9 Race/Class)
+          // pump 6-9 internal VBlanks inside psz_web_step_frame; waiting vblanks*16.67ms
+          // exceeded maxAcc (4*16.67ms) and froze rafLoop until a random browser stall.
+          stepVblanks = Math.max(1, Math.min(2, vblanks));
           if (fpsMode === 60 && vblanks === 2) {
             presentScreen(true);
             pendingMidFrame = true;
