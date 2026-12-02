@@ -55,7 +55,10 @@
         }
       ],
       "new": {
-        "layout": "vertical",
+        "layout": "single",
+        "aspect": "fit",
+        "single_pip": "corner",
+        "confirm_south": "true",
         "fullscreen": "false",
         "res_scale": "2",
         "fps": "60",
@@ -104,23 +107,70 @@
       "id": "layout",
       "label": "Screen Layout",
       "group": "Display",
-      "help": "How the two Nintendo DS screens are arranged. Press F2 in-game to switch live.",
+      "help": "Single-Screen (default) or classic Dual-Screen. Press F2 in-game to cycle live, Tab to swap screens.",
       "choices": [
         {
-          "label": "Vertical (Stacked)",
+          "label": "Single-Screen (Default)",
+          "set": {
+            "layout": "single"
+          }
+        },
+        {
+          "label": "Dual-Screen (Vertical)",
           "set": {
             "layout": "vertical"
           }
         },
         {
-          "label": "Side-by-Side",
+          "label": "Dual-Screen (Side-by-Side)",
           "set": {
             "layout": "horizontal"
           }
         }
       ],
       "defaults": {
-        "layout": "vertical"
+        "layout": "single"
+      }
+    },
+    {
+      "id": "aspect",
+      "label": "Aspect Ratio (Single-Screen)",
+      "group": "Display",
+      "help": "Aspect ratio for Single-Screen 3D gameplay. Fit to Device adapts dynamically from 4:3 up to 21:9. Press F8 in-game to cycle.",
+      "choices": [
+        {
+          "label": "Fit to Device (Auto)",
+          "set": {
+            "aspect": "fit"
+          }
+        },
+        {
+          "label": "4:3 Classic",
+          "set": {
+            "aspect": "4:3"
+          }
+        },
+        {
+          "label": "16:10 Widescreen",
+          "set": {
+            "aspect": "16:10"
+          }
+        },
+        {
+          "label": "16:9 Widescreen",
+          "set": {
+            "aspect": "16:9"
+          }
+        },
+        {
+          "label": "21:9 Ultrawide",
+          "set": {
+            "aspect": "21:9"
+          }
+        }
+      ],
+      "defaults": {
+        "aspect": "fit"
       }
     },
     {

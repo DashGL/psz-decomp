@@ -303,7 +303,7 @@ def main():
         WASM_LD,
         "--no-entry",
         "--export-memory",
-        "--initial-memory=234881024",  # 224 MiB (128 MiB DS RAM + 40 MiB DS audio pool + 4x HD GX + scratch)
+        "--initial-memory=268435456",  # 256 MiB (128 MiB DS RAM + 40 MiB DS audio pool + 4x 21:9 HD GX + scratch)
         "--max-memory=268435456",      # 256 MiB
         "-z", "stack-size=2097152",    # 2 MiB C stack
         "--export=psz_web_init",

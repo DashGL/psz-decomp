@@ -80,12 +80,30 @@
     margin-top: 10px; cursor: pointer;
   }
 
+  .setup-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin: 14px 0 16px; text-align: left;
+    background: rgba(11,15,24,0.65); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .setup-field { display: flex; flex-direction: column; gap: 4px; }
+  .setup-field label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .setup-field select {
+    background: #1b253b; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; cursor: pointer;
+  }
+  .setup-field select:focus { outline: none; border-color: var(--accent); }
+
   #stage {
     display: none; align-items: center; justify-content: center; gap: 4px;
     max-width: 100%; max-height: 100%; user-select: none; -webkit-user-select: none;
+    position: relative;
   }
   #stage.vertical { flex-direction: column; }
   #stage.horizontal { flex-direction: row; }
+  #stage.single {
+    width: 100%; height: 100%;
+  }
   canvas.ds {
     background: #000; border: 1px solid #1e293b; border-radius: 4px;
     image-rendering: auto;
@@ -102,6 +120,42 @@
   #stage.horizontal canvas.ds {
     width: min(calc((100vw - 28px) / 2), calc((100vh - 90px) * 4 / 3));
     height: auto; aspect-ratio: 256 / 192;
+  }
+  #stage.single #topCanvas {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 92px);
+    width: auto;
+    height: auto;
+  }
+  #stage.single #botCanvas {
+    position: absolute; right: 16px; bottom: 16px;
+    width: min(26vw, 310px); height: auto; aspect-ratio: 256 / 192;
+    border: 2px solid rgba(56,189,248,0.8); border-radius: 6px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.75);
+    z-index: 4;
+  }
+  #stage.single.pip-large #botCanvas {
+    width: min(38vw, 440px);
+  }
+  #stage.single.pip-hidden #botCanvas {
+    display: none;
+  }
+  #stage.single.swapped #topCanvas {
+    position: absolute; right: 16px; top: 16px;
+    width: min(26vw, 320px); height: auto; aspect-ratio: 342 / 192;
+    border: 2px solid rgba(56,189,248,0.8); border-radius: 6px;
+    z-index: 4;
+  }
+  #stage.single.swapped.pip-hidden #topCanvas {
+    display: none;
+  }
+  #stage.single.swapped #botCanvas {
+    position: static; display: block;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 92px);
+    width: min(calc(100vw - 24px), calc((100vh - 92px) * 4 / 3));
+    height: auto; aspect-ratio: 256 / 192;
+    border: 1px solid #1e293b;
   }
 
   #logDrawer {
@@ -132,7 +186,10 @@
       <button id="btnRes" title="Cycle 3D Resolution 1x–4x (F6)">Res: 2x HD</button>
       <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">60 FPS</button>
       <button id="btnMute" title="Toggle Audio Mute (M)">Sound: ON</button>
-      <button id="btnLayout" title="Toggle Vertical / Side-by-Side (F2)">Layout: Vertical</button>
+      <button id="btnLayout" title="Cycle Single / Vertical / Side-by-Side (F2)">Layout: Single</button>
+      <button id="btnAspect" title="Cycle Aspect Ratio: Fit / 4:3 / 16:10 / 16:9 / 21:9 (F8)">Aspect: Fit</button>
+      <button id="btnSwap" title="Swap Main & Sub Screen in Single-Screen Mode (Tab)">Swap</button>
+      <button id="btnPip" title="Cycle Sub-Screen PIP: Corner / Large / Hidden (P)">PIP: Corner</button>
       <button id="btnFull" title="Fullscreen (F11)">Fullscreen</button>
       <button id="btnExportSav" title="Download psz_save.sav">Export .sav</button>
       <button id="btnImportSav" title="Load psz_save.sav">Import .sav</button>
@@ -149,6 +206,50 @@
         100% local in your browser — your ROM never leaves your device.<br>
         Requires the USA retail dump (Nintendo DS game code <strong>C24E</strong>). Zero BIOS needed.
       </p>
+      <div class="setup-grid">
+        <div class="setup-field">
+          <label for="selScreenMode">Screen Mode</label>
+          <select id="selScreenMode">
+            <option value="single" selected>Single-Screen (Default)</option>
+            <option value="vertical">Dual-Screen (Vertical)</option>
+            <option value="horizontal">Dual-Screen (Side-by-Side)</option>
+          </select>
+        </div>
+        <div class="setup-field">
+          <label for="selAspect">Aspect Ratio</label>
+          <select id="selAspect">
+            <option value="fit" selected>Fit to Device (Auto)</option>
+            <option value="4:3">4:3 Classic</option>
+            <option value="16:10">16:10 Widescreen</option>
+            <option value="16:9">16:9 Widescreen</option>
+            <option value="21:9">21:9 Ultrawide</option>
+          </select>
+        </div>
+        <div class="setup-field">
+          <label for="selPip">Sub-Screen PIP</label>
+          <select id="selPip">
+            <option value="corner" selected>Corner PIP (Tab to Swap)</option>
+            <option value="large">Large PIP</option>
+            <option value="hidden">Hidden (Tab to Swap)</option>
+          </select>
+        </div>
+        <div class="setup-field">
+          <label for="selCtrl">Gamepad Confirm</label>
+          <select id="selCtrl">
+            <option value="south" selected>PlayStation / Xbox (South = Confirm)</option>
+            <option value="east">Nintendo / Classic (East = Confirm)</option>
+          </select>
+        </div>
+        <div class="setup-field" style="grid-column: 1 / -1;">
+          <label for="selScale">3D Resolution</label>
+          <select id="selScale">
+            <option value="1">1x Native</option>
+            <option value="2" selected>2x HD (Default)</option>
+            <option value="3">3x HD</option>
+            <option value="4">4x Ultra</option>
+          </select>
+        </div>
+      </div>
       <div class="drop-actions">
         <button id="btnBrowse" class="primary">Choose .nds ROM…</button>
         <button id="btnResumeCached" class="primary" style="display:none">Boot Cached ROM</button>
@@ -161,12 +262,12 @@
       <div id="errorBox" class="error-box"></div>
       <p class="hint" style="margin-top:16px;margin-bottom:0">
         Controls: <kbd>Arrows</kbd> D-Pad · <kbd>Z</kbd> A · <kbd>X</kbd> B · <kbd>A</kbd> Y · <kbd>S</kbd> X ·
-        <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>RShift</kbd> Select · Mouse/Touch on bottom screen · Gamepad supported
+        <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>Tab</kbd> Swap · <kbd>F2</kbd> Layout · Gamepad supported
       </p>
     </div>
 
-    <div id="stage" class="vertical">
-      <canvas id="topCanvas" class="ds" width="256" height="192"></canvas>
+    <div id="stage" class="single">
+      <canvas id="topCanvas" class="ds" width="684" height="384"></canvas>
       <canvas id="botCanvas" class="ds" width="256" height="192"></canvas>
     </div>
   </main>
@@ -174,7 +275,7 @@
   <div id="logDrawer"></div>
 
   <footer>
-    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>F6</kbd> Res 1x–4x · <kbd>F7</kbd> FPS · <kbd>M</kbd> Mute</span>
+    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>Tab</kbd> Swap · <kbd>P</kbd> PIP · <kbd>F6</kbd> Res · <kbd>F7</kbd> FPS · <kbd>M</kbd> Mute</span>
     <span id="padStatus">Gamepad: none</span>
   </footer>
 </div>
@@ -208,7 +309,99 @@
   let wasmMem = null;
   let romBytes = null;
   let running = false;
-  let layoutHoriz = false;
+  let screenMode = localStorage.getItem("psz_web_screen_mode") || "single";
+  let aspectMode = localStorage.getItem("psz_web_aspect_mode") || "fit";
+  let pipMode = localStorage.getItem("psz_web_pip_mode") || "corner";
+  let confirmSouth = (localStorage.getItem("psz_web_confirm") || "south") === "south";
+  let savedScale = parseInt(localStorage.getItem("psz_web_res_scale") || "2", 10);
+  if (!(savedScale >= 1 && savedScale <= 4)) savedScale = 2;
+  let singleSwapped = false;
+  let onLayoutChanged = null;
+
+  $("selScreenMode").value = screenMode;
+  $("selAspect").value = aspectMode;
+  $("selPip").value = pipMode;
+  $("selCtrl").value = confirmSouth ? "south" : "east";
+  $("selScale").value = String(savedScale);
+
+  function computeBaseWidth() {
+    if (screenMode !== "single") return 256;
+    if (aspectMode === "4:3") return 256;
+    if (aspectMode === "16:10") return 308;
+    if (aspectMode === "16:9") return 342;
+    if (aspectMode === "21:9") return 448;
+    // Fit to Device: compute from live viewport stage size (clamped 4:3..21:9, even)
+    const vw = Math.max(320, window.innerWidth - 24);
+    const vh = Math.max(240, window.innerHeight - 92);
+    let bw = Math.round(192 * vw / vh) & ~1;
+    return Math.max(256, Math.min(448, bw));
+  }
+
+  function applySingleCanvasSizing() {
+    const bw = computeBaseWidth();
+    if (screenMode === "single" && !singleSwapped) {
+      const vw = Math.max(320, window.innerWidth - 24);
+      const vh = Math.max(240, window.innerHeight - 92);
+      const fitW = Math.min(vw, Math.floor(vh * bw / 192));
+      topCanvas.style.width = `${fitW}px`;
+      topCanvas.style.aspectRatio = `${bw} / 192`;
+    } else {
+      topCanvas.style.width = "";
+      topCanvas.style.aspectRatio = "";
+    }
+  }
+
+  function syncStageClasses() {
+    const cls = [screenMode];
+    if (screenMode === "single") {
+      if (pipMode === "large") cls.push("pip-large");
+      else if (pipMode === "hidden") cls.push("pip-hidden");
+      if (singleSwapped) cls.push("swapped");
+    }
+    stage.className = cls.join(" ");
+    $("btnLayout").textContent = screenMode === "single"
+      ? "Layout: Single"
+      : (screenMode === "horizontal" ? "Layout: Side-by-Side" : "Layout: Vertical");
+    $("btnAspect").style.display = screenMode === "single" ? "" : "none";
+    $("btnAspect").textContent = aspectMode === "fit" ? "Aspect: Fit" : `Aspect: ${aspectMode}`;
+    $("btnSwap").style.display = screenMode === "single" ? "" : "none";
+    $("btnPip").style.display = screenMode === "single" ? "" : "none";
+    $("btnPip").textContent = pipMode === "large" ? "PIP: Large" : (pipMode === "hidden" ? "PIP: Hidden" : "PIP: Corner");
+    applySingleCanvasSizing();
+  }
+  syncStageClasses();
+
+  $("selScreenMode").addEventListener("change", (e) => {
+    screenMode = e.target.value;
+    localStorage.setItem("psz_web_screen_mode", screenMode);
+    syncStageClasses();
+    if (onLayoutChanged) onLayoutChanged();
+  });
+  $("selAspect").addEventListener("change", (e) => {
+    aspectMode = e.target.value;
+    localStorage.setItem("psz_web_aspect_mode", aspectMode);
+    syncStageClasses();
+    if (onLayoutChanged) onLayoutChanged();
+  });
+  window.addEventListener("resize", () => {
+    if (screenMode === "single") {
+      applySingleCanvasSizing();
+      if (aspectMode === "fit" && onLayoutChanged) onLayoutChanged();
+    }
+  });
+  $("selPip").addEventListener("change", (e) => {
+    pipMode = e.target.value;
+    localStorage.setItem("psz_web_pip_mode", pipMode);
+    syncStageClasses();
+  });
+  $("selCtrl").addEventListener("change", (e) => {
+    confirmSouth = e.target.value === "south";
+    localStorage.setItem("psz_web_confirm", confirmSouth ? "south" : "east");
+  });
+  $("selScale").addEventListener("change", (e) => {
+    savedScale = parseInt(e.target.value, 10) || 2;
+    localStorage.setItem("psz_web_res_scale", String(savedScale));
+  });
 
   // Persistent 64 KiB DS save buffer
   const saveBuf = new Uint8Array(SAVE_SIZE);
@@ -349,6 +542,22 @@
       toggleLayout();
       return;
     }
+    if (e.code === "F8" && screenMode === "single") {
+      e.preventDefault();
+      cycleAspect();
+      return;
+    }
+    if (e.code === "Tab" && running && screenMode === "single") {
+      e.preventDefault();
+      singleSwapped = !singleSwapped;
+      syncStageClasses();
+      return;
+    }
+    if (e.code === "KeyP" && running && screenMode === "single" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      cyclePip();
+      return;
+    }
     if (e.code === "F11") {
       e.preventDefault();
       toggleFullscreen();
@@ -384,8 +593,13 @@
     if (activePad) {
       padStatus.textContent = `Gamepad: ${activePad.id.slice(0, 32)}`;
       const b = activePad.buttons;
-      if (b[1]?.pressed)  keyinput &= ~(1 << 0); // East -> DS A
-      if (b[0]?.pressed)  keyinput &= ~(1 << 1); // South -> DS B
+      if (confirmSouth) {
+        if (b[0]?.pressed)  keyinput &= ~(1 << 0); // South (PS X / Xbox A) -> DS A
+        if (b[1]?.pressed)  keyinput &= ~(1 << 1); // East  (PS O / Xbox B) -> DS B
+      } else {
+        if (b[1]?.pressed)  keyinput &= ~(1 << 0); // East -> DS A
+        if (b[0]?.pressed)  keyinput &= ~(1 << 1); // South -> DS B
+      }
       if (b[8]?.pressed)  keyinput &= ~(1 << 2); // Back -> Select
       if (b[9]?.pressed)  keyinput &= ~(1 << 3); // Start
       if (b[15]?.pressed) keyinput &= ~(1 << 4); // D-Right
@@ -397,10 +611,13 @@
       if (b[3]?.pressed)  keyxy    &= ~(1 << 10); // North -> DS X
       if (b[2]?.pressed)  keyxy    &= ~(1 << 11); // West -> DS Y
       const ax = activePad.axes[0] || 0, ay = activePad.axes[1] || 0;
+      const rx = activePad.axes[2] || 0;
       if (ax >  0.35) keyinput &= ~(1 << 4);
       if (ax < -0.35) keyinput &= ~(1 << 5);
       if (ay < -0.35) keyinput &= ~(1 << 6);
       if (ay >  0.35) keyinput &= ~(1 << 7);
+      if (rx < -0.45) keyinput &= ~(1 << 9);
+      if (rx >  0.45) keyinput &= ~(1 << 8);
     } else {
       padStatus.textContent = "Gamepad: none";
     }
@@ -408,9 +625,29 @@
   }
 
   function toggleLayout() {
-    layoutHoriz = !layoutHoriz;
-    stage.className = layoutHoriz ? "horizontal" : "vertical";
-    $("btnLayout").textContent = layoutHoriz ? "Layout: Side-by-Side" : "Layout: Vertical";
+    const order = ["single", "vertical", "horizontal"];
+    screenMode = order[(order.indexOf(screenMode) + 1) % order.length];
+    localStorage.setItem("psz_web_screen_mode", screenMode);
+    $("selScreenMode").value = screenMode;
+    syncStageClasses();
+    if (onLayoutChanged) onLayoutChanged();
+  }
+
+  function cycleAspect() {
+    const order = ["fit", "4:3", "16:10", "16:9", "21:9"];
+    aspectMode = order[(order.indexOf(aspectMode) + 1) % order.length];
+    localStorage.setItem("psz_web_aspect_mode", aspectMode);
+    $("selAspect").value = aspectMode;
+    syncStageClasses();
+    if (onLayoutChanged) onLayoutChanged();
+  }
+
+  function cyclePip() {
+    const order = ["corner", "large", "hidden"];
+    pipMode = order[(order.indexOf(pipMode) + 1) % order.length];
+    localStorage.setItem("psz_web_pip_mode", pipMode);
+    $("selPip").value = pipMode;
+    syncStageClasses();
   }
 
   function toggleFullscreen() {
@@ -647,23 +884,31 @@
     const fbEng1Ptr = wasmInst.exports.psz_web_fb_eng1_ptr();
     const fbEng1V0Ptr = wasmInst.exports.psz_web_fb_eng1_v0_ptr();
 
-    let resScale = 2; // Default 2x HD (512x384); cycle 1x..4x via button or F6
+    let resScale = savedScale;
+    wasmInst.exports.psz_web_set_base_w(computeBaseWidth());
     wasmInst.exports.psz_web_set_scale(resScale);
     let eng0Img = null, eng0ImgV0 = null;
     const eng1Img = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1Ptr, 256 * 192 * 4), 256, 192);
     const eng1ImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1V0Ptr, 256 * 192 * 4), 256, 192);
 
     function rebuildEng0Views() {
-      const w = 256 * resScale, h = 192 * resScale;
+      const w = wasmInst.exports.psz_web_eng0_w();
+      const h = wasmInst.exports.psz_web_eng0_h();
       eng0Img = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng0Ptr, w * h * 4), w, h);
       eng0ImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng0V0Ptr, w * h * 4), w, h);
       $("btnRes").textContent = resScale > 1 ? `Res: ${resScale}x HD` : "Res: 1x DS";
     }
+    onLayoutChanged = () => {
+      if (!wasmInst) return;
+      wasmInst.exports.psz_web_set_base_w(computeBaseWidth());
+      rebuildEng0Views();
+    };
     rebuildEng0Views();
 
     function presentScreen(isV0) {
       const swap = wasmInst.exports.psz_web_swap_lcd() !== 0;
-      const w0 = 256 * resScale, h0 = 192 * resScale;
+      const w0 = wasmInst.exports.psz_web_eng0_w();
+      const h0 = wasmInst.exports.psz_web_eng0_h();
       const cMain = swap ? topCanvas : botCanvas;
       const ctxMain = swap ? topCtx : botCtx;
       const cSub = swap ? botCanvas : topCanvas;
@@ -834,6 +1079,12 @@
     if (e.target.files?.[0]) handleFile(e.target.files[0]);
   });
   $("btnLayout").addEventListener("click", toggleLayout);
+  $("btnAspect").addEventListener("click", cycleAspect);
+  $("btnSwap").addEventListener("click", () => {
+    singleSwapped = !singleSwapped;
+    syncStageClasses();
+  });
+  $("btnPip").addEventListener("click", cyclePip);
   $("btnFull").addEventListener("click", toggleFullscreen);
   $("btnLogs").addEventListener("click", () => {
     logDrawer.style.display = logDrawer.style.display === "block" ? "none" : "block";

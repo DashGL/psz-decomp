@@ -3,6 +3,7 @@ package com.dashgl.psz;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -34,7 +35,11 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
     private static final int REQ_PICK_ROM = 1001;
     private static final int DS_W = 256;
+    private static final int DS_WIDE_16_10_W = 308;
+    private static final int DS_WIDE_W = 342;
+    private static final int DS_WIDE_21_9_W = 448;
     private static final int DS_H = 192;
+    private static final String[] ASPECT_LABELS = {"Fit to Device", "4:3", "16:10", "16:9", "21:9"};
 
     static {
         System.loadLibrary("psz");
@@ -42,6 +47,8 @@ public class MainActivity extends Activity {
 
     private native int nativeInit(String romPath, String savePath);
     private native void nativeSetScale(int scale);
+    private native void nativeSetBaseWidth(int baseW);
+    private native void nativeSetWidescreen(int ws);
     private native int nativeGetSwapLcd();
     private native int nativeStepFrame(int keyLo, int keyXy, int touchX, int touchY, int touchDown,
                                        Bitmap eng0Bmp, Bitmap eng1Bmp);
@@ -64,12 +71,19 @@ public class MainActivity extends Activity {
     private volatile int touchY = 0;
     private volatile int touchDown = 0;
     private volatile boolean showOverlay = true;
+    private volatile boolean singleScreen = true; // Default Single-Screen on Android (toggleable for AYN Thor / Pocket Duo)
+    private volatile int aspectMode = 0;          // 0=Fit to Device, 1=4:3, 2=16:10, 3=16:9, 4=21:9
+    private volatile boolean singleSwapped = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemUi();
+
+        SharedPreferences prefs = getSharedPreferences("psz_prefs", MODE_PRIVATE);
+        singleScreen = prefs.getBoolean("single_screen", true);
+        aspectMode = prefs.getInt("aspect_mode", 0);
 
         romFile = new File(getFilesDir(), "psz-us.nds");
         saveFile = new File(getFilesDir(), "psz_save.sav");
@@ -121,6 +135,26 @@ public class MainActivity extends Activity {
         statusView.setGravity(Gravity.CENTER);
         statusView.setPadding(0, pad / 2, 0, pad);
         root.addView(statusView);
+
+        Button modeBtn = new Button(this);
+        modeBtn.setText(singleScreen ? "Screen Mode: Single-Screen (Default)"
+                                     : "Screen Mode: Dual-Screen (Thor / Duo)");
+        modeBtn.setOnClickListener(v -> {
+            singleScreen = !singleScreen;
+            getSharedPreferences("psz_prefs", MODE_PRIVATE).edit().putBoolean("single_screen", singleScreen).apply();
+            modeBtn.setText(singleScreen ? "Screen Mode: Single-Screen (Default)"
+                                         : "Screen Mode: Dual-Screen (Thor / Duo)");
+        });
+        root.addView(modeBtn);
+
+        Button aspectSetupBtn = new Button(this);
+        aspectSetupBtn.setText("Aspect Ratio: " + ASPECT_LABELS[aspectMode % ASPECT_LABELS.length]);
+        aspectSetupBtn.setOnClickListener(v -> {
+            aspectMode = (aspectMode + 1) % ASPECT_LABELS.length;
+            getSharedPreferences("psz_prefs", MODE_PRIVATE).edit().putInt("aspect_mode", aspectMode).apply();
+            aspectSetupBtn.setText("Aspect Ratio: " + ASPECT_LABELS[aspectMode]);
+        });
+        root.addView(aspectSetupBtn);
 
         pickBtn = new Button(this);
         pickBtn.setText("Choose Phantasy Star 0 (USA).nds");
@@ -289,9 +323,12 @@ public class MainActivity extends Activity {
         private volatile boolean running = false;
         private volatile boolean audioPaused = false;
         private AudioTrack audioTrack;
-        private volatile int resScale = 2; // Default 2x HD (512x384); tap pill to cycle 1x..4x
+        private volatile int resScale = 2; // Default 2x HD; tap pill to cycle 1x..4x
         private volatile int pendingScale = 2;
-        private Bitmap eng0Bmp = Bitmap.createBitmap(DS_W * 2, DS_H * 2, Bitmap.Config.ARGB_8888);
+        private volatile int activeBaseW = DS_WIDE_W;
+        private volatile int surfaceW = 960;
+        private volatile int surfaceH = 544;
+        private Bitmap eng0Bmp = Bitmap.createBitmap(DS_WIDE_W * 2, DS_H * 2, Bitmap.Config.ARGB_8888);
         private final Bitmap eng1Bmp = Bitmap.createBitmap(DS_W, DS_H, Bitmap.Config.ARGB_8888);
         private final Paint bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final Paint uiFill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -302,6 +339,8 @@ public class MainActivity extends Activity {
         private final Rect botRect = new Rect();
         private final RectF toggleBtn = new RectF();
         private final RectF resBtn = new RectF();
+        private final RectF modeBtn = new RectF();
+        private final RectF swapBtn = new RectF();
         private final RectF[] vBtns = new RectF[12]; // 0:A 1:B 2:Sel 3:Start 4:R 5:L 6:U 7:D 8:RB 9:LB 10:X 11:Y
         private final String[] vLabels = {"A","B","SEL","STA","▶","◀","▲","▼","R","L","X","Y"};
 
@@ -318,9 +357,53 @@ public class MainActivity extends Activity {
             for (int i = 0; i < vBtns.length; i++) vBtns[i] = new RectF();
         }
 
+        private int computeBaseW(int w, int h) {
+            if (!singleScreen) return DS_W;
+            switch (aspectMode) {
+                case 1: return DS_W;
+                case 2: return DS_WIDE_16_10_W;
+                case 3: return DS_WIDE_W;
+                case 4: return DS_WIDE_21_9_W;
+                default: {
+                    if (w > 0 && h > 0) {
+                        int bw = Math.round(DS_H * (float) w / (float) h) & ~1;
+                        return Math.max(DS_W, Math.min(DS_WIDE_21_9_W, bw));
+                    }
+                    return DS_WIDE_W;
+                }
+            }
+        }
+
         private void layoutRects(int w, int h) {
+            surfaceW = w;
+            surfaceH = h;
             boolean landscape = w > h;
-            if (landscape) {
+            int bw = computeBaseW(w, h);
+            if (singleScreen) {
+                if (!singleSwapped) {
+                    int sw = w;
+                    int sh = (int) (sw * (DS_H / (float) bw));
+                    if (sh > h) { sh = h; sw = (int) (sh * (bw / (float) DS_H)); }
+                    int x0 = (w - sw) / 2;
+                    int y0 = (h - sh) / 2;
+                    topRect.set(x0, y0, x0 + sw, y0 + sh);
+                    int pw = (int) (sw * 0.26f);
+                    int ph = (int) (pw * (DS_H / (float) DS_W));
+                    int pm = Math.max(8, (int) (Math.min(w, h) * 0.02f));
+                    botRect.set(x0 + sw - pw - pm, y0 + sh - ph - pm, x0 + sw - pm, y0 + sh - pm);
+                } else {
+                    int sw = w;
+                    int sh = (int) (sw * (DS_H / (float) DS_W));
+                    if (sh > h) { sh = h; sw = (int) (sh * (DS_W / (float) DS_H)); }
+                    int x0 = (w - sw) / 2;
+                    int y0 = (h - sh) / 2;
+                    botRect.set(x0, y0, x0 + sw, y0 + sh);
+                    int pw = (int) (w * 0.26f);
+                    int ph = (int) (pw * (DS_H / (float) bw));
+                    int pm = Math.max(8, (int) (Math.min(w, h) * 0.02f));
+                    topRect.set(w - pw - pm, pm, w - pm, pm + ph);
+                }
+            } else if (landscape) {
                 int sw = w / 2;
                 int sh = (int) (sw * (DS_H / (float) DS_W));
                 if (sh > h) { sh = h; sw = (int) (sh * (DS_W / (float) DS_H)); }
@@ -342,6 +425,8 @@ public class MainActivity extends Activity {
             float m = u * 0.35f;
             toggleBtn.set(w - u * 1.15f, m * 0.5f, w - m * 0.4f, m * 0.5f + u * 0.55f);
             resBtn.set(w - u * 1.15f, m * 0.5f + u * 0.68f, w - m * 0.4f, m * 0.5f + u * 1.23f);
+            modeBtn.set(w - u * 1.15f, m * 0.5f + u * 1.36f, w - m * 0.4f, m * 0.5f + u * 1.91f);
+            swapBtn.set(w - u * 1.15f, m * 0.5f + u * 2.04f, w - m * 0.4f, m * 0.5f + u * 2.59f);
 
             // Virtual D-pad bottom-left
             float cxL = m + u * 1.4f;
@@ -382,6 +467,27 @@ public class MainActivity extends Activity {
             }
             if (act == MotionEvent.ACTION_DOWN && resBtn.contains(e.getX(), e.getY())) {
                 pendingScale = (pendingScale % 4) + 1;
+                return true;
+            }
+            if (act == MotionEvent.ACTION_DOWN && modeBtn.contains(e.getX(), e.getY())) {
+                if (singleScreen) {
+                    if (aspectMode + 1 < ASPECT_LABELS.length) {
+                        aspectMode++;
+                    } else {
+                        singleScreen = false;
+                        aspectMode = 0;
+                    }
+                } else {
+                    singleScreen = true;
+                    aspectMode = 0;
+                }
+                getSharedPreferences("psz_prefs", MODE_PRIVATE).edit()
+                        .putBoolean("single_screen", singleScreen)
+                        .putInt("aspect_mode", aspectMode).apply();
+                return true;
+            }
+            if (act == MotionEvent.ACTION_DOWN && singleScreen && swapBtn.contains(e.getX(), e.getY())) {
+                singleSwapped = !singleSwapped;
                 return true;
             }
 
@@ -499,12 +605,28 @@ public class MainActivity extends Activity {
                     layoutRects(c.getWidth(), c.getHeight());
                     c.drawColor(Color.rgb(11, 15, 24));
                     boolean swap = nativeGetSwapLcd() != 0;
-                    c.drawBitmap(swap ? eng0Bmp : eng1Bmp, null, topRect, bmpPaint);
-                    c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, bmpPaint);
+                    if (singleScreen && singleSwapped) {
+                        c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, bmpPaint);
+                        c.drawBitmap(swap ? eng0Bmp : eng1Bmp, null, topRect, bmpPaint);
+                    } else {
+                        c.drawBitmap(swap ? eng0Bmp : eng1Bmp, null, topRect, bmpPaint);
+                        c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, bmpPaint);
+                    }
 
                     c.drawRoundRect(resBtn, 10f, 10f, uiFill);
                     c.drawRoundRect(resBtn, 10f, 10f, uiStroke);
                     c.drawText(resScale + "x", resBtn.centerX(), resBtn.centerY() + uiText.getTextSize() * 0.35f, uiText);
+
+                    c.drawRoundRect(modeBtn, 10f, 10f, uiFill);
+                    c.drawRoundRect(modeBtn, 10f, 10f, uiStroke);
+                    String modeLbl = singleScreen ? (aspectMode == 0 ? "FIT" : ASPECT_LABELS[aspectMode]) : "DUAL";
+                    c.drawText(modeLbl, modeBtn.centerX(), modeBtn.centerY() + uiText.getTextSize() * 0.35f, uiText);
+
+                    if (singleScreen) {
+                        c.drawRoundRect(swapBtn, 10f, 10f, uiFill);
+                        c.drawRoundRect(swapBtn, 10f, 10f, uiStroke);
+                        c.drawText("SWAP", swapBtn.centerX(), swapBtn.centerY() + uiText.getTextSize() * 0.35f, uiText);
+                    }
 
                     c.drawRoundRect(toggleBtn, 10f, 10f, uiFill);
                     c.drawRoundRect(toggleBtn, 10f, 10f, uiStroke);
@@ -555,16 +677,26 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> showSetupUi("Failed to boot ROM (error " + rc + "). Please choose Phantasy Star 0 (USA).nds again."));
                 return;
             }
+            activeBaseW = computeBaseW(surfaceW, surfaceH);
+            if (eng0Bmp.getWidth() != activeBaseW * resScale || eng0Bmp.getHeight() != DS_H * resScale) {
+                Bitmap old = eng0Bmp;
+                eng0Bmp = Bitmap.createBitmap(activeBaseW * resScale, DS_H * resScale, Bitmap.Config.ARGB_8888);
+                old.recycle();
+            }
+            nativeSetBaseWidth(activeBaseW);
             startAudioThread();
             final long vblankNs = 16666667L;
             long nextNs = System.nanoTime();
             while (running) {
                 int wantScale = pendingScale;
-                if (wantScale != resScale) {
+                int wantBaseW = computeBaseW(surfaceW, surfaceH);
+                if (wantScale != resScale || wantBaseW != activeBaseW) {
                     resScale = wantScale;
+                    activeBaseW = wantBaseW;
                     Bitmap old = eng0Bmp;
-                    eng0Bmp = Bitmap.createBitmap(DS_W * resScale, DS_H * resScale, Bitmap.Config.ARGB_8888);
+                    eng0Bmp = Bitmap.createBitmap(activeBaseW * resScale, DS_H * resScale, Bitmap.Config.ARGB_8888);
                     old.recycle();
+                    nativeSetBaseWidth(activeBaseW);
                     nativeSetScale(resScale);
                 }
                 int klo = 0x03ff & ~(padLoMask | vpadLoMask);

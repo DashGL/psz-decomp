@@ -43,14 +43,15 @@ struct w2c_env {
     uint32_t fat_off, fat_sz;
     uint32_t rom_seek_pos;
     char save_path[1024];
-    uint32_t fb_eng0_hd[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
-    uint32_t fb_eng0_hd_v0[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
+    uint32_t fb_eng0_hd[GX_MAX_W * GX_MAX_H];
+    uint32_t fb_eng0_hd_v0[GX_MAX_W * GX_MAX_H];
     uint32_t fb_eng1[DS_W * DS_H];
     uint32_t fb_eng1_v0[DS_W * DS_H];
     uint32_t tmp_behind[DS_W * DS_H];
     uint32_t tmp_front[DS_W * DS_H];
-    int res_scale; /* 1..4 internal 3D resolution scale (default 2 = 512x384) */
-    int swap_lcd;  /* 1 = Main 3D on Top, 0 = Main 3D on Bottom */
+    int res_scale;  /* 1..4 internal 3D resolution scale (default 2 = HD) */
+    int base_w;     /* Active 1x Eng0 width (256=4:3, 308=16:10, 342=16:9, 448=21:9, or Fit-to-Device) */
+    int swap_lcd;   /* 1 = Main 3D on Top, 0 = Main 3D on Bottom */
     int has_v0;
     int fps_mode; /* 60 = 3D midpoint interpolation, 30 = authentic DS */
     uint64_t frame_count;
@@ -435,13 +436,15 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
 }
 
 /* Composite Main Engine (eng 0) at native HD 3D scale (256*S x 192*S) -> RGBA8888 */
-static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t *out_hd, int scale) {
-    if (scale <= 1) {
+static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t *out_hd, int scale, int base_w) {
+    base_w = gx_clamp_base_w(base_w);
+    if (scale <= 1 && base_w == DS_W) {
         render_ds_screen(mem, 0, out_hd);
         return;
     }
-    const int hd_w = DS_W * scale;
+    const int hd_w = base_w * scale;
     const int hd_h = DS_H * scale;
+    const int x_off = (hd_w - DS_W * scale) / 2;
     uint32_t io  = DS_IO_BASE;
     uint32_t pal = DS_PAL_BASE;
     uint32_t bg_vram_base = 0x06000000u;
@@ -450,14 +453,19 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
     uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
     uint16_t master_bright = rd16(mem, io + 0x6c);
 
-    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) && g_gx.has_front && g_gx.scale == scale);
+    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) &&
+                  g_gx.has_front && g_gx.scale == scale && g_gx.w == hd_w && g_gx.h == hd_h);
     if (!has_3d) {
         render_ds_screen(mem, 0, env->tmp_behind); /* already RGBA8888 + master_bright */
+        if (x_off > 0) {
+            uint32_t blk = argb_to_rgba(0xff000000u);
+            for (int i = 0; i < hd_w * hd_h; i++) out_hd[i] = blk;
+        }
         for (int sy = 0; sy < DS_H; sy++) {
             for (int sx = 0; sx < DS_W; sx++) {
                 uint32_t px = env->tmp_behind[sy * DS_W + sx];
                 for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = px;
                 }
             }
@@ -529,20 +537,44 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
         }
     }
 
+    if (x_off > 0) {
+        for (int hy = 0; hy < hd_h; hy++) {
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *gxr = g_gx.fb_front + hy * hd_w;
+            for (int side = 0; side < 2; side++) {
+                int x0 = side == 0 ? 0 : (x_off + DS_W * scale);
+                int x1 = side == 0 ? x_off : hd_w;
+                for (int hx = x0; hx < x1; hx++) {
+                    uint32_t px3 = gxr[hx];
+                    uint32_t a = px3 >> 24;
+                    if (a == 0u) dst[hx] = backdrop;
+                    else if (a >= 250u) dst[hx] = 0xff000000u | (px3 & 0x00ffffffu);
+                    else {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((backdrop >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((backdrop >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (backdrop & 0xffu) * ia) / 255u;
+                        dst[hx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    }
+                }
+            }
+        }
+    }
+
     for (int sy = 0; sy < DS_H; sy++) {
         for (int sx = 0; sx < DS_W; sx++) {
             uint32_t fg = env->tmp_front[sy * DS_W + sx];
             if (fg != 0u) {
                 for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = fg;
                 }
             } else {
                 uint32_t bg = env->tmp_behind[sy * DS_W + sx];
                 for (int dy = 0; dy < scale; dy++) {
                     int hy = sy * scale + dy;
-                    uint32_t *row = out_hd + hy * hd_w + sx * scale;
-                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + sx * scale;
+                    uint32_t *row = out_hd + hy * hd_w + x_off + sx * scale;
+                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) {
                         uint32_t px3 = gxr[dx];
                         uint32_t a = px3 >> 24;
@@ -587,7 +619,7 @@ static void pump_input_and_render(struct w2c_env *env) {
     uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
     env->swap_lcd = (powcnt >> 15) & 1;
     int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
-    render_ds_eng0_hd(env, m->data, env->fb_eng0_hd, sc);
+    render_ds_eng0_hd(env, m->data, env->fb_eng0_hd, sc, env->base_w);
     render_ds_screen(m->data, 1, env->fb_eng1);
     env->frame_count++;
 }
@@ -622,7 +654,8 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
         pump_input_and_render(env);
         if (env->fps_mode == 60) {
             int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
-            size_t hd_bytes = (size_t)(DS_W * sc) * (size_t)(DS_H * sc) * sizeof(uint32_t);
+            int bw = gx_clamp_base_w(env->base_w);
+            size_t hd_bytes = (size_t)(bw * sc) * (size_t)(DS_H * sc) * sizeof(uint32_t);
             memcpy(env->fb_eng0_hd_v0, env->fb_eng0_hd, hd_bytes);
             memcpy(env->fb_eng1_v0, env->fb_eng1, sizeof(env->fb_eng1));
             env->has_v0 = 1;
@@ -893,13 +926,14 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
     g_env.cur_keyinput = 0x03ffu;
     g_env.cur_keyxy = 0x2c00u;
     g_env.fps_mode = 60; /* Default 60 FPS 3D midpoint interpolation */
-    g_env.res_scale = 2; /* Default 2x HD (512x384) 3D resolution on Android */
+    g_env.res_scale = 2; /* Default 2x HD 3D resolution on Android */
+    g_env.base_w = GX_WIDE_W;
     g_env.swap_lcd = 1;
     g_env.t0_ns = now_ns();
 
     if (!wasm_rt_is_initialized()) wasm_rt_init();
     gx_init();
-    gx_set_scale(g_env.res_scale);
+    gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
     g_game = (w2c_psz__game *)calloc(1, sizeof(w2c_psz__game));
     g_env.game = g_game;
     wasm2c_psz__game_instantiate(g_game, &g_env);
@@ -1003,7 +1037,21 @@ Java_com_dashgl_psz_MainActivity_nativeSetScale(JNIEnv *jenv, jobject thiz, jint
     if (scale < 1) scale = 1;
     if (scale > GX_MAX_SCALE) scale = GX_MAX_SCALE;
     g_env.res_scale = (int)scale;
-    gx_set_scale((int)scale);
+    gx_set_viewport_mode((int)scale, g_env.base_w);
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetBaseWidth(JNIEnv *jenv, jobject thiz, jint baseW) {
+    (void)jenv; (void)thiz;
+    g_env.base_w = gx_clamp_base_w((int)baseW);
+    gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetWidescreen(JNIEnv *jenv, jobject thiz, jint ws) {
+    (void)jenv; (void)thiz;
+    g_env.base_w = ws ? GX_WIDE_W : DS_W;
+    gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
 }
 
 JNIEXPORT jint JNICALL
@@ -1041,9 +1089,10 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
     }
 
     int sc = (g_env.res_scale >= 1 && g_env.res_scale <= GX_MAX_SCALE) ? g_env.res_scale : 1;
+    uint32_t bw = (uint32_t)gx_clamp_base_w(g_env.base_w);
     const uint32_t *src0 = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_eng0_hd_v0 : g_env.fb_eng0_hd;
     const uint32_t *src1 = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_eng1_v0    : g_env.fb_eng1;
-    copy_bitmap_checked(jenv, eng0Bmp, src0, (uint32_t)(DS_W * sc), (uint32_t)(DS_H * sc));
+    copy_bitmap_checked(jenv, eng0Bmp, src0, bw * (uint32_t)sc, (uint32_t)(DS_H * sc));
     copy_bitmap_checked(jenv, eng1Bmp, src1, DS_W, DS_H);
     if (!cont) return 0;
     return (jint)(g_env.vblank_pumped_this_frame > 0 ? g_env.vblank_pumped_this_frame : 1);
@@ -1054,7 +1103,8 @@ Java_com_dashgl_psz_MainActivity_nativeCopyMidpoint(JNIEnv *jenv, jobject thiz, 
     (void)thiz;
     if (!g_booted || !g_env.has_v0 || g_env.vblank_pumped_this_frame < 2) return 0;
     int sc = (g_env.res_scale >= 1 && g_env.res_scale <= GX_MAX_SCALE) ? g_env.res_scale : 1;
-    copy_bitmap_checked(jenv, eng0Bmp, g_env.fb_eng0_hd, (uint32_t)(DS_W * sc), (uint32_t)(DS_H * sc));
+    uint32_t bw = (uint32_t)gx_clamp_base_w(g_env.base_w);
+    copy_bitmap_checked(jenv, eng0Bmp, g_env.fb_eng0_hd, bw * (uint32_t)sc, (uint32_t)(DS_H * sc));
     copy_bitmap_checked(jenv, eng1Bmp, g_env.fb_eng1, DS_W, DS_H);
     return 1;
 }

@@ -71,16 +71,17 @@ extern int32_t js_net_poll(uint32_t out_ptr, uint32_t max_len);
 
 static uint8_t  g_fnt_buf[MAX_FNT_BYTES];
 static uint8_t  g_fat_buf[MAX_FAT_BYTES];
-static uint32_t g_fb_eng0_hd[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
-static uint32_t g_fb_eng0_hd_v0[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
+static uint32_t g_fb_eng0_hd[GX_MAX_W * GX_MAX_H];
+static uint32_t g_fb_eng0_hd_v0[GX_MAX_W * GX_MAX_H];
 static uint32_t g_fb_eng1_rgba[DS_W * DS_H];
 static uint32_t g_fb_eng1_v0_rgba[DS_W * DS_H];
 static uint32_t g_tmp_behind[DS_W * DS_H];
 static uint32_t g_tmp_front[DS_W * DS_H];
 static int16_t  g_web_audio_buf[4096 * 2];
 static uint32_t g_web_fps_mode = 60u;
-static uint32_t g_web_res_scale = 2u; /* Default 2x HD (512x384), supports 1..4 (up to 1024x768) */
-static uint32_t g_web_swap_lcd = 1u;  /* 1 = Main 3D on Top screen, 0 = Main 3D on Bottom screen */
+static uint32_t g_web_res_scale = 2u;       /* Default 2x HD, supports 1..4 */
+static uint32_t g_web_base_w = GX_WIDE_W;   /* 256 (4:3), 308 (16:10), 342 (16:9), 448 (21:9), or Fit-to-Device */
+static uint32_t g_web_swap_lcd = 1u;        /* 1 = Main 3D on Top screen, 0 = Main 3D on Bottom screen */
 
 /* Cache SDAT ROM slices in g_aud_pool by NitroFS file_id so re-opening never grows RAM */
 #define WEB_MAX_SDAT_CACHE 16
@@ -534,15 +535,17 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     }
 }
 
-/* Composite Main Engine (eng 0) at native HD 3D scale (256*S x 192*S) with crisp 2D layers
- * properly Z-ordered behind and in front of the 3D BG0 layer, swizzled to RGBA8888. */
-static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
-    if (scale <= 1) {
+/* Composite Main Engine (eng 0) at native HD 3D scale (base_w*S x 192*S, 4:3..21:9)
+ * with crisp 2D layers Z-ordered around 3D BG0, swizzled to RGBA8888. */
+static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, int base_w) {
+    base_w = gx_clamp_base_w(base_w);
+    if (scale <= 1 && base_w == DS_W) {
         render_ds_screen(mem, 0, out_hd);
         return;
     }
-    const int hd_w = DS_W * scale;
+    const int hd_w = base_w * scale;
     const int hd_h = DS_H * scale;
+    const int x_off = (hd_w - DS_W * scale) / 2;
     uint32_t io  = DS_IO_BASE;
     uint32_t pal = DS_PAL_BASE;
     uint32_t bg_vram_base = 0x06000000u;
@@ -551,14 +554,19 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
     uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
     uint16_t master_bright = rd16(mem, io + 0x6c);
 
-    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) && g_gx.has_front && g_gx.scale == scale);
+    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) &&
+                  g_gx.has_front && g_gx.scale == scale && g_gx.w == hd_w && g_gx.h == hd_h);
     if (!has_3d) {
         render_ds_screen(mem, 0, g_tmp_behind); /* already RGBA8888 + master_bright */
+        if (x_off > 0) {
+            uint32_t blk = argb_to_rgba(0xff000000u);
+            for (int i = 0; i < hd_w * hd_h; i++) out_hd[i] = blk;
+        }
         for (int sy = 0; sy < DS_H; sy++) {
             for (int sx = 0; sx < DS_W; sx++) {
                 uint32_t px = g_tmp_behind[sy * DS_W + sx];
                 for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = px;
                 }
             }
@@ -636,20 +644,46 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
         }
     }
 
+    if (x_off > 0) {
+        for (int hy = 0; hy < hd_h; hy++) {
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *gxr = g_gx.fb_front + hy * hd_w;
+            for (int side = 0; side < 2; side++) {
+                int x0 = side == 0 ? 0 : (x_off + DS_W * scale);
+                int x1 = side == 0 ? x_off : hd_w;
+                for (int hx = x0; hx < x1; hx++) {
+                    uint32_t px3 = gxr[hx];
+                    uint32_t a = px3 >> 24;
+                    if (a == 0u) {
+                        dst[hx] = backdrop;
+                    } else if (a >= 250u) {
+                        dst[hx] = 0xff000000u | (px3 & 0x00ffffffu);
+                    } else {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((backdrop >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((backdrop >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (backdrop & 0xffu) * ia) / 255u;
+                        dst[hx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    }
+                }
+            }
+        }
+    }
+
     for (int sy = 0; sy < DS_H; sy++) {
         for (int sx = 0; sx < DS_W; sx++) {
             uint32_t fg = g_tmp_front[sy * DS_W + sx];
             if (fg != 0u) {
                 for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = fg;
                 }
             } else {
                 uint32_t bg = g_tmp_behind[sy * DS_W + sx];
                 for (int dy = 0; dy < scale; dy++) {
                     int hy = sy * scale + dy;
-                    uint32_t *row = out_hd + hy * hd_w + sx * scale;
-                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + sx * scale;
+                    uint32_t *row = out_hd + hy * hd_w + x_off + sx * scale;
+                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) {
                         uint32_t px3 = gxr[dx];
                         uint32_t a = px3 >> 24;
@@ -704,7 +738,7 @@ static void pump_input_and_render(struct w2c_env *env) {
     uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
     g_web_swap_lcd = (powcnt >> 15) & 1u;
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
-    render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc);
+    render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w);
     render_ds_screen(m->data, 1, g_fb_eng1_rgba);
     env->frame_count++;
 }
@@ -759,7 +793,8 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
      * the interpolated midpoint state[N-0.5] into fb_* so JS presents both at 60 Hz! */
     if (env->vblank_pumped_this_frame == 0) {
         pump_input_and_render(env);
-        size_t hd_bytes = (size_t)(DS_W * g_web_res_scale) * (size_t)(DS_H * g_web_res_scale) * sizeof(uint32_t);
+        uint32_t bw = (uint32_t)gx_clamp_base_w((int)g_web_base_w);
+        size_t hd_bytes = (size_t)(bw * g_web_res_scale) * (size_t)(DS_H * g_web_res_scale) * sizeof(uint32_t);
         memcpy(g_fb_eng0_hd_v0, g_fb_eng0_hd, hd_bytes);
         memcpy(g_fb_eng1_v0_rgba, g_fb_eng1_rgba, sizeof(g_fb_eng1_rgba));
     } else if (env->vblank_pumped_this_frame == 1 && g_web_fps_mode == 60u) {
@@ -1046,7 +1081,28 @@ void psz_web_set_scale(uint32_t scale) {
     if (scale < 1u) scale = 1u;
     if (scale > (uint32_t)GX_MAX_SCALE) scale = (uint32_t)GX_MAX_SCALE;
     g_web_res_scale = scale;
-    gx_set_scale((int)scale);
+    gx_set_viewport_mode((int)scale, (int)g_web_base_w);
+}
+
+__attribute__((export_name("psz_web_set_base_w")))
+void psz_web_set_base_w(uint32_t base_w) {
+    g_web_base_w = (uint32_t)gx_clamp_base_w((int)base_w);
+    gx_set_viewport_mode((int)g_web_res_scale, (int)g_web_base_w);
+}
+
+__attribute__((export_name("psz_web_set_widescreen")))
+void psz_web_set_widescreen(uint32_t ws) {
+    psz_web_set_base_w(ws ? (uint32_t)GX_WIDE_W : (uint32_t)DS_W);
+}
+
+__attribute__((export_name("psz_web_eng0_w")))
+uint32_t psz_web_eng0_w(void) {
+    return (uint32_t)gx_clamp_base_w((int)g_web_base_w) * g_web_res_scale;
+}
+
+__attribute__((export_name("psz_web_eng0_h")))
+uint32_t psz_web_eng0_h(void) {
+    return (uint32_t)DS_H * g_web_res_scale;
 }
 
 __attribute__((export_name("psz_web_audio_mix")))
@@ -1095,7 +1151,7 @@ int32_t psz_web_init(uint32_t rom_size) {
 
     wasm_rt_init();
     gx_init();
-    gx_set_scale((int)g_web_res_scale);
+    gx_set_viewport_mode((int)g_web_res_scale, (int)g_web_base_w);
     wasm2c_psz__game_instantiate(&g_game_inst, &g_env);
     wasm_rt_memory_t *m = w2c_psz__game_memory(&g_game_inst);
 

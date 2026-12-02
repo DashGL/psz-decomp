@@ -11,10 +11,16 @@
 
 #define GX_W 256
 #define GX_H 192
+#define GX_WIDE_16_10_W 308 /* 16:10 (308x192 -> 616x384 -> 1232x768) */
+#define GX_WIDE_W       342 /* 16:9  (342x192 -> 684x384 -> 1368x768) */
+#define GX_WIDE_21_9_W  448 /* 21:9  (448x192 -> 896x384 -> 1792x768) */
+#ifndef GX_MAX_BASE_W
+#define GX_MAX_BASE_W GX_WIDE_21_9_W
+#endif
 #ifndef GX_MAX_SCALE
 #define GX_MAX_SCALE 1
 #endif
-#define GX_MAX_W (GX_W * GX_MAX_SCALE)
+#define GX_MAX_W (GX_MAX_BASE_W * GX_MAX_SCALE)
 #define GX_MAX_H (GX_H * GX_MAX_SCALE)
 
 typedef struct {
@@ -86,8 +92,10 @@ typedef struct {
     int    prim_cnt;
     int    strip_parity;
 
-    /* Internal 3D resolution scale (1..GX_MAX_SCALE: 256x192 up to 1024x768) */
+    /* Internal 3D resolution scale (1..GX_MAX_SCALE) + base width (256..GX_MAX_BASE_W for 4:3..21:9) */
     int      scale;
+    int      base_w;
+    int      widescreen;
     int      w;
     int      h;
 
@@ -161,17 +169,40 @@ static inline void gx_sync_clip_to_ram(uint8_t *ram) {
     }
 }
 
-static void gx_set_scale(int scale) {
+static inline int gx_clamp_base_w(int base_w) {
+    if (base_w < GX_W) base_w = GX_W;
+    if (base_w > GX_MAX_BASE_W) base_w = GX_MAX_BASE_W;
+    base_w &= ~1; /* keep even for symmetric horizontal centering */
+    if (base_w < GX_W) base_w = GX_W;
+    return base_w;
+}
+
+static void gx_set_viewport_mode(int scale, int base_w) {
     if (scale < 1) scale = 1;
     if (scale > GX_MAX_SCALE) scale = GX_MAX_SCALE;
+    int bw = gx_clamp_base_w(base_w);
+    int new_w = bw * scale;
+    int new_h = GX_H * scale;
+    int ws = (bw > GX_W) ? 1 : 0;
+    if (g_gx.scale == scale && g_gx.base_w == bw && g_gx.w == new_w && g_gx.h == new_h) return;
     g_gx.scale = scale;
-    g_gx.w = GX_W * scale;
-    g_gx.h = GX_H * scale;
+    g_gx.base_w = bw;
+    g_gx.widescreen = ws;
+    g_gx.w = new_w;
+    g_gx.h = new_h;
     g_gx.has_front = 0;
     int npix = g_gx.w * g_gx.h;
     memset(g_gx.fb_draw, 0, (size_t)npix * sizeof(uint32_t));
     memset(g_gx.fb_front, 0, (size_t)npix * sizeof(uint32_t));
     for (int i = 0; i < npix; i++) g_gx.zbuf[i] = 1.0e9f;
+}
+
+static void gx_set_mode(int scale, int widescreen) {
+    gx_set_viewport_mode(scale, widescreen ? GX_WIDE_W : GX_W);
+}
+
+static void gx_set_scale(int scale) {
+    gx_set_viewport_mode(scale, g_gx.base_w > 0 ? g_gx.base_w : GX_W);
 }
 
 static void gx_init(void) {
@@ -438,7 +469,11 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
     float invw0 = 1.0f / v0->w, invw1 = 1.0f / v1->w, invw2 = 1.0f / v2->w;
     float vw = (float)(g_gx.vp_x1 - g_gx.vp_x0 + 1) * sf;
     float vh = (float)(g_gx.vp_y1 - g_gx.vp_y0 + 1) * sf;
-    float vpx = (float)g_gx.vp_x0 * sf;
+    /* In 16:9 widescreen mode, center the 4:3 DS viewport horizontally inside the wider
+     * 16:9 framebuffer so perspective 3D world geometry extends naturally left/right
+     * without stretching, while 2D/ortho 3D UI stays pixel-aligned with the centered 2D layer! */
+    float x_off = (float)(gx_w - GX_W * (g_gx.scale > 0 ? g_gx.scale : 1)) * 0.5f;
+    float vpx = x_off + (float)g_gx.vp_x0 * sf;
     float vpy_bot = (float)(192 - g_gx.vp_y0) * sf;
 
     /* DS viewport Y=0 is bottom of screen, Y=191 is top of screen! */

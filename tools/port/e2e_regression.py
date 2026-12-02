@@ -645,6 +645,110 @@ def stage_audio_rom(rom: Path, work_dir: Path) -> StageResult:
     )
 
 
+def stage_single_screen(bin_path: Path, rom_path: Path, work_dir: Path, base_save: Path) -> StageResult:
+    """Verify Single-Screen widescreen 3D across 16:10, 16:9, and 21:9 + City 3D bootcheck."""
+    t0 = time.monotonic()
+    errors: list[str] = []
+    data_dir = work_dir / "single_data"
+    data_dir.mkdir(exist_ok=True)
+    log_path = work_dir / "single_screen.log"
+    logs_acc: list[str] = []
+    aspect_stats: list[str] = []
+
+    # 1. Verify 16:10 (616x384), 16:9 (684x384), and 21:9 (896x384) 2x HD widescreen wings!
+    for aspect, exp_w in (("16:10", 616), ("16:9", 684), ("21:9", 896)):
+        tag = aspect.replace(":", "_")
+        ppm_path = work_dir / f"single_{tag}_title.ppm"
+        cmd = [
+            str(bin_path),
+            "--rom", str(rom_path),
+            "--data", str(data_dir),
+            "--layout", "single",
+            "--aspect", aspect,
+            "--scale", "2",
+            "--headless", "240",
+            "--save-frame", "235", str(ppm_path),
+            "--timeout", "120",
+        ]
+        rc, out, _ = run_cmd(cmd, work_dir / f"single_{tag}.log", 135)
+        logs_acc.append(f"--- ASPECT {aspect} ---\n{out}")
+        if rc != 0:
+            errors.append(f"single-screen {aspect} title render failed rc={rc}")
+        for pat in TRAP_PATTERNS:
+            if pat in out:
+                errors.append(f"trap in single-screen {aspect} render: {pat}")
+
+        left_nz = center_nz = right_nz = 0
+        if ppm_path.is_file():
+            raw = ppm_path.read_bytes()
+            parts = raw.split(b"\n", 3)
+            if len(parts) == 4 and parts[0] == b"P6":
+                w, h = map(int, parts[1].decode("ascii").split())
+                pix = parts[3]
+                if w != exp_w or h != 384:
+                    errors.append(f"expected {exp_w}x384 for 2x {aspect}, got {w}x{h}")
+                elif len(pix) >= w * h * 3:
+                    wing = (w - 512) // 2
+                    for y in range(0, h, 4):
+                        row_off = y * w * 3
+                        for x in range(0, w, 4):
+                            i = row_off + x * 3
+                            if (pix[i] | pix[i + 1] | pix[i + 2]) > 8:
+                                if x < wing:
+                                    left_nz += 1
+                                elif x >= w - wing:
+                                    right_nz += 1
+                                else:
+                                    center_nz += 1
+                    if left_nz < 80 or right_nz < 80 or center_nz < 500:
+                        errors.append(
+                            f"{aspect} widescreen wings missing 3D geometry (L={left_nz}, C={center_nz}, R={right_nz})"
+                        )
+                    aspect_stats.append(f"{aspect}:{w}x{h}(L={left_nz},R={right_nz})")
+            else:
+                errors.append(f"invalid PPM header from {aspect} save-frame")
+        else:
+            errors.append(f"{ppm_path.name} not created")
+
+    # 2. Boot verified save into Dairon City 3D in Single-Screen 21:9 @ 2x HD
+    sav = work_dir / "save_single.sav"
+    shutil.copy2(base_save, sav)
+    cmd2 = [
+        str(bin_path),
+        "--rom", str(rom_path),
+        "--data", str(data_dir),
+        "--save-path", str(sav),
+        "--layout", "single",
+        "--aspect", "21:9",
+        "--scale", "2",
+        "--verify", "bootcheck",
+        "--timeout", "180",
+    ]
+    rc2, out2, _ = run_cmd(cmd2, log_path, 200)
+    logs_acc.append(f"--- BOOTCHECK 21:9 ---\n{out2}")
+    log_path.write_text("\n".join(logs_acc), encoding="utf-8")
+    if rc2 != 0:
+        errors.append(f"single-screen 21:9 bootcheck failed rc={rc2}")
+    for pat in TRAP_PATTERNS:
+        if pat in out2:
+            errors.append(f"trap in single-screen bootcheck: {pat}")
+
+    elapsed = time.monotonic() - t0
+    summary = (
+        f"{' '.join(aspect_stats)} + City 3D bootcheck OK"
+        if not errors
+        else errors[0]
+    )
+    return StageResult(
+        name="single_screen",
+        ok=len(errors) == 0,
+        elapsed=elapsed,
+        summary=summary,
+        log_path=log_path,
+        errors=errors,
+    )
+
+
 def verify_or_update_golden(all_dialogs: dict[str, dict], update: bool, partial: bool) -> tuple[bool, list[str]]:
     if update:
         if partial and GOLDEN_PATH.is_file():
@@ -715,6 +819,7 @@ def main() -> int:
         "netplay",
         "audio_fps60",
         "audio_rom",
+        "single_screen",
     ]
     selected = [s.strip() for s in args.only.split(",") if s.strip()] if args.only else all_stage_names
     unknown = [s for s in selected if s not in all_stage_names]
@@ -745,7 +850,7 @@ def main() -> int:
                 return 1
 
         # Step 2: Character creation from 100% blank save (required to produce e2e_base.sav for gameplay stages)
-        needs_save = any(s in selected for s in ("charcreate", "facilities", "npcs", "events", "story", "side", "tower", "netplay", "audio_fps60"))
+        needs_save = any(s in selected for s in ("charcreate", "facilities", "npcs", "events", "story", "side", "tower", "netplay", "audio_fps60", "single_screen"))
         if needs_save:
             r = stage_charcreate(args.bin, args.rom, work_dir, base_save)
             results.append(r)
@@ -778,6 +883,8 @@ def main() -> int:
             parallel_specs.append(("audio_fps60", lambda: stage_audio_fps60(args.bin, args.rom, work_dir, base_save)))
         if "audio_rom" in selected:
             parallel_specs.append(("audio_rom", lambda: stage_audio_rom(args.rom, work_dir)))
+        if "single_screen" in selected:
+            parallel_specs.append(("single_screen", lambda: stage_single_screen(args.bin, args.rom, work_dir, base_save)))
 
         if parallel_specs:
             with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
