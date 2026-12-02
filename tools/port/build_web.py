@@ -320,6 +320,10 @@ def main():
     print(f"[OK] Linked {out_wasm} ({out_wasm.stat().st_size / (1024*1024):.2f} MiB) in {time.time() - t0:.1f}s")
 
     shutil.copy2(HOST_WEB / "index.html", WEB_OUT / "index.html")
+    for icon_name in ("favicon.png", "apple-touch-icon.png"):
+        icon_src = HOST_WEB / icon_name
+        if icon_src.is_file():
+            shutil.copy2(icon_src, WEB_OUT / icon_name)
     (WEB_OUT / ".nojekyll").write_text("", encoding="utf-8")
     print(f"\nSUCCESS! Web build ready in {WEB_OUT} ({time.time() - t_total:.1f}s)")
     print(f"  Serve locally: python3 -m http.server 8080 --directory {WEB_OUT}")

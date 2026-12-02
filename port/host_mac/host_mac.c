@@ -23,12 +23,14 @@
 #include <mach-o/dyld.h>
 #include <mach/mach_time.h>
 #include <signal.h>
+#include <sys/select.h>
 #include <unistd.h>
 #define psz_mkdir(p) mkdir((p), 0755)
 #define psz_unlink(p) unlink(p)
 #else
 #include <execinfo.h>
 #include <signal.h>
+#include <sys/select.h>
 #include <time.h>
 #include <unistd.h>
 #define psz_mkdir(p) mkdir((p), 0755)
@@ -52,6 +54,7 @@
 #include "psz_game.h"
 #include "psz_gx3d.h"
 #include "psz_audio.h"
+#include "psz_icon.h"
 #include "host_mac_dialog.h"
 #include "psz_net_ws.h"
 #include "rl_achievements.h"
@@ -209,6 +212,11 @@ struct w2c_env {
     int verify_fps60;
     uint16_t verify_keys;
     int verify_rc;
+    /* Step-locked stdin/stdout IPC mode (--ipc-stdio, for Lumine 2 / automated playtesting) */
+    int ipc_stdio;
+    int ipc_force_render;
+    uint16_t ipc_btn_mask;
+    uint16_t ipc_touch_x, ipc_touch_y, ipc_touch_down;
 };
 
 static uint64_t now_ns(struct w2c_env *env) {
@@ -228,9 +236,9 @@ static uint64_t now_ns(struct w2c_env *env) {
 }
 
 static uint64_t ds_ticks(struct w2c_env *env) {
-    /* In headless --verify mode, synthesize deterministic 60Hz DS ticks per frame
-     * (523,656 / 60 = 8,728 ticks/frame) so timers/fades run cleanly at 1000+ FPS. */
-    if (env->verify_mode != 0) {
+    /* In headless --verify or --ipc-stdio mode, synthesize deterministic 60Hz DS ticks per frame
+     * (523,656 / 60 = 8,728 ticks/frame) so timers/fades never drift while paused for AI inference. */
+    if (env->verify_mode != 0 || env->ipc_stdio) {
         return env->frame_count * 8728ULL;
     }
     /* DS OS_GetTick runs at 33,513,982 / 64 = 523,655.97 Hz */
@@ -539,20 +547,30 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
                 uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
                 if ((bgcnt & 3u) != (uint32_t)prio) continue;
                 if (eng == 0 && bg == 0 && (dispcnt & 8u)) { /* BG0 is 3D GX layer! */
-                    if (g_gx.has_front) {
-                        for (int i = 0; i < DS_W * DS_H; i++) {
-                            uint32_t px3 = g_gx.fb_front[i];
-                            uint32_t a = px3 >> 24;
-                            if (a == 0) continue;
-                            if (a >= 250u) {
-                                out[i] = 0xff000000u | (px3 & 0x00ffffffu);
-                            } else {
-                                uint32_t dst = out[i];
-                                uint32_t ia = 255u - a;
-                                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
-                                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
-                                uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
-                                out[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    if (g_gx.has_front && g_gx.w > 0 && g_gx.h > 0) {
+                        int gs = (g_gx.scale > 0) ? g_gx.scale : 1;
+                        int x0 = (g_gx.w - DS_W * gs) / 2;
+                        for (int y = 0; y < DS_H; y++) {
+                            int gy = y * gs + (gs >> 1);
+                            if (gy < 0 || gy >= g_gx.h) continue;
+                            const uint32_t *gxr = g_gx.fb_front + gy * g_gx.w;
+                            for (int x = 0; x < DS_W; x++) {
+                                int gx = x0 + x * gs + (gs >> 1);
+                                if (gx < 0 || gx >= g_gx.w) continue;
+                                uint32_t px3 = gxr[gx];
+                                uint32_t a = px3 >> 24;
+                                if (a == 0) continue;
+                                int idx = y * DS_W + x;
+                                if (a >= 250u) {
+                                    out[idx] = 0xff000000u | (px3 & 0x00ffffffu);
+                                } else {
+                                    uint32_t dst = out[idx];
+                                    uint32_t ia = 255u - a;
+                                    uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
+                                    uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
+                                    uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
+                                    out[idx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                                }
                             }
                         }
                     }
@@ -1022,6 +1040,13 @@ static void pump_input_and_render(struct w2c_env *env) {
         keyinput &= (uint16_t)~(env->verify_keys & 0x03ffu);
         keyxy    &= (uint16_t)~(env->verify_keys & 0x2c00u);
     }
+    if (env->ipc_stdio) {
+        keyinput &= (uint16_t)~(env->ipc_btn_mask & 0x03ffu);
+        keyxy    &= (uint16_t)~(env->ipc_btn_mask & 0x2c00u);
+        env->touch_x    = env->ipc_touch_x;
+        env->touch_y    = env->ipc_touch_y;
+        env->touch_down = env->ipc_touch_down;
+    }
 
     m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(keyinput & 0xffu);
     m->data[DS_KEYINPUT_ADDR + 1] = (uint8_t)(keyinput >> 8);
@@ -1029,7 +1054,7 @@ static void pump_input_and_render(struct w2c_env *env) {
     m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(keyxy >> 8);
 
     int skip_present = (env->dbg_turbo && ((env->frame_count % 3u) != 0u));
-    if (!skip_present && (env->tex_eng0 || (env->save_frame_num > 0 && env->frame_count + 1 == (uint64_t)env->save_frame_num))) {
+    if (!skip_present && (env->tex_eng0 || env->ipc_force_render || (env->save_frame_num > 0 && env->frame_count + 1 == (uint64_t)env->save_frame_num))) {
         uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
         int swap_lcd = (powcnt >> 15) & 1;
         int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
@@ -1155,7 +1180,7 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
         psz_audio_mix_s16(headless_pcm, 735);
     }
 
-    if (env->win) {
+    if (env->win && !env->ipc_stdio) {
         /* Drift-free 60 Hz DS VBlank pacing (~16.667ms per VBlank), so PSZ's
          * 2-VBlank loop (FUN_0200d024(2)) runs at authentic 30.0 Hz / 1.0x speed
          * on 60 Hz, 120 Hz ProMotion, and 144 Hz monitors alike. */
@@ -1829,8 +1854,12 @@ static int validate_nds_rom(const char *path, char *err_buf, size_t err_cap) {
     }
 
     char code[5];
+    int code_alnum = 1;
     for (int i = 0; i < 4; i++) {
         uint8_t c = hdr[0x0c + i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) {
+            code_alnum = 0;
+        }
         code[i] = (c >= 0x20 && c < 0x7f) ? (char)c : '?';
     }
     code[4] = '\0';
@@ -1844,10 +1873,14 @@ static int validate_nds_rom(const char *path, char *err_buf, size_t err_cap) {
             snprintf(err_buf, err_cap,
                      "This is the Japanese version (game code C24J). "
                      "This port requires the USA release (game code C24E — Phantasy Star 0 (USA).nds).");
+        } else if (code_alnum) {
+            snprintf(err_buf, err_cap,
+                     "Unsupported Nintendo DS ROM (detected game code '%s'). "
+                     "This port requires Phantasy Star 0 (USA) (game code C24E).", code);
         } else {
             snprintf(err_buf, err_cap,
-                     "Unsupported ROM (detected game code '%s'). "
-                     "This port requires Phantasy Star 0 (USA) (game code C24E).", code);
+                     "This file does not appear to be a valid Nintendo DS ROM. "
+                     "This port requires Phantasy Star 0 (USA) (game code C24E).");
         }
         return PSZ_EXIT_WRONG_ROM;
     }
@@ -2219,6 +2252,182 @@ static LONG WINAPI psz_win_exception_filter(EXCEPTION_POINTERS *ep) {
 }
 #endif
 
+#ifndef _WIN32
+/* ---- Step-locked stdin/stdout IPC loop (for Lumine 2 / automated playtesting) ---- */
+static void ipc_apply_inputs(struct w2c_env *env) {
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    uint16_t keyinput = (uint16_t)(0x03ffu & ~(env->ipc_btn_mask & 0x03ffu));
+    uint16_t keyxy    = (uint16_t)(0x2c00u & ~(env->ipc_btn_mask & 0x2c00u));
+    m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(keyinput & 0xffu);
+    m->data[DS_KEYINPUT_ADDR + 1] = (uint8_t)(keyinput >> 8);
+    m->data[DS_KEYXY_ADDR + 0]    = (uint8_t)(keyxy & 0xffu);
+    m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(keyxy >> 8);
+    env->touch_x    = env->ipc_touch_x;
+    env->touch_y    = env->ipc_touch_y;
+    env->touch_down = env->ipc_touch_down;
+}
+
+static void ipc_render_and_send_frame(struct w2c_env *env) {
+    static uint8_t rgb_buf[DS_W * DS_H * 2 * 3];
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
+    int swap_lcd = (powcnt >> 15) & 1;
+    render_ds_screen(m->data, 0, swap_lcd ? env->fb_top : env->fb_bot);
+    render_ds_screen(m->data, 1, swap_lcd ? env->fb_bot : env->fb_top);
+    uint8_t *dst = rgb_buf;
+    for (int i = 0; i < DS_W * DS_H; i++) {
+        uint32_t p = env->fb_top[i];
+        *dst++ = (uint8_t)(p >> 16);
+        *dst++ = (uint8_t)(p >> 8);
+        *dst++ = (uint8_t)p;
+    }
+    for (int i = 0; i < DS_W * DS_H; i++) {
+        uint32_t p = env->fb_bot[i];
+        *dst++ = (uint8_t)(p >> 16);
+        *dst++ = (uint8_t)(p >> 8);
+        *dst++ = (uint8_t)p;
+    }
+    fprintf(stdout, "FRAME %llu %d %d %zu\n",
+            (unsigned long long)env->frame_count, DS_W, DS_H * 2, sizeof(rgb_buf));
+    fwrite(rgb_buf, 1, sizeof(rgb_buf), stdout);
+    fflush(stdout);
+}
+
+static int ipc_read_line(struct w2c_env *env, char *out, size_t cap) {
+    static char rbuf[4096];
+    static size_t rlen = 0;
+    while (env->running) {
+        char *nl = (char *)memchr(rbuf, '\n', rlen);
+        if (nl) {
+            size_t line_len = (size_t)(nl - rbuf);
+            size_t copy_len = line_len < (cap - 1) ? line_len : (cap - 1);
+            memcpy(out, rbuf, copy_len);
+            while (copy_len > 0 && out[copy_len - 1] == '\r') copy_len--;
+            out[copy_len] = '\0';
+            size_t rem = rlen - (line_len + 1);
+            if (rem > 0) memmove(rbuf, nl + 1, rem);
+            rlen = rem;
+            return 1;
+        }
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(STDIN_FILENO, &rfds);
+        struct timeval tv;
+        tv.tv_sec = 0;
+        tv.tv_usec = 16000;
+        int sr = select(STDIN_FILENO + 1, &rfds, NULL, NULL, &tv);
+        if (sr > 0 && FD_ISSET(STDIN_FILENO, &rfds)) {
+            if (rlen >= sizeof(rbuf) - 1) rlen = 0;
+            ssize_t nr = read(STDIN_FILENO, rbuf + rlen, sizeof(rbuf) - 1 - rlen);
+            if (nr <= 0) return 0;
+            rlen += (size_t)nr;
+        }
+        if (env->win) {
+            SDL_Event ev;
+            while (SDL_PollEvent(&ev)) {
+                if (ev.type == SDL_QUIT) {
+                    env->running = 0;
+                    return 0;
+                } else if (ev.type == SDL_KEYDOWN) {
+                    if (ev.key.keysym.sym == SDLK_ESCAPE) {
+                        env->running = 0;
+                        return 0;
+                    } else if (ev.key.keysym.sym == SDLK_F2) {
+                        env->layout_horiz = !env->layout_horiz;
+                        apply_window_layout(env);
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+static void run_ipc_stdio_loop(struct w2c_env *env, w2c_psz__game *game) {
+    fprintf(stdout, "READY %llu\n", (unsigned long long)env->frame_count);
+    fflush(stdout);
+
+    char line[2048];
+    while (env->running && ipc_read_line(env, line, sizeof(line))) {
+        if (strncmp(line, "QUIT", 4) == 0) {
+            env->running = 0;
+            break;
+        } else if (strncmp(line, "FRAME", 5) == 0) {
+            ipc_render_and_send_frame(env);
+        } else if (strncmp(line, "STEP", 4) == 0) {
+            int n_frames = 1;
+            unsigned int mask = 0, td = 0, tx = 0, ty = 0;
+            sscanf(line + 4, "%d %x %u %u %u", &n_frames, &mask, &td, &tx, &ty);
+            if (n_frames < 1) n_frames = 1;
+            if (n_frames > 3600) n_frames = 3600;
+            env->ipc_btn_mask   = (uint16_t)mask;
+            env->ipc_touch_down = (uint16_t)(td ? 1 : 0);
+            env->ipc_touch_x    = (uint16_t)(tx < DS_W ? tx : DS_W - 1);
+            env->ipc_touch_y    = (uint16_t)(ty < DS_H ? ty : DS_H - 1);
+            int alive = 1;
+            for (int f = 0; f < n_frames && env->running; f++) {
+                ipc_apply_inputs(env);
+                env->vblank_pumped_this_frame = 0;
+                u32 cont = w2c_psz__game_psz_boot_frame(game);
+                env->ipc_force_render = (f == n_frames - 1) ? 1 : 0;
+                if (!env->vblank_pumped_this_frame) pump_input_and_render(env);
+                env->ipc_force_render = 0;
+                if (!cont) { alive = 0; env->running = 0; break; }
+            }
+            if (!alive || !env->running) {
+                fprintf(stdout, "EOF\n");
+                fflush(stdout);
+                break;
+            }
+            ipc_render_and_send_frame(env);
+        } else if (strncmp(line, "BATCH", 5) == 0) {
+            char *p = line + 5;
+            char *endp = NULL;
+            long num_slices = strtol(p, &endp, 10);
+            if (endp == p) num_slices = 0;
+            p = endp;
+            long fps = strtol(p, &endp, 10);
+            if (endp == p || fps < 1) fps = 1;
+            p = endp;
+            if (num_slices < 1) num_slices = 1;
+            if (num_slices > 64) num_slices = 64;
+            if (fps > 600) fps = 600;
+            int alive = 1;
+            for (long s = 0; s < num_slices && env->running; s++) {
+                while (*p == ' ' || *p == '\t') p++;
+                unsigned int mask = 0, td = 0, tx = 0, ty = 0;
+                if (*p) {
+                    sscanf(p, "%x:%u:%u:%u", &mask, &td, &tx, &ty);
+                    while (*p && *p != ' ' && *p != '\t') p++;
+                }
+                env->ipc_btn_mask   = (uint16_t)mask;
+                env->ipc_touch_down = (uint16_t)(td ? 1 : 0);
+                env->ipc_touch_x    = (uint16_t)(tx < DS_W ? tx : DS_W - 1);
+                env->ipc_touch_y    = (uint16_t)(ty < DS_H ? ty : DS_H - 1);
+                for (long f = 0; f < fps && env->running; f++) {
+                    ipc_apply_inputs(env);
+                    env->vblank_pumped_this_frame = 0;
+                    u32 cont = w2c_psz__game_psz_boot_frame(game);
+                    env->ipc_force_render = (s == num_slices - 1 && f == fps - 1) ? 1 : 0;
+                    if (!env->vblank_pumped_this_frame) pump_input_and_render(env);
+                    env->ipc_force_render = 0;
+                    if (!cont) { alive = 0; env->running = 0; break; }
+                }
+            }
+            if (!alive || !env->running) {
+                fprintf(stdout, "EOF\n");
+                fflush(stdout);
+                break;
+            }
+            ipc_render_and_send_frame(env);
+        } else {
+            fprintf(stdout, "ERR unknown_cmd\n");
+            fflush(stdout);
+        }
+    }
+}
+#endif
+
 int psz_app_main(int argc, char **argv) {
     /* Keep the ~3.7 MiB w2c_env off the stack (Windows default stack is 2 MiB!) */
     static struct w2c_env env;
@@ -2249,6 +2458,8 @@ int psz_app_main(int argc, char **argv) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             print_usage(argv[0]);
             return 0;
+        } else if (strcmp(argv[i], "--ipc-stdio") == 0) {
+            env.ipc_stdio = 1;
         } else if (strcmp(argv[i], "--headless") == 0 && i + 1 < argc) {
             headless = 1;
             env.headless_frames = atoi(argv[++i]);
@@ -2492,6 +2703,15 @@ int psz_app_main(int argc, char **argv) {
             return 1;
         }
         update_window_title(&env);
+        {
+            SDL_Surface *icon_surf = SDL_CreateRGBSurfaceWithFormatFrom(
+                (void *)k_psz_icon_rgba, PSZ_ICON_W, PSZ_ICON_H,
+                32, PSZ_ICON_W * 4, SDL_PIXELFORMAT_RGBA32);
+            if (icon_surf) {
+                SDL_SetWindowIcon(env.win, icon_surf);
+                SDL_FreeSurface(icon_surf);
+            }
+        }
         env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
         if (!env.ren) {
             HOST_LOG("[host] Accelerated VSync renderer failed (%s); retrying accelerated without VSync...\n", SDL_GetError());
@@ -2575,7 +2795,7 @@ int psz_app_main(int argc, char **argv) {
     HOST_LOG("[host] Runtime relocator patched %u internal data/vtable/dispatch pointers.\n", patched);
     env.arm9_arena_ptr = w2c_psz__game_psz_port_arena_ptr(game, 0);
 
-    rl_ach_set_info("psz-decomp", "0.5.0");
+    rl_ach_set_info("psz-decomp", "0.5.1");
     if (rl_ach_init("nds", psz_ach_read_ds_ram, &env)) {
         HOST_LOG("[ach] Connected to RecompLauncher Achievements.\n");
     }
@@ -2585,6 +2805,11 @@ int psz_app_main(int argc, char **argv) {
     u32 ok = w2c_psz__game_psz_boot_init(game);
     HOST_LOG("[host] psz_boot_init returned %u\n", ok);
 
+#ifndef _WIN32
+    if (env.ipc_stdio && ok == 1) {
+        run_ipc_stdio_loop(&env, game);
+    } else
+#endif
     while (env.running && ok == 1) {
         env.vblank_pumped_this_frame = 0;
         u32 cont = w2c_psz__game_psz_boot_frame(game);

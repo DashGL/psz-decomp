@@ -217,6 +217,14 @@ def main():
     print(f"[OK] Compiled {len(res)} Windows x64 units in {time.time() - t0:.1f}s")
 
     objs = [str(co) for _, _, co, _ in res]
+    rc_file = REPO / "port" / "host_win" / "psz_icon.rc"
+    windres = shutil.which("llvm-windres") or shutil.which("windres")
+    if rc_file.is_file() and windres:
+        res_obj = WIN_OBJ_DIR / "psz_icon_res.o"
+        subprocess.run([windres, "-O", "coff", str(rc_file), "-o", str(res_obj)], check=True)
+        objs.append(str(res_obj))
+        print(f"[OK] Compiled Windows icon resource -> {res_obj.name}")
+
     BUILD_EXE.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([
         args.cc, "-O2", "-mwindows",

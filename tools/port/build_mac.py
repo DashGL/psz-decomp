@@ -612,7 +612,7 @@ def main():
             extra.append("-fobjc-arc")
         opt = "-O1" if cf.name.startswith("psz_game") else "-O2"
         r = subprocess.run([
-            HOST_CLANG, "-arch", "arm64", "-g", "-c", opt,
+            HOST_CLANG, "-arch", "arm64", "-mmacosx-version-min=13.0", "-g", "-c", opt,
             f"-I{wabt_inc}", f"-I{wabt_rt}", f"-I{W2C_DIR}",
             f"-I{REPO / 'port' / 'host_mac'}",
             "-Wno-unused-variable", "-Wno-unused-function", "-Wno-parentheses-equality",
@@ -633,7 +633,7 @@ def main():
     host_objs = [str(co) for _, _, co, _ in hres]
     exe_out = BUILD / "psz-mac"
     run_step("link native macOS arm64 executable -> port/build/psz-mac", [
-        HOST_CLANG, "-arch", "arm64", "-O2",
+        HOST_CLANG, "-arch", "arm64", "-mmacosx-version-min=13.0", "-O2",
         *host_objs, *sdl_libs,
         "-framework", "AppKit", "-framework", "Foundation", "-framework", "UniformTypeIdentifiers",
         "-o", str(exe_out),

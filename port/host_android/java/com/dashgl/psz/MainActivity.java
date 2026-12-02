@@ -166,7 +166,10 @@ public class MainActivity extends Activity {
                     } else if ("C24J".equals(code)) {
                         throw new Exception("Detected Japanese ROM (C24J). This port requires the USA release (C24E).");
                     }
-                    throw new Exception("Unsupported ROM (game code '" + code + "'). Requires Phantasy Star 0 (USA) [C24E].");
+                    if (code.matches("[A-Z0-9]{4}")) {
+                        throw new Exception("Unsupported Nintendo DS ROM (game code '" + code + "'). Requires Phantasy Star 0 (USA) [C24E].");
+                    }
+                    throw new Exception("This file does not appear to be a valid Nintendo DS ROM. Requires Phantasy Star 0 (USA) [C24E].");
                 }
                 try (FileOutputStream out = new FileOutputStream(tmp)) {
                     out.write(hdr, 0, got);

@@ -10,6 +10,7 @@ import argparse
 import concurrent.futures
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -144,11 +145,13 @@ def main():
     objs = [str(co) for _, _, co, _ in res]
     run([
         ndk_cc, "-shared", "-O2",
+        "-Wl,-z,max-page-size=16384",
+        "-Wl,-z,common-page-size=16384",
         *objs,
         "-landroid", "-ljnigraphics", "-llog", "-lm",
         "-o", str(lib_so),
     ])
-    print(f"[OK] Linked {lib_so} ({lib_so.stat().st_size / (1024*1024):.2f} MiB)")
+    print(f"[OK] Linked {lib_so} (16KB page-aligned, {lib_so.stat().st_size / (1024*1024):.2f} MiB)")
 
     # 2. Compile resources + AndroidManifest.xml with aapt2
     res_zip = AND_BUILD / "res.zip"
@@ -162,10 +165,17 @@ def main():
             shutil.rmtree(d)
         d.mkdir(parents=True, exist_ok=True)
 
-    # Stamp versionName into a temporary copy of AndroidManifest.xml
+    # Stamp versionName (and monotonic versionCode from major*10000+minor*100+patch)
     manifest_tmp = AND_BUILD / "AndroidManifest.xml"
     mtxt = (HOST_AND / "AndroidManifest.xml").read_text(encoding="utf-8")
-    mtxt = mtxt.replace('android:versionName="0.1.0"', f'android:versionName="{version}"')
+    mtxt = re.sub(r'android:versionName="[^"]*"', f'android:versionName="{version}"', mtxt)
+    parts = [int(p) for p in re.findall(r"\d+", version)[:3]]
+    if parts:
+        while len(parts) < 3:
+            parts.append(0)
+        vcode = parts[0] * 10000 + parts[1] * 100 + parts[2]
+        if vcode > 0:
+            mtxt = re.sub(r'android:versionCode="[^"]*"', f'android:versionCode="{vcode}"', mtxt)
     manifest_tmp.write_text(mtxt, encoding="utf-8")
 
     aapt2 = str(build_tools / "aapt2")
@@ -201,14 +211,14 @@ def main():
         *class_files,
     ])
 
-    # 4. Pack classes.dex + lib/arm64-v8a/libpsz.so into APK
+    # 4. Pack classes.dex + uncompressed 16KB-alignable lib/arm64-v8a/libpsz.so into APK
     with zipfile.ZipFile(unaligned_apk, "a") as zf:
         zf.write(dex_dir / "classes.dex", arcname="classes.dex", compress_type=zipfile.ZIP_DEFLATED)
-        zf.write(lib_so, arcname="lib/arm64-v8a/libpsz.so", compress_type=zipfile.ZIP_DEFLATED)
+        zf.write(lib_so, arcname="lib/arm64-v8a/libpsz.so", compress_type=zipfile.ZIP_STORED)
 
     if aligned_apk.exists():
         aligned_apk.unlink()
-    run([zipalign, "-f", "-p", "4", str(unaligned_apk), str(aligned_apk)])
+    run([zipalign, "-f", "-P", "16", "4", str(unaligned_apk), str(aligned_apk)])
 
     # 5. Sign APK (use user-supplied keystore env vars if configured, else generate dev release keystore)
     ks_path = os.environ.get("ANDROID_KEYSTORE_PATH")

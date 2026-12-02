@@ -140,7 +140,7 @@ def main():
     objs = [str(co) for _, _, co, _ in res]
     BUILD_BIN.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([
-        args.cc, "-O2",
+        args.cc, "-O2", "-rdynamic",
         *objs, *sdl_libs,
         "-lssl", "-lcrypto", "-lpthread", "-lm", "-ldl",
         "-o", str(BUILD_BIN),

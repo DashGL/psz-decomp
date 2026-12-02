@@ -257,6 +257,9 @@ jobs:
             --version "${{ needs.build-w2c.outputs.version }}" \
             --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c \
             --workers "$(nproc)"
+          readelf -lW port/build/android/libpsz.so | grep -E "LOAD"
+          readelf -lW port/build/android/libpsz.so | awk '/LOAD/{if ($NF != "0x4000") exit 1}'
+          echo "[PASS] Android libpsz.so verified 16KB-aligned!"
 
       - name: Upload Android arm64 APK
         uses: actions/upload-artifact@v4
@@ -279,26 +282,47 @@ jobs:
           name: psz-w2c
           path: port/build/w2c
 
-      - name: Install SDL2 and fetch wabt 1.0.42 wasm2c runtime sources
+      - name: Build native SDL2 2.32.8 (macOS 13.0 deployment target) and fetch wabt 1.0.42
         run: |
-          brew install sdl2 pkg-config
+          brew install cmake ninja pkg-config
+          curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://github.com/libsdl-org/SDL/releases/download/release-2.32.8/SDL2-2.32.8.tar.gz -o /tmp/SDL2.tar.gz
+          tar -xzf /tmp/SDL2.tar.gz -C /tmp
+          cmake -S /tmp/SDL2-2.32.8 -B /tmp/sdl2-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_INSTALL_PREFIX=/tmp/sdl2-inst \
+            -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF
+          cmake --build /tmp/sdl2-build --parallel
+          cmake --install /tmp/sdl2-build
           curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
           tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
 
       - name: Build & package macOS arm64 .app release
+        env:
+          PKG_CONFIG_PATH: /tmp/sdl2-inst/lib/pkgconfig
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
         run: |
           python3 tools/port/build_mac.py --host-only --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c
-          python3 tools/port/package_mac_release.py --version "${{ needs.build-w2c.outputs.version }}"
+          python3 tools/port/package_mac_release.py \
+            --version "${{ needs.build-w2c.outputs.version }}" \
+            --sdl2-lib /tmp/sdl2-inst/lib/libSDL2-2.0.0.dylib
 
       - name: Smoke-test packaged macOS arm64 .app bundle
         run: |
           rm -rf /tmp/psz-mac-smoke /tmp/psz-mac-data
           ditto -x -k port/dist/psz-decomp-v*-macos-arm64.zip /tmp/psz-mac-smoke
           BIN="/tmp/psz-mac-smoke/Phantasy Star Zero.app/Contents/MacOS/psz-mac"
+          for m in "/tmp/psz-mac-smoke/Phantasy Star Zero.app/Contents/MacOS/"*; do
+            echo "=== Mach-O minos: $m ==="
+            otool -l "$m" | grep -A3 LC_BUILD_VERSION
+            otool -l "$m" | awk '/minos/{if ($2+0 > 13.0) { print "ERROR: minos " $2 " > 13.0"; exit 1 }}'
+          done
+          test ! -e "/tmp/psz-mac-smoke/Phantasy Star Zero.app/Contents/MacOS/libSDL3.dylib"
           "$BIN" --help
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy RECOMPLAUNCHER=1 "$BIN" --data /tmp/psz-mac-data --self-test
           cat /tmp/psz-mac-data/logs/psz.log
-          echo "[PASS] macOS arm64 smoke tests passed!"
+          echo "[PASS] macOS arm64 smoke tests + minos 13.0 verified!"
 
       - name: Upload macOS arm64 release zip
         uses: actions/upload-artifact@v4
@@ -335,8 +359,10 @@ jobs:
             Zero copyrighted ROM bytes or Nintendo DS BIOS files are included — supply your own legal `Phantasy Star 0 (USA).nds` dump on first launch or via [RecompLauncher](https://recomplauncher.com).
 
             ### Included Builds
-            - **Windows (`x64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-windows-x64.zip` (`psz-win.exe` + `SDL2.dll` + `recomplauncher.json`)
-            - **Linux / Steam Deck (`x64`, glibc 2.35+):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-linux-x64.tar.gz` (`psz-linux` + `recomplauncher.json`)
-            - **macOS (`Apple Silicon arm64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-macos-arm64.zip` (`Phantasy Star Zero.app` + `recomplauncher.json`)
-            - **Android (`arm64-v8a`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-android-arm64.apk` (BYO-ROM picker + touch & gamepad controls)
+            - **Windows (`x64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-windows-x64.zip` (`psz-win.exe`, `SDL2.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`, `recomplauncher.json`, `README.txt`)
+            - **Linux / Steam Deck (`x64`, glibc 2.35+):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-linux-x64.tar.gz` (`psz-linux`, `recomplauncher.json`, `README.txt`)
+            - **macOS (`Apple Silicon arm64`, macOS 13.0+):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-macos-arm64.zip` (`Phantasy Star Zero.app`, `recomplauncher.json`, `README.txt` — ad-hoc signed; right-click → Open or run `xattr -dr com.apple.quarantine "Phantasy Star Zero.app"` on first launch)
+            - **Android (`arm64-v8a`, 16 KB page-aligned):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-android-arm64.apk` (BYO-ROM picker + touch & gamepad controls)
             - **Browser (WebAssembly):** Live on GitHub Pages at https://kion-dgl.github.io/psz-decomp/
+
+            Expected retail ROM: `Phantasy Star 0 (USA).nds` (game code `C24E`, 134,217,728 bytes, CRC32 `affb07cf`).

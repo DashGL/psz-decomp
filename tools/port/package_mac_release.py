@@ -35,8 +35,12 @@ README_TEXT = """Phantasy Star Zero — Native Apple Silicon (macOS arm64) Port
 Quick Start (Bring Your Own Legal ROM)
 --------------------------------------
 1. Double-click "Phantasy Star Zero.app" (or install via RecompLauncher).
+   Note: This build is ad-hoc signed (not notarized with an Apple Developer ID).
+   If macOS Gatekeeper blocks the first launch with an "unidentified developer"
+   warning, right-click "Phantasy Star Zero.app" -> Open, or run in Terminal:
+     xattr -dr com.apple.quarantine "Phantasy Star Zero.app"
 2. On first launch, select your legally obtained retail dump of:
-     Phantasy Star 0 (USA).nds   (Nintendo DS game code: C24E)
+     Phantasy Star 0 (USA).nds   (Nintendo DS game code: C24E, CRC32: affb07cf)
    The app verifies the ROM and saves a copy in your app data folder so every
    future launch boots straight into the game. Zero DS BIOS files are needed.
 
@@ -87,6 +91,8 @@ def make_info_plist(version: str) -> str:
     <string>Phantasy Star Zero</string>
     <key>CFBundleExecutable</key>
     <string>psz-mac</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.dashgl.psz-decomp</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -133,6 +139,7 @@ def verify_portable_deps(binary: Path):
 def main():
     ap = argparse.ArgumentParser(description="Package portable macOS arm64 .app release for RecompLauncher")
     ap.add_argument("--version", default="0.1.0", help="Release version string (default: 0.1.0)")
+    ap.add_argument("--sdl2-lib", default=None, help="Explicit path to libSDL2-2.0.0.dylib (avoids bundling sdl2-compat/SDL3)")
     args = ap.parse_args()
     version = args.version.lstrip("v")
 
@@ -141,21 +148,33 @@ def main():
         sys.exit(1)
 
     brew = find_brew_prefix()
-    sdl2_src = brew / "opt" / "sdl2-compat" / "lib" / "libSDL2-2.0.0.dylib"
-    sdl3_src = brew / "opt" / "sdl3" / "lib" / "libSDL3.0.dylib"
-    if not sdl2_src.is_file():
-        sdl2_src = brew / "lib" / "libSDL2-2.0.0.dylib"
-    if not sdl3_src.is_file():
-        sdl3_src = brew / "lib" / "libSDL3.dylib"
+    if args.sdl2_lib:
+        sdl2_src = Path(args.sdl2_lib).resolve()
+        sdl3_src = Path("/nonexistent")
+    else:
+        sdl2_src = brew / "opt" / "sdl2-compat" / "lib" / "libSDL2-2.0.0.dylib"
+        sdl3_src = brew / "opt" / "sdl3" / "lib" / "libSDL3.0.dylib"
+        if not sdl2_src.is_file():
+            sdl2_src = brew / "lib" / "libSDL2-2.0.0.dylib"
+        if not sdl3_src.is_file():
+            sdl3_src = brew / "lib" / "libSDL3.dylib"
+        # Only bundle libSDL3.dylib if libSDL2 is actually sdl2-compat (which dlopens SDL3)
+        if sdl2_src.is_file() and b"libSDL3" not in sdl2_src.read_bytes():
+            sdl3_src = Path("/nonexistent")
 
     if STAGE_DIR.exists():
         shutil.rmtree(STAGE_DIR)
     app_dir = STAGE_DIR / APP_NAME
     contents_dir = app_dir / "Contents"
     macos_dir = contents_dir / "MacOS"
+    resources_dir = contents_dir / "Resources"
     macos_dir.mkdir(parents=True, exist_ok=True)
+    resources_dir.mkdir(parents=True, exist_ok=True)
 
     (contents_dir / "Info.plist").write_text(make_info_plist(version), encoding="utf-8")
+    icon_src = REPO / "port" / "host_mac" / "psz_icon.icns"
+    if icon_src.is_file():
+        shutil.copy2(icon_src, resources_dir / "AppIcon.icns")
 
     dst_bin = macos_dir / "psz-mac"
     shutil.copy2(BUILD_BIN, dst_bin)

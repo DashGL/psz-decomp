@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phantasy Star Zero — WebAssembly Port (BYO ROM)</title>
+<title>Phantasy Star Zero — WebAssembly Port (v0.5.1)</title>
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <style>
   :root {
     --bg: #0b0f18;
@@ -126,7 +128,7 @@
   <header>
     <div class="brand">
       <span>Phantasy Star Zero</span>
-      <span class="badge">WebAssembly · BYO ROM</span>
+      <span class="badge">v0.5.1 · WebAssembly · BYO ROM</span>
     </div>
     <div class="controls">
       <button id="btnRes" title="Cycle 3D Resolution 1x–4x (F6)">Res: 2x HD</button>
@@ -310,7 +312,10 @@
     if (code !== "C24E") {
       if (code === "C24P") return "This is the European version (C24P). This port requires the USA release (C24E — Phantasy Star 0 (USA).nds).";
       if (code === "C24J") return "This is the Japanese version (C24J). This port requires the USA release (C24E — Phantasy Star 0 (USA).nds).";
-      return `Unsupported ROM (game code '${code.replace(/[^\x20-\x7e]/g, "?")}'). Requires Phantasy Star 0 (USA) [C24E].`;
+      if (/^[A-Z0-9]{4}$/.test(code)) {
+        return `Unsupported Nintendo DS ROM (game code '${code}'). Requires Phantasy Star 0 (USA) [C24E].`;
+      }
+      return "This file does not appear to be a valid Nintendo DS ROM. Requires Phantasy Star 0 (USA).nds (game code C24E).";
     }
     return null;
   }
@@ -781,7 +786,10 @@
           running = false;
           return;
         }
-        stepVblanks = vblanks;
+        // Clamp pacing to 1..2 VBlanks: synchronous overlay loads (e.g. GS9 CharCreate)
+        // pump 6-9 internal VBlanks inside psz_web_step_frame; waiting vblanks*16.67ms
+        // exceeded maxAcc (4*16.67ms) and deadlocked rafLoop at 0.0 FPS.
+        stepVblanks = Math.max(1, Math.min(2, vblanks));
         if (fpsMode === 60 && vblanks === 2) {
           presentScreen(true);
           pendingMidFrame = true;
