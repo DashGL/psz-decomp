@@ -1246,3 +1246,154 @@ void FUN_overlay_11__021221fc(void) {
         FUN_020c1ec4(24, bgm_arg);
     }
 }
+
+/* ============================================================================
+ * Read-only Frontend UI Snapshot Export (Title / Select File / Mode / CharCreate)
+ * Shared by macOS/Windows/Linux SDL2, Web HTML5, Android, and PS Vita hosts.
+ * ============================================================================ */
+#include "../host_mac/psz_frontend_state.h"
+
+extern u32 FUN_overlay_11__02123008(const void *, int);
+
+static PszFrontendUiState g_psz_frontend_ui;
+
+static void fe_decode_utf16_name(char *dst, int cap, const u8 *utf16_src, int max_chars) {
+    int out = 0;
+    int i;
+    if (!dst || cap <= 0) return;
+    dst[0] = '\0';
+    if (!utf16_src) return;
+    for (i = 0; i < max_chars && out + 1 < cap; i++) {
+        u16 ch = (u16)(utf16_src[i * 2] | ((u16)utf16_src[i * 2 + 1] << 8));
+        if (ch == 0u) break;
+        if (ch >= 0x20u && ch <= 0x7eu) {
+            dst[out++] = (char)ch;
+        } else if (ch >= 0xff01u && ch <= 0xff5eu) {
+            /* Fullwidth ASCII -> printable ASCII */
+            dst[out++] = (char)(ch - 0xff01u + 0x21u);
+        } else if (ch == 0x3000u) {
+            dst[out++] = ' ';
+        } else {
+            dst[out++] = '?';
+        }
+    }
+    dst[out] = '\0';
+}
+
+__attribute__((export_name("psz_port_query_frontend_ui")))
+u32 psz_port_query_frontend_ui(void) {
+    PszFrontendUiState *st = &g_psz_frontend_ui;
+    u8 *gsm = (u8 *)FUN_0200d16c();
+    u8 *sm = (u8 *)FUN_02086e3c();
+    s32 gs = gsm ? *(s32 *)(gsm + 12) : -1;
+
+    st->gs = gs;
+    st->page_id = -1;
+    st->cursor = 0;
+    st->sub_cursor = 0;
+    st->item_count = 0;
+    st->active_slot = -1;
+    st->dressing_room = ((s8)DAT_0211a208[1] == 1) ? 1 : 0;
+    st->can_input = 0;
+    st->frame_tick++;
+
+    if (sm && FUN_02087138(sm) != 0) {
+        s32 aslot = *(s32 *)(sm + 0x38);
+        if (aslot >= 0 && aslot < 3) st->active_slot = aslot;
+    }
+
+    if (gs == 3) {
+        u8 *g = DAT_overlay_14__0212218c;
+        s32 pid = *(s32 *)(g + 12);
+        u32 *pg = *(u32 **)(g + 16);
+        st->page_id = pid;
+        st->can_input = ov14_can_accept_input(DAT_overlay_14__02122198);
+        if (pg) {
+            st->cursor = (s32)pg[1];
+            if (pid == 0) {
+                int i;
+                st->item_count = 5;
+                for (i = 0; i < 3; i++) {
+                    const u8 *row_data = ((const u8 *)pg) + 16 + i * 72 + 4;
+                    PszFrontendSlot *sl = &st->slots[i];
+                    sl->occupied = (row_data[3] != 0) ? 1 : 0;
+                    if (sl->occupied) {
+                        sl->level = (s32)row_data[4];
+                        sl->class_id = (s32)row_data[44];
+                        sl->playtime_sec = *(const s32 *)(row_data + 52);
+                        fe_decode_utf16_name(sl->name, (int)sizeof(sl->name), row_data + 8 + 2, 7);
+                        if (!sl->name[0]) {
+                            fe_decode_utf16_name(sl->name, (int)sizeof(sl->name), row_data + 8, 7);
+                        }
+                    } else {
+                        sl->level = 0;
+                        sl->class_id = 0;
+                        sl->playtime_sec = 0;
+                        sl->meseta = 0;
+                        sl->name[0] = '\0';
+                    }
+                }
+            } else if (pid == 2) {
+                st->item_count = 5;
+                if (sm && st->active_slot >= 0 && st->active_slot < 3) {
+                    const u8 *src = (const u8 *)FUN_020870c4(sm);
+                    if (src) {
+                        PszFrontendSlot *sl = &st->slots[st->active_slot];
+                        sl->occupied = (src[100] != 0) ? 1 : 0;
+                        sl->level = (s32)src[86];
+                        sl->class_id = (s32)src[36];
+                        sl->meseta = *(const s32 *)(src + 52);
+                        sl->playtime_sec = *(const s32 *)(src + 104);
+                        fe_decode_utf16_name(sl->name, (int)sizeof(sl->name), src + 2, 7);
+                    }
+                }
+            } else if (pid == 1) {
+                st->item_count = 2;
+                st->sub_cursor = (s32)pg[4];
+            }
+        }
+    } else if (gs == 9) {
+        u8 *g = DAT_overlay_11__02124b10;
+        u8 *app = DAT_overlay_11__02156b38;
+        s32 pid = *(s32 *)(g + 12);
+        u32 *pg = *(u32 **)(g + 16);
+        st->page_id = pid;
+        st->can_input = FUN_overlay_11__02122560(DAT_overlay_11__02124b1c);
+        if (pg) {
+            if (pid == 0) {
+                st->cursor = (s32)pg[1];
+                st->item_count = (s32)pg[2];
+                st->sub_cursor = (s32)pg[9]; /* 0=Race, 1=Human, 2=CAST, 3=Newman */
+            } else if (pid == 1) {
+                st->cursor = (s32)pg[18]; /* 0..6 */
+                st->item_count = st->dressing_room ? 6 : 7;
+            } else {
+                st->cursor = (s32)pg[1];
+                st->item_count = 2;
+            }
+        }
+        st->cc_class_id = (s32)app[36];
+        st->cc_head     = (s32)app[37];
+        st->cc_hair_col = (s32)app[38];
+        st->cc_skin     = (s32)app[39];
+        st->cc_costume  = (s32)app[40];
+        st->cc_mag_col  = (s32)app[44];
+        {
+            int vidx = 0;
+            u8 tag = app[41];
+            if (tag != 254u) {
+                int vi;
+                for (vi = 0; vi < 8; vi++) {
+                    if (tag == (u8)FUN_overlay_11__02123008(app, vi)) {
+                        vidx = vi;
+                        break;
+                    }
+                }
+            }
+            st->cc_voice = vidx;
+        }
+        fe_decode_utf16_name(st->cc_name, (int)sizeof(st->cc_name), app + 2, 7);
+    }
+
+    return (u32)(unsigned long)st;
+}

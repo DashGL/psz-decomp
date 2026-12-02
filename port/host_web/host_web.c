@@ -15,6 +15,7 @@
 #include "psz_gx3d.h"
 #define PSZ_AUDIO_FREESTANDING
 #include "psz_audio.h"
+#include "psz_frontend_state.h"
 
 extern void psz_web_scratch_reset(void);
 
@@ -85,6 +86,7 @@ static uint32_t g_web_base_w = GX_WIDE_W;   /* 256 (4:3), 308 (16:10), 342 (16:9
 static uint32_t g_web_swap_lcd = 1u;        /* 1 = Main 3D on Top screen, 0 = Main 3D on Bottom screen */
 static uint32_t g_web_arm9_ptr = 0u;
 static int32_t  g_web_gamestate = -1;
+static PszFrontendUiState g_web_frontend_ui;
 
 /* Cache SDAT ROM slices in g_aud_pool by NitroFS file_id so re-opening never grows RAM */
 #define WEB_MAX_SDAT_CACHE 16
@@ -823,10 +825,21 @@ static void pump_input_and_render(struct w2c_env *env) {
     uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
     g_web_swap_lcd = (powcnt >> 15) & 1u;
     g_web_gamestate = -1;
-    if (g_web_arm9_ptr && (size_t)g_web_arm9_ptr + 0x101dfcu <= m->size) {
+    memset(&g_web_frontend_ui, 0, sizeof(g_web_frontend_ui));
+    g_web_frontend_ui.gs = -1;
+    g_web_frontend_ui.page_id = -1;
+    {
+        u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+        if (fe_ptr && (size_t)fe_ptr + sizeof(g_web_frontend_ui) <= m->size) {
+            memcpy(&g_web_frontend_ui, m->data + fe_ptr, sizeof(g_web_frontend_ui));
+            g_web_gamestate = g_web_frontend_ui.gs;
+        }
+    }
+    if (g_web_gamestate < 0 && g_web_arm9_ptr && (size_t)g_web_arm9_ptr + 0x101dfcu <= m->size) {
         uint32_t gsm = rd32(m->data, g_web_arm9_ptr + 0x101df8u);
         if (gsm >= 0x10000u && (size_t)gsm + 16u <= m->size) {
             g_web_gamestate = (int32_t)rd32(m->data, gsm + 12u);
+            g_web_frontend_ui.gs = g_web_gamestate;
         }
     }
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
@@ -1168,6 +1181,9 @@ uint32_t psz_web_fb_eng1_alpha_ptr(void) { return (uint32_t)(uintptr_t)g_fb_eng1
 
 __attribute__((export_name("psz_web_gamestate")))
 int32_t psz_web_gamestate(void) { return g_web_gamestate; }
+
+__attribute__((export_name("psz_web_frontend_ui_ptr")))
+uint32_t psz_web_frontend_ui_ptr(void) { return (uint32_t)(uintptr_t)&g_web_frontend_ui; }
 
 __attribute__((export_name("psz_web_swap_lcd")))
 uint32_t psz_web_swap_lcd(void) { return g_web_swap_lcd; }

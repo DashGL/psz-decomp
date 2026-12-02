@@ -53,6 +53,7 @@
 #include "psz_gx3d.h"
 #include "psz_audio.h"
 #include "psz_setup_ui.h"
+#include "psz_frontend_ui.h"
 #include "host_mac_dialog.h"
 #include "psz_net_ws.h"
 #include "rl_achievements.h"
@@ -1383,7 +1384,7 @@ static void pump_input_and_render(struct w2c_env *env) {
 
         if (env->tex_eng0 && env->tex_eng1) {
             int bw = env_compute_base_w(env);
-            if (bw != env->active_base_w || g_gx.base_w != bw) {
+            if (bw != env->active_base_w || g_gx.base_w != bw || g_gx.scale != sc) {
                 sync_gx_and_textures(env);
             }
             int eng0_w = bw * sc;
@@ -1405,35 +1406,60 @@ static void pump_input_and_render(struct w2c_env *env) {
 
             if (env->screen_mode == PSZ_LAYOUT_SINGLE) {
                 /* Single-Screen Mode: ONE clean full viewport — ZERO Picture-in-Picture! */
-                int cur_gs = read_live_gamestate(m->data, m->size, env->arm9_arena_ptr);
+                PszFrontendUiState fe;
+                memset(&fe, 0, sizeof(fe));
+                fe.gs = read_live_gamestate(m->data, m->size, env->arm9_arena_ptr);
+                fe.page_id = -1;
+                {
+                    u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+                    if (fe_ptr && (size_t)fe_ptr + sizeof(fe) <= m->size) {
+                        memcpy(&fe, m->data + fe_ptr, sizeof(fe));
+                    }
+                }
+                int cur_gs = fe.gs;
                 SDL_Rect r_main = fit_aspect_rect(ww, wh, eng0_w, DS_H * sc);
                 env->rect_top = r_main;
                 SDL_RenderCopy(env->ren, env->tex_eng0, NULL, &r_main);
 
-                /* In Gameplay (cur_gs == 1): show full unobstructed widescreen 3D + native CC0 HUD!
-                 * Press Tab/R3 to view full Sub-Screen (Map/Pause/Inventory) centered over the screen.
-                 * On Title/Menus/CharCreate/Facilities (cur_gs != 1 && swap_lcd == 1): transparently
-                 * composite Sub-Screen UI centered over the widescreen scene (MelonMix/psz-godot style). */
-                int show_sub_overlay = (env->single_swap || (cur_gs != 1 && swap_lcd));
-                if (show_sub_overlay) {
+                if (env->single_swap) {
+                    /* Explicit Tab/R3 full sub-screen view (Map/Menu/Touch): dim edges + opaque crisp sub */
                     SDL_Rect r_sub = fit_aspect_rect(ww, wh, DS_W, DS_H);
                     env->rect_bot = r_sub;
-                    if (env->single_swap) {
-                        /* Explicit full sub-screen view (Map/Menu): dim widescreen edges + opaque crisp sub */
-                        SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
-                        SDL_SetRenderDrawColor(env->ren, 4, 8, 18, 175);
-                        SDL_Rect full = { 0, 0, ww, wh };
-                        SDL_RenderFillRect(env->ren, &full);
-                        SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_sub);
-                    } else if (env->tex_eng1_alpha) {
+                    SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
+                    SDL_SetRenderDrawColor(env->ren, 4, 8, 18, 175);
+                    SDL_Rect full = { 0, 0, ww, wh };
+                    SDL_RenderFillRect(env->ren, &full);
+                    SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_sub);
+                } else {
+                    int plat = psz_resolve_prompt_platform(env->controller_style, env->pad);
+                    if (cur_gs == 0 && env->tex_eng1_alpha) {
+                        /* Prepare transparent DS Title logo for custom psz-godot Title overlay */
+                        render_ds_sub_transparent(m->data, env->fb_bot);
+                        SDL_UpdateTexture(env->tex_eng1_alpha, NULL, env->fb_bot, DS_W * (int)sizeof(uint32_t));
+                    }
+                    int fe_mode = psz_draw_single_screen_frontend(env->ren, r_main, env->tex_eng1_alpha,
+                                                                  env->tex_prompts, plat, env->confirm_south, &fe);
+                    if (fe_mode == 2 && env->tex_eng1_alpha) {
+                        /* Hybrid frontend screen (e.g. Name Entry keyboard): transparent DS sub-screen below banner */
+                        SDL_Rect r_sub = fit_aspect_rect(ww, wh, DS_W, DS_H);
+                        env->rect_bot = r_sub;
                         render_ds_sub_transparent(m->data, env->fb_bot);
                         SDL_UpdateTexture(env->tex_eng1_alpha, NULL, env->fb_bot, DS_W * (int)sizeof(uint32_t));
                         SDL_RenderCopy(env->ren, env->tex_eng1_alpha, NULL, &r_sub);
-                    }
-                } else {
-                    env->rect_bot = r_main;
-                    if (cur_gs == 1) {
-                        draw_single_screen_hud(env, r_main, keyinput);
+                    } else if (fe_mode == 1) {
+                        env->rect_bot = r_main;
+                    } else if (cur_gs != 1 && swap_lcd && env->tex_eng1_alpha) {
+                        /* Facilities / VN Story Events / Multi-Play lobby: transparent centered DS sub-screen */
+                        SDL_Rect r_sub = fit_aspect_rect(ww, wh, DS_W, DS_H);
+                        env->rect_bot = r_sub;
+                        render_ds_sub_transparent(m->data, env->fb_bot);
+                        SDL_UpdateTexture(env->tex_eng1_alpha, NULL, env->fb_bot, DS_W * (int)sizeof(uint32_t));
+                        SDL_RenderCopy(env->ren, env->tex_eng1_alpha, NULL, &r_sub);
+                    } else {
+                        env->rect_bot = r_main;
+                        if (cur_gs == 1) {
+                            draw_single_screen_hud(env, r_main, keyinput);
+                        }
                     }
                 }
             } else if (env->screen_mode == PSZ_LAYOUT_DUAL_HORIZ) {

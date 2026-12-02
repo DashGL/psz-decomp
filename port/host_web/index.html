@@ -142,11 +142,109 @@
   #stage.single.sub-overlay #botCanvas {
     display: block;
   }
+  #stage.single.title-logo #botCanvas {
+    display: block;
+    top: 4%;
+    transform: translate(-50%, 0);
+    height: min(calc((100vh - 92px) * 0.54), calc((100vw - 24px) * 0.44));
+    clip-path: inset(0 0 33% 0);
+    pointer-events: none;
+  }
   #stage.single.sub-opaque #botCanvas {
     display: block;
     background: #000;
     border: 1px solid rgba(56,189,248,0.55);
     box-shadow: 0 0 0 9999px rgba(4, 8, 18, 0.72);
+  }
+  /* Custom psz-godot Single-Screen Frontend UI Overlay (Title / Select File / Select Mode / Create Character) */
+  #frontendUi {
+    display: none;
+    position: absolute; inset: 0; z-index: 5;
+    pointer-events: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  #stage.single.fe-active #frontendUi { display: block; }
+  .psz-win {
+    position: absolute; left: 26px; top: 22px; bottom: 64px;
+    width: clamp(300px, 40%, 456px);
+    background: linear-gradient(180deg, rgba(176, 212, 238, 0.94), rgba(154, 194, 224, 0.92));
+    background-image: repeating-linear-gradient(
+      0deg, rgba(110, 152, 192, 0.12) 0px, rgba(110, 152, 192, 0.12) 1px, transparent 1px, transparent 4px
+    );
+    border: 2px solid #5f87ac;
+    box-shadow: inset 0 0 0 1px rgba(235, 246, 255, 0.8), 0 12px 32px rgba(4, 10, 24, 0.48);
+    border-radius: 6px; padding: 10px 12px 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    overflow: hidden;
+  }
+  .psz-win.modal {
+    left: 50%; top: 50%; bottom: auto; width: 380px;
+    transform: translate(-50%, -50%);
+  }
+  .psz-win.topbar {
+    left: 50%; top: 10px; bottom: auto; width: min(460px, 90%);
+    transform: translateX(-50%); padding: 8px 14px;
+  }
+  .psz-ribbon {
+    background: linear-gradient(180deg, #2b3b5a, #1d283f);
+    border: 1px solid #7ca8cf; border-bottom: 2px solid #38bdf8;
+    border-radius: 4px; padding: 6px 12px; text-align: center;
+    color: #f4faff; font-weight: 800; font-size: 14px; letter-spacing: 0.09em;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+  }
+  .psz-inset {
+    background: rgba(242, 249, 255, 0.78);
+    border: 1px solid rgba(120, 154, 186, 0.7);
+    border-radius: 4px; padding: 8px 11px; color: #162238; font-size: 12px; line-height: 1.45;
+  }
+  .psz-list { display: flex; flex-direction: column; gap: 6px; flex: 1; justify-content: center; }
+  .psz-pill {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; border-radius: 4px;
+    background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(130, 162, 192, 0.8);
+    color: #182336; font-weight: 700; font-size: 13px;
+  }
+  .psz-pill.sel {
+    background: linear-gradient(180deg, #f8b439, #ea9415);
+    border: 2px solid #b86a08;
+    box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.85), 0 2px 8px rgba(180, 96, 0, 0.35);
+    color: #fff; text-shadow: 0 1px 2px rgba(90, 40, 0, 0.75);
+  }
+  .psz-pill .pip {
+    width: 9px; height: 9px; transform: rotate(45deg); flex-shrink: 0;
+    background: transparent; border: 1px solid transparent; margin-right: 4px;
+  }
+  .psz-pill.sel .pip { background: #fffbe6; border-color: #9c5206; }
+  .psz-pill .main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .psz-pill .sub { font-size: 11px; font-weight: 500; opacity: 0.78; margin-top: 1px; }
+  .psz-pill.sel .sub { color: #3d1d02; opacity: 0.92; text-shadow: none; font-weight: 600; }
+  .psz-pill .tag { font-size: 12px; font-weight: 800; color: #2b5082; white-space: nowrap; }
+  .psz-pill.sel .tag { color: #fffce8; }
+  .psz-title-prompt {
+    position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .psz-start-pill {
+    display: inline-flex; align-items: center; gap: 12px;
+    padding: 10px 26px; border-radius: 999px;
+    background: rgba(10, 18, 34, 0.76); border: 1px solid rgba(255, 204, 0, 0.8);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    font-size: 21px; font-weight: 800; letter-spacing: 0.12em; color: #ffcc00;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  }
+  .psz-start-pill.dim { color: #e6edf3; border-color: rgba(148, 184, 224, 0.55); }
+  .psz-start-pill img { width: 26px; height: 26px; }
+  .psz-title-ver {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+    color: rgba(214, 228, 244, 0.85); text-shadow: 0 1px 4px rgba(0,0,0,0.95);
+    letter-spacing: 0.04em;
+  }
+  .psz-hintbar {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 16px; flex-wrap: nowrap;
+    padding: 7px 18px; border-radius: 8px;
+    background: rgba(12, 20, 36, 0.84); border: 1px solid rgba(96, 152, 204, 0.72);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.45); white-space: nowrap;
   }
   #singleHud {
     display: none;
@@ -281,6 +379,7 @@
     <div id="stage" class="single">
       <canvas id="topCanvas" class="ds" width="684" height="384"></canvas>
       <canvas id="botCanvas" class="ds" width="256" height="192"></canvas>
+      <div id="frontendUi"></div>
       <div id="singleHud"></div>
     </div>
   </main>
@@ -309,8 +408,9 @@
   const stage = $("stage");
   const topCanvas = $("topCanvas");
   const botCanvas = $("botCanvas");
+  const frontendUi = $("frontendUi");
   const topCtx = topCanvas.getContext("2d", { alpha: false });
-  const botCtx = botCanvas.getContext("2d", { alpha: false });
+  const botCtx = botCanvas.getContext("2d", { alpha: true });
   const statusLine = $("statusLine");
   const errorBox = $("errorBox");
   const logDrawer = $("logDrawer");
@@ -330,7 +430,10 @@
   let savedScale = parseInt(localStorage.getItem("psz_web_res_scale") || "2", 10);
   if (!(savedScale >= 1 && savedScale <= 4)) savedScale = 2;
   let singleSwapped = false;
-  let lastSubMode = ""; // "", "overlay", "opaque"
+  let lastSubMode = ""; // "", "overlay", "opaque", "title-logo"
+  let frontendActive = false;
+  let lastFeSig = "";
+  let clickStartFrames = 0;
   let onLayoutChanged = null;
 
   $("selScreenMode").value = screenMode;
@@ -394,8 +497,10 @@
     const cls = [screenMode];
     if (screenMode === "single") {
       if (lastSubMode === "opaque") cls.push("sub-opaque");
+      else if (lastSubMode === "title-logo") cls.push("title-logo");
       else if (lastSubMode === "overlay") cls.push("sub-overlay");
-      else if (showHud) cls.push("hud-visible");
+      if (frontendActive && lastSubMode !== "opaque") cls.push("fe-active");
+      else if (!lastSubMode && showHud) cls.push("hud-visible");
     }
     stage.className = cls.join(" ");
     $("btnLayout").textContent = screenMode === "single"
@@ -559,7 +664,7 @@
 
   // Input state
   const keysDown = new Set();
-  let touchX = 0, touchY = 0, touchDown = 0, touchLatched = false;
+  let touchX = 0, touchY = 0, touchDown = 0, touchLatched = false, pointerHeld = false;
 
   function updateTouchFromPointer(e) {
     const rect = botCanvas.getBoundingClientRect();
@@ -572,8 +677,14 @@
       touchDown = 1;
     }
   }
+  topCanvas.addEventListener("pointerdown", () => {
+    if (running && screenMode === "single" && wasmInst && wasmInst.exports.psz_web_gamestate() === 0) {
+      clickStartFrames = 4;
+    }
+  });
   botCanvas.addEventListener("pointerdown", (e) => {
     botCanvas.setPointerCapture(e.pointerId);
+    pointerHeld = true;
     updateTouchFromPointer(e);
     touchLatched = true;
   });
@@ -581,9 +692,10 @@
     if (e.buttons & 1) updateTouchFromPointer(e);
   });
   botCanvas.addEventListener("pointerup", () => {
+    pointerHeld = false;
     if (!touchLatched) touchDown = 0;
   });
-  botCanvas.addEventListener("pointercancel", () => { touchDown = 0; touchLatched = false; });
+  botCanvas.addEventListener("pointercancel", () => { pointerHeld = false; touchDown = 0; touchLatched = false; });
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "F2") {
@@ -623,6 +735,10 @@
   function sampleInputs() {
     let keyinput = 0x03ff; // active-low bits 0..9
     let keyxy = 0x2c00;    // active-low X=bit10, Y=bit11
+    if (clickStartFrames > 0) {
+      clickStartFrames--;
+      keyinput &= ~(1 << 3); // Click on Title Screen -> Start
+    }
     if (keysDown.has("KeyZ"))       keyinput &= ~(1 << 0); // A
     if (keysDown.has("KeyX"))       keyinput &= ~(1 << 1); // B
     if (keysDown.has("ShiftRight")) keyinput &= ~(1 << 2); // Select
@@ -931,6 +1047,291 @@
     const fbEng1Ptr = wasmInst.exports.psz_web_fb_eng1_ptr();
     const fbEng1V0Ptr = wasmInst.exports.psz_web_fb_eng1_v0_ptr();
     const fbEng1AlphaPtr = wasmInst.exports.psz_web_fb_eng1_alpha_ptr();
+    const feUiPtr = wasmInst.exports.psz_web_frontend_ui_ptr ? wasmInst.exports.psz_web_frontend_ui_ptr() : 0;
+
+    const CLASS_NAMES = ["HUmar","HUmarl","RAmar","RAmarl","FOmar","FOmarl","HUnewm","HUnewearl","FOnewm","FOnewearl","HUcast","HUcaseal","RAcast","RAcaseal"];
+    const CLASS_RACE  = ["Human","Human","Human","Human","Human","Human","Newman","Newman","Newman","Newman","CAST","CAST","CAST","CAST"];
+    const CLASS_ARCH  = ["Male Hunter","Female Hunter","Male Ranger","Female Ranger","Male Force","Female Force","Male Hunter","Female Hunter","Male Force","Female Force","Male Hunter","Female Hunter","Male Ranger","Female Ranger"];
+    const RACE_NAMES  = ["Human","CAST","Newman"];
+    const RACE_DESC   = [
+      "Well-balanced pioneers adaptable to Hunter, Ranger, or Force.",
+      "Artificial life forms with HP auto-recovery and tactical traps.",
+      "Lunar specialists with PP auto-recovery and high Technique power.",
+    ];
+    const RACE_PERK   = [
+      "6 Classes · Material Cap: 100 · Balanced Stats & Techniques",
+      "4 Classes · Material Cap: 80 · HP Regen & Traps, No Techs",
+      "4 Classes · Material Cap: 80 · PP Regen & High EVP / MST",
+    ];
+    const RACE_CLASSES = [[0,1,2,3,4,5],[10,11,12,13],[6,7,8,9]];
+
+    function escHtml(s) {
+      return String(s || "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+    }
+    function readCstr(bytes, off, maxLen) {
+      let s = "";
+      for (let i = 0; i < maxLen; i++) {
+        const ch = bytes[off + i];
+        if (!ch) break;
+        s += String.fromCharCode(ch);
+      }
+      return s;
+    }
+    function readFrontendUi() {
+      if (!feUiPtr) return null;
+      const dv = new DataView(wasmMem.buffer, feUiPtr, 188);
+      const u8 = new Uint8Array(wasmMem.buffer, feUiPtr, 188);
+      const slots = [];
+      for (let i = 0; i < 3; i++) {
+        const o = 80 + i * 36;
+        slots.push({
+          occupied: dv.getInt32(o + 0, true),
+          class_id: dv.getInt32(o + 4, true),
+          level: dv.getInt32(o + 8, true),
+          playtime: dv.getInt32(o + 12, true),
+          meseta: dv.getInt32(o + 16, true),
+          name: readCstr(u8, o + 20, 16),
+        });
+      }
+      return {
+        gs: dv.getInt32(0, true),
+        page_id: dv.getInt32(4, true),
+        cursor: dv.getInt32(8, true),
+        sub_cursor: dv.getInt32(12, true),
+        item_count: dv.getInt32(16, true),
+        active_slot: dv.getInt32(20, true),
+        dressing_room: dv.getInt32(24, true),
+        can_input: dv.getInt32(28, true),
+        cc_class_id: dv.getInt32(32, true),
+        cc_head: dv.getInt32(36, true),
+        cc_hair_col: dv.getInt32(40, true),
+        cc_skin: dv.getInt32(44, true),
+        cc_costume: dv.getInt32(48, true),
+        cc_voice: dv.getInt32(52, true),
+        cc_mag_col: dv.getInt32(56, true),
+        frame_tick: dv.getInt32(60, true),
+        cc_name: readCstr(u8, 64, 16),
+        slots,
+      };
+    }
+    function hintBarHtml(items) {
+      const p = promptStyle;
+      return `<div class="psz-hintbar">${items.map(([ic, lbl]) =>
+        `<span class="hud-item"><img src="prompts/${p}/${ic}.png" alt="${ic}">${escHtml(lbl)}</span>`
+      ).join("")}</div>`;
+    }
+    function pillHtml(sel, title, tag, sub) {
+      return `<div class="psz-pill${sel ? " sel" : ""}">
+        <span class="pip"></span>
+        <div class="main"><div>${escHtml(title)}</div>${sub ? `<div class="sub">${escHtml(sub)}</div>` : ""}</div>
+        ${tag ? `<span class="tag">${escHtml(tag)}</span>` : ""}
+      </div>`;
+    }
+    // Returns { active: bool, subMode: "" | "title-logo" | "overlay" }
+    function updateFrontendUi(fe) {
+      if (!fe || singleSwapped || (fe.gs !== 0 && fe.gs !== 3 && fe.gs !== 9)) {
+        if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        return { active: false, subMode: "" };
+      }
+      const okIc = confirmSouth ? "south" : "east";
+      const backIc = confirmSouth ? "east" : "south";
+      const blink = ((fe.frame_tick >> 5) & 1) === 0 ? 1 : 0;
+
+      if (fe.gs === 0) {
+        const sig = `0:${blink}:${promptStyle}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          frontendUi.innerHTML = `
+            <div class="psz-title-prompt">
+              <div class="psz-start-pill${blink ? "" : " dim"}">
+                <img src="prompts/${promptStyle}/start.png" alt="start">PRESS START
+              </div>
+              <div class="psz-title-ver">PHANTASY STAR ZERO · SINGLE-SCREEN EDITION (CLICK OR PRESS START)</div>
+            </div>`;
+        }
+        return { active: true, subMode: "title-logo" };
+      }
+
+      if (fe.gs === 3) {
+        if (fe.page_id === 0) {
+          const sig = `3:0:${fe.cursor}:${promptStyle}:${confirmSouth}:${fe.slots.map(s=>`${s.occupied}|${s.name}|${s.class_id}|${s.level}`).join(",")}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            const rows = [];
+            for (let i = 0; i < 3; i++) {
+              const s = fe.slots[i];
+              if (s.occupied) {
+                const cn = CLASS_NAMES[s.class_id] || "Hunter";
+                const cr = CLASS_RACE[s.class_id] || "Human";
+                const ca = CLASS_ARCH[s.class_id] || "Hunter";
+                rows.push(pillHtml(fe.cursor === i, `${i + 1}. ${s.name || "HUNTER"}`, `LV ${s.level || 1}`, `${cn} (${cr} ${ca})`));
+              } else {
+                rows.push(pillHtml(fe.cursor === i, `${i + 1}. NEW CHARACTER`, "", "Empty Save Slot — Create a new Hunter"));
+              }
+            }
+            rows.push(pillHtml(fe.cursor === 3, "OPTIONS / VISUAL CHAT", "", ""));
+            rows.push(pillHtml(fe.cursor === 4, "RETURN TO TITLE", "", ""));
+            frontendUi.innerHTML = `
+              <div class="psz-win">
+                <div class="psz-ribbon">SELECT FILE</div>
+                <div class="psz-list">${rows.join("")}</div>
+              </div>
+              ${hintBarHtml([[okIc, "SELECT"], [backIc, "TITLE"], ["l", "ROTATE"], ["r", "ROTATE"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.page_id === 2) {
+          const as = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.active_slot : 0;
+          const sl = fe.slots[as] || {};
+          const sig = `3:2:${fe.cursor}:${as}:${sl.name}:${sl.level}:${sl.class_id}:${sl.meseta}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            const cn = CLASS_NAMES[sl.class_id] || "Hunter";
+            const cr = CLASS_RACE[sl.class_id] || "Human";
+            const modes = [
+              ["STORY MODE", "Single Play · Story & Guild Quests"],
+              ["MULTI-PLAY", "Online / Wireless Co-op Lobby"],
+              ["PLAY ALONE / WFC", "Solo Free Field / Wi-Fi Mode"],
+              ["DRESSING ROOM", "Edit Character Appearance & Voice"],
+              ["DELETE CHARACTER", "Erase This Character Save File"],
+            ];
+            frontendUi.innerHTML = `
+              <div class="psz-win">
+                <div class="psz-ribbon">SELECT MODE</div>
+                <div class="psz-inset">
+                  <div style="font-size:15px;font-weight:800;color:#122038">${escHtml(sl.name || "HUNTER")} <span style="color:#2b5082;margin-left:8px">LV ${sl.level || 1}</span></div>
+                  <div style="color:#36557c;margin-top:2px">${escHtml(cn)} (${escHtml(cr)}) · ${sl.meseta || 0} Meseta</div>
+                </div>
+                <div class="psz-list">${modes.map(([t, s], i) => pillHtml(fe.cursor === i, t, "", s)).join("")}</div>
+              </div>
+              ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "CHANGE FILE"], ["l", "ROTATE"], ["r", "ROTATE"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.page_id === 1) {
+          const sig = `3:1:${fe.cursor}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = `
+              <div class="psz-win modal">
+                <div class="psz-ribbon">DELETE CHARACTER?</div>
+                <div class="psz-inset">Erase this character save file permanently?</div>
+                <div class="psz-list">
+                  ${pillHtml(fe.cursor === 0, "YES — DELETE", "", "")}
+                  ${pillHtml(fe.cursor !== 0, "NO — CANCEL", "", "")}
+                </div>
+              </div>
+              ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "CANCEL"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        return { active: false, subMode: "overlay" };
+      }
+
+      if (fe.gs === 9) {
+        if (fe.page_id === 0) {
+          const sig = `9:0:${fe.sub_cursor}:${fe.cursor}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            if (fe.sub_cursor === 0) {
+              const rSel = Math.max(0, Math.min(2, fe.cursor));
+              frontendUi.innerHTML = `
+                <div class="psz-win">
+                  <div class="psz-ribbon">CREATE CHARACTER · SELECT RACE</div>
+                  <div class="psz-list">${RACE_NAMES.map((rn, r) =>
+                    pillHtml(fe.cursor === r, rn, `${RACE_CLASSES[r].length} CLASSES`, "")
+                  ).join("")}</div>
+                  <div class="psz-inset">
+                    <div style="font-weight:700;color:#14243e">${escHtml(RACE_DESC[rSel])}</div>
+                    <div style="color:#365886;margin-top:4px;font-weight:600">${escHtml(RACE_PERK[rSel])}</div>
+                  </div>
+                </div>
+                ${hintBarHtml([[okIc, "NEXT: CLASS"], [backIc, "FILE SELECT"]])}`;
+            } else {
+              const rIdx = Math.max(0, Math.min(2, fe.sub_cursor - 1));
+              const clist = RACE_CLASSES[rIdx];
+              frontendUi.innerHTML = `
+                <div class="psz-win">
+                  <div class="psz-ribbon">SELECT CLASS · ${escHtml(RACE_NAMES[rIdx].toUpperCase())}</div>
+                  <div class="psz-list">${clist.map((cid, i) =>
+                    pillHtml(fe.cursor === i, CLASS_NAMES[cid], CLASS_ARCH[cid], "")
+                  ).join("")}</div>
+                </div>
+                ${hintBarHtml([[okIc, "NEXT: CUSTOMIZE"], [backIc, "RACE SELECT"]])}`;
+            }
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.page_id === 1) {
+          const sig = `9:1:${fe.cursor}:${fe.cc_class_id}:${fe.cc_head}:${fe.cc_hair_col}:${fe.cc_costume}:${fe.cc_skin}:${fe.cc_voice}:${fe.cc_mag_col}:${fe.dressing_room}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            const cn = CLASS_NAMES[fe.cc_class_id] || "Hunter";
+            const vals = [fe.cc_head, fe.cc_hair_col, fe.cc_costume, fe.cc_skin, fe.cc_voice, fe.cc_mag_col];
+            const maxv = [3, 2, 4, 2, 8, 4];
+            const labels = ["Head / Hair Style", "Hair Color", "Costume Color", "Skin / Sub Color", "Voice Type", "Mag Color", "Next: Enter Name >"];
+            const nrows = fe.dressing_room ? 6 : 7;
+            const rows = [];
+            for (let i = 0; i < nrows; i++) {
+              const isSave = (i === 5 && fe.dressing_room);
+              const lbl = isSave ? "Save Changes >" : labels[i];
+              const tag = (i < 6 && !isSave) ? `< ${(vals[i] % maxv[i]) + 1} / ${maxv[i]} >` : "";
+              rows.push(pillHtml(fe.cursor === i, lbl, tag, ""));
+            }
+            frontendUi.innerHTML = `
+              <div class="psz-win">
+                <div class="psz-ribbon">${fe.dressing_room ? "DRESSING ROOM" : "CUSTOMIZE"} · ${escHtml(cn)}</div>
+                <div class="psz-list">${rows.join("")}</div>
+              </div>
+              ${hintBarHtml([[okIc, "NEXT"], ["west", "TEST VOICE"], ["l", "ROTATE"], ["r", "ROTATE"], [backIc, "BACK"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.page_id === 2) {
+          const sig = `9:2:${fe.cc_name}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = `
+              <div class="psz-win topbar">
+                <div class="psz-ribbon">ENTER CHARACTER NAME</div>
+                <div class="psz-inset" style="text-align:center;font-size:16px;font-weight:800;letter-spacing:0.08em">
+                  ${escHtml(fe.cc_name || "")}<span style="color:#d97706">_</span>
+                </div>
+              </div>
+              ${hintBarHtml([[okIc, "TYPE"], [backIc, "BACKSPACE"], ["l", "CHARSET"], ["start", "FINISH"]])}`;
+          }
+          return { active: true, subMode: "overlay" };
+        }
+        if (fe.page_id === 3) {
+          const sig = `9:3:${fe.cursor}:${fe.cc_name}:${fe.cc_class_id}:${fe.cc_voice}:${fe.cc_mag_col}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            const cn = CLASS_NAMES[fe.cc_class_id] || "Hunter";
+            const cr = CLASS_RACE[fe.cc_class_id] || "Human";
+            const ca = CLASS_ARCH[fe.cc_class_id] || "Hunter";
+            frontendUi.innerHTML = `
+              <div class="psz-win">
+                <div class="psz-ribbon">CONFIRM CHARACTER</div>
+                <div class="psz-inset">
+                  <div style="font-size:17px;font-weight:800;color:#122038">${escHtml(fe.cc_name || "HUNTER")}</div>
+                  <div style="color:#2b5082;font-weight:700;margin-top:4px">${escHtml(cn)} (${escHtml(cr)} ${escHtml(ca)})</div>
+                  <div style="color:#47658a;margin-top:4px">Voice ${(fe.cc_voice % 8) + 1}/8 · Mag Color ${(fe.cc_mag_col % 4) + 1}/4</div>
+                  <div style="color:#b86a08;font-weight:700;margin-top:8px">Create this character and save?</div>
+                </div>
+                <div class="psz-list">
+                  ${pillHtml(fe.cursor === 0, "YES — BEGIN ADVENTURE", "", "")}
+                  ${pillHtml(fe.cursor !== 0, "NO — EDIT NAME", "", "")}
+                </div>
+              </div>
+              ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "BACK"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+      }
+      if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+      return { active: false, subMode: "" };
+    }
 
     let resScale = savedScale;
     wasmInst.exports.psz_web_set_base_w(computeBaseWidth());
@@ -959,10 +1360,23 @@
       const w0 = wasmInst.exports.psz_web_eng0_w();
       const h0 = wasmInst.exports.psz_web_eng0_h();
       if (screenMode === "single") {
-        const gs = wasmInst.exports.psz_web_gamestate();
-        const wantMode = singleSwapped ? "opaque" : ((gs !== 1 && swap) ? "overlay" : "");
-        if (wantMode !== lastSubMode) {
+        const fe = readFrontendUi();
+        const gs = fe ? fe.gs : wasmInst.exports.psz_web_gamestate();
+        let wantMode = "";
+        let wantFe = false;
+        if (singleSwapped) {
+          wantMode = "opaque";
+          wantFe = false;
+          if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        } else {
+          const res = updateFrontendUi(fe);
+          wantFe = res.active;
+          if (res.subMode) wantMode = res.subMode;
+          else if (!wantFe && gs !== 1 && swap) wantMode = "overlay";
+        }
+        if (wantMode !== lastSubMode || wantFe !== frontendActive) {
           lastSubMode = wantMode;
+          frontendActive = wantFe;
           syncStageClasses();
         }
         if (topCanvas.width !== w0 || topCanvas.height !== h0) { topCanvas.width = w0; topCanvas.height = h0; }
@@ -973,6 +1387,12 @@
           botCtx.putImageData(wantMode === "opaque" ? (isV0 ? eng1ImgV0 : eng1Img) : eng1AlphaImg, 0, 0);
         }
         return;
+      }
+      if (frontendActive) {
+        frontendActive = false;
+        lastFeSig = "";
+        frontendUi.innerHTML = "";
+        syncStageClasses();
       }
       const cMain = swap ? topCanvas : botCanvas;
       const ctxMain = swap ? topCtx : botCtx;
@@ -1070,44 +1490,54 @@
 
     function rafLoop(ts) {
       if (!running) return;
-      const dt = Math.min(ts - lastTs, 100);
-      lastTs = ts;
-      acc += dt;
+      try {
+        const dt = Math.min(ts - lastTs, 100);
+        lastTs = ts;
+        acc += dt;
 
-      if (pendingMidFrame && acc >= VBLANK_MS - 0.5) {
-        acc -= VBLANK_MS;
-        pendingMidFrame = false;
-        presentScreen(false);
-        fpsFrames++;
-      } else if (!pendingMidFrame && acc >= (fpsMode === 60 && stepVblanks === 2 ? VBLANK_MS : stepVblanks * VBLANK_MS) - 0.5) {
-        const stepCost = (fpsMode === 60 && stepVblanks === 2) ? VBLANK_MS : stepVblanks * VBLANK_MS;
-        acc -= stepCost;
-        const [klo, kxy] = sampleInputs();
-        const vblanks = wasmInst.exports.psz_web_step_frame(klo, kxy, touchX, touchY, touchDown);
-        if (touchLatched) {
-          touchLatched = false;
-        }
-        if (!vblanks) {
-          running = false;
-          return;
-        }
-        stepVblanks = vblanks;
-        if (fpsMode === 60 && vblanks === 2) {
-          presentScreen(true);
-          pendingMidFrame = true;
-        } else {
+        if (pendingMidFrame && acc >= VBLANK_MS - 0.5) {
+          acc -= VBLANK_MS;
+          pendingMidFrame = false;
           presentScreen(false);
+          fpsFrames++;
+        } else if (!pendingMidFrame && acc >= (fpsMode === 60 && stepVblanks === 2 ? VBLANK_MS : stepVblanks * VBLANK_MS) - 0.5) {
+          const stepCost = (fpsMode === 60 && stepVblanks === 2) ? VBLANK_MS : stepVblanks * VBLANK_MS;
+          acc -= stepCost;
+          const [klo, kxy] = sampleInputs();
+          const vblanks = wasmInst.exports.psz_web_step_frame(klo, kxy, touchX, touchY, touchDown);
+          if (touchLatched) {
+            touchLatched = false;
+            if (!pointerHeld) touchDown = 0;
+          }
+          if (!vblanks) {
+            running = false;
+            return;
+          }
+          stepVblanks = vblanks;
+          if (fpsMode === 60 && vblanks === 2) {
+            presentScreen(true);
+            pendingMidFrame = true;
+          } else {
+            presentScreen(false);
+          }
+          fpsFrames++;
         }
-        fpsFrames++;
-      }
-      const maxAcc = VBLANK_MS * 4;
-      if (acc > maxAcc) acc = maxAcc;
+        const maxAcc = VBLANK_MS * 4;
+        if (acc > maxAcc) acc = maxAcc;
 
-      if (ts - fpsT0 >= 500) {
-        const fps = (fpsFrames * 1000) / (ts - fpsT0);
-        fpsEl.textContent = `${fps.toFixed(1)} FPS`;
-        fpsFrames = 0;
-        fpsT0 = ts;
+        if (ts - fpsT0 >= 500) {
+          const fps = (fpsFrames * 1000) / (ts - fpsT0);
+          fpsEl.textContent = `${fps.toFixed(1)} FPS`;
+          fpsFrames = 0;
+          fpsT0 = ts;
+        }
+      } catch (err) {
+        running = false;
+        const msg = `Runtime error: ${err?.message || err}`;
+        appendLog(`[ERROR] ${err?.stack || err}`);
+        showError(msg);
+        dropOverlay.style.display = "block";
+        return;
       }
       requestAnimationFrame(rafLoop);
     }
