@@ -1261,24 +1261,35 @@ extern void *DAT_02108d04;
 
 static PszFrontendUiState g_psz_frontend_ui;
 
-static void fe_decode_utf16_name(char *dst, int cap, const u8 *utf16_src, int max_chars) {
+/* Exact PSZ 16-byte name record decoder (matches src/arm9/FUN_020c4500.c):
+ *   rec16[0] == 1 -> single-byte ASCII at rec16 + 2 (up to 14 chars, USA default)
+ *   rec16[0] == 0 -> UTF-16LE at rec16 + 2 (up to 7 chars, fullwidth/JP/symbols) */
+static void fe_decode_psz_name(char *dst, int cap, const u8 *rec16) {
     int out = 0;
     int i;
     if (!dst || cap <= 0) return;
     dst[0] = '\0';
-    if (!utf16_src) return;
-    for (i = 0; i < max_chars && out + 1 < cap; i++) {
-        u16 ch = (u16)(utf16_src[i * 2] | ((u16)utf16_src[i * 2 + 1] << 8));
-        if (ch == 0u) break;
-        if (ch >= 0x20u && ch <= 0x7eu) {
-            dst[out++] = (char)ch;
-        } else if (ch >= 0xff01u && ch <= 0xff5eu) {
-            /* Fullwidth ASCII -> printable ASCII */
-            dst[out++] = (char)(ch - 0xff01u + 0x21u);
-        } else if (ch == 0x3000u) {
-            dst[out++] = ' ';
-        } else {
-            dst[out++] = '?';
+    if (!rec16) return;
+    if (rec16[0] == 1u) {
+        for (i = 0; i < 14 && out + 1 < cap; i++) {
+            u8 c = rec16[2 + i];
+            if (c == 0u) break;
+            dst[out++] = (c >= 0x20u && c <= 0x7eu) ? (char)c : '?';
+        }
+    } else {
+        for (i = 0; i < 7 && out + 1 < cap; i++) {
+            u16 ch = (u16)(rec16[2 + i * 2] | ((u16)rec16[2 + i * 2 + 1] << 8));
+            if (ch == 0u) break;
+            if (ch >= 0x20u && ch <= 0x7eu) {
+                dst[out++] = (char)ch;
+            } else if (ch >= 0xff01u && ch <= 0xff5eu) {
+                /* Fullwidth ASCII -> printable ASCII */
+                dst[out++] = (char)(ch - 0xff01u + 0x21u);
+            } else if (ch == 0x3000u) {
+                dst[out++] = ' ';
+            } else {
+                dst[out++] = '?';
+            }
         }
     }
     dst[out] = '\0';
@@ -1339,7 +1350,7 @@ u32 psz_port_query_frontend_ui(void) {
                 sl->meseta = *(const s32 *)(src + 52);
                 sl->playtime_sec = *(const s32 *)(src + 104);
                 st->play_meseta = sl->meseta;
-                fe_decode_utf16_name(sl->name, (int)sizeof(sl->name), src + 2, 7);
+                fe_decode_psz_name(sl->name, (int)sizeof(sl->name), src);
             }
         }
     } else if (gs == 3) {
@@ -1361,10 +1372,7 @@ u32 psz_port_query_frontend_ui(void) {
                         sl->level = (s32)row_data[4];
                         sl->class_id = (s32)row_data[44];
                         sl->playtime_sec = *(const s32 *)(row_data + 52);
-                        fe_decode_utf16_name(sl->name, (int)sizeof(sl->name), row_data + 8 + 2, 7);
-                        if (!sl->name[0]) {
-                            fe_decode_utf16_name(sl->name, (int)sizeof(sl->name), row_data + 8, 7);
-                        }
+                        fe_decode_psz_name(sl->name, (int)sizeof(sl->name), row_data + 8);
                     } else {
                         sl->level = 0;
                         sl->class_id = 0;
@@ -1384,7 +1392,7 @@ u32 psz_port_query_frontend_ui(void) {
                         sl->class_id = (s32)src[36];
                         sl->meseta = *(const s32 *)(src + 52);
                         sl->playtime_sec = *(const s32 *)(src + 104);
-                        fe_decode_utf16_name(sl->name, (int)sizeof(sl->name), src + 2, 7);
+                        fe_decode_psz_name(sl->name, (int)sizeof(sl->name), src);
                     }
                 }
             } else if (pid == 1) {
@@ -1432,7 +1440,7 @@ u32 psz_port_query_frontend_ui(void) {
             }
             st->cc_voice = vidx;
         }
-        fe_decode_utf16_name(st->cc_name, (int)sizeof(st->cc_name), app + 2, 7);
+        fe_decode_psz_name(st->cc_name, (int)sizeof(st->cc_name), app);
     }
 
     return (u32)(unsigned long)st;

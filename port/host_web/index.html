@@ -141,6 +141,8 @@
   }
   #stage.single.sub-overlay #botCanvas {
     display: block;
+    top: 46%;
+    height: min(calc(100vh - 148px), calc((100vw - 24px) * 0.72));
   }
   #stage.single.sub-opaque #botCanvas {
     display: block;
@@ -1573,17 +1575,11 @@
           return { active: true, subMode: "" };
         }
         if (fe.page_id === 2) {
-          const sig = `9:2:${fe.cc_name}:${promptStyle}:${confirmSouth}`;
+          const sig = `9:2:${promptStyle}:${confirmSouth}`;
           if (sig !== lastFeSig) {
             lastFeSig = sig;
-            frontendUi.innerHTML = `
-              <div class="psz-win topbar">
-                <div class="psz-ribbon">ENTER CHARACTER NAME</div>
-                <div class="psz-inset" style="text-align:center;font-size:16px;font-weight:800;letter-spacing:0.08em">
-                  ${escHtml(fe.cc_name || "")}<span style="color:#d97706">_</span>
-                </div>
-              </div>
-              ${hintBarHtml([[okIc, "TYPE"], [backIc, "BACKSPACE"], ["l", "CHARSET"], ["start", "FINISH"]])}`;
+            // Let the DS keyboard's own top name preview box show unobstructed; render only the bottom hint bar!
+            frontendUi.innerHTML = hintBarHtml([[okIc, "TYPE"], [backIc, "BACKSPACE"], ["l", "CHARSET"], ["start", "FINISH"]]);
           }
           return { active: true, subMode: "overlay" };
         }

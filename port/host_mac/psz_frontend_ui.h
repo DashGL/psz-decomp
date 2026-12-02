@@ -432,16 +432,8 @@ static int psz_draw_single_screen_frontend(SDL_Renderer *ren, SDL_Rect vp,
         }
 
         if (st->page_id == 2) {
-            /* Name Entry: sleek top header + live typed name while DS transparent keyboard handles all letters/kana! */
-            int bw = 420, bh = 68;
-            int bx = vp.x + (vp.w - bw) / 2;
-            int by = vp.y + 10;
-            fe_draw_psz_window(ren, bx, by, bw, bh, tsc, "ENTER CHARACTER NAME");
-            char nline[48];
-            snprintf(nline, sizeof(nline), "NAME: %s_", st->cc_name[0] ? st->cc_name : "");
-            int nw = psz_ui_text_width(nline, tsc);
-            psz_ui_draw_text(ren, bx + (bw - nw) / 2, by + rib_h + 14, tsc, 20, 34, 56, 255, nline);
-
+            /* Name Entry: keep the DS keyboard + its own top name preview box completely unobstructed;
+             * render only the sleek bottom CC0 hint bar! */
             const PszHintItem hints[4] = {
                 { ok_ic, "TYPE" }, { back_ic, "BACKSPACE" }, { PSZ_PROMPT_L, "CHARSET" }, { PSZ_PROMPT_START, "FINISH" }
             };
