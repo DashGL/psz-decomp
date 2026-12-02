@@ -426,6 +426,7 @@ typedef struct PlayerActor {
     u32 local_flags;            /* +0x250 */
 } PlayerActor;
 
+#define PlayerBase_TeleportVec          FUN_02037ff0
 #define PlayerBase_TeleportPos          FUN_02038000
 #define PlayerBase_SetPos               FUN_0203807c
 #define PlayerBase_SetYaw               FUN_02038084
@@ -553,6 +554,7 @@ typedef struct PlayerActor {
 #define g_WeaponAnimGroupTable          G_020ED1BC
 #define g_RunSpeedModeCtx               DAT_0210e24c
 
+extern void FUN_02037ff0(PlayerActor *actor, const VecFx32 *pos);
 extern void FUN_02038000(PlayerActor *actor, fx32 x, fx32 y, fx32 z);
 extern void FUN_0203807c(PlayerModel3D *model, fx32 x, fx32 y, fx32 z);
 extern void FUN_02038084(PlayerActor *actor, u16 angle);
