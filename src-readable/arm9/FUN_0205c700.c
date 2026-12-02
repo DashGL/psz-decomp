@@ -1,0 +1,15 @@
+// FUN_0205c700 - readable. matched: src/arm9/FUN_0205c700.c
+/* NitroSDK FX_DivS32: 32-bit signed integer division via hardware divider. */
+#include <nitro_sdk.h>
+
+s32 FX_DivS32(s32 numer, s32 denom)
+{
+    CPDivRegs *div_regs = CP_DIV_REGS;
+    u32 udenom = denom;
+
+    div_regs->cnt = DIVCNT_MODE_32_32;
+    div_regs->numer_l = numer;
+    div_regs->denom = udenom;
+    CP_WaitDivRegs(div_regs);
+    return REG_DIV_RESULT_32;
+}
