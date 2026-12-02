@@ -260,6 +260,7 @@ typedef struct {
     int      active;
     int      player_idx;
     int      track_idx;
+    int      sdat_slot;
     uint8_t  type;       /* 1=PCM, 2=PSG Pulse, 3=PSG Noise */
     uint8_t  duty;       /* PSG duty 0..7 */
     uint16_t lfsr;       /* PSG noise shift register */
@@ -388,22 +389,32 @@ static int psz_audio_load_sdat_mem(int slot, const char *path, const uint8_t *da
     if (slot < 0 || slot >= PSZ_AUDIO_MAX_SDATS || !data || size < 0x40) return 0;
     if (memcmp(data, "SDAT", 4) != 0) return 0;
 
-    /* Stop any players/voices referencing this slot before freeing it */
+    PszSdat *sd = &g_audio.sdats[slot];
+    /* Fast path: exact same ROM SDAT already loaded in this slot (every GameState transition
+     * re-calls NNS_SndArcInit on sound_data_bgm.sdat). Keep decoded SWARs warm, avoid UAF
+     * on releasing voices, and prevent bump-pool growth on WebAudio! */
+    if (sd->loaded && !owned && !sd->owned && sd->data == data && sd->size == size) {
+        g_audio.cur_sdat = slot;
+        return 1;
+    }
+
+    /* Unconditionally stop ALL players and ALL voices referencing this slot before freeing it
+     * (even releasing voices whose player already marked active=0). */
     for (int p = 0; p < PSZ_AUDIO_MAX_PLAYERS; p++) {
-        if (g_audio.players[p].active && g_audio.players[p].sdat_slot == slot) {
+        if (g_audio.players[p].sdat_slot == slot) {
             g_audio.players[p].active = 0;
-            for (int v = 0; v < PSZ_AUDIO_MAX_VOICES; v++) {
-                if (g_audio.voices[v].active && g_audio.voices[v].player_idx == p) {
-                    g_audio.voices[v].active = 0;
-                }
-            }
+        }
+    }
+    for (int v = 0; v < PSZ_AUDIO_MAX_VOICES; v++) {
+        if (g_audio.voices[v].active && g_audio.voices[v].sdat_slot == slot) {
+            g_audio.voices[v].active = 0;
+            g_audio.voices[v].wave = NULL;
         }
     }
     if (g_audio.strm.active && g_audio.strm.sdat_slot == slot) {
         g_audio.strm.active = 0;
     }
 
-    PszSdat *sd = &g_audio.sdats[slot];
     psz_audio_free_sdat(sd);
 
     sd->data = data;
@@ -492,7 +503,7 @@ static const PszWave *sdat_get_wave(PszSdat *sd, uint16_t war_id, uint16_t wave_
                 wv->pcm = (int16_t *)aud_malloc(wv->num_samples * sizeof(int16_t));
                 if (wv->pcm) {
                     for (uint32_t s = 0; s < wv->num_samples; s++) {
-                        wv->pcm[s] = (int16_t)((int8_t)src[s]) << 8;
+                        wv->pcm[s] = (int16_t)((int)(int8_t)src[s] * 256);
                     }
                     wv->loaded = 1;
                 }
@@ -656,6 +667,7 @@ static void psz_audio_trigger_note(int pidx, int tidx, uint8_t note, uint8_t vel
     vc->active = 1;
     vc->player_idx = pidx;
     vc->track_idx = tidx;
+    vc->sdat_slot = pl->sdat_slot;
     vc->type = ip.type;
     vc->duty = (uint8_t)(ip.swav_id & 7u);
     vc->lfsr = 0x7fffu;
@@ -1169,7 +1181,7 @@ static int strm_decode_block(PszStrmPlayer *st, uint32_t blk_idx) {
         const uint8_t *src = st->strm_data + off + c * blen;
         int16_t *dst = (c == 0) ? st->blk_l : st->blk_r;
         if (st->wave_type == 0) {
-            for (uint32_t s = 0; s < bsamp && s < blen; s++) dst[s] = (int16_t)((int8_t)src[s]) << 8;
+            for (uint32_t s = 0; s < bsamp && s < blen; s++) dst[s] = (int16_t)((int)(int8_t)src[s] * 256);
         } else if (st->wave_type == 1) {
             for (uint32_t s = 0; s < bsamp && (s * 2 + 1) < blen; s++) dst[s] = aud_rs16(src + s * 2);
         } else if (st->wave_type == 2 && blen > 4) {
@@ -1293,13 +1305,14 @@ static void psz_audio_mix_s16(int16_t *out_stereo, int num_frames) {
             if (!vc->active) continue;
 
             float smp = 0.0f;
-            if (vc->type == 1 && vc->wave) {
+            if (vc->type == 1 && vc->wave && vc->wave->pcm && vc->wave->num_samples > 0) {
                 const PszWave *wv = vc->wave;
                 uint32_t i0 = (uint32_t)vc->pos;
                 if (i0 >= wv->num_samples) {
-                    if (wv->loop_flag && wv->loop_len > 0) {
+                    if (wv->loop_flag && wv->loop_len > 0 && wv->loop_start < wv->num_samples) {
                         vc->pos = (double)wv->loop_start + aud_fmod(vc->pos - (double)wv->loop_start, (double)wv->loop_len);
                         i0 = (uint32_t)vc->pos;
+                        if (i0 >= wv->num_samples) i0 = wv->loop_start;
                     } else {
                         vc->active = 0;
                         continue;
@@ -1307,7 +1320,7 @@ static void psz_audio_mix_s16(int16_t *out_stereo, int num_frames) {
                 }
                 uint32_t i1 = i0 + 1u;
                 if (i1 >= wv->num_samples) {
-                    i1 = (wv->loop_flag && wv->loop_len > 0) ? wv->loop_start : (wv->num_samples - 1u);
+                    i1 = (wv->loop_flag && wv->loop_len > 0 && wv->loop_start < wv->num_samples) ? wv->loop_start : (wv->num_samples - 1u);
                 }
                 float frac = (float)(vc->pos - (double)i0);
                 smp = ((float)wv->pcm[i0] * (1.0f - frac) + (float)wv->pcm[i1] * frac) * (1.0f / 32768.0f);

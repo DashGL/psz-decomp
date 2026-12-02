@@ -1,10 +1,18 @@
 {
   "_note": "Clean-room E2E dialog integrity manifest: scenario keys, line counts, and SHA-256 digests only (zero retail text).",
-  "scenario_count": 281,
+  "scenario_count": 283,
   "scenarios": {
     "charcreate:__intro__": {
       "lines": 12,
-      "sha256": "5dfc76b9d791b0c28c2dcca47f8ff7b2932b0015bf7de89fdb988b23c961c646"
+      "sha256": "6235883217646cb581d48ec879518168557ad87397338b914c1d6eb3e7d2bc51"
+    },
+    "charcreate_cast:__intro__": {
+      "lines": 38,
+      "sha256": "afd9f2f41fd59ed998d6ad6845bcdd5f1c14c7c0275df91dbe3cb124386af2ac"
+    },
+    "charcreate_newman:__intro__": {
+      "lines": 34,
+      "sha256": "abaece6f1727ad2d74ae8b058c924a6ad42c05be51993a2fc5706dd73d337c7c"
     },
     "events:__intro__": {
       "lines": 12,
@@ -1127,5 +1135,5 @@
       "sha256": "a6cbb2fcd6f807efdb0d31e7d37a93bf9b22b954ea69001878bd44b8c2eafeb9"
     }
   },
-  "total_lines": 4381
+  "total_lines": 4453
 }

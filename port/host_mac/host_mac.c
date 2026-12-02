@@ -206,6 +206,7 @@ struct w2c_env {
     /* Automated headless verification mode (--verify=..., --save-path=...) */
     char save_path[1024];
     int verify_mode;
+    int verify_fps60;
     uint16_t verify_keys;
     int verify_rc;
 };
@@ -1146,6 +1147,14 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
     pump_input_and_render(env);
     env->vblank_pumped_this_frame = 1;
 
+    /* In headless/verify mode (no SDL audio thread), pump 1 DS VBlank (~735 samples)
+     * through the real SDAT sequencer & 64-voice stereo mixer so automated tests
+     * exercise full audio decoding/mixing identically to live play. */
+    if (!env->win && g_audio.inited) {
+        int16_t headless_pcm[735 * 2];
+        psz_audio_mix_s16(headless_pcm, 735);
+    }
+
     if (env->win) {
         /* Drift-free 60 Hz DS VBlank pacing (~16.667ms per VBlank), so PSZ's
          * 2-VBlank loop (FUN_0200d024(2)) runs at authentic 30.0 Hz / 1.0x speed
@@ -1649,7 +1658,8 @@ u32 w2c_env_psz_host_snd_var(struct w2c_env *env, u32 handle, u32 var_no, u32 wr
 }
 
 u32 w2c_env_psz_host_fps_mode(struct w2c_env *env) {
-    return (env->fps_mode == 60 && !env->verify_mode) ? 60u : 30u;
+    if (env->verify_mode && !env->verify_fps60) return 30u;
+    return (env->fps_mode == 60) ? 60u : 30u;
 }
 
 /* ---- Data directory, settings.ini, and First-Boot Easy Install helpers ---- */
@@ -2249,6 +2259,9 @@ int psz_app_main(int argc, char **argv) {
             else if (strcmp(vm, "netplay_host") == 0) env.verify_mode = 8;
             else if (strcmp(vm, "netplay_guest") == 0) env.verify_mode = 9;
             else if (strcmp(vm, "bootcheck") == 0) env.verify_mode = 10;
+            else if (strcmp(vm, "charcreate_all") == 0) env.verify_mode = 11;
+            else if (strcmp(vm, "charcreate_race1") == 0) env.verify_mode = 12;
+            else if (strcmp(vm, "charcreate_race2") == 0) env.verify_mode = 13;
             else { fprintf(stderr, "[host] Unknown --verify suite: %s\n", vm); return 2; }
         } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
 #ifndef _WIN32
@@ -2275,6 +2288,7 @@ int psz_app_main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--fps") == 0 && i + 1 < argc) {
             int f = atoi(argv[++i]);
             cli_fps = (f >= 60) ? 60 : 30;
+            if (cli_fps == 60) env.verify_fps60 = 1;
         } else if (strcmp(argv[i], "--volume") == 0 && i + 1 < argc) {
             int v = atoi(argv[++i]);
             if (v < 0) v = 0;

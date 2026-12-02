@@ -61,6 +61,7 @@ RE_EV_START = re.compile(r"\[VERIFY EVENT START\]\s+(\S+)\s+\(id=(-?\d+)\)")
 RE_EV_END = re.compile(r"\[VERIFY EVENT END\]\s+(\S+)\s+\(id=(-?\d+)\)")
 RE_DIALOG = re.compile(r"\[(VERIFY DIALOG|VERIFY CHOICE)\]\s+(.*)")
 RE_GX_SWAPS = re.compile(r"gx_swaps=(\d+)")
+RE_AUDIO_MIX = re.compile(r"mix=(\d+)")
 
 
 @dataclass
@@ -265,6 +266,105 @@ def stage_charcreate(binary: Path, rom: Path, work_dir: Path, base_save: Path) -
         elapsed=time.monotonic() - t0,
         summary=f"created {sz}B save + reloaded cleanly ({dlg_lines} intro dialog lines)" if not errors else errors[0],
         log_path=cc_log,
+        dialogs=dialogs,
+        errors=errors,
+    )
+
+
+def stage_charcreate_all(binary: Path, rom: Path, work_dir: Path) -> StageResult:
+    """Exhaustive 60 FPS + 2x HD + live audio sweep of ALL 14 playable classes across
+    all 3 races (Human/CAST/Newman), all 6 appearance sliders, voice previews,
+    back-out transitions (Page 0<->GS3, Page 1<->0, Page 2<->1, Page 3<->2), and keyboard."""
+    save_path = work_dir / "save_charcreate_all.sav"
+    if save_path.exists():
+        save_path.unlink()
+    log_path = work_dir / "charcreate_all.log"
+    rc, out, elapsed = run_cmd(
+        [
+            str(binary),
+            "--rom",
+            str(rom),
+            "--verify",
+            "charcreate_all",
+            "--fps",
+            "60",
+            "--scale",
+            "2",
+            "--save-path",
+            str(save_path),
+            "--timeout",
+            "240",
+        ],
+        log_path,
+        timeout_s=260,
+    )
+    errors = check_traps(out)
+    if rc != 0:
+        errors.append(f"charcreate_all exited rc={rc}")
+    if "[VERIFY PASS] CHARCREATE_ALL COMPLETE" not in out:
+        errors.append("missing CHARCREATE_ALL COMPLETE pass marker")
+    cls_ok = out.count("[VERIFY PASS] CharCreate class #")
+    if cls_ok < 14:
+        errors.append(f"expected 14 classes verified, saw {cls_ok}")
+    m_mix = RE_AUDIO_MIX.search(out)
+    mix_n = int(m_mix.group(1)) if m_mix else 0
+    if mix_n < 100000:
+        errors.append(f"expected live audio mixing >= 100000 samples, saw {mix_n}")
+    return StageResult(
+        name="charcreate_all",
+        ok=len(errors) == 0,
+        elapsed=elapsed,
+        summary=f"all {cls_ok}/14 classes + sliders/voices/back-outs/60fps OK (mix={mix_n})" if not errors else errors[0],
+        log_path=log_path,
+        errors=errors,
+    )
+
+
+def stage_charcreate_races(binary: Path, rom: Path, work_dir: Path) -> StageResult:
+    """Create brand-new characters from blank saves for CAST (race 1) and Newman (race 2),
+    verify each race's unique Opening Story Prologue dialog hashes, and verify clean reload."""
+    t0 = time.monotonic()
+    errors: list[str] = []
+    dialogs: dict[str, dict] = {}
+    last_log: Path | None = None
+    for verify_arg, label in (("charcreate_race1", "cast"), ("charcreate_race2", "newman")):
+        sp = work_dir / f"save_{label}.sav"
+        if sp.exists():
+            sp.unlink()
+        lp = work_dir / f"charcreate_{label}.log"
+        last_log = lp
+        rc, out, _ = run_cmd(
+            [str(binary), "--rom", str(rom), "--verify", verify_arg, "--save-path", str(sp), "--timeout", "180"],
+            lp,
+            timeout_s=200,
+        )
+        errors.extend([f"{label}: {e}" for e in check_traps(out)])
+        if rc != 0:
+            errors.append(f"{label} exited rc={rc}")
+        if "[VERIFY PASS] CHARCREATE COMPLETE" not in out:
+            errors.append(f"{label} missing CHARCREATE COMPLETE marker")
+        if not sp.is_file() or sp.stat().st_size == 0:
+            errors.append(f"{label} save file not persisted")
+        dialogs.update(parse_dialogs(f"charcreate_{label}", out))
+
+        if not errors:
+            bclp = work_dir / f"bootcheck_{label}.log"
+            rc2, out2, _ = run_cmd(
+                [str(binary), "--rom", str(rom), "--verify", "bootcheck", "--save-path", str(sp), "--timeout", "120"],
+                bclp,
+                timeout_s=140,
+            )
+            errors.extend([f"{label}_reload: {e}" for e in check_traps(out2)])
+            if rc2 != 0 or "[VERIFY PASS] BOOTCHECK COMPLETE" not in out2:
+                errors.append(f"{label} bootcheck reload failed (rc={rc2})")
+
+    dlg_lines = sum(v["lines"] for v in dialogs.values())
+    return StageResult(
+        name="charcreate_races",
+        ok=len(errors) == 0,
+        elapsed=time.monotonic() - t0,
+        summary=f"CAST + Newman created, prologues verified ({dlg_lines} lines) & reloaded cleanly" if not errors else errors[0],
+        log_path=last_log,
         dialogs=dialogs,
         errors=errors,
     )
@@ -481,11 +581,16 @@ def stage_audio_fps60(binary: Path, rom: Path, work_dir: Path, base_save: Path) 
     if swaps < 350:
         errors.append(f"expected 60 FPS interpolated gx_swaps >= 350 over 650 VBlanks, saw {swaps}")
 
+    m_mix = RE_AUDIO_MIX.search(out)
+    mix_n = int(m_mix.group(1)) if m_mix else 0
+    if mix_n < 100000:
+        errors.append(f"expected live audio mix >= 100000 samples, saw {mix_n}")
+
     return StageResult(
         name="audio_fps60",
         ok=len(errors) == 0,
         elapsed=elapsed,
-        summary=f"{sdat_count} SDATs loaded, gx_swaps={swaps}/650 (60 FPS active)" if not errors else errors[0],
+        summary=f"{sdat_count} SDATs, mix={mix_n} samples, gx_swaps={swaps}/650 (60 FPS)" if not errors else errors[0],
         log_path=log_path,
         errors=errors,
     )
@@ -550,6 +655,8 @@ def main() -> int:
     all_stage_names = [
         "gates",
         "charcreate",
+        "charcreate_all",
+        "charcreate_races",
         "facilities",
         "npcs",
         "events",
@@ -599,6 +706,10 @@ def main() -> int:
 
         # Step 3: Independent gameplay, dialog, netplay, and audio/60fps suites in parallel!
         parallel_specs = []
+        if "charcreate_all" in selected:
+            parallel_specs.append(("charcreate_all", lambda: stage_charcreate_all(args.bin, args.rom, work_dir)))
+        if "charcreate_races" in selected:
+            parallel_specs.append(("charcreate_races", lambda: stage_charcreate_races(args.bin, args.rom, work_dir)))
         if "facilities" in selected:
             parallel_specs.append(("facilities", lambda: stage_verify_suite("facilities", "facilities", args.bin, args.rom, work_dir, base_save, 180)))
         if "npcs" in selected:

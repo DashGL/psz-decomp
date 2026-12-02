@@ -29,6 +29,10 @@
 #define BTN_LEFT   (1u << 5)
 #define BTN_UP     (1u << 6)
 #define BTN_DOWN   (1u << 7)
+#define BTN_R      (1u << 8)
+#define BTN_L      (1u << 9)
+#define BTN_X      (1u << 10)
+#define BTN_Y      (1u << 11)
 
 /* Return word packing back to host_mac.c */
 #define VERIFY_DBG_ONEHIT   (1u << 16)
@@ -89,6 +93,7 @@ extern u32   DAT_0211a42c[];
 extern u32   DAT_0211a3c0;
 extern u8    DAT_0211a210[];
 extern u8    DAT_overlay_11__02124b10[];
+extern u8    DAT_overlay_11__02156b38[];
 extern u8    DAT_overlay_14__0212218c[];
 extern u8    DAT_overlay_13__0211fac0[];
 
@@ -990,17 +995,19 @@ static const QuestSpec k_tower_only[] = {
 };
 
 /* ============================================================================
- * SUITE 6: CHARACTER CREATION FROM 100% BLANK SAVE (ov014 -> ov011 -> Save -> City)
+ * SUITE 6 / 12 / 13: CHARACTER CREATION FROM 100% BLANK SAVE FOR ANY RACE (0/1/2)
+ *   mode 6  = Race 0 (Human), mode 12 = Race 1 (Newman), mode 13 = Race 2 (CAST)
  * ============================================================================ */
 static int g_cc_entered_ov11 = 0;
 static int g_cc_p2_step = 0;
 static int g_cc_city_frames = 0;
 
-static u32 tick_verify_charcreate(void) {
+static u32 tick_verify_charcreate_race(int target_race) {
     int gs = get_cur_gs();
     g_timer++;
-    if (g_timer > 6000) {
-        vlogf_ii("[VERIFY FAIL] Timeout in charcreate (gs=%d entered_ov11=%d)", gs, g_cc_entered_ov11);
+    if (g_timer > 9000) {
+        vlogf_iii("[VERIFY FAIL] Timeout in charcreate (race=%d gs=%d entered_ov11=%d)",
+                  target_race, gs, g_cc_entered_ov11);
         return VERIFY_DONE_FAIL;
     }
     if (gs == 1 && is_gs_settled(1) && DAT_02108c64 && DAT_02108d04) {
@@ -1012,8 +1019,8 @@ static u32 tick_verify_charcreate(void) {
                          g_cc_entered_ov11, valid);
                 return VERIFY_DONE_FAIL;
             }
-            vlogf_ii("[VERIFY PASS] CHARCREATE COMPLETE: created & saved new character via ov011 and reached Dairon City (frames=%d, valid=%d)!",
-                     g_timer, valid);
+            vlogf_iii("[VERIFY PASS] CHARCREATE COMPLETE: race=%d saved via ov011 and reached Dairon City (frames=%d, valid=%d)!",
+                      target_race, g_timer, valid);
             return VERIFY_DONE_PASS;
         }
         return 0u;
@@ -1036,7 +1043,8 @@ static u32 tick_verify_charcreate(void) {
         /* ov011 Character Creation */
         if (!g_cc_entered_ov11) {
             g_cc_entered_ov11 = 1;
-            vlog("[VERIFY] Entered ov011 Character Creation (GS=9) cleanly from blank save!");
+            vlogf_ii("[VERIFY] Entered ov011 Character Creation (GS=9) for target_race=%d (frame=%d)!",
+                     target_race, g_timer);
         }
         u8 *g = DAT_overlay_11__02124b10;
         s32 pid = *(s32 *)(g + 12);
@@ -1045,8 +1053,13 @@ static u32 tick_verify_charcreate(void) {
         if (st != 0 && st != 4) return 0u;
 
         if (pid == 0) {
-            /* Page 0: Race -> Class select (Human -> HUmar) */
-            if ((g_timer % 22) == 1) return BTN_A;
+            /* Page 0: Race -> Class select */
+            u32 in_cls = pg ? pg[9] : 0u;
+            u32 sel = pg ? pg[1] : 0u;
+            if ((g_timer % 18) == 1) {
+                if (in_cls == 0u && sel != (u32)target_race) return BTN_DOWN;
+                return BTN_A;
+            }
             return 0u;
         }
         if (pid == 1) {
@@ -1058,7 +1071,7 @@ static u32 tick_verify_charcreate(void) {
             return 0u;
         }
         if (pid == 2) {
-            /* Page 2: Name Entry keyboard — enter "ABC", press START (OK), then A */
+            /* Page 2: Name Entry keyboard — enter 3 chars, press START (OK), then A */
             if ((g_timer % 16) == 1) {
                 int s = g_cc_p2_step++;
                 if (s == 0) return BTN_A;
@@ -1079,7 +1092,159 @@ static u32 tick_verify_charcreate(void) {
         return 0u;
     }
     if (gs == 12 || gs == 7 || gs == 13) {
-        return ((g_timer % 4) < 2) ? BTN_A : 0u;
+        return advance_ov017_input(g_timer);
+    }
+    return 0u;
+}
+
+/* ============================================================================
+ * SUITE 11: EXHAUSTIVE CHARACTER CREATION SWEEP (ALL 3 RACES x ALL 14 CLASSES)
+ * Tests every Race (Human/Newman/CAST), every Class (all 14), every appearance
+ * slider (Head/Hair/Color/Costume/Skin/Voice), Y voice previews, L/R rotation,
+ * Page 1 <-> Page 0 B back-outs, keyboard charset switching & backspace, Save,
+ * and Opening Story -> Dairon City (also runnable with --fps 60!).
+ * ============================================================================ */
+static int g_cca_race = 0;
+static int g_cca_cls = 0;
+static int g_cca_total = 0;
+static int g_cca_p1_step = 0;
+static int g_cca_p1_ready = 0;
+static int g_cca_back_gs3 = 0;
+static int g_cca_back_p2 = 0;
+static int g_cca_back_p3 = 0;
+
+static u32 tick_verify_charcreate_all(void) {
+    int gs = get_cur_gs();
+    g_timer++;
+    if (g_timer > 60000) {
+        vlogf_iii("[VERIFY FAIL] Timeout in charcreate_all (gs=%d total=%d race=%d)",
+                  gs, g_cca_total, g_cca_race);
+        return VERIFY_DONE_FAIL;
+    }
+    if (gs == 1 && is_gs_settled(1) && DAT_02108c64 && DAT_02108d04) {
+        g_cc_city_frames++;
+        if (g_cc_city_frames >= 30) {
+            int valid = FUN_02087138(FUN_02086e3c());
+            if (g_cca_total < 14 || valid == 0) {
+                vlogf_ii("[VERIFY FAIL] charcreate_all incomplete (total=%d valid=%d)", g_cca_total, valid);
+                return VERIFY_DONE_FAIL;
+            }
+            vlogf_ii("[VERIFY PASS] CHARCREATE_ALL COMPLETE: swept all %d classes + full sliders/voices/back-outs/keyboard & saved (frames=%d)!",
+                     g_cca_total, g_timer);
+            return VERIFY_DONE_PASS;
+        }
+        return 0u;
+    }
+    if (gs == 14) return ((g_timer % 12) < 3) ? BTN_START : 0u;
+    if (gs == 0)  return ((g_timer % 16) < 4) ? BTN_START : 0u;
+    if (gs == 3) {
+        s16 st = *(s16 *)(DAT_overlay_14__0212218c + 20);
+        if ((st == 0 || st == 4) && (g_timer % 22) == 1) return BTN_A;
+        return 0u;
+    }
+    if (gs == 9) {
+        u8 *g = DAT_overlay_11__02124b10;
+        s32 pid = *(s32 *)(g + 12);
+        s16 st  = *(s16 *)(g + 20);
+        u32 *pg = *(u32 **)(g + 16);
+        if (st != 0 && st != 4) return 0u;
+
+        if (pid == 0) {
+            g_cca_p1_step = 0;
+            g_cca_p1_ready = 0;
+            u32 in_cls = pg ? pg[9] : 0u;
+            u32 sel = pg ? pg[1] : 0u;
+            u32 cnt = pg ? pg[2] : 0u;
+            if ((g_timer % 14) != 1) return 0u;
+
+            /* Exercise backing all the way out of ov011 -> GS=3 Main Menu -> re-entering ov011 once! */
+            if (!g_cca_back_gs3 && in_cls == 0u) {
+                g_cca_back_gs3 = 1;
+                vlog("[VERIFY] CharCreate Page 0 -> B back-out to Main Menu (GS=3) test...");
+                return BTN_B;
+            }
+
+            if (in_cls == 0u) {
+                if (sel != (u32)g_cca_race) return BTN_DOWN;
+                return BTN_A;
+            } else {
+                if ((int)in_cls != g_cca_race + 1) return BTN_B;
+                if (g_cca_cls >= (int)cnt) {
+                    g_cca_race++;
+                    g_cca_cls = 0;
+                    return BTN_B;
+                }
+                if (sel != (u32)g_cca_cls) return BTN_DOWN;
+                return BTN_A;
+            }
+        }
+        if (pid == 1) {
+            /* Let the new 3D class model render & animate for 16 frames first */
+            if (g_cca_p1_ready < 16) {
+                g_cca_p1_ready++;
+                return (g_cca_p1_ready < 8) ? BTN_L : BTN_R;
+            }
+            if ((g_timer % 8) != 1) return 0u;
+            u32 row = pg ? pg[18] : 0u;
+            /* If we already tested all 14 classes and backed out from Page 2, go straight to Finish */
+            if (g_cca_total >= 14) {
+                return (row == 6u) ? BTN_A : BTN_DOWN;
+            }
+            /* Walk every row 0..5 across full wrap-around (8x RIGHT, 1x LEFT + Y voice preview on row 4), then DOWN */
+            int phase = g_cca_p1_step++;
+            if (row < 6u) {
+                int sub = phase % 11;
+                if (sub < 8) return (row == 4u && (sub & 1)) ? BTN_Y : BTN_RIGHT;
+                if (sub == 8) return BTN_LEFT;
+                if (sub == 9) return (row == 4u) ? BTN_Y : BTN_RIGHT;
+                return BTN_DOWN;
+            }
+            /* Reached row 6 (Finish) after exercising full slider range for this class! */
+            g_cca_total++;
+            g_cca_cls++;
+            vlogf_iii("[VERIFY PASS] CharCreate class #%d OK (race=%d app_cls=%d)",
+                      g_cca_total, g_cca_race, (int)DAT_overlay_11__02156b38[36]);
+            if (g_cca_total < 14) {
+                return BTN_B; /* Back to Page 0 to test next class! */
+            }
+            return BTN_A; /* All 14 classes tested -> proceed to Name Keyboard! */
+        }
+        if (pid == 2) {
+            if ((g_timer % 14) != 1) return 0u;
+            /* Exercise backing out from Page 2 (Name) -> Page 1 -> Page 2 once */
+            if (!g_cca_back_p2) {
+                g_cca_back_p2 = 1;
+                g_cc_p2_step = 0;
+                return BTN_B;
+            }
+            /* Exercise keyboard: type, L/R charset switch, B backspace, type, START (OK), A */
+            {
+                int s = g_cc_p2_step++;
+                if (s == 0) return BTN_A;
+                if (s == 1) return BTN_L;
+                if (s == 2) return BTN_A;
+                if (s == 3) return BTN_R;
+                if (s == 4) return BTN_B;
+                if (s == 5) return BTN_RIGHT;
+                if (s == 6) return BTN_A;
+                if (s == 7) return BTN_START;
+                return BTN_A;
+            }
+        }
+        if (pid == 3) {
+            if ((g_timer % 20) != 1) return 0u;
+            /* Exercise backing out from Page 3 (Confirm) -> Page 2 -> Page 3 once */
+            if (!g_cca_back_p3) {
+                g_cca_back_p3 = 1;
+                g_cc_p2_step = 6; /* Re-confirm quickly on return */
+                return BTN_B;
+            }
+            return BTN_A;
+        }
+        return 0u;
+    }
+    if (gs == 12 || gs == 7 || gs == 13) {
+        return advance_ov017_input(g_timer);
     }
     return 0u;
 }
@@ -1358,9 +1523,12 @@ u32 psz_verify_tick(u32 mode) {
     g_psz_verify_dialog_capture = 1;
 
     /* Suites that manage their own boot flow from frame 0 */
-    if (mode == 6u) return tick_verify_charcreate();
-    if (mode == 8u) return tick_verify_netplay(1);
-    if (mode == 9u) return tick_verify_netplay(0);
+    if (mode == 6u)  return tick_verify_charcreate_race(0);
+    if (mode == 11u) return tick_verify_charcreate_all();
+    if (mode == 12u) return tick_verify_charcreate_race(1);
+    if (mode == 13u) return tick_verify_charcreate_race(2);
+    if (mode == 8u)  return tick_verify_netplay(1);
+    if (mode == 9u)  return tick_verify_netplay(0);
     if (mode == 10u) return tick_verify_bootcheck();
 
     if (!g_booted) {
