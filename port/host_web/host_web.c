@@ -75,6 +75,7 @@ static uint32_t g_fb_eng0_hd[GX_MAX_W * GX_MAX_H];
 static uint32_t g_fb_eng0_hd_v0[GX_MAX_W * GX_MAX_H];
 static uint32_t g_fb_eng1_rgba[DS_W * DS_H];
 static uint32_t g_fb_eng1_v0_rgba[DS_W * DS_H];
+static uint32_t g_fb_eng1_alpha_rgba[DS_W * DS_H];
 static uint32_t g_tmp_behind[DS_W * DS_H];
 static uint32_t g_tmp_front[DS_W * DS_H];
 static int16_t  g_web_audio_buf[4096 * 2];
@@ -82,6 +83,8 @@ static uint32_t g_web_fps_mode = 60u;
 static uint32_t g_web_res_scale = 2u;       /* Default 2x HD, supports 1..4 */
 static uint32_t g_web_base_w = GX_WIDE_W;   /* 256 (4:3), 308 (16:10), 342 (16:9), 448 (21:9), or Fit-to-Device */
 static uint32_t g_web_swap_lcd = 1u;        /* 1 = Main 3D on Top screen, 0 = Main 3D on Bottom screen */
+static uint32_t g_web_arm9_ptr = 0u;
+static int32_t  g_web_gamestate = -1;
 
 /* Cache SDAT ROM slices in g_aud_pool by NitroFS file_id so re-opening never grows RAM */
 #define WEB_MAX_SDAT_CACHE 16
@@ -728,6 +731,88 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
     }
 }
 
+/* Render Sub 2D engine (eng=1) with alpha=0 backdrop for transparent Single-Screen menu/title overlay */
+static void render_ds_sub_transparent_rgba(const uint8_t *mem, uint32_t *out) {
+    uint32_t io = DS_IO_BASE + 0x1000u;
+    uint32_t pal = DS_PAL_BASE + 0x0400u;
+    uint32_t bg_vram_base = 0x06200000u;
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+
+    memset(out, 0, DS_W * DS_H * sizeof(uint32_t));
+    if (disp_mode != 1) return;
+
+    for (int prio = 3; prio >= 0; prio--) {
+        for (int bg = 3; bg >= 0; bg--) {
+            if (!(dispcnt & (1u << (8 + bg)))) continue;
+            uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+            if ((bgcnt & 3u) != (uint32_t)prio) continue;
+            uint32_t char_base = bg_vram_base + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+            uint32_t scr_base  = bg_vram_base + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+            int is_8bpp = (bgcnt >> 7) & 1;
+            uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, 1, bg) : 0u;
+            uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t sz = (bgcnt >> 14) & 3u;
+            uint32_t w_mask = (sz & 1) ? 511u : 255u;
+            uint32_t h_mask = (sz & 2) ? 511u : 255u;
+            for (int y = 0; y < DS_H; y++) {
+                uint32_t sy = ((uint32_t)y + vofs) & h_mask;
+                uint32_t ty = sy >> 3, py = sy & 7u;
+                for (int x = 0; x < DS_W; x++) {
+                    uint32_t sx = ((uint32_t)x + hofs) & w_mask;
+                    uint32_t tx = sx >> 3, px = sx & 7u;
+                    uint32_t sb = 0;
+                    if (tx >= 32) sb += 1;
+                    if (ty >= 32) sb += (sz & 1) ? 2 : 1;
+                    uint32_t map_addr = scr_base + sb * 0x800u + (((ty & 31u) * 32u + (tx & 31u)) * 2u);
+                    uint16_t entry = rd16(mem, map_addr);
+                    uint32_t tile = entry & 0x3ffu;
+                    uint32_t fx = (entry & 0x400u) ? (7u - px) : px;
+                    uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+                    uint32_t cidx;
+                    if (is_8bpp) {
+                        cidx = mem[char_base + tile * 64u + fy * 8u + fx];
+                        if (cidx == 0) continue;
+                        if (ext_pal_base) {
+                            uint32_t pslot = (entry >> 12) & 0xfu;
+                            out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, ext_pal_base + (pslot * 256u + cidx) * 2u));
+                        } else {
+                            out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + cidx * 2u));
+                        }
+                    } else {
+                        uint8_t b = mem[char_base + tile * 32u + fy * 4u + (fx >> 1)];
+                        cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                        if (cidx == 0) continue;
+                        uint32_t pbank = (entry >> 12) & 0xfu;
+                        out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + (pbank * 16u + cidx) * 2u));
+                    }
+                }
+            }
+        }
+        if (dispcnt & (1u << 12)) {
+            render_ds_oam_prio(mem, 1, dispcnt, prio, out);
+        }
+    }
+
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+    for (int i = 0; i < DS_W * DS_H; i++) {
+        uint32_t p = out[i];
+        if ((p >> 24) == 0u) continue;
+        if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+            uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+            if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+            else { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+            p = (p & 0xff000000u) | (r << 16) | (g << 8) | b;
+        }
+        out[i] = argb_to_rgba(p);
+    }
+}
+
 static void pump_input_and_render(struct w2c_env *env) {
     wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
     m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(env->cur_keyinput & 0xffu);
@@ -737,9 +822,17 @@ static void pump_input_and_render(struct w2c_env *env) {
 
     uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
     g_web_swap_lcd = (powcnt >> 15) & 1u;
+    g_web_gamestate = -1;
+    if (g_web_arm9_ptr && (size_t)g_web_arm9_ptr + 0x101dfcu <= m->size) {
+        uint32_t gsm = rd32(m->data, g_web_arm9_ptr + 0x101df8u);
+        if (gsm >= 0x10000u && (size_t)gsm + 16u <= m->size) {
+            g_web_gamestate = (int32_t)rd32(m->data, gsm + 12u);
+        }
+    }
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
     render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w);
     render_ds_screen(m->data, 1, g_fb_eng1_rgba);
+    render_ds_sub_transparent_rgba(m->data, g_fb_eng1_alpha_rgba);
     env->frame_count++;
 }
 
@@ -1070,6 +1163,12 @@ uint32_t psz_web_fb_eng1_ptr(void) { return (uint32_t)(uintptr_t)g_fb_eng1_rgba;
 __attribute__((export_name("psz_web_fb_eng1_v0_ptr")))
 uint32_t psz_web_fb_eng1_v0_ptr(void) { return (uint32_t)(uintptr_t)g_fb_eng1_v0_rgba; }
 
+__attribute__((export_name("psz_web_fb_eng1_alpha_ptr")))
+uint32_t psz_web_fb_eng1_alpha_ptr(void) { return (uint32_t)(uintptr_t)g_fb_eng1_alpha_rgba; }
+
+__attribute__((export_name("psz_web_gamestate")))
+int32_t psz_web_gamestate(void) { return g_web_gamestate; }
+
 __attribute__((export_name("psz_web_swap_lcd")))
 uint32_t psz_web_swap_lcd(void) { return g_web_swap_lcd; }
 
@@ -1250,6 +1349,7 @@ int32_t psz_web_init(uint32_t rom_size) {
 
     /* 4. Apply all runtime data/vtable/dispatch relocations & boot! */
     w2c_psz__game_psz_port_apply_relocs(&g_game_inst);
+    g_web_arm9_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
     web_log_str("[web] Runtime relocations applied; booting Phantasy Star Zero...");
     u32 ok = w2c_psz__game_psz_boot_init(&g_game_inst);
     g_booted = (ok == 1u);

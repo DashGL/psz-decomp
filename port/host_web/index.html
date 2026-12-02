@@ -127,36 +127,46 @@
     width: auto;
     height: auto;
   }
+  /* Single-Screen Mode: ZERO Picture-in-Picture!
+   * botCanvas is hidden during unobstructed 3D gameplay, or overlays transparently centered
+   * over the widescreen scene during Title / Menus / CharCreate / Map (MelonMix style). */
   #stage.single #botCanvas {
-    position: absolute; right: 16px; bottom: 16px;
-    width: min(26vw, 310px); height: auto; aspect-ratio: 256 / 192;
-    border: 2px solid rgba(56,189,248,0.8); border-radius: 6px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.75);
+    display: none;
+    position: absolute;
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    height: min(calc(100vh - 92px), calc((100vw - 24px) * 0.75));
+    width: auto; aspect-ratio: 256 / 192;
+    background: transparent; border: none; box-shadow: none;
     z-index: 4;
   }
-  #stage.single.pip-large #botCanvas {
-    width: min(38vw, 440px);
+  #stage.single.sub-overlay #botCanvas {
+    display: block;
   }
-  #stage.single.pip-hidden #botCanvas {
+  #stage.single.sub-opaque #botCanvas {
+    display: block;
+    background: #000;
+    border: 1px solid rgba(56,189,248,0.55);
+    box-shadow: 0 0 0 9999px rgba(4, 8, 18, 0.72);
+  }
+  #singleHud {
     display: none;
+    position: absolute; right: 20px; bottom: 18px; z-index: 6;
+    background: rgba(10, 17, 32, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.65);
+    border-radius: 10px; padding: 8px 12px;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
   }
-  #stage.single.swapped #topCanvas {
-    position: absolute; right: 16px; top: 16px;
-    width: min(26vw, 320px); height: auto; aspect-ratio: 342 / 192;
-    border: 2px solid rgba(56,189,248,0.8); border-radius: 6px;
-    z-index: 4;
+  #stage.single.hud-visible #singleHud { display: flex; flex-direction: column; gap: 6px; }
+  .hud-row { display: flex; align-items: center; gap: 12px; }
+  .hud-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #e2e8f0; letter-spacing: 0.04em; }
+  .hud-item img { width: 22px; height: 22px; display: block; }
+  .prompt-preview {
+    display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+    margin: 0 0 14px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(11,15,24,0.55); border: 1px solid var(--border);
   }
-  #stage.single.swapped.pip-hidden #topCanvas {
-    display: none;
-  }
-  #stage.single.swapped #botCanvas {
-    position: static; display: block;
-    max-width: calc(100vw - 24px);
-    max-height: calc(100vh - 92px);
-    width: min(calc(100vw - 24px), calc((100vh - 92px) * 4 / 3));
-    height: auto; aspect-ratio: 256 / 192;
-    border: 1px solid #1e293b;
-  }
+  .prompt-preview .hud-item img { width: 24px; height: 24px; }
 
   #logDrawer {
     display: none; height: 150px; background: #070b12;
@@ -188,8 +198,8 @@
       <button id="btnMute" title="Toggle Audio Mute (M)">Sound: ON</button>
       <button id="btnLayout" title="Cycle Single / Vertical / Side-by-Side (F2)">Layout: Single</button>
       <button id="btnAspect" title="Cycle Aspect Ratio: Fit / 4:3 / 16:10 / 16:9 / 21:9 (F8)">Aspect: Fit</button>
-      <button id="btnSwap" title="Swap Main & Sub Screen in Single-Screen Mode (Tab)">Swap</button>
-      <button id="btnPip" title="Cycle Sub-Screen PIP: Corner / Large / Hidden (P)">PIP: Corner</button>
+      <button id="btnSwap" title="Toggle Sub-Screen Map / Menu Overlay (Tab)">Map/Menu</button>
+      <button id="btnHud" title="Toggle Single-Screen CC0 Button Prompts HUD (H)">HUD: ON</button>
       <button id="btnFull" title="Fullscreen (F11)">Fullscreen</button>
       <button id="btnExportSav" title="Download psz_save.sav">Export .sav</button>
       <button id="btnImportSav" title="Load psz_save.sav">Import .sav</button>
@@ -226,18 +236,19 @@
           </select>
         </div>
         <div class="setup-field">
-          <label for="selPip">Sub-Screen PIP</label>
-          <select id="selPip">
-            <option value="corner" selected>Corner PIP (Tab to Swap)</option>
-            <option value="large">Large PIP</option>
-            <option value="hidden">Hidden (Tab to Swap)</option>
+          <label for="selPrompts">Button Prompts (CC0)</label>
+          <select id="selPrompts">
+            <option value="playstation" selected>PlayStation (× ○ □ △)</option>
+            <option value="xbox">Xbox (A B X Y)</option>
+            <option value="switch">Nintendo Switch (A B X Y)</option>
+            <option value="keyboard">Keyboard</option>
           </select>
         </div>
         <div class="setup-field">
           <label for="selCtrl">Gamepad Confirm</label>
           <select id="selCtrl">
-            <option value="south" selected>PlayStation / Xbox (South = Confirm)</option>
-            <option value="east">Nintendo / Classic (East = Confirm)</option>
+            <option value="south" selected>South (PS × / Xbox A)</option>
+            <option value="east">East (PS ○ / Switch A)</option>
           </select>
         </div>
         <div class="setup-field" style="grid-column: 1 / -1;">
@@ -250,6 +261,7 @@
           </select>
         </div>
       </div>
+      <div id="promptPreview" class="prompt-preview"></div>
       <div class="drop-actions">
         <button id="btnBrowse" class="primary">Choose .nds ROM…</button>
         <button id="btnResumeCached" class="primary" style="display:none">Boot Cached ROM</button>
@@ -269,13 +281,14 @@
     <div id="stage" class="single">
       <canvas id="topCanvas" class="ds" width="684" height="384"></canvas>
       <canvas id="botCanvas" class="ds" width="256" height="192"></canvas>
+      <div id="singleHud"></div>
     </div>
   </main>
 
   <div id="logDrawer"></div>
 
   <footer>
-    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>Tab</kbd> Swap · <kbd>P</kbd> PIP · <kbd>F6</kbd> Res · <kbd>F7</kbd> FPS · <kbd>M</kbd> Mute</span>
+    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>F8</kbd> Aspect · <kbd>Tab</kbd> Map/Menu · <kbd>H</kbd> HUD · <kbd>F6</kbd> Res · <kbd>M</kbd> Mute</span>
     <span id="padStatus">Gamepad: none</span>
   </footer>
 </div>
@@ -311,18 +324,45 @@
   let running = false;
   let screenMode = localStorage.getItem("psz_web_screen_mode") || "single";
   let aspectMode = localStorage.getItem("psz_web_aspect_mode") || "fit";
-  let pipMode = localStorage.getItem("psz_web_pip_mode") || "corner";
+  let promptStyle = localStorage.getItem("psz_web_prompt_style") || "playstation";
+  let showHud = (localStorage.getItem("psz_web_show_hud") || "1") === "1";
   let confirmSouth = (localStorage.getItem("psz_web_confirm") || "south") === "south";
   let savedScale = parseInt(localStorage.getItem("psz_web_res_scale") || "2", 10);
   if (!(savedScale >= 1 && savedScale <= 4)) savedScale = 2;
   let singleSwapped = false;
+  let lastSubMode = ""; // "", "overlay", "opaque"
   let onLayoutChanged = null;
 
   $("selScreenMode").value = screenMode;
   $("selAspect").value = aspectMode;
-  $("selPip").value = pipMode;
+  $("selPrompts").value = promptStyle;
   $("selCtrl").value = confirmSouth ? "south" : "east";
   $("selScale").value = String(savedScale);
+
+  function renderPromptStrip() {
+    const p = promptStyle;
+    const okIc = confirmSouth ? "south" : "east";
+    const backIc = confirmSouth ? "east" : "south";
+    const items = [
+      [okIc, "OK / ATK"], [backIc, "BACK / DODGE"], ["west", "HEAVY"],
+      ["north", "ACT"], ["l", "CAM"], ["r", "PAL"], ["start", "MENU"],
+    ];
+    $("promptPreview").innerHTML = items
+      .map(([ic, lbl]) => `<span class="hud-item"><img src="prompts/${p}/${ic}.png" alt="${ic}">${lbl}</span>`)
+      .join("");
+    $("singleHud").innerHTML = `
+      <div class="hud-row">
+        <span class="hud-item"><img src="prompts/${p}/${okIc}.png" alt="${okIc}">ATK</span>
+        <span class="hud-item"><img src="prompts/${p}/${backIc}.png" alt="${backIc}">DODGE</span>
+        <span class="hud-item"><img src="prompts/${p}/west.png" alt="west">HEAVY</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-item"><img src="prompts/${p}/r.png" alt="r">FLIP</span>
+        <span class="hud-item"><img src="prompts/${p}/start.png" alt="start">MENU</span>
+        <span class="hud-item"><img src="prompts/${p}/select.png" alt="select">MAP</span>
+      </div>`;
+  }
+  renderPromptStrip();
 
   function computeBaseWidth() {
     if (screenMode !== "single") return 256;
@@ -330,7 +370,6 @@
     if (aspectMode === "16:10") return 308;
     if (aspectMode === "16:9") return 342;
     if (aspectMode === "21:9") return 448;
-    // Fit to Device: compute from live viewport stage size (clamped 4:3..21:9, even)
     const vw = Math.max(320, window.innerWidth - 24);
     const vh = Math.max(240, window.innerHeight - 92);
     let bw = Math.round(192 * vw / vh) & ~1;
@@ -339,7 +378,7 @@
 
   function applySingleCanvasSizing() {
     const bw = computeBaseWidth();
-    if (screenMode === "single" && !singleSwapped) {
+    if (screenMode === "single") {
       const vw = Math.max(320, window.innerWidth - 24);
       const vh = Math.max(240, window.innerHeight - 92);
       const fitW = Math.min(vw, Math.floor(vh * bw / 192));
@@ -354,9 +393,9 @@
   function syncStageClasses() {
     const cls = [screenMode];
     if (screenMode === "single") {
-      if (pipMode === "large") cls.push("pip-large");
-      else if (pipMode === "hidden") cls.push("pip-hidden");
-      if (singleSwapped) cls.push("swapped");
+      if (lastSubMode === "opaque") cls.push("sub-opaque");
+      else if (lastSubMode === "overlay") cls.push("sub-overlay");
+      else if (showHud) cls.push("hud-visible");
     }
     stage.className = cls.join(" ");
     $("btnLayout").textContent = screenMode === "single"
@@ -365,8 +404,8 @@
     $("btnAspect").style.display = screenMode === "single" ? "" : "none";
     $("btnAspect").textContent = aspectMode === "fit" ? "Aspect: Fit" : `Aspect: ${aspectMode}`;
     $("btnSwap").style.display = screenMode === "single" ? "" : "none";
-    $("btnPip").style.display = screenMode === "single" ? "" : "none";
-    $("btnPip").textContent = pipMode === "large" ? "PIP: Large" : (pipMode === "hidden" ? "PIP: Hidden" : "PIP: Corner");
+    $("btnHud").style.display = screenMode === "single" ? "" : "none";
+    $("btnHud").textContent = showHud ? "HUD: ON" : "HUD: OFF";
     applySingleCanvasSizing();
   }
   syncStageClasses();
@@ -389,14 +428,24 @@
       if (aspectMode === "fit" && onLayoutChanged) onLayoutChanged();
     }
   });
-  $("selPip").addEventListener("change", (e) => {
-    pipMode = e.target.value;
-    localStorage.setItem("psz_web_pip_mode", pipMode);
-    syncStageClasses();
+  $("selPrompts").addEventListener("change", (e) => {
+    promptStyle = e.target.value;
+    localStorage.setItem("psz_web_prompt_style", promptStyle);
+    if (promptStyle === "switch") {
+      confirmSouth = false;
+      $("selCtrl").value = "east";
+      localStorage.setItem("psz_web_confirm", "east");
+    } else if (promptStyle === "playstation" || promptStyle === "xbox") {
+      confirmSouth = true;
+      $("selCtrl").value = "south";
+      localStorage.setItem("psz_web_confirm", "south");
+    }
+    renderPromptStrip();
   });
   $("selCtrl").addEventListener("change", (e) => {
     confirmSouth = e.target.value === "south";
     localStorage.setItem("psz_web_confirm", confirmSouth ? "south" : "east");
+    renderPromptStrip();
   });
   $("selScale").addEventListener("change", (e) => {
     savedScale = parseInt(e.target.value, 10) || 2;
@@ -553,9 +602,9 @@
       syncStageClasses();
       return;
     }
-    if (e.code === "KeyP" && running && screenMode === "single" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.code === "KeyH" && running && screenMode === "single" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      cyclePip();
+      toggleHud();
       return;
     }
     if (e.code === "F11") {
@@ -642,11 +691,9 @@
     if (onLayoutChanged) onLayoutChanged();
   }
 
-  function cyclePip() {
-    const order = ["corner", "large", "hidden"];
-    pipMode = order[(order.indexOf(pipMode) + 1) % order.length];
-    localStorage.setItem("psz_web_pip_mode", pipMode);
-    $("selPip").value = pipMode;
+  function toggleHud() {
+    showHud = !showHud;
+    localStorage.setItem("psz_web_show_hud", showHud ? "1" : "0");
     syncStageClasses();
   }
 
@@ -883,6 +930,7 @@
     const fbEng0V0Ptr = wasmInst.exports.psz_web_fb_eng0_v0_ptr();
     const fbEng1Ptr = wasmInst.exports.psz_web_fb_eng1_ptr();
     const fbEng1V0Ptr = wasmInst.exports.psz_web_fb_eng1_v0_ptr();
+    const fbEng1AlphaPtr = wasmInst.exports.psz_web_fb_eng1_alpha_ptr();
 
     let resScale = savedScale;
     wasmInst.exports.psz_web_set_base_w(computeBaseWidth());
@@ -890,6 +938,7 @@
     let eng0Img = null, eng0ImgV0 = null;
     const eng1Img = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1Ptr, 256 * 192 * 4), 256, 192);
     const eng1ImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1V0Ptr, 256 * 192 * 4), 256, 192);
+    const eng1AlphaImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1AlphaPtr, 256 * 192 * 4), 256, 192);
 
     function rebuildEng0Views() {
       const w = wasmInst.exports.psz_web_eng0_w();
@@ -909,6 +958,22 @@
       const swap = wasmInst.exports.psz_web_swap_lcd() !== 0;
       const w0 = wasmInst.exports.psz_web_eng0_w();
       const h0 = wasmInst.exports.psz_web_eng0_h();
+      if (screenMode === "single") {
+        const gs = wasmInst.exports.psz_web_gamestate();
+        const wantMode = singleSwapped ? "opaque" : ((gs !== 1 && swap) ? "overlay" : "");
+        if (wantMode !== lastSubMode) {
+          lastSubMode = wantMode;
+          syncStageClasses();
+        }
+        if (topCanvas.width !== w0 || topCanvas.height !== h0) { topCanvas.width = w0; topCanvas.height = h0; }
+        topCanvas.classList.toggle("pixelated", resScale === 1);
+        topCtx.putImageData(isV0 ? eng0ImgV0 : eng0Img, 0, 0);
+        if (wantMode) {
+          if (botCanvas.width !== 256 || botCanvas.height !== 192) { botCanvas.width = 256; botCanvas.height = 192; }
+          botCtx.putImageData(wantMode === "opaque" ? (isV0 ? eng1ImgV0 : eng1Img) : eng1AlphaImg, 0, 0);
+        }
+        return;
+      }
       const cMain = swap ? topCanvas : botCanvas;
       const ctxMain = swap ? topCtx : botCtx;
       const cSub = swap ? botCanvas : topCanvas;
@@ -1084,7 +1149,7 @@
     singleSwapped = !singleSwapped;
     syncStageClasses();
   });
-  $("btnPip").addEventListener("click", cyclePip);
+  $("btnHud").addEventListener("click", toggleHud);
   $("btnFull").addEventListener("click", toggleFullscreen);
   $("btnLogs").addEventListener("click", () => {
     logDrawer.style.display = logDrawer.style.display === "block" ? "none" : "block";

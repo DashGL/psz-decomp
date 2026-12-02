@@ -1,0 +1,8 @@
+Phantasy Star Zero Controller Button Prompt Textures
+License: CC0 1.0 Universal (Creative Commons Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+All button prompt icons in this directory (PlayStation, Xbox, Nintendo Switch,
+and Keyboard) were procedurally generated cleanly from scratch by
+tools/port/gen_button_prompts.py and dedicated to the public domain (CC0).
+You may freely copy, modify, redistribute, or replace them in mods.

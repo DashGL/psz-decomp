@@ -380,29 +380,20 @@ public class MainActivity extends Activity {
             boolean landscape = w > h;
             int bw = computeBaseW(w, h);
             if (singleScreen) {
-                if (!singleSwapped) {
-                    int sw = w;
-                    int sh = (int) (sw * (DS_H / (float) bw));
-                    if (sh > h) { sh = h; sw = (int) (sh * (bw / (float) DS_H)); }
-                    int x0 = (w - sw) / 2;
-                    int y0 = (h - sh) / 2;
-                    topRect.set(x0, y0, x0 + sw, y0 + sh);
-                    int pw = (int) (sw * 0.26f);
-                    int ph = (int) (pw * (DS_H / (float) DS_W));
-                    int pm = Math.max(8, (int) (Math.min(w, h) * 0.02f));
-                    botRect.set(x0 + sw - pw - pm, y0 + sh - ph - pm, x0 + sw - pm, y0 + sh - pm);
-                } else {
-                    int sw = w;
-                    int sh = (int) (sw * (DS_H / (float) DS_W));
-                    if (sh > h) { sh = h; sw = (int) (sh * (DS_W / (float) DS_H)); }
-                    int x0 = (w - sw) / 2;
-                    int y0 = (h - sh) / 2;
-                    botRect.set(x0, y0, x0 + sw, y0 + sh);
-                    int pw = (int) (w * 0.26f);
-                    int ph = (int) (pw * (DS_H / (float) bw));
-                    int pm = Math.max(8, (int) (Math.min(w, h) * 0.02f));
-                    topRect.set(w - pw - pm, pm, w - pm, pm + ph);
-                }
+                /* Single-Screen Mode: ONE full screen — zero Picture-in-Picture! */
+                int sw = w;
+                int sh = (int) (sw * (DS_H / (float) bw));
+                if (sh > h) { sh = h; sw = (int) (sh * (bw / (float) DS_H)); }
+                int x0 = (w - sw) / 2;
+                int y0 = (h - sh) / 2;
+                topRect.set(x0, y0, x0 + sw, y0 + sh);
+
+                int subW = w;
+                int subH = (int) (subW * (DS_H / (float) DS_W));
+                if (subH > h) { subH = h; subW = (int) (subH * (DS_W / (float) DS_H)); }
+                int sx0 = (w - subW) / 2;
+                int sy0 = (h - subH) / 2;
+                botRect.set(sx0, sy0, sx0 + subW, sy0 + subH);
             } else if (landscape) {
                 int sw = w / 2;
                 int sh = (int) (sw * (DS_H / (float) DS_W));
@@ -605,9 +596,12 @@ public class MainActivity extends Activity {
                     layoutRects(c.getWidth(), c.getHeight());
                     c.drawColor(Color.rgb(11, 15, 24));
                     boolean swap = nativeGetSwapLcd() != 0;
-                    if (singleScreen && singleSwapped) {
-                        c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, bmpPaint);
-                        c.drawBitmap(swap ? eng0Bmp : eng1Bmp, null, topRect, bmpPaint);
+                    if (singleScreen) {
+                        if (singleSwapped) {
+                            c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, bmpPaint);
+                        } else {
+                            c.drawBitmap(eng0Bmp, null, topRect, bmpPaint);
+                        }
                     } else {
                         c.drawBitmap(swap ? eng0Bmp : eng1Bmp, null, topRect, bmpPaint);
                         c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, bmpPaint);

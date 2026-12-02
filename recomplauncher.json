@@ -57,7 +57,8 @@
       "new": {
         "layout": "single",
         "aspect": "fit",
-        "single_pip": "corner",
+        "hud_prompts": "true",
+        "controller_style": "auto",
         "confirm_south": "true",
         "fullscreen": "false",
         "res_scale": "2",

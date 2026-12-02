@@ -147,17 +147,19 @@ struct w2c_env {
     w2c_psz__game *game;
     SDL_Window *win;
     SDL_Renderer *ren;
-    SDL_Texture *tex_eng0; /* Main 3D+2D engine (256*res_scale x 192*res_scale) */
-    SDL_Texture *tex_eng1; /* Sub 2D engine (256 x 192) */
+    SDL_Texture *tex_eng0; /* Main 3D+2D engine (base_w*res_scale x 192*res_scale) */
+    SDL_Texture *tex_eng1; /* Sub 2D engine (256 x 192, opaque for Dual-Screen) */
+    SDL_Texture *tex_eng1_alpha; /* Sub 2D engine with transparent backdrop (Single-Screen overlay) */
+    SDL_Texture *tex_prompts[4][8]; /* CC0 PlayStation/Xbox/Switch/Keyboard button prompt icons */
     SDL_GameController *pad;
     SDL_AudioDeviceID audio_dev;
     int screen_mode;      /* PSZ_LAYOUT_SINGLE (default), DUAL_VERT, DUAL_HORIZ */
     int aspect_mode;      /* PSZ_ASPECT_FIT (default), 4_3, 16_10, 16_9, 21_9 */
     int active_base_w;    /* Active 1x Eng0 width (256..448) */
-    int single_pip;       /* PSZ_PIP_CORNER / PSZ_PIP_LARGE / PSZ_PIP_HIDDEN */
-    int single_swap;      /* 0 = Top main / Bottom PIP, 1 = Bottom main / Top PIP */
-    int controller_style; /* PSZ_CTRL_AUTO / PLAYSTATION / XBOX / NINTENDO / KEYBOARD */
-    int confirm_south;    /* 1 = South (PS X / Xbox A) -> DS A, 0 = East (PS O / Nintendo A) -> DS A */
+    int hud_prompts;      /* 1 = draw Single-Screen native CC0 button prompt HUD in gameplay */
+    int single_swap;      /* 0 = Normal Single-Screen, 1 = Full Sub-Screen (Map/Menu) overlay */
+    int controller_style; /* PSZ_CTRL_AUTO / PLAYSTATION / XBOX / SWITCH / KEYBOARD */
+    int confirm_south;    /* 1 = South (PS X / Xbox A) -> DS A, 0 = East (PS O / Switch A) -> DS A */
     int setup_complete;   /* 1 once user has confirmed First-Boot Setup */
     int fullscreen;
     int res_scale;        /* 1..4 internal 3D resolution scale (default 2 = HD) */
@@ -641,6 +643,153 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     }
 }
 
+/* Render Sub 2D engine (eng=1) with transparent backdrop (alpha=0 on untouched pixels)
+ * for MelonMix-style Single-Screen transparent menu/title overlay (zero Picture-in-Picture). */
+static void render_ds_sub_transparent(const uint8_t *mem, uint32_t *out) {
+    uint32_t io = DS_IO_BASE + 0x1000u;
+    uint32_t pal = DS_PAL_BASE + 0x0400u;
+    uint32_t bg_vram_base = 0x06200000u;
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+
+    memset(out, 0, DS_W * DS_H * sizeof(uint32_t));
+    if (disp_mode != 1) return;
+
+    for (int prio = 3; prio >= 0; prio--) {
+        for (int bg = 3; bg >= 0; bg--) {
+            if (!(dispcnt & (1u << (8 + bg)))) continue;
+            uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+            if ((bgcnt & 3u) != (uint32_t)prio) continue;
+            uint32_t char_base = bg_vram_base + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+            uint32_t scr_base  = bg_vram_base + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+            int is_8bpp = (bgcnt >> 7) & 1;
+            uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, 1, bg) : 0u;
+            uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t sz = (bgcnt >> 14) & 3u;
+            uint32_t w_mask = (sz & 1) ? 511u : 255u;
+            uint32_t h_mask = (sz & 2) ? 511u : 255u;
+            for (int y = 0; y < DS_H; y++) {
+                uint32_t sy = ((uint32_t)y + vofs) & h_mask;
+                uint32_t ty = sy >> 3, py = sy & 7u;
+                for (int x = 0; x < DS_W; x++) {
+                    uint32_t sx = ((uint32_t)x + hofs) & w_mask;
+                    uint32_t tx = sx >> 3, px = sx & 7u;
+                    uint32_t sb = 0;
+                    if (tx >= 32) sb += 1;
+                    if (ty >= 32) sb += (sz & 1) ? 2 : 1;
+                    uint32_t map_addr = scr_base + sb * 0x800u + (((ty & 31u) * 32u + (tx & 31u)) * 2u);
+                    uint16_t entry = rd16(mem, map_addr);
+                    uint32_t tile = entry & 0x3ffu;
+                    uint32_t fx = (entry & 0x400u) ? (7u - px) : px;
+                    uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+                    uint32_t cidx;
+                    if (is_8bpp) {
+                        cidx = mem[char_base + tile * 64u + fy * 8u + fx];
+                        if (cidx == 0) continue;
+                        if (ext_pal_base) {
+                            uint32_t pslot = (entry >> 12) & 0xfu;
+                            out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, ext_pal_base + (pslot * 256u + cidx) * 2u));
+                        } else {
+                            out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + cidx * 2u));
+                        }
+                    } else {
+                        uint8_t b = mem[char_base + tile * 32u + fy * 4u + (fx >> 1)];
+                        cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                        if (cidx == 0) continue;
+                        uint32_t pbank = (entry >> 12) & 0xfu;
+                        out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + (pbank * 16u + cidx) * 2u));
+                    }
+                }
+            }
+        }
+        if (dispcnt & (1u << 12)) {
+            render_ds_oam_prio(mem, 1, dispcnt, prio, out);
+        }
+    }
+
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+    if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+        for (int i = 0; i < DS_W * DS_H; i++) {
+            uint32_t p = out[i];
+            if ((p >> 24) == 0u) continue;
+            uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+            if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+            else { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+            out[i] = (p & 0xff000000u) | (r << 16) | (g << 8) | b;
+        }
+    }
+}
+
+static int read_live_gamestate(const uint8_t *ram, size_t mem_sz, uint32_t arm9_base) {
+    if (!ram || !arm9_base) return -1;
+    uint32_t ptr_off = arm9_base + (0x02101df8u - 0x02000000u);
+    if ((size_t)ptr_off + 4u > mem_sz) return -1;
+    uint32_t gsm = rd32(ram, ptr_off);
+    if (gsm < 0x10000u || (size_t)gsm + 16u > mem_sz) return -1;
+    return (int)rd32(ram, gsm + 12u);
+}
+
+/* Draw sleek Single-Screen Native Action Palette HUD with CC0 Switch/Xbox/PS/KB textures (zero PIP!). */
+static void draw_single_screen_hud(struct w2c_env *env, SDL_Rect r_main, uint16_t keyinput) {
+    if (!env->ren || !env->hud_prompts) return;
+    int plat = psz_resolve_prompt_platform(env->controller_style, env->pad);
+    int r_held = !(keyinput & (1u << 8)); /* active-low DS R */
+
+    int ic = (r_main.h >= 700) ? 32 : 24;
+    int margin = (r_main.w >= 800) ? 18 : 10;
+    int card_w = ic * 5 + 88;
+    int card_h = ic * 2 + 26;
+    int x0 = r_main.x + r_main.w - card_w - margin;
+    int y0 = r_main.y + r_main.h - card_h - margin;
+
+    SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
+    SDL_Rect bg = { x0, y0, card_w, card_h };
+    SDL_SetRenderDrawColor(env->ren, 10, 17, 32, 185);
+    SDL_RenderFillRect(env->ren, &bg);
+    SDL_SetRenderDrawColor(env->ren, r_held ? 250 : 56, r_held ? 204 : 189, r_held ? 21 : 248, 210);
+    SDL_RenderDrawRect(env->ren, &bg);
+
+    int confirm_ic = env->confirm_south ? PSZ_PROMPT_SOUTH : PSZ_PROMPT_EAST;
+    int cancel_ic  = env->confirm_south ? PSZ_PROMPT_EAST  : PSZ_PROMPT_SOUTH;
+    const int row1_ic[3] = { confirm_ic, cancel_ic, PSZ_PROMPT_WEST };
+    const char *row1_txt[3] = {
+        r_held ? "PAL4" : "ATK",
+        r_held ? "PAL5" : "DODGE",
+        r_held ? "PAL6" : "HEAVY"
+    };
+
+    int bx = x0 + 10;
+    int by = y0 + 8;
+    for (int i = 0; i < 3; i++) {
+        SDL_Texture *t = env->tex_prompts[plat][row1_ic[i]];
+        if (t) {
+            SDL_Rect dst = { bx, by, ic, ic };
+            SDL_RenderCopy(env->ren, t, NULL, &dst);
+        }
+        psz_ui_draw_text(env->ren, bx + ic + 4, by + (ic - 7) / 2, 1, 232, 240, 250, 255, row1_txt[i]);
+        bx += ic + psz_ui_text_width(row1_txt[i], 1) + 14;
+    }
+
+    int r2y = by + ic + 8;
+    int r2x = x0 + 10;
+    const int row2_ic[3] = { PSZ_PROMPT_R, PSZ_PROMPT_START, PSZ_PROMPT_SELECT };
+    const char *row2_txt[3] = { r_held ? "BACK" : "FLIP", "MENU", "MAP" };
+    for (int i = 0; i < 3; i++) {
+        SDL_Texture *t = env->tex_prompts[plat][row2_ic[i]];
+        if (t) {
+            SDL_Rect dst = { r2x, r2y, ic - 4, ic - 4 };
+            SDL_RenderCopy(env->ren, t, NULL, &dst);
+        }
+        psz_ui_draw_text(env->ren, r2x + (ic - 4) + 4, r2y + (ic - 4 - 7) / 2, 1, 164, 184, 210, 255, row2_txt[i]);
+        r2x += (ic - 4) + psz_ui_text_width(row2_txt[i], 1) + 16;
+    }
+}
+
 /* Composite Main Engine (eng 0) at native HD 3D scale (base_w*S x 192*S, where base_w is
  * 256 for 4:3, 308 for 16:10, 342 for 16:9, 448 for 21:9, or dynamic Fit-to-Device width). */
 static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
@@ -962,7 +1111,7 @@ static void open_ingame_setup_overlay(struct w2c_env *env) {
     memset(&st, 0, sizeof(st));
     st.screen_mode = env->screen_mode;
     st.aspect_mode = env->aspect_mode;
-    st.single_pip = env->single_pip;
+    st.hud_prompts = env->hud_prompts;
     st.controller_style = env->controller_style;
     st.confirm_south = env->confirm_south;
     st.res_scale = env->res_scale;
@@ -985,7 +1134,7 @@ static void open_ingame_setup_overlay(struct w2c_env *env) {
     }
     env->screen_mode = st.screen_mode;
     env->aspect_mode = st.aspect_mode;
-    env->single_pip = st.single_pip;
+    env->hud_prompts = st.hud_prompts;
     env->controller_style = st.controller_style;
     env->confirm_south = st.confirm_south;
     env->res_scale = st.res_scale;
@@ -1073,9 +1222,9 @@ static void pump_input_and_render(struct w2c_env *env) {
                              psz_aspect_label(env->aspect_mode), g_gx.w, g_gx.h);
                 } else if (sym == SDLK_TAB && env->screen_mode == PSZ_LAYOUT_SINGLE) {
                     env->single_swap = !env->single_swap;
-                } else if (sym == SDLK_p && !(mod & (KMOD_CTRL | KMOD_GUI | KMOD_ALT)) &&
+                } else if (sym == SDLK_h && !(mod & (KMOD_CTRL | KMOD_GUI | KMOD_ALT)) &&
                            env->screen_mode == PSZ_LAYOUT_SINGLE) {
-                    env->single_pip = (env->single_pip + 1) % 3;
+                    env->hud_prompts = !env->hud_prompts;
                     save_settings_ini(env);
                 } else if (sym == SDLK_F6 || (!env->debug_hotkeys && sym == SDLK_F3)) {
                     env->res_scale = (env->res_scale % GX_MAX_SCALE) + 1;
@@ -1124,7 +1273,7 @@ static void pump_input_and_render(struct w2c_env *env) {
                 if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSTICK && env->screen_mode == PSZ_LAYOUT_SINGLE) {
                     env->single_swap = !env->single_swap;
                 } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSTICK && env->screen_mode == PSZ_LAYOUT_SINGLE) {
-                    env->single_pip = (env->single_pip + 1) % 3;
+                    env->hud_prompts = !env->hud_prompts;
                     save_settings_ini(env);
                 } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_GUIDE) {
                     open_ingame_setup_overlay(env);
@@ -1255,45 +1404,36 @@ static void pump_input_and_render(struct w2c_env *env) {
             int bot_sh = swap_lcd ? DS_H : (DS_H * sc);
 
             if (env->screen_mode == PSZ_LAYOUT_SINGLE) {
-                int margin = (ww >= 640) ? 12 : 6;
-                int pip_pct = (env->single_pip == PSZ_PIP_LARGE) ? 38 : 26;
-                if (!env->single_swap) {
-                    SDL_Rect r_main = fit_aspect_rect(ww, wh, top_sw, top_sh);
-                    env->rect_top = r_main;
-                    SDL_RenderCopy(env->ren, top_tex, NULL, &r_main);
-                    if (env->single_pip != PSZ_PIP_HIDDEN) {
-                        int pw = (r_main.w * pip_pct) / 100;
-                        int ph = (pw * DS_H) / DS_W;
-                        if (ph > r_main.h / 2) { ph = r_main.h / 2; pw = (ph * DS_W) / DS_H; }
-                        SDL_Rect r_pip = { r_main.x + r_main.w - pw - margin, r_main.y + r_main.h - ph - margin, pw, ph };
-                        env->rect_bot = r_pip;
-                        SDL_Rect border = { r_pip.x - 2, r_pip.y - 2, r_pip.w + 4, r_pip.h + 4 };
-                        SDL_SetRenderDrawColor(env->ren, 12, 20, 36, 220);
-                        SDL_RenderFillRect(env->ren, &border);
-                        SDL_RenderCopy(env->ren, bot_tex, NULL, &r_pip);
-                        SDL_SetRenderDrawColor(env->ren, 56, 189, 248, 200);
-                        SDL_RenderDrawRect(env->ren, &border);
-                    } else {
-                        env->rect_bot = (SDL_Rect){ 0, 0, 0, 0 };
+                /* Single-Screen Mode: ONE clean full viewport — ZERO Picture-in-Picture! */
+                int cur_gs = read_live_gamestate(m->data, m->size, env->arm9_arena_ptr);
+                SDL_Rect r_main = fit_aspect_rect(ww, wh, eng0_w, DS_H * sc);
+                env->rect_top = r_main;
+                SDL_RenderCopy(env->ren, env->tex_eng0, NULL, &r_main);
+
+                /* In Gameplay (cur_gs == 1): show full unobstructed widescreen 3D + native CC0 HUD!
+                 * Press Tab/R3 to view full Sub-Screen (Map/Pause/Inventory) centered over the screen.
+                 * On Title/Menus/CharCreate/Facilities (cur_gs != 1 && swap_lcd == 1): transparently
+                 * composite Sub-Screen UI centered over the widescreen scene (MelonMix/psz-godot style). */
+                int show_sub_overlay = (env->single_swap || (cur_gs != 1 && swap_lcd));
+                if (show_sub_overlay) {
+                    SDL_Rect r_sub = fit_aspect_rect(ww, wh, DS_W, DS_H);
+                    env->rect_bot = r_sub;
+                    if (env->single_swap) {
+                        /* Explicit full sub-screen view (Map/Menu): dim widescreen edges + opaque crisp sub */
+                        SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
+                        SDL_SetRenderDrawColor(env->ren, 4, 8, 18, 175);
+                        SDL_Rect full = { 0, 0, ww, wh };
+                        SDL_RenderFillRect(env->ren, &full);
+                        SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_sub);
+                    } else if (env->tex_eng1_alpha) {
+                        render_ds_sub_transparent(m->data, env->fb_bot);
+                        SDL_UpdateTexture(env->tex_eng1_alpha, NULL, env->fb_bot, DS_W * (int)sizeof(uint32_t));
+                        SDL_RenderCopy(env->ren, env->tex_eng1_alpha, NULL, &r_sub);
                     }
                 } else {
-                    SDL_Rect r_main = fit_aspect_rect(ww, wh, bot_sw, bot_sh);
                     env->rect_bot = r_main;
-                    SDL_RenderCopy(env->ren, bot_tex, NULL, &r_main);
-                    if (env->single_pip != PSZ_PIP_HIDDEN) {
-                        int pw = (ww * pip_pct) / 100;
-                        int ph = (pw * top_sh) / top_sw;
-                        if (ph > wh / 3) { ph = wh / 3; pw = (ph * top_sw) / top_sh; }
-                        SDL_Rect r_pip = { ww - pw - margin, margin, pw, ph };
-                        env->rect_top = r_pip;
-                        SDL_Rect border = { r_pip.x - 2, r_pip.y - 2, r_pip.w + 4, r_pip.h + 4 };
-                        SDL_SetRenderDrawColor(env->ren, 12, 20, 36, 220);
-                        SDL_RenderFillRect(env->ren, &border);
-                        SDL_RenderCopy(env->ren, top_tex, NULL, &r_pip);
-                        SDL_SetRenderDrawColor(env->ren, 56, 189, 248, 200);
-                        SDL_RenderDrawRect(env->ren, &border);
-                    } else {
-                        env->rect_top = (SDL_Rect){ 0, 0, 0, 0 };
+                    if (cur_gs == 1) {
+                        draw_single_screen_hud(env, r_main, keyinput);
                     }
                 }
             } else if (env->screen_mode == PSZ_LAYOUT_DUAL_HORIZ) {
@@ -2046,14 +2186,12 @@ static void load_settings_ini(struct w2c_env *env) {
         } else if (strcasecmp(k, "widescreen") == 0) {
             int ws = (strcasecmp(v, "true") == 0 || strcmp(v, "1") == 0 || strcasecmp(v, "yes") == 0) ? 1 : 0;
             env->aspect_mode = ws ? PSZ_ASPECT_FIT : PSZ_ASPECT_4_3;
-        } else if (strcasecmp(k, "single_pip") == 0) {
-            if (strcasecmp(v, "large") == 0) env->single_pip = PSZ_PIP_LARGE;
-            else if (strcasecmp(v, "hidden") == 0 || strcasecmp(v, "off") == 0) env->single_pip = PSZ_PIP_HIDDEN;
-            else env->single_pip = PSZ_PIP_CORNER;
+        } else if (strcasecmp(k, "hud_prompts") == 0) {
+            env->hud_prompts = (strcasecmp(v, "true") == 0 || strcmp(v, "1") == 0 || strcasecmp(v, "yes") == 0) ? 1 : 0;
         } else if (strcasecmp(k, "controller_style") == 0) {
             if (strcasecmp(v, "playstation") == 0 || strcasecmp(v, "ps") == 0) env->controller_style = PSZ_CTRL_PLAYSTATION;
             else if (strcasecmp(v, "xbox") == 0) env->controller_style = PSZ_CTRL_XBOX;
-            else if (strcasecmp(v, "nintendo") == 0) env->controller_style = PSZ_CTRL_NINTENDO;
+            else if (strcasecmp(v, "switch") == 0 || strcasecmp(v, "nintendo") == 0) env->controller_style = PSZ_CTRL_SWITCH;
             else if (strcasecmp(v, "keyboard") == 0) env->controller_style = PSZ_CTRL_KEYBOARD;
             else env->controller_style = PSZ_CTRL_AUTO;
         } else if (strcasecmp(k, "confirm_south") == 0) {
@@ -2088,11 +2226,9 @@ static void save_settings_ini(const struct w2c_env *env) {
     if (!f) return;
     const char *layout_str = (env->screen_mode == PSZ_LAYOUT_SINGLE) ? "single"
                            : (env->screen_mode == PSZ_LAYOUT_DUAL_HORIZ ? "horizontal" : "vertical");
-    const char *pip_str = (env->single_pip == PSZ_PIP_LARGE) ? "large"
-                        : (env->single_pip == PSZ_PIP_HIDDEN ? "hidden" : "corner");
     const char *ctrl_str = (env->controller_style == PSZ_CTRL_PLAYSTATION) ? "playstation"
                          : (env->controller_style == PSZ_CTRL_XBOX ? "xbox"
-                         : (env->controller_style == PSZ_CTRL_NINTENDO ? "nintendo"
+                         : (env->controller_style == PSZ_CTRL_SWITCH ? "switch"
                          : (env->controller_style == PSZ_CTRL_KEYBOARD ? "keyboard" : "auto")));
     const char *aspect_str = (env->aspect_mode == PSZ_ASPECT_4_3) ? "4:3"
                            : (env->aspect_mode == PSZ_ASPECT_16_10 ? "16:10"
@@ -2101,7 +2237,7 @@ static void save_settings_ini(const struct w2c_env *env) {
     fprintf(f, "# Phantasy Star Zero Settings\n");
     fprintf(f, "layout = %s\n", layout_str);
     fprintf(f, "aspect = %s\n", aspect_str);
-    fprintf(f, "single_pip = %s\n", pip_str);
+    fprintf(f, "hud_prompts = %s\n", env->hud_prompts ? "true" : "false");
     fprintf(f, "controller_style = %s\n", ctrl_str);
     fprintf(f, "confirm_south = %s\n", env->confirm_south ? "true" : "false");
     fprintf(f, "setup_complete = %s\n", env->setup_complete ? "true" : "false");
@@ -2507,7 +2643,6 @@ static void print_usage(const char *prog) {
 #endif
            "  --layout single|vertical|horizontal  Screen mode (default: single; cycle live with F2)\n"
            "  --aspect fit|4:3|16:10|16:9|21:9     Single-screen aspect ratio (default: fit; cycle live with F8)\n"
-           "  --pip corner|large|hidden     Sub-screen PIP style in single-screen mode (cycle live with P)\n"
            "  --setup                       Open the Setup & Settings screen on startup (or press F1 in-game)\n"
            "  --scale <1..4>                Internal 3D resolution scale: 1x..4x (cycle live with F6)\n"
            "  --fps 30|60                   Frame rate mode: 60 FPS interpolated or 30 FPS classic (toggle F7)\n"
@@ -2571,7 +2706,6 @@ int psz_app_main(int argc, char **argv) {
     int explicit_rom = 0;
     int cli_layout = -1;
     int cli_aspect = -1;
-    int cli_pip = -1;
     int cli_setup = 0;
     int cli_fullscreen = -1;
     int cli_scale = -1;
@@ -2581,7 +2715,7 @@ int psz_app_main(int argc, char **argv) {
     env.screen_mode = PSZ_LAYOUT_SINGLE; /* Default Single-Screen on Desktop (F2 cycles Dual) */
     env.aspect_mode = PSZ_ASPECT_FIT;    /* Default Fit to Device (4:3, 16:10, 16:9, 21:9, Auto) */
     env.active_base_w = GX_WIDE_W;
-    env.single_pip = PSZ_PIP_CORNER;
+    env.hud_prompts = 1;                 /* Show CC0 PlayStation/Xbox/Switch/KB HUD prompts */
     env.controller_style = PSZ_CTRL_AUTO;
     env.confirm_south = 1;
     env.setup_complete = 0;
@@ -2650,11 +2784,6 @@ int psz_app_main(int argc, char **argv) {
             else cli_aspect = PSZ_ASPECT_FIT;
         } else if (strcmp(argv[i], "--widescreen") == 0 && i + 1 < argc) {
             cli_aspect = atoi(argv[++i]) ? PSZ_ASPECT_16_9 : PSZ_ASPECT_4_3;
-        } else if (strcmp(argv[i], "--pip") == 0 && i + 1 < argc) {
-            const char *pm = argv[++i];
-            if (strcmp(pm, "large") == 0) cli_pip = PSZ_PIP_LARGE;
-            else if (strcmp(pm, "hidden") == 0 || strcmp(pm, "off") == 0) cli_pip = PSZ_PIP_HIDDEN;
-            else cli_pip = PSZ_PIP_CORNER;
         } else if (strcmp(argv[i], "--setup") == 0) {
             cli_setup = 1;
         } else if (strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {
@@ -2735,7 +2864,6 @@ int psz_app_main(int argc, char **argv) {
     }
     if (cli_layout >= 0) env.screen_mode = cli_layout;
     if (cli_aspect >= 0) env.aspect_mode = cli_aspect;
-    if (cli_pip >= 0) env.single_pip = cli_pip;
     if (cli_fullscreen >= 0) env.fullscreen = cli_fullscreen;
     if (cli_scale >= 1) env.res_scale = cli_scale;
     else if (headless) env.res_scale = 1;
@@ -2862,7 +2990,7 @@ int psz_app_main(int argc, char **argv) {
             memset(&st, 0, sizeof(st));
             st.screen_mode = env.screen_mode;
             st.aspect_mode = env.aspect_mode;
-            st.single_pip = env.single_pip;
+            st.hud_prompts = env.hud_prompts;
             st.controller_style = env.controller_style;
             st.confirm_south = env.confirm_south;
             st.res_scale = env.res_scale;
@@ -2893,7 +3021,7 @@ int psz_app_main(int argc, char **argv) {
             }
             env.screen_mode = st.screen_mode;
             env.aspect_mode = st.aspect_mode;
-            env.single_pip = st.single_pip;
+            env.hud_prompts = st.hud_prompts;
             env.controller_style = st.controller_style;
             env.confirm_south = st.confirm_south;
             env.res_scale = st.res_scale;
@@ -2912,6 +3040,13 @@ int psz_app_main(int argc, char **argv) {
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
         recreate_eng0_texture(&env);
         env.tex_eng1 = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
+        env.tex_eng1_alpha = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
+        if (env.tex_eng1_alpha) SDL_SetTextureBlendMode(env.tex_eng1_alpha, SDL_BLENDMODE_BLEND);
+        for (int pl = 0; pl < 4; pl++) {
+            for (int ic = 0; ic < 8; ic++) {
+                env.tex_prompts[pl][ic] = psz_create_prompt_tex(env.ren, pl, ic);
+            }
+        }
     }
 
     wasm_rt_init();
@@ -3016,8 +3151,14 @@ int psz_app_main(int argc, char **argv) {
     free(env.rom_buf);
 
     if (env.pad) SDL_GameControllerClose(env.pad);
+    for (int pl = 0; pl < 4; pl++) {
+        for (int ic = 0; ic < 8; ic++) {
+            if (env.tex_prompts[pl][ic]) SDL_DestroyTexture(env.tex_prompts[pl][ic]);
+        }
+    }
     if (env.tex_eng0) SDL_DestroyTexture(env.tex_eng0);
     if (env.tex_eng1) SDL_DestroyTexture(env.tex_eng1);
+    if (env.tex_eng1_alpha) SDL_DestroyTexture(env.tex_eng1_alpha);
     if (env.ren) SDL_DestroyRenderer(env.ren);
     if (env.win) SDL_DestroyWindow(env.win);
     if (!headless) SDL_Quit();

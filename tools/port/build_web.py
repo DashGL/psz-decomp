@@ -320,6 +320,12 @@ def main():
     print(f"[OK] Linked {out_wasm} ({out_wasm.stat().st_size / (1024*1024):.2f} MiB) in {time.time() - t0:.1f}s")
 
     shutil.copy2(HOST_WEB / "index.html", WEB_OUT / "index.html")
+    prompts_src = REPO / "port" / "prompts"
+    prompts_dst = WEB_OUT / "prompts"
+    if prompts_src.is_dir():
+        if prompts_dst.exists():
+            shutil.rmtree(prompts_dst)
+        shutil.copytree(prompts_src, prompts_dst)
     (WEB_OUT / ".nojekyll").write_text("", encoding="utf-8")
     print(f"\nSUCCESS! Web build ready in {WEB_OUT} ({time.time() - t_total:.1f}s)")
     print(f"  Serve locally: python3 -m http.server 8080 --directory {WEB_OUT}")
