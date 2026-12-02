@@ -43,8 +43,8 @@ extern void  FUN_0204a4f0(void *);
 extern void  FUN_0205012c(void *);
 extern void  FUN_0205013c(void *);
 extern void  FUN_020506dc(void *, void *);
-extern void  FUN_02070bfc(void);
-extern void  FUN_02070c58(void);
+extern void *FUN_02070bfc(void);
+extern void  FUN_02070c58(void *);
 extern void  FUN_020718f8(void);
 extern void *FUN_020718e0(void);
 extern void  FUN_02071af8(void *);
@@ -1084,8 +1084,10 @@ void FUN_overlay_4__0211e8d8(void) {
         void *e = FUN_0204f3b8();
         if (e) FUN_0204f3d4(e);
     }
-    FUN_02070bfc();
-    FUN_02070c58();
+    {
+        void *bgm_seq = FUN_02070bfc();
+        if (bgm_seq) FUN_02070c58(bgm_seq);
+    }
     FUN_02090c2c(FUN_02090c20());
     if (DAT_02108c64) FUN_020325cc(DAT_02108c64);
     {

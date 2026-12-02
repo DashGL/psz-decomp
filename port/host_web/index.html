@@ -88,16 +88,19 @@
   #stage.horizontal { flex-direction: row; }
   canvas.ds {
     background: #000; border: 1px solid #1e293b; border-radius: 4px;
-    image-rendering: pixelated; image-rendering: crisp-edges;
+    image-rendering: auto;
     box-shadow: 0 10px 30px rgba(0,0,0,0.6);
     touch-action: none;
   }
+  canvas.ds.pixelated {
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
   #stage.vertical canvas.ds {
-    height: min(calc((100vh - 96px) / 2), calc((100vw - 32px) * 0.75));
+    height: min(calc((100vh - 90px) / 2), calc((100vw - 24px) * 0.75));
     width: auto; aspect-ratio: 256 / 192;
   }
   #stage.horizontal canvas.ds {
-    width: min(calc((100vw - 36px) / 2), calc((100vh - 96px) * 4 / 3));
+    width: min(calc((100vw - 28px) / 2), calc((100vh - 90px) * 4 / 3));
     height: auto; aspect-ratio: 256 / 192;
   }
 
@@ -126,6 +129,7 @@
       <span class="badge">WebAssembly · BYO ROM</span>
     </div>
     <div class="controls">
+      <button id="btnRes" title="Cycle 3D Resolution 1x–4x (F6)">Res: 2x HD</button>
       <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">60 FPS</button>
       <button id="btnMute" title="Toggle Audio Mute (M)">Sound: ON</button>
       <button id="btnLayout" title="Toggle Vertical / Side-by-Side (F2)">Layout: Vertical</button>
@@ -170,7 +174,7 @@
   <div id="logDrawer"></div>
 
   <footer>
-    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>F7</kbd> FPS · <kbd>M</kbd> Mute</span>
+    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>F6</kbd> Res 1x–4x · <kbd>F7</kbd> FPS · <kbd>M</kbd> Mute</span>
     <span id="padStatus">Gamepad: none</span>
   </footer>
 </div>
@@ -638,14 +642,39 @@
     stage.style.display = "flex";
     running = true;
 
-    const fbTopPtr = wasmInst.exports.psz_web_fb_top_ptr();
-    const fbBotPtr = wasmInst.exports.psz_web_fb_bot_ptr();
-    const fbTopV0Ptr = wasmInst.exports.psz_web_fb_top_v0_ptr();
-    const fbBotV0Ptr = wasmInst.exports.psz_web_fb_bot_v0_ptr();
-    const topImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbTopPtr, 256 * 192 * 4), 256, 192);
-    const botImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbBotPtr, 256 * 192 * 4), 256, 192);
-    const topImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbTopV0Ptr, 256 * 192 * 4), 256, 192);
-    const botImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbBotV0Ptr, 256 * 192 * 4), 256, 192);
+    const fbEng0Ptr = wasmInst.exports.psz_web_fb_eng0_ptr();
+    const fbEng0V0Ptr = wasmInst.exports.psz_web_fb_eng0_v0_ptr();
+    const fbEng1Ptr = wasmInst.exports.psz_web_fb_eng1_ptr();
+    const fbEng1V0Ptr = wasmInst.exports.psz_web_fb_eng1_v0_ptr();
+
+    let resScale = 2; // Default 2x HD (512x384); cycle 1x..4x via button or F6
+    wasmInst.exports.psz_web_set_scale(resScale);
+    let eng0Img = null, eng0ImgV0 = null;
+    const eng1Img = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1Ptr, 256 * 192 * 4), 256, 192);
+    const eng1ImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1V0Ptr, 256 * 192 * 4), 256, 192);
+
+    function rebuildEng0Views() {
+      const w = 256 * resScale, h = 192 * resScale;
+      eng0Img = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng0Ptr, w * h * 4), w, h);
+      eng0ImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng0V0Ptr, w * h * 4), w, h);
+      $("btnRes").textContent = resScale > 1 ? `Res: ${resScale}x HD` : "Res: 1x DS";
+    }
+    rebuildEng0Views();
+
+    function presentScreen(isV0) {
+      const swap = wasmInst.exports.psz_web_swap_lcd() !== 0;
+      const w0 = 256 * resScale, h0 = 192 * resScale;
+      const cMain = swap ? topCanvas : botCanvas;
+      const ctxMain = swap ? topCtx : botCtx;
+      const cSub = swap ? botCanvas : topCanvas;
+      const ctxSub = swap ? botCtx : topCtx;
+      if (cMain.width !== w0 || cMain.height !== h0) { cMain.width = w0; cMain.height = h0; }
+      if (cSub.width !== 256 || cSub.height !== 192) { cSub.width = 256; cSub.height = 192; }
+      cMain.classList.toggle("pixelated", resScale === 1);
+      cSub.classList.remove("pixelated");
+      ctxMain.putImageData(isV0 ? eng0ImgV0 : eng0Img, 0, 0);
+      ctxSub.putImageData(isV0 ? eng1ImgV0 : eng1Img, 0, 0);
+    }
 
     // WebAudio 44.1 kHz stereo stream backed by psz_audio.h (unlocked on user gesture)
     let audioCtx = null;
@@ -703,11 +732,18 @@
       wasmInst.exports.psz_web_set_fps(fpsMode);
       $("btnFps").textContent = `${fpsMode} FPS`;
     }
+    function cycleRes() {
+      resScale = (resScale % 4) + 1;
+      wasmInst.exports.psz_web_set_scale(resScale);
+      rebuildEng0Views();
+    }
+    $("btnRes").onclick = cycleRes;
     $("btnMute").onclick = toggleMute;
     $("btnFps").onclick = toggleFps;
     window.addEventListener("keydown", (e) => {
       if (!running) return;
-      if (e.code === "F7") { e.preventDefault(); toggleFps(); }
+      if (e.code === "F6") { e.preventDefault(); cycleRes(); }
+      else if (e.code === "F7") { e.preventDefault(); toggleFps(); }
       else if (e.code === "KeyM" && !e.ctrlKey && !e.metaKey && !e.altKey) { toggleMute(); }
     });
 
@@ -731,8 +767,7 @@
       if (pendingMidFrame && acc >= VBLANK_MS - 0.5) {
         acc -= VBLANK_MS;
         pendingMidFrame = false;
-        topCtx.putImageData(topImg, 0, 0);
-        botCtx.putImageData(botImg, 0, 0);
+        presentScreen(false);
         fpsFrames++;
       } else if (!pendingMidFrame && acc >= (fpsMode === 60 && stepVblanks === 2 ? VBLANK_MS : stepVblanks * VBLANK_MS) - 0.5) {
         const stepCost = (fpsMode === 60 && stepVblanks === 2) ? VBLANK_MS : stepVblanks * VBLANK_MS;
@@ -748,12 +783,10 @@
         }
         stepVblanks = vblanks;
         if (fpsMode === 60 && vblanks === 2) {
-          topCtx.putImageData(topImgV0, 0, 0);
-          botCtx.putImageData(botImgV0, 0, 0);
+          presentScreen(true);
           pendingMidFrame = true;
         } else {
-          topCtx.putImageData(topImg, 0, 0);
-          botCtx.putImageData(botImg, 0, 0);
+          presentScreen(false);
         }
         fpsFrames++;
       }

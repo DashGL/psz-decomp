@@ -41,9 +41,11 @@ public class MainActivity extends Activity {
     }
 
     private native int nativeInit(String romPath, String savePath);
+    private native void nativeSetScale(int scale);
+    private native int nativeGetSwapLcd();
     private native int nativeStepFrame(int keyLo, int keyXy, int touchX, int touchY, int touchDown,
-                                       Bitmap topBmp, Bitmap botBmp);
-    private native int nativeCopyMidpoint(Bitmap topBmp, Bitmap botBmp);
+                                       Bitmap eng0Bmp, Bitmap eng1Bmp);
+    private native int nativeCopyMidpoint(Bitmap eng0Bmp, Bitmap eng1Bmp);
     private native int nativeAudioMix(short[] outStereo, int numFrames);
     private native void nativeShutdown();
 
@@ -287,9 +289,11 @@ public class MainActivity extends Activity {
         private volatile boolean running = false;
         private volatile boolean audioPaused = false;
         private AudioTrack audioTrack;
-        private final Bitmap topBmp = Bitmap.createBitmap(DS_W, DS_H, Bitmap.Config.ARGB_8888);
-        private final Bitmap botBmp = Bitmap.createBitmap(DS_W, DS_H, Bitmap.Config.ARGB_8888);
-        private final Paint bmpPaint = new Paint();
+        private volatile int resScale = 2; // Default 2x HD (512x384); tap pill to cycle 1x..4x
+        private volatile int pendingScale = 2;
+        private Bitmap eng0Bmp = Bitmap.createBitmap(DS_W * 2, DS_H * 2, Bitmap.Config.ARGB_8888);
+        private final Bitmap eng1Bmp = Bitmap.createBitmap(DS_W, DS_H, Bitmap.Config.ARGB_8888);
+        private final Paint bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final Paint uiFill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint uiStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint uiText = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -297,13 +301,14 @@ public class MainActivity extends Activity {
         private final Rect topRect = new Rect();
         private final Rect botRect = new Rect();
         private final RectF toggleBtn = new RectF();
+        private final RectF resBtn = new RectF();
         private final RectF[] vBtns = new RectF[12]; // 0:A 1:B 2:Sel 3:Start 4:R 5:L 6:U 7:D 8:RB 9:LB 10:X 11:Y
         private final String[] vLabels = {"A","B","SEL","STA","▶","◀","▲","▼","R","L","X","Y"};
 
         GameView(Context ctx) {
             super(ctx);
             getHolder().addCallback(this);
-            bmpPaint.setFilterBitmap(false);
+            bmpPaint.setFilterBitmap(true);
             uiFill.setColor(Color.argb(95, 30, 41, 59));
             uiStroke.setStyle(Paint.Style.STROKE);
             uiStroke.setStrokeWidth(3f);
@@ -336,6 +341,7 @@ public class MainActivity extends Activity {
             float u = Math.min(w, h) * 0.11f;
             float m = u * 0.35f;
             toggleBtn.set(w - u * 1.15f, m * 0.5f, w - m * 0.4f, m * 0.5f + u * 0.55f);
+            resBtn.set(w - u * 1.15f, m * 0.5f + u * 0.68f, w - m * 0.4f, m * 0.5f + u * 1.23f);
 
             // Virtual D-pad bottom-left
             float cxL = m + u * 1.4f;
@@ -372,6 +378,10 @@ public class MainActivity extends Activity {
 
             if (act == MotionEvent.ACTION_DOWN && toggleBtn.contains(e.getX(), e.getY())) {
                 showOverlay = !showOverlay;
+                return true;
+            }
+            if (act == MotionEvent.ACTION_DOWN && resBtn.contains(e.getX(), e.getY())) {
+                pendingScale = (pendingScale % 4) + 1;
                 return true;
             }
 
@@ -488,8 +498,13 @@ public class MainActivity extends Activity {
                 try {
                     layoutRects(c.getWidth(), c.getHeight());
                     c.drawColor(Color.rgb(11, 15, 24));
-                    c.drawBitmap(topBmp, null, topRect, bmpPaint);
-                    c.drawBitmap(botBmp, null, botRect, bmpPaint);
+                    boolean swap = nativeGetSwapLcd() != 0;
+                    c.drawBitmap(swap ? eng0Bmp : eng1Bmp, null, topRect, bmpPaint);
+                    c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, bmpPaint);
+
+                    c.drawRoundRect(resBtn, 10f, 10f, uiFill);
+                    c.drawRoundRect(resBtn, 10f, 10f, uiStroke);
+                    c.drawText(resScale + "x", resBtn.centerX(), resBtn.centerY() + uiText.getTextSize() * 0.35f, uiText);
 
                     c.drawRoundRect(toggleBtn, 10f, 10f, uiFill);
                     c.drawRoundRect(toggleBtn, 10f, 10f, uiStroke);
@@ -544,16 +559,24 @@ public class MainActivity extends Activity {
             final long vblankNs = 16666667L;
             long nextNs = System.nanoTime();
             while (running) {
+                int wantScale = pendingScale;
+                if (wantScale != resScale) {
+                    resScale = wantScale;
+                    Bitmap old = eng0Bmp;
+                    eng0Bmp = Bitmap.createBitmap(DS_W * resScale, DS_H * resScale, Bitmap.Config.ARGB_8888);
+                    old.recycle();
+                    nativeSetScale(resScale);
+                }
                 int klo = 0x03ff & ~(padLoMask | vpadLoMask);
                 int kxy = 0x2c00 & ~(padXyMask | vpadXyMask);
-                int vblanks = nativeStepFrame(klo, kxy, touchX, touchY, touchDown, topBmp, botBmp);
+                int vblanks = nativeStepFrame(klo, kxy, touchX, touchY, touchDown, eng0Bmp, eng1Bmp);
                 if (vblanks == 0) break;
 
                 drawFrame();
                 nextNs = paceVBlank(nextNs, vblankNs);
 
                 if (vblanks >= 2 && running) {
-                    if (nativeCopyMidpoint(topBmp, botBmp) != 0) {
+                    if (nativeCopyMidpoint(eng0Bmp, eng1Bmp) != 0) {
                         drawFrame();
                     }
                     nextNs = paceVBlank(nextNs, vblankNs);

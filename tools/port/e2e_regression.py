@@ -410,6 +410,16 @@ def stage_verify_suite(
         if "[VERIFY SUMMARY]" in line or "[VERIFY PASS]" in line:
             summary = line.split("]", 1)[-1].strip()
             break
+    if verify_arg == "facilities":
+        for req in ("seq=12", "seq=13", "seq=22"):
+            if f"[audio] BGM start: sdat=sound/sound_data_bgm.sdat {req}" not in out:
+                errors.append(f"facilities missing live BGM trigger: {req}")
+    elif verify_arg == "story":
+        for req in ("sdat=sound/sound_data_bgm_stage01.sdat", "sdat=sound/sound_data_bgm_stage02.sdat",
+                    "sdat=sound/sound_data_bgm.sdat seq=15"):
+            if f"[audio] BGM start: {req}" not in out:
+                errors.append(f"story missing live BGM trigger: {req}")
+
     if capture_dialogs:
         total_lines = sum(v["lines"] for v in dialogs.values())
         summary = f"{summary} ({len(dialogs)} scenarios, {total_lines} dialog lines)"
@@ -554,14 +564,12 @@ def stage_audio_fps60(binary: Path, rom: Path, work_dir: Path, base_save: Path) 
             str(binary),
             "--rom",
             str(rom),
-            "--headless",
-            "650",
+            "--verify",
+            "bootcheck",
             "--fps",
             "60",
             "--save-path",
             str(save_copy),
-            "--press-seq",
-            "60:start,140:start,220:a,280:a,340:a,400:up",
             "--timeout",
             "60",
         ],
@@ -579,18 +587,59 @@ def stage_audio_fps60(binary: Path, rom: Path, work_dir: Path, base_save: Path) 
     m = RE_GX_SWAPS.search(out)
     swaps = int(m.group(1)) if m else 0
     if swaps < 350:
-        errors.append(f"expected 60 FPS interpolated gx_swaps >= 350 over 650 VBlanks, saw {swaps}")
+        errors.append(f"expected 60 FPS interpolated gx_swaps >= 350, saw {swaps}")
 
     m_mix = RE_AUDIO_MIX.search(out)
     mix_n = int(m_mix.group(1)) if m_mix else 0
     if mix_n < 100000:
         errors.append(f"expected live audio mix >= 100000 samples, saw {mix_n}")
 
+    # Verify live BGM triggers for Title (30), Menu (23), and Dairon City (12)
+    for req_seq in ("seq=30", "seq=23", "seq=12"):
+        if f"[audio] BGM start: sdat=sound/sound_data_bgm.sdat {req_seq}" not in out:
+            errors.append(f"missing live BGM trigger: {req_seq}")
+
     return StageResult(
         name="audio_fps60",
         ok=len(errors) == 0,
         elapsed=elapsed,
-        summary=f"{sdat_count} SDATs, mix={mix_n} samples, gx_swaps={swaps}/650 (60 FPS)" if not errors else errors[0],
+        summary=f"{sdat_count} SDATs, BGM 30/23/12 OK, mix={mix_n} samples, gx_swaps={swaps} (60 FPS)" if not errors else errors[0],
+        log_path=log_path,
+        errors=errors,
+    )
+
+
+def stage_audio_rom(rom: Path, work_dir: Path) -> StageResult:
+    """1:1 ROM audio verification via tools/port/audio_verify.py against all 13 SDATs."""
+    log_path = work_dir / "audio_rom.log"
+    rc, out, elapsed = run_cmd(
+        [sys.executable, str(REPO_ROOT / "tools/port/audio_verify.py"), "--rom", str(rom), "--json"],
+        log_path,
+        timeout_s=120,
+    )
+    errors: list[str] = []
+    summary = ""
+    if rc != 0:
+        errors.append(f"audio_verify.py exited rc={rc}")
+    try:
+        data = json.loads(out)
+        if not data.get("pass"):
+            errors.extend(data.get("failures", ["audio_verify.py reported failure"]))
+        summary = (
+            f"{data.get('sdat_count')} SDATs, {data.get('total_waves')} waves "
+            f"(IMA {data.get('ima_swav_bitexact')}, STRM {data.get('strm_blocks_bitexact')}), "
+            f"BGM {data.get('bgm_notes_1to1')}, Stage {data.get('stage_gv16_1to1')}, "
+            f"SFX {data.get('sfx_notes_1to1')} (glides {data.get('porta_sfx_glides')})"
+        )
+    except Exception as exc:
+        errors.append(f"failed to parse audio_verify.py JSON: {exc}")
+        summary = errors[0]
+
+    return StageResult(
+        name="audio_rom",
+        ok=len(errors) == 0,
+        elapsed=elapsed,
+        summary=summary if not errors else errors[0],
         log_path=log_path,
         errors=errors,
     )
@@ -665,6 +714,7 @@ def main() -> int:
         "tower",
         "netplay",
         "audio_fps60",
+        "audio_rom",
     ]
     selected = [s.strip() for s in args.only.split(",") if s.strip()] if args.only else all_stage_names
     unknown = [s for s in selected if s not in all_stage_names]
@@ -726,6 +776,8 @@ def main() -> int:
             parallel_specs.append(("netplay", lambda: stage_netplay(args.bin, args.rom, work_dir, base_save)))
         if "audio_fps60" in selected:
             parallel_specs.append(("audio_fps60", lambda: stage_audio_fps60(args.bin, args.rom, work_dir, base_save)))
+        if "audio_rom" in selected:
+            parallel_specs.append(("audio_rom", lambda: stage_audio_rom(args.rom, work_dir)))
 
         if parallel_specs:
             with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:

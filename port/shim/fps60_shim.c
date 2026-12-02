@@ -242,12 +242,19 @@ static void restore_curr(const SceneSnap *curr) {
 
 /* Override FUN_0200d024 (App_WaitFrameVBlanks, called with a0 = 2 in App_TickFrame) */
 void FUN_0200d024(int a0) {
-    if (FUN_0200d418(FUN_0200d16c())) {
+    int gsm_addr = FUN_0200d16c();
+    if (FUN_0200d418(gsm_addr)) {
         g_prev_snap.valid = 0;
         return;
     }
 
-    if (a0 != 2 || psz_host_fps_mode() != 60u) {
+    /* Only run 60 FPS midpoint 3D interpolation in GameState 1 (ov004 City/Field/Boss/Tower),
+     * where all 3D geometry is rendered via FUN_020343fc() AFTER FUN_0200d024(2).
+     * Other GameStates (ov000 Title clouds, ov011 CharCreate 3D portraits, ov017 VN events,
+     * ov006 Ending) submit custom GXFIFO geometry during Update() BEFORE FUN_0200d024(2),
+     * so firing an extra FUN_020343fc() + SWAP_BUFFERS mid-frame wipes or flickers them! */
+    int cur_gs = gsm_addr ? *(s32 *)((u8 *)(unsigned long)gsm_addr + 12) : -1;
+    if (a0 != 2 || psz_host_fps_mode() != 60u || cur_gs != 1) {
         g_prev_snap.valid = 0;
         do {
             FUN_02068450();

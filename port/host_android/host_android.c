@@ -17,6 +17,7 @@
 
 #include "wasm-rt.h"
 #include "psz_game.h"
+#define GX_MAX_SCALE 4
 #include "psz_gx3d.h"
 #include "psz_audio.h"
 
@@ -42,10 +43,14 @@ struct w2c_env {
     uint32_t fat_off, fat_sz;
     uint32_t rom_seek_pos;
     char save_path[1024];
-    uint32_t fb_top[DS_W * DS_H];
-    uint32_t fb_bot[DS_W * DS_H];
-    uint32_t fb_top_v0[DS_W * DS_H];
-    uint32_t fb_bot_v0[DS_W * DS_H];
+    uint32_t fb_eng0_hd[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
+    uint32_t fb_eng0_hd_v0[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
+    uint32_t fb_eng1[DS_W * DS_H];
+    uint32_t fb_eng1_v0[DS_W * DS_H];
+    uint32_t tmp_behind[DS_W * DS_H];
+    uint32_t tmp_front[DS_W * DS_H];
+    int res_scale; /* 1..4 internal 3D resolution scale (default 2 = 512x384) */
+    int swap_lcd;  /* 1 = Main 3D on Top, 0 = Main 3D on Bottom */
     int has_v0;
     int fps_mode; /* 60 = 3D midpoint interpolation, 30 = authentic DS */
     uint64_t frame_count;
@@ -429,6 +434,150 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     for (int i = 0; i < DS_W * DS_H; i++) out[i] = argb_to_rgba(out[i]);
 }
 
+/* Composite Main Engine (eng 0) at native HD 3D scale (256*S x 192*S) -> RGBA8888 */
+static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t *out_hd, int scale) {
+    if (scale <= 1) {
+        render_ds_screen(mem, 0, out_hd);
+        return;
+    }
+    const int hd_w = DS_W * scale;
+    const int hd_h = DS_H * scale;
+    uint32_t io  = DS_IO_BASE;
+    uint32_t pal = DS_PAL_BASE;
+    uint32_t bg_vram_base = 0x06000000u;
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+
+    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) && g_gx.has_front && g_gx.scale == scale);
+    if (!has_3d) {
+        render_ds_screen(mem, 0, env->tmp_behind); /* already RGBA8888 + master_bright */
+        for (int sy = 0; sy < DS_H; sy++) {
+            for (int sx = 0; sx < DS_W; sx++) {
+                uint32_t px = env->tmp_behind[sy * DS_W + sx];
+                for (int dy = 0; dy < scale; dy++) {
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    for (int dx = 0; dx < scale; dx++) row[dx] = px;
+                }
+            }
+        }
+        return;
+    }
+
+    uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
+    for (int i = 0; i < DS_W * DS_H; i++) {
+        env->tmp_behind[i] = backdrop;
+        env->tmp_front[i] = 0u;
+    }
+
+    uint32_t char_step = ((dispcnt >> 24) & 7u) * 0x10000u;
+    uint32_t scr_step  = ((dispcnt >> 27) & 7u) * 0x10000u;
+    int seen_3d = 0;
+    for (int prio = 3; prio >= 0; prio--) {
+        for (int bg = 3; bg >= 0; bg--) {
+            if (!(dispcnt & (1u << (8 + bg)))) continue;
+            uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+            if ((bgcnt & 3u) != (uint32_t)prio) continue;
+            if (bg == 0 && (dispcnt & 8u)) { seen_3d = 1; continue; }
+            uint32_t *dst2d = seen_3d ? env->tmp_front : env->tmp_behind;
+            uint32_t char_base = bg_vram_base + char_step + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+            uint32_t scr_base  = bg_vram_base + scr_step  + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+            int is_8bpp = (bgcnt >> 7) & 1;
+            uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, 0, bg) : 0u;
+            uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t sz = (bgcnt >> 14) & 3u;
+            uint32_t w_mask = (sz & 1) ? 511u : 255u;
+            uint32_t h_mask = (sz & 2) ? 511u : 255u;
+            for (int y = 0; y < DS_H; y++) {
+                uint32_t sy = ((uint32_t)y + vofs) & h_mask;
+                uint32_t ty = sy >> 3, py = sy & 7u;
+                for (int x = 0; x < DS_W; x++) {
+                    uint32_t sx = ((uint32_t)x + hofs) & w_mask;
+                    uint32_t tx = sx >> 3, px = sx & 7u;
+                    uint32_t sb = 0;
+                    if (tx >= 32) sb += 1;
+                    if (ty >= 32) sb += (sz & 1) ? 2 : 1;
+                    uint32_t map_addr = scr_base + sb * 0x800u + (((ty & 31u) * 32u + (tx & 31u)) * 2u);
+                    uint16_t entry = rd16(mem, map_addr);
+                    uint32_t tile = entry & 0x3ffu;
+                    uint32_t fx = (entry & 0x400u) ? (7u - px) : px;
+                    uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+                    uint32_t cidx;
+                    if (is_8bpp) {
+                        cidx = mem[char_base + tile * 64u + fy * 8u + fx];
+                        if (cidx == 0) continue;
+                        if (ext_pal_base) {
+                            uint32_t pslot = (entry >> 12) & 0xfu;
+                            dst2d[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, ext_pal_base + (pslot * 256u + cidx) * 2u));
+                        } else {
+                            dst2d[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + cidx * 2u));
+                        }
+                    } else {
+                        uint8_t b = mem[char_base + tile * 32u + fy * 4u + (fx >> 1)];
+                        cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                        if (cidx == 0) continue;
+                        uint32_t pbank = (entry >> 12) & 0xfu;
+                        dst2d[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + (pbank * 16u + cidx) * 2u));
+                    }
+                }
+            }
+        }
+        if (dispcnt & (1u << 12)) {
+            render_ds_oam_prio(mem, 0, dispcnt, prio, seen_3d ? env->tmp_front : env->tmp_behind);
+        }
+    }
+
+    for (int sy = 0; sy < DS_H; sy++) {
+        for (int sx = 0; sx < DS_W; sx++) {
+            uint32_t fg = env->tmp_front[sy * DS_W + sx];
+            if (fg != 0u) {
+                for (int dy = 0; dy < scale; dy++) {
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    for (int dx = 0; dx < scale; dx++) row[dx] = fg;
+                }
+            } else {
+                uint32_t bg = env->tmp_behind[sy * DS_W + sx];
+                for (int dy = 0; dy < scale; dy++) {
+                    int hy = sy * scale + dy;
+                    uint32_t *row = out_hd + hy * hd_w + sx * scale;
+                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + sx * scale;
+                    for (int dx = 0; dx < scale; dx++) {
+                        uint32_t px3 = gxr[dx];
+                        uint32_t a = px3 >> 24;
+                        if (a == 0u) row[dx] = bg;
+                        else if (a >= 250u) row[dx] = 0xff000000u | (px3 & 0x00ffffffu);
+                        else {
+                            uint32_t ia = 255u - a;
+                            uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
+                            uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
+                            uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
+                            row[dx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+    int npix = hd_w * hd_h;
+    if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+        for (int i = 0; i < npix; i++) {
+            uint32_t p = out_hd[i];
+            uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+            if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+            else { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+            out_hd[i] = argb_to_rgba(0xff000000u | (r << 16) | (g << 8) | b);
+        }
+    } else {
+        for (int i = 0; i < npix; i++) out_hd[i] = argb_to_rgba(out_hd[i]);
+    }
+}
+
 static void pump_input_and_render(struct w2c_env *env) {
     wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
     m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(env->cur_keyinput & 0xffu);
@@ -436,9 +585,10 @@ static void pump_input_and_render(struct w2c_env *env) {
     m->data[DS_KEYXY_ADDR + 0]    = (uint8_t)(env->cur_keyxy & 0xffu);
     m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(env->cur_keyxy >> 8);
     uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
-    int swap_lcd = (powcnt >> 15) & 1;
-    render_ds_screen(m->data, 0, swap_lcd ? env->fb_top : env->fb_bot);
-    render_ds_screen(m->data, 1, swap_lcd ? env->fb_bot : env->fb_top);
+    env->swap_lcd = (powcnt >> 15) & 1;
+    int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
+    render_ds_eng0_hd(env, m->data, env->fb_eng0_hd, sc);
+    render_ds_screen(m->data, 1, env->fb_eng1);
     env->frame_count++;
 }
 
@@ -471,8 +621,10 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
     if (env->vblank_pumped_this_frame == 0) {
         pump_input_and_render(env);
         if (env->fps_mode == 60) {
-            memcpy(env->fb_top_v0, env->fb_top, sizeof(env->fb_top));
-            memcpy(env->fb_bot_v0, env->fb_bot, sizeof(env->fb_bot));
+            int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
+            size_t hd_bytes = (size_t)(DS_W * sc) * (size_t)(DS_H * sc) * sizeof(uint32_t);
+            memcpy(env->fb_eng0_hd_v0, env->fb_eng0_hd, hd_bytes);
+            memcpy(env->fb_eng1_v0, env->fb_eng1, sizeof(env->fb_eng1));
             env->has_v0 = 1;
         }
     } else if (env->fps_mode == 60 && env->vblank_pumped_this_frame == 1) {
@@ -741,10 +893,13 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
     g_env.cur_keyinput = 0x03ffu;
     g_env.cur_keyxy = 0x2c00u;
     g_env.fps_mode = 60; /* Default 60 FPS 3D midpoint interpolation */
+    g_env.res_scale = 2; /* Default 2x HD (512x384) 3D resolution on Android */
+    g_env.swap_lcd = 1;
     g_env.t0_ns = now_ns();
 
     if (!wasm_rt_is_initialized()) wasm_rt_init();
     gx_init();
+    gx_set_scale(g_env.res_scale);
     g_game = (w2c_psz__game *)calloc(1, sizeof(w2c_psz__game));
     g_env.game = g_game;
     wasm2c_psz__game_instantiate(g_game, &g_env);
@@ -830,11 +985,38 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
     return g_booted ? 0 : -10;
 }
 
+static void copy_bitmap_checked(JNIEnv *jenv, jobject bmp, const uint32_t *src, uint32_t w, uint32_t h) {
+    if (!bmp || !src) return;
+    AndroidBitmapInfo info;
+    if (AndroidBitmap_getInfo(jenv, bmp, &info) != ANDROID_BITMAP_RESULT_SUCCESS) return;
+    if (info.width != w || info.height != h) return;
+    void *pix = NULL;
+    if (AndroidBitmap_lockPixels(jenv, bmp, &pix) == ANDROID_BITMAP_RESULT_SUCCESS) {
+        memcpy(pix, src, (size_t)w * (size_t)h * sizeof(uint32_t));
+        AndroidBitmap_unlockPixels(jenv, bmp);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetScale(JNIEnv *jenv, jobject thiz, jint scale) {
+    (void)jenv; (void)thiz;
+    if (scale < 1) scale = 1;
+    if (scale > GX_MAX_SCALE) scale = GX_MAX_SCALE;
+    g_env.res_scale = (int)scale;
+    gx_set_scale((int)scale);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dashgl_psz_MainActivity_nativeGetSwapLcd(JNIEnv *jenv, jobject thiz) {
+    (void)jenv; (void)thiz;
+    return (jint)g_env.swap_lcd;
+}
+
 JNIEXPORT jint JNICALL
 Java_com_dashgl_psz_MainActivity_nativeStepFrame(
     JNIEnv *jenv, jobject thiz,
     jint keyLo, jint keyXy, jint touchX, jint touchY, jint touchDown,
-    jobject topBmp, jobject botBmp
+    jobject eng0Bmp, jobject eng1Bmp
 ) {
     (void)thiz;
     if (!g_booted || !g_game) return 0;
@@ -858,38 +1040,22 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
         pump_input_and_render(&g_env);
     }
 
-    /* When 60 FPS midpoint interpolation produced 2 distinct frames (V0 + V1),
-     * return V0 in topBmp/botBmp first; Java presents V0, waits 16.67ms, then
-     * calls nativeCopyMidpoint() to present V1! */
-    const uint32_t *src_top = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_top_v0 : g_env.fb_top;
-    const uint32_t *src_bot = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_bot_v0 : g_env.fb_bot;
-
-    void *pix = NULL;
-    if (topBmp && AndroidBitmap_lockPixels(jenv, topBmp, &pix) == ANDROID_BITMAP_RESULT_SUCCESS) {
-        memcpy(pix, src_top, sizeof(g_env.fb_top));
-        AndroidBitmap_unlockPixels(jenv, topBmp);
-    }
-    if (botBmp && AndroidBitmap_lockPixels(jenv, botBmp, &pix) == ANDROID_BITMAP_RESULT_SUCCESS) {
-        memcpy(pix, src_bot, sizeof(g_env.fb_bot));
-        AndroidBitmap_unlockPixels(jenv, botBmp);
-    }
+    int sc = (g_env.res_scale >= 1 && g_env.res_scale <= GX_MAX_SCALE) ? g_env.res_scale : 1;
+    const uint32_t *src0 = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_eng0_hd_v0 : g_env.fb_eng0_hd;
+    const uint32_t *src1 = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_eng1_v0    : g_env.fb_eng1;
+    copy_bitmap_checked(jenv, eng0Bmp, src0, (uint32_t)(DS_W * sc), (uint32_t)(DS_H * sc));
+    copy_bitmap_checked(jenv, eng1Bmp, src1, DS_W, DS_H);
     if (!cont) return 0;
     return (jint)(g_env.vblank_pumped_this_frame > 0 ? g_env.vblank_pumped_this_frame : 1);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_dashgl_psz_MainActivity_nativeCopyMidpoint(JNIEnv *jenv, jobject thiz, jobject topBmp, jobject botBmp) {
+Java_com_dashgl_psz_MainActivity_nativeCopyMidpoint(JNIEnv *jenv, jobject thiz, jobject eng0Bmp, jobject eng1Bmp) {
     (void)thiz;
     if (!g_booted || !g_env.has_v0 || g_env.vblank_pumped_this_frame < 2) return 0;
-    void *pix = NULL;
-    if (topBmp && AndroidBitmap_lockPixels(jenv, topBmp, &pix) == ANDROID_BITMAP_RESULT_SUCCESS) {
-        memcpy(pix, g_env.fb_top, sizeof(g_env.fb_top));
-        AndroidBitmap_unlockPixels(jenv, topBmp);
-    }
-    if (botBmp && AndroidBitmap_lockPixels(jenv, botBmp, &pix) == ANDROID_BITMAP_RESULT_SUCCESS) {
-        memcpy(pix, g_env.fb_bot, sizeof(g_env.fb_bot));
-        AndroidBitmap_unlockPixels(jenv, botBmp);
-    }
+    int sc = (g_env.res_scale >= 1 && g_env.res_scale <= GX_MAX_SCALE) ? g_env.res_scale : 1;
+    copy_bitmap_checked(jenv, eng0Bmp, g_env.fb_eng0_hd, (uint32_t)(DS_W * sc), (uint32_t)(DS_H * sc));
+    copy_bitmap_checked(jenv, eng1Bmp, g_env.fb_eng1, DS_W, DS_H);
     return 1;
 }
 

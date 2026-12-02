@@ -23,6 +23,17 @@ typedef struct {
     float r, g, b;    /* vertex color 0..1 */
 } GxVert;
 
+/* Deferred translucent triangle (rasterized on SWAP_BUFFERS after all opaque geometry,
+ * matching Nintendo DS 3D hardware 2-pass opaque-then-translucent rendering). */
+#define GX_MAX_TRANS_TRIS 4096
+typedef struct {
+    GxVert   v0, v1, v2;
+    uint32_t poly_attr;
+    uint32_t teximage_param;
+    uint32_t pltt_base;
+    int      vp_x0, vp_y0, vp_x1, vp_y1;
+} GxTransTri;
+
 typedef struct {
     /* Packed GXFIFO decoder */
     uint8_t  fifo_cmds[4];
@@ -95,6 +106,9 @@ typedef struct {
     uint32_t dbg_culled;
     uint32_t dbg_area0;
     int      dbg_vprinted;
+
+    GxTransTri trans_tris[GX_MAX_TRANS_TRIS];
+    int        trans_cnt;
 } GxState;
 
 static GxState g_gx;
@@ -464,7 +478,8 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
     uint32_t poly_alpha = (poly_alpha5 == 0) ? 255u : (poly_alpha5 * 255u / 31u);
     uint32_t poly_mode = (g_gx.poly_attr >> 4) & 3u;
     uint32_t tex_fmt = (g_gx.teximage_param >> 26) & 7u;
-    int depth_write = (poly_alpha5 == 31u || poly_alpha5 == 0u || ((g_gx.poly_attr >> 11) & 1u));
+    int is_trans = ((poly_alpha5 > 0u && poly_alpha5 < 31u) || tex_fmt == 1u || tex_fmt == 6u);
+    int depth_write = (!is_trans || ((g_gx.poly_attr >> 11) & 1u));
 
     float u0w = v0->u * invw0, u1w = v1->u * invw1, u2w = v2->u * invw2;
     float v0w = v0->v * invw0, v1w = v1->v * invw1, v2w = v2->v * invw2;
@@ -581,9 +596,33 @@ static void gx_submit_tri(const uint8_t *ram, const GxVert *a, const GxVert *b, 
         }
     }
     if (out_n >= 3) {
-        gx_raster_tri_clipped(ram, &out_v[0], &out_v[1], &out_v[2]);
-        if (out_n == 4) {
-            gx_raster_tri_clipped(ram, &out_v[0], &out_v[2], &out_v[3]);
+        uint32_t pa5 = (g_gx.poly_attr >> 16) & 31u;
+        uint32_t tfmt = (g_gx.teximage_param >> 26) & 7u;
+        int is_trans = ((pa5 > 0u && pa5 < 31u) || tfmt == 1u || tfmt == 6u);
+        if (is_trans) {
+            if (g_gx.trans_cnt < GX_MAX_TRANS_TRIS) {
+                GxTransTri *tt = &g_gx.trans_tris[g_gx.trans_cnt++];
+                tt->v0 = out_v[0]; tt->v1 = out_v[1]; tt->v2 = out_v[2];
+                tt->poly_attr = g_gx.poly_attr;
+                tt->teximage_param = g_gx.teximage_param;
+                tt->pltt_base = g_gx.pltt_base;
+                tt->vp_x0 = g_gx.vp_x0; tt->vp_y0 = g_gx.vp_y0;
+                tt->vp_x1 = g_gx.vp_x1; tt->vp_y1 = g_gx.vp_y1;
+            }
+            if (out_n == 4 && g_gx.trans_cnt < GX_MAX_TRANS_TRIS) {
+                GxTransTri *tt = &g_gx.trans_tris[g_gx.trans_cnt++];
+                tt->v0 = out_v[0]; tt->v1 = out_v[2]; tt->v2 = out_v[3];
+                tt->poly_attr = g_gx.poly_attr;
+                tt->teximage_param = g_gx.teximage_param;
+                tt->pltt_base = g_gx.pltt_base;
+                tt->vp_x0 = g_gx.vp_x0; tt->vp_y0 = g_gx.vp_y0;
+                tt->vp_x1 = g_gx.vp_x1; tt->vp_y1 = g_gx.vp_y1;
+            }
+        } else {
+            gx_raster_tri_clipped(ram, &out_v[0], &out_v[1], &out_v[2]);
+            if (out_n == 4) {
+                gx_raster_tri_clipped(ram, &out_v[0], &out_v[2], &out_v[3]);
+            }
         }
     }
 }
@@ -947,6 +986,27 @@ static void gx_exec_cmd(uint8_t *ram, uint8_t cmd, const uint32_t *p) {
         g_gx.prim_cnt = 0;
         break;
     case 0x50: { /* SWAP_BUFFERS */
+        /* Flush deferred translucent triangles over the finalized opaque Z-buffer */
+        if (g_gx.trans_cnt > 0) {
+            uint32_t sv_pa = g_gx.poly_attr;
+            uint32_t sv_ti = g_gx.teximage_param;
+            uint32_t sv_pb = g_gx.pltt_base;
+            int sv_x0 = g_gx.vp_x0, sv_y0 = g_gx.vp_y0, sv_x1 = g_gx.vp_x1, sv_y1 = g_gx.vp_y1;
+            for (int ti = 0; ti < g_gx.trans_cnt; ti++) {
+                const GxTransTri *tt = &g_gx.trans_tris[ti];
+                g_gx.poly_attr = tt->poly_attr;
+                g_gx.teximage_param = tt->teximage_param;
+                g_gx.pltt_base = tt->pltt_base;
+                g_gx.vp_x0 = tt->vp_x0; g_gx.vp_y0 = tt->vp_y0;
+                g_gx.vp_x1 = tt->vp_x1; g_gx.vp_y1 = tt->vp_y1;
+                gx_raster_tri_clipped(ram, &tt->v0, &tt->v1, &tt->v2);
+            }
+            g_gx.poly_attr = sv_pa;
+            g_gx.teximage_param = sv_ti;
+            g_gx.pltt_base = sv_pb;
+            g_gx.vp_x0 = sv_x0; g_gx.vp_y0 = sv_y0; g_gx.vp_x1 = sv_x1; g_gx.vp_y1 = sv_y1;
+            g_gx.trans_cnt = 0;
+        }
         int npix = (g_gx.w > 0 && g_gx.h > 0) ? (g_gx.w * g_gx.h) : (GX_W * GX_H);
         memcpy(g_gx.fb_front, g_gx.fb_draw, (size_t)npix * sizeof(uint32_t));
         g_gx.has_front = 1;

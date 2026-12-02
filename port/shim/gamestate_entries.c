@@ -123,8 +123,8 @@ extern void FUN_0200cfd8(void);
 extern void FUN_02084bc4(void *);
 extern void FUN_020c11e4(void);
 extern void FUN_02090bd4(void);
-extern void FUN_02090c20(void);
-extern void FUN_02090c2c(void);
+extern void *FUN_02090c20(void);
+extern void  FUN_02090c2c(void *);
 extern void FUN_020c2b84(void *, const char *, int, int, int);
 extern int  FUN_020c2438(void *, u32, const char *, int);
 extern void FUN_020c20ec(void *);
@@ -493,8 +493,10 @@ void FUN_overlay_0__0211e690(void) {
 void FUN_overlay_0__0211e6a4(void) {
     FUN_overlay_0__0211ebb8(DAT_overlay_0__0211f76c);
     FUN_overlay_0__0211ed80(DAT_overlay_0__0211f76c);
-    FUN_02090c20();
-    FUN_02090c2c();
+    {
+        void *bm = FUN_02090c20();
+        if (bm) FUN_02090c2c(bm);
+    }
 }
 
 void *FUN_overlay_0__0211e6c0(void *self) {

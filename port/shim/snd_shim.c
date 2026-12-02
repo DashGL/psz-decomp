@@ -224,3 +224,322 @@ void FUN_020c199c(int fade_frames) { /* SndManager::StopStrm */
 void FUN_020c1ef8(int slot) { /* SndManager::StopSlotSE (called on gamestate transitions) */
     (void)slot;
 }
+
+/* ============================================================================
+ * SoundBgmManager & Area BGM / Dynamic Global Variable Logic
+ * Reconstructed from ARM9 0x020857a0, 0x02090c2c..0x020910b8, 0x02091234..0x02091588.
+ * Drives BGM playback for Dairon City, Shops, Guild, Gate, Sewer, Fields 1..7,
+ * Eternal Tower, Bosses, and per-frame dynamic music variables (18..24).
+ * ============================================================================ */
+extern u8   *DAT_02108c64;
+extern u8   *DAT_0211a52c;
+extern u16   DAT_0211a3b8[];
+extern void *DAT_0211a51c;
+extern void *DAT_0210e24c;
+extern void *DAT_02108cf4;
+
+extern void *FUN_0200d16c(void);
+extern void  FUN_020316e8(void *dst, const void *src);
+extern int   FUN_0207f45c(const void *a, const void *b);
+extern void  FUN_020c1988(int fade);
+extern int   FUN_02084bf8(void *mgr);
+extern int   FUN_02085438(void);
+extern void  FUN_02091694(void *self);
+extern void  FUN_020c1ec4(int var_no, int val);
+extern int   FUN_020513ec(void *mgr, int *out_kind);
+extern int   FUN_020513dc(void *mgr);
+extern int   FUN_020513b4(void *mgr, int arg);
+extern u32   FUN_020bbf60(void);
+extern int   FUN_0208546c(void);
+extern void *FUN_020352a4(void *mgr, int idx);
+extern u8   *FUN_02039200(void *actor);
+extern int   FUN_0207f770(void *wpn);
+extern int   FUN_020c1828(void);
+extern void  FUN_020c183c(int level);
+extern void *FUN_02070bfc(void);
+extern void  FUN_02070e50(void *bgm_seq);
+extern void  FUN_020910bc(void *self, int a, int b);
+extern int   FUN_0206d428(const void *area);
+extern int   FUN_0206d36c(const void *area, int *out_city);
+extern int   FUN_0206d3dc(const void *area, int *out_sp);
+extern int   FUN_020c1a78(u32 group, int index);
+extern int   FUN_0209158c(void *self, const void *area);
+extern void  FUN_020c1d7c(int arc, int id, int gain, u32 pan, int heap);
+extern void *FUN_02096488(void);
+extern int   FUN_0209685c(void *mgr, int idx);
+
+int FUN_020857a0(void) {
+    u8 cur_area[32];
+    int count = 0;
+    int i;
+    if (!DAT_02108c64 || !DAT_0211a52c) return 1;
+    FUN_020316e8(cur_area, DAT_02108c64 + 20);
+    for (i = 0; i < 4; i++) {
+        u8 *entry = DAT_0211a52c + i * 148;
+        if (FUN_0207f45c(entry + 144, cur_area) != 0 || entry[148] == 3) {
+            if (entry[149] != 1) {
+                count++;
+            }
+        }
+    }
+    return count;
+}
+
+static void FUN_02091438(u8 *self) {
+    if (!self) return;
+    s32 arc = *(s32 *)(self + 36);
+    if (arc == -1) return;
+    s32 id = *(s32 *)(self + 40);
+    if (id == -1) return;
+    if (*(s32 *)(self + 44) != 0) return;
+    if (*(s32 *)(self + 48) != 0) return;
+    FUN_020c1d7c(arc, id, 0, 0u, -1);
+}
+
+static void FUN_02091468(u8 *self) {
+    if (!self) return;
+    s32 zone = *(s32 *)(self + 12);
+    if (zone != -1) {
+        FUN_020c183c(*(s32 *)(self + 24));
+    }
+    switch (zone) {
+    case 0:  FUN_020c1a78(7,  -1); *(s32 *)(self + 36) = 7;  *(s32 *)(self + 40) = 0; break;
+    case 1:  FUN_020c1a78(8,  -1); *(s32 *)(self + 36) = 8;  *(s32 *)(self + 40) = 0; break;
+    case 2:  FUN_020c1a78(9,  -1); *(s32 *)(self + 36) = -1; *(s32 *)(self + 40) = -1; break;
+    case 3:  FUN_020c1a78(10, -1); *(s32 *)(self + 36) = 10; *(s32 *)(self + 40) = 0; break;
+    case 4:  FUN_020c1a78(11, -1); *(s32 *)(self + 36) = 11; *(s32 *)(self + 40) = 0; break;
+    case 5:  FUN_020c1a78(12, -1); *(s32 *)(self + 36) = 12; *(s32 *)(self + 40) = 0; break;
+    case 6:  FUN_020c1a78(13, -1); *(s32 *)(self + 36) = -1; *(s32 *)(self + 40) = -1; break;
+    case 7:  FUN_020c1a78(14, -1); *(s32 *)(self + 36) = 14; *(s32 *)(self + 40) = 0; break;
+    case 8:  FUN_020c1a78(15, -1); *(s32 *)(self + 36) = -1; *(s32 *)(self + 40) = -1; break;
+    case 9:  FUN_020c1a78(16, -1); *(s32 *)(self + 36) = 16; *(s32 *)(self + 40) = 0; break;
+    case 10: FUN_020c1a78(17, -1); *(s32 *)(self + 36) = 17; *(s32 *)(self + 40) = 0; break;
+    default: *(s32 *)(self + 36) = -1; *(s32 *)(self + 40) = -1; break;
+    }
+}
+
+static int FUN_02091234(u8 *self, const s32 *area, int arg2) {
+    int changed = 0;
+    int city_id = -1;
+    int sp_id = -1;
+    if (!self || !area) return 0;
+
+    if (FUN_0206d36c(area, &city_id)) {
+        if (city_id == 0) {
+            if (*(s32 *)(self + 8) != 13) { *(s32 *)(self + 8) = 13; changed = 1; }
+        } else if (city_id == 1 || city_id == 2) {
+            if (*(s32 *)(self + 8) != 15) { *(s32 *)(self + 8) = 15; changed = 1; }
+        } else if (city_id == 3) {
+            if (*(s32 *)(self + 8) != 16) { *(s32 *)(self + 8) = 16; changed = 1; }
+        }
+        *(s32 *)(self + 4) = 0;
+        return changed;
+    }
+
+    if (area[0] == 8) {
+        if (*(s32 *)(self + 28) != area[0] || *(s32 *)(self + 32) != area[1]) {
+            s32 bgm;
+            switch (area[1]) {
+            case 1:  bgm = 34; break;
+            case 6:  bgm = 21; break;
+            case 7:  bgm = 22; break;
+            case 8:  bgm = 24; break;
+            case 9:  bgm = 26; break;
+            case 10: FUN_020c1ec4(18, 2); bgm = 27; break;
+            case 11: bgm = 29; break;
+            default: bgm = 28; break;
+            }
+            if (*(s32 *)(self + 8) != bgm) {
+                *(s32 *)(self + 8) = bgm;
+                changed = 1;
+            }
+            *(s32 *)(self + 4) = 2;
+        }
+        return changed;
+    }
+
+    if (FUN_0206d3dc(area, &sp_id)) {
+        if (sp_id == 0) {
+            *(s32 *)(self + 8) = 12; *(s32 *)(self + 4) = 4; changed = 1;
+        } else if (sp_id == 4) {
+            *(s32 *)(self + 8) = 16; *(s32 *)(self + 4) = 4; changed = 1;
+        } else if (sp_id == 5) {
+            *(s32 *)(self + 8) = 29; *(s32 *)(self + 4) = 4; changed = 1;
+        }
+    }
+    if (changed) return changed;
+
+    if (area[1] == 3) {
+        int cleared = ((DAT_0211a3b8[0] & 2u) != 0u);
+        if (!cleared && DAT_0210e24c) {
+            cleared = (FUN_020513b4(DAT_0210e24c, arg2) != 0);
+        }
+        if (cleared) {
+            *(s32 *)(self + 8) = 20;
+            changed = 1;
+        } else {
+            switch (area[0]) {
+            case 1: *(s32 *)(self + 8) = 30; break;
+            case 2: *(s32 *)(self + 8) = 31; break;
+            case 5: *(s32 *)(self + 8) = 32; break;
+            case 6: *(s32 *)(self + 8) = 33; break;
+            case 7: *(s32 *)(self + 8) = (area[4] == 1) ? 34 : 35; break;
+            default: *(s32 *)(self + 8) = 29; break;
+            }
+            changed = 1;
+        }
+        *(s32 *)(self + 4) = 3;
+        return changed;
+    }
+
+    if (*(s32 *)(self + 4) != 1 && area[0] != 8) {
+        switch (area[0]) {
+        case 1: *(s32 *)(self + 8) = 21; break;
+        case 2: *(s32 *)(self + 8) = 23; break;
+        case 3: *(s32 *)(self + 8) = 22; break;
+        case 4: *(s32 *)(self + 8) = 25; break;
+        case 5: *(s32 *)(self + 8) = 24; break;
+        case 6: *(s32 *)(self + 8) = 26; break;
+        case 7: *(s32 *)(self + 8) = 27; break;
+        default: break;
+        }
+        changed = 1;
+        *(s32 *)(self + 4) = 1;
+    }
+    return changed;
+}
+
+void FUN_02090c2c(u8 *self) {
+    if (!self) return;
+    u8 *gsm = (u8 *)FUN_0200d16c();
+    if (!gsm || *(s32 *)(gsm + 12) != 1) return;
+
+    FUN_02091438(self);
+
+    if ((DAT_0211a3b8[0] & 2u) != 0u) {
+        s32 area_sub = *(s32 *)(self + 32);
+        int boss_clear = (area_sub == 3 && *(s32 *)(self + 8) != 20);
+        int tower_top  = (area_sub == 11 && *(s32 *)(self + 8) != 0);
+        if (boss_clear || tower_top) {
+            s32 timer = *(s32 *)(self + 52);
+            if (timer == -1) {
+                FUN_020c1988(5);
+                *(s32 *)(self + 52) = 5;
+            } else if (timer == 0) {
+                if (boss_clear) *(s32 *)(self + 8) = 20;
+                else if (tower_top) *(s32 *)(self + 8) = 0;
+                FUN_020910bc(self, 0, 1);
+                *(s32 *)(self + 52) = -1;
+            } else {
+                *(s32 *)(self + 52) = timer - 1;
+            }
+        }
+    }
+
+    if (FUN_02084bf8(DAT_0211a51c)) {
+        s16 pc = (s16)(FUN_02085438() - 1);
+        if (*(s16 *)(self + 56) != pc) {
+            FUN_02091694(self);
+            *(s16 *)(self + 56) = pc;
+        }
+    }
+
+    FUN_020c1ec4(19, (s16)(FUN_020857a0() - 1));
+
+    {
+        int kind = 0;
+        int active = DAT_0210e24c ? FUN_020513ec(DAT_0210e24c, &kind) : 0;
+        FUN_020c1ec4(21, active ? 0 : 1);
+        FUN_020c1ec4(23, (active && kind == 1) ? 0 : 1);
+    }
+
+    {
+        u32 pad = FUN_020bbf60();
+        int dir = 0;
+        if (pad & 0x40u) {
+            if (pad & 0x20u) dir = 2;
+            else if (pad & 0x10u) dir = 4;
+            else dir = 3;
+        } else if (pad & 0x80u) {
+            if (pad & 0x20u) dir = 8;
+            else if (pad & 0x10u) dir = 6;
+            else dir = 7;
+        } else if (pad & 0x20u) {
+            dir = 1;
+        } else if (pad & 0x10u) {
+            dir = 5;
+        }
+        FUN_020c1ec4(20, dir);
+    }
+
+    {
+        int wcls = 0;
+        if (DAT_02108cf4) {
+            void *actor = FUN_020352a4(DAT_02108cf4, FUN_0208546c());
+            u8 *p = actor ? FUN_02039200(actor) : (u8 *)0;
+            if (p) {
+                int w = FUN_0207f770(p + 0x158);
+                if (w >= 0 && w <= 5) wcls = w + 1;
+            }
+        }
+        FUN_020c1ec4(22, wcls);
+    }
+}
+
+void FUN_02090dfc(u8 *self) {
+    if (!self) return;
+    FUN_02091694(self);
+    if (FUN_02084bf8(DAT_0211a51c)) {
+        *(s16 *)(self + 56) = (s16)(FUN_02085438() - 1);
+    }
+    FUN_020c1ec4(19, (s16)(FUN_020857a0() - 1));
+}
+
+void FUN_02090e2c(u8 *self, const s32 *area, int arg2) {
+    if (!self || !area) return;
+    if (*(s32 *)(self + 28) == -1) {
+        *(s32 *)(self + 20) = FUN_020c1828();
+    }
+    if (FUN_02091234(self, area, arg2)) {
+        void *bgm_seq = FUN_02070bfc();
+        if (bgm_seq) FUN_02070e50(bgm_seq);
+        FUN_020c1988(0);
+        int mode = 1;
+        if (DAT_0210e24c && FUN_020513dc(DAT_0210e24c)) {
+            mode = 2;
+        }
+        FUN_020910bc(self, 0, mode);
+    }
+    if (*(s32 *)(self + 28) != area[0]) {
+        FUN_020c183c(*(s32 *)(self + 20));
+        if (FUN_0206d428(area)) {
+            FUN_020c1a78(2, -1);
+            FUN_020c1a78(3, -1);
+        } else if (FUN_0206d36c(area, (int *)0)) {
+            FUN_020c1a78(6, -1);
+        }
+        *(s32 *)(self + 24) = FUN_020c1828();
+    }
+    if (FUN_0209158c(self, area)) {
+        FUN_02091468(self);
+    }
+    if (area[0] == 7) {
+        s32 v = (area[1] == 0) ? 0 : (area[1] == 1) ? 1 : (area[1] == 2) ? 2 : -1;
+        FUN_020c1ec4(18, v);
+    }
+    *(s32 *)(self + 28) = area[0];
+    *(s32 *)(self + 32) = area[1];
+    if (*(s32 *)(self + 52) != -1) {
+        *(s32 *)(self + 52) = -1;
+    }
+}
+
+void FUN_02091040(void *self) {
+    (void)self;
+    void *m = FUN_02096488();
+    if (!m) return;
+    if (FUN_0209685c(m, 0) != -1) FUN_020c1a78(34, -1);
+    if (FUN_0209685c(m, 1) != -1) FUN_020c1a78(35, -1);
+    if (FUN_0209685c(m, 2) != -1 || FUN_0209685c(m, 3) != -1) FUN_020c1a78(37, -1);
+    if (FUN_0209685c(m, 4) != -1) FUN_020c1a78(36, -1);
+}

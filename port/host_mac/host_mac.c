@@ -1589,7 +1589,14 @@ void w2c_env_psz_host_snd_select_sdat(struct w2c_env *env, u32 slot) {
 u32 w2c_env_psz_host_snd_play_seq(struct w2c_env *env, u32 handle, u32 seq_no) {
     host_audio_lock(env);
     int ok = psz_audio_start_seq(handle, seq_no);
+    char sdat_name[128];
+    snprintf(sdat_name, sizeof(sdat_name), "%s", g_audio.last_bgm_sdat);
     host_audio_unlock(env);
+    if (ok) {
+        HOST_LOG("[audio] BGM start: sdat=%s seq=%u\n", sdat_name, seq_no);
+    } else {
+        HOST_LOG("[audio] BGM FAILED: slot=%d seq=%u\n", g_audio.cur_sdat, seq_no);
+    }
     return (u32)ok;
 }
 
@@ -1604,6 +1611,9 @@ u32 w2c_env_psz_host_snd_play_strm(struct w2c_env *env, u32 handle, u32 strm_no,
     host_audio_lock(env);
     int ok = psz_audio_start_strm(handle, strm_no, start_pos);
     host_audio_unlock(env);
+    if (ok) {
+        HOST_LOG("[audio] STRM start: strm=%u\n", strm_no);
+    }
     return (u32)ok;
 }
 
@@ -2228,7 +2238,7 @@ int psz_app_main(int argc, char **argv) {
     int cli_fps = -1;
     int cli_vol = -1;
     int cli_mute = -1;
-    env.res_scale = 2;    /* Default 2x HD (512x384) 3D resolution on desktop */
+    env.res_scale = 2;    /* Default 2x HD (512x384) 3D resolution on desktop (F6 cycles 1x..4x) */
     env.fps_mode = 60;    /* Default 60 FPS interpolated at 1.0x speed */
     env.audio_vol_pct = 100;
     env.audio_muted = 0;
@@ -2498,6 +2508,7 @@ int psz_app_main(int argc, char **argv) {
             host_log_close();
             return 1;
         }
+        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
         recreate_eng0_texture(&env);
         env.tex_eng1 = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
         for (int j = 0; j < SDL_NumJoysticks(); j++) {
@@ -2564,7 +2575,7 @@ int psz_app_main(int argc, char **argv) {
     HOST_LOG("[host] Runtime relocator patched %u internal data/vtable/dispatch pointers.\n", patched);
     env.arm9_arena_ptr = w2c_psz__game_psz_port_arena_ptr(game, 0);
 
-    rl_ach_set_info("psz-decomp", "0.4.0");
+    rl_ach_set_info("psz-decomp", "0.5.0");
     if (rl_ach_init("nds", psz_ach_read_ds_ram, &env)) {
         HOST_LOG("[ach] Connected to RecompLauncher Achievements.\n");
     }

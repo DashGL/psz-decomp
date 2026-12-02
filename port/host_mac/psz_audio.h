@@ -18,7 +18,7 @@
 
 #ifdef PSZ_AUDIO_FREESTANDING
 /* Freestanding WebAssembly build: self-contained math & dedicated audio arena */
-static uint8_t g_aud_pool[28u * 1024u * 1024u] __attribute__((aligned(16)));
+static uint8_t g_aud_pool[40u * 1024u * 1024u] __attribute__((aligned(16)));
 static size_t  g_aud_pool_pos = 0;
 
 static inline void *aud_malloc(size_t n) {
@@ -146,12 +146,52 @@ static inline int16_t ima_decode_nibble(int nib, int *pred, int *idx) {
     return (int16_t)(*pred);
 }
 
-/* DS logarithmic volume curve: 0..127 -> linear gain 0.0..1.0 */
+/* Nintendo DS NitroSDK decibel tables (0.1 dB units, -723 = -72.3 dB, 0 = 0 dB).
+ * k_ds_db_sq[v] = floor(400 * log10(v / 127)) clamped to [-723, 0] (standard DS MIDI curve). */
+static const int16_t k_ds_db_sq[128] = {
+    -723, -723, -721, -651, -601, -562, -530, -504, -480, -460, -442, -425, -410, -396, -383, -371,
+    -360, -349, -339, -330, -321, -313, -305, -297, -290, -282, -276, -269, -263, -257, -251, -245,
+    -240, -234, -229, -224, -219, -214, -210, -205, -201, -197, -192, -188, -184, -180, -176, -173,
+    -169, -165, -162, -158, -155, -152, -148, -145, -142, -139, -136, -133, -130, -127, -125, -122,
+    -119, -116, -114, -111, -109, -106, -104, -101,  -99,  -96,  -94,  -92,  -89,  -87,  -85,  -83,
+     -81,  -78,  -76,  -74,  -72,  -70,  -68,  -66,  -64,  -62,  -60,  -58,  -56,  -55,  -53,  -51,
+     -49,  -47,  -45,  -44,  -42,  -40,  -38,  -37,  -35,  -34,  -32,  -30,  -29,  -27,  -26,  -24,
+     -22,  -21,  -19,  -18,  -16,  -15,  -14,  -12,  -11,   -9,   -8,   -6,   -5,   -4,   -2,    0
+};
+
+static inline int ds_db_sq(int v) {
+    if (v <= 0) return -723;
+    if (v >= 127) return 0;
+    return k_ds_db_sq[v];
+}
+
+/* Convert 0.1 dB attenuation (-723..0) to linear gain: 10^(db/200) = 2^(db / 60.20599913) */
+static inline float ds_db_to_gain(int db_01) {
+    if (db_01 <= -723) return 0.0f;
+    if (db_01 >= 0)    return 1.0f;
+    return (float)aud_pow2((double)db_01 * (1.0 / 60.20599913279624));
+}
+
 static inline float ds_vol_to_gain(int v) {
-    if (v <= 0) return 0.0f;
-    if (v >= 127) return 1.0f;
-    float x = (float)v / 127.0f;
-    return x * x;
+    return ds_db_to_gain(ds_db_sq(v));
+}
+
+/* Exact DS NitroSDK ADSR attack coefficient (0..255) and fall rate (per 192 Hz tick) */
+static inline int ds_cnv_attack(int atk) {
+    static const uint8_t k_atk_hi[19] = {
+        143, 137, 132, 127, 123, 116, 109, 100, 92, 84, 73, 63, 51, 38, 26, 14, 5, 1, 0
+    };
+    if (atk >= 127) return 0;
+    if (atk < 0)    return 255;
+    if (atk >= 109) return (int)k_atk_hi[atk - 109];
+    return 255 - atk;
+}
+
+static inline int ds_cnv_fall(int v) {
+    if (v >= 127) return 0xffff;
+    if (v == 126) return 0x3c00;
+    if (v < 50)   return (v <= 0) ? 1 : ((v << 1) + 1);
+    return 0x1e00 / (126 - v);
 }
 
 /* ---- Decoded SWAV sample ---- */
@@ -220,6 +260,11 @@ typedef struct {
     uint8_t  bend_range; /* semitones, default 2 */
     uint8_t  note_wait;
     uint8_t  tie;
+    uint8_t  porta_key;
+    uint8_t  porta_key_set;
+    uint8_t  porta_on;
+    uint8_t  porta_time;
+    int16_t  sweep_pitch; /* 1/64th semitone units (SSEQ 0xE3) */
     uint8_t  mod_depth;
     uint8_t  mod_speed;
     uint8_t  mod_type;   /* 0=pitch, 1=vol, 2=pan */
@@ -251,6 +296,7 @@ typedef struct {
     int      fade_ticks;
     int      stop_on_fade;
 
+    int8_t   ext_pan[PSZ_AUDIO_MAX_TRACKS]; /* persists across 0x93 Open Track */
     int16_t  vars[16];
     PszTrack tracks[PSZ_AUDIO_MAX_TRACKS];
 } PszSeqPlayer;
@@ -263,6 +309,7 @@ typedef struct {
     int      sdat_slot;
     uint8_t  type;       /* 1=PCM, 2=PSG Pulse, 3=PSG Noise */
     uint8_t  duty;       /* PSG duty 0..7 */
+    uint8_t  base_note;  /* SBNK instrument root note */
     uint16_t lfsr;       /* PSG noise shift register */
 
     const PszWave *wave;
@@ -273,19 +320,26 @@ typedef struct {
     uint8_t  note;
     uint8_t  vel;
     uint8_t  inst_pan;
-    int      gate_ticks; /* ticks remaining before release (-1 = held/tie) */
+    int      gate_ticks; /* sequencer ticks remaining before release (-1 = held/tie) */
 
-    /* ADSR envelope (0.0..1.0) */
+    /* Exact Nintendo DS centibel ADSR envelope (-92544..0 = -72.3..0 dB << 7) */
     int      env_stage;  /* 0=atk, 1=dec, 2=sus, 3=rel */
-    float    env_level;
-    float    atk_rate;
-    float    dec_rate;
-    float    sus_level;
-    float    rel_rate;
+    int32_t  env_val;    /* -92544..0 */
+    int32_t  sus_val;    /* -92544..0 */
+    int      atk_coeff;  /* 0..255 */
+    int      dec_rate;   /* fall per 192 Hz tick */
+    int      rel_rate;   /* fall per 192 Hz tick */
 
-    /* Vibrato LFO */
+    /* Portamento / Pitch Sweep (1/64th semitones over 192 Hz ticks) */
+    int32_t  sweep_pitch;
+    int32_t  sweep_len;
+    int32_t  sweep_cnt;
+
+    /* Modulation LFO (pitch / volume / pan) */
     uint32_t age_ticks;
-    float    lfo_phase;
+    uint32_t lfo_counter; /* 0..32767 = 1 full cycle */
+    int      lfo_vol_db;  /* 0.1 dB delta */
+    int      lfo_pan;     /* pan delta */
 } PszVoice;
 
 /* ---- Active STRM Player (Opening / Ending vocal tracks) ---- */
@@ -338,6 +392,10 @@ typedef struct {
     uint32_t      dbg_seq_starts;
     uint32_t      dbg_se_starts;
     uint32_t      dbg_strm_starts;
+    uint32_t      dbg_note_triggers;
+    uint32_t      dbg_unk_opcodes;
+    int           last_bgm_seq;
+    char          last_bgm_sdat[128];
 } PszAudioEngine;
 
 static PszAudioEngine g_audio;
@@ -376,6 +434,9 @@ static void psz_audio_init_state(void) {
     g_audio.user_vol = 1.0f;
     g_audio.rng_state = 0x5A17C0DEu;
     g_audio.strm.cached_block = -1;
+    g_audio.last_bgm_seq = -1;
+    /* NitroSDK NNS_SndInit initializes all 16 global SeqVars (16..31) to -1 */
+    for (int i = 0; i < 16; i++) g_audio.global_vars[i] = -1;
 }
 
 static void psz_audio_shutdown_state(void) {
@@ -611,18 +672,44 @@ static int sdat_resolve_inst(const PszSdat *sd, uint16_t bank_id, uint16_t prg, 
     return 1;
 }
 
-/* DS ADSR parameter (0..127) -> envelope step per 192 Hz tick */
-static float ds_atk_rate(int v) {
-    if (v >= 127) return 1.0f;
-    if (v <= 0)   return 0.002f;
-    float secs = 0.005f + 2.5f * aud_cube((127.0f - (float)v) / 127.0f);
-    return 1.0f / (secs * 192.0f);
+/* Helper to compute voice base playback step from MIDI note & instrument root */
+static inline double psz_voice_calc_base_step(uint8_t type, const PszWave *wv, int play_note, uint8_t base_note) {
+    if (type == 1 && wv) {
+        double semi = (double)play_note - (double)base_note;
+        return ((double)wv->sample_rate / (double)PSZ_AUDIO_RATE) * aud_pow2(semi / 12.0);
+    }
+    /* PSG frequency: MIDI note 69 = A4 = 440 Hz (adjusted by base_note vs C4=60); 8-step period */
+    double adj_note = (double)play_note + (60.0 - (double)base_note);
+    double freq = 440.0 * aud_pow2((adj_note - 69.0) / 12.0);
+    return (freq * 8.0) / (double)PSZ_AUDIO_RATE;
 }
-static float ds_dec_rate(int v) {
-    if (v >= 127) return 1.0f;
-    if (v <= 0)   return 0.0005f;
-    float secs = 0.01f + 4.0f * aud_cube((127.0f - (float)v) / 127.0f);
-    return 1.0f / (secs * 192.0f);
+
+/* Compute portamento / sweep pitch parameters for a newly triggered or tied note */
+static inline void psz_voice_setup_sweep(PszVoice *vc, const PszSeqPlayer *pl, PszTrack *tr,
+                                         int play_note, uint32_t dur_ticks) {
+    int32_t sw_start = 0;
+    if (tr->porta_on || tr->porta_key_set) {
+        sw_start = ((int32_t)tr->porta_key - (int32_t)play_note) * 64;
+        tr->porta_key_set = 0;
+    } else {
+        sw_start = (int32_t)tr->sweep_pitch;
+    }
+    tr->porta_key = (uint8_t)play_note;
+
+    vc->sweep_pitch = sw_start;
+    vc->sweep_cnt = 0;
+    if (sw_start == 0) {
+        vc->sweep_len = 0;
+    } else if (tr->porta_time == 0) {
+        int tempo = pl->tempo ? (int)pl->tempo : 120;
+        int32_t len = (int32_t)(((uint64_t)dur_ticks * 240u) / (uint64_t)tempo);
+        vc->sweep_len = (len > 0) ? len : 1;
+    } else {
+        int32_t abs_sw = (sw_start < 0) ? -sw_start : sw_start;
+        int32_t pt = (int32_t)tr->porta_time;
+        int32_t len = (int32_t)(((int64_t)abs_sw * (int64_t)(pt * pt)) >> 11);
+        vc->sweep_len = (len > 0) ? len : 1;
+    }
 }
 
 /* ---- Voice Allocation & Trigger ---- */
@@ -635,6 +722,23 @@ static void psz_audio_trigger_note(int pidx, int tidx, uint8_t note, uint8_t vel
     int play_note = (int)note + (int)tr->transpose;
     if (play_note < 0) play_note = 0;
     if (play_note > 127) play_note = 127;
+
+    g_audio.dbg_note_triggers++;
+
+    /* Real DS SSEQ Tie (0xC8): update held voice pitch/velocity without retriggering attack */
+    if (tr->tie) {
+        for (int i = 0; i < PSZ_AUDIO_MAX_VOICES; i++) {
+            PszVoice *ev = &g_audio.voices[i];
+            if (ev->active && ev->player_idx == pidx && ev->track_idx == tidx && ev->env_stage < 3) {
+                psz_voice_setup_sweep(ev, pl, tr, play_note, dur_ticks);
+                ev->note = (uint8_t)play_note;
+                ev->vel = vel;
+                ev->base_step = psz_voice_calc_base_step(ev->type, ev->wave, play_note, ev->base_note);
+                ev->step = ev->base_step;
+                return;
+            }
+        }
+    }
 
     PszInstParam ip;
     if (!sdat_resolve_inst(sd, pl->bank_id, tr->prg, (uint8_t)play_note, &ip)) return;
@@ -654,9 +758,9 @@ static void psz_audio_trigger_note(int pidx, int tidx, uint8_t note, uint8_t vel
         if (!g_audio.voices[i].active) { vidx = i; break; }
     }
     if (vidx < 0) {
-        float best = 999.0f;
+        int32_t best = 0x7fffffff;
         for (int i = 0; i < PSZ_AUDIO_MAX_VOICES; i++) {
-            float score = g_audio.voices[i].env_level + (g_audio.voices[i].env_stage == 3 ? -2.0f : 0.0f);
+            int32_t score = g_audio.voices[i].env_val + (g_audio.voices[i].env_stage == 3 ? -200000 : 0);
             if (score < best) { best = score; vidx = i; }
         }
     }
@@ -670,6 +774,7 @@ static void psz_audio_trigger_note(int pidx, int tidx, uint8_t note, uint8_t vel
     vc->sdat_slot = pl->sdat_slot;
     vc->type = ip.type;
     vc->duty = (uint8_t)(ip.swav_id & 7u);
+    vc->base_note = ip.base_note;
     vc->lfsr = 0x7fffu;
     vc->wave = wv;
     vc->note = (uint8_t)play_note;
@@ -681,21 +786,20 @@ static void psz_audio_trigger_note(int pidx, int tidx, uint8_t note, uint8_t vel
     int dec = (tr->ov_dec >= 0) ? tr->ov_dec : ip.dec;
     int sus = (tr->ov_sus >= 0) ? tr->ov_sus : ip.sus;
     int rel = (tr->ov_rel >= 0) ? tr->ov_rel : ip.rel;
-    vc->atk_rate  = ds_atk_rate(atk);
-    vc->dec_rate  = ds_dec_rate(dec);
-    vc->sus_level = (float)sus / 127.0f;
-    vc->rel_rate  = ds_dec_rate(rel);
-    vc->env_stage = (atk >= 127) ? 1 : 0;
-    vc->env_level = (atk >= 127) ? 1.0f : 0.0f;
-
-    if (ip.type == 1 && wv) {
-        double semi = (double)play_note - (double)ip.base_note;
-        vc->base_step = ((double)wv->sample_rate / (double)PSZ_AUDIO_RATE) * aud_pow2(semi / 12.0);
+    vc->atk_coeff = ds_cnv_attack(atk);
+    vc->dec_rate  = ds_cnv_fall(dec);
+    vc->sus_val   = ds_db_sq(sus) * 128;
+    vc->rel_rate  = ds_cnv_fall(rel);
+    if (atk >= 127) {
+        vc->env_stage = 1;
+        vc->env_val = 0;
     } else {
-        /* PSG frequency: MIDI note 69 = A4 = 440 Hz; 8-step waveform period */
-        double freq = 440.0 * aud_pow2(((double)play_note - 69.0) / 12.0);
-        vc->base_step = (freq * 8.0) / (double)PSZ_AUDIO_RATE;
+        vc->env_stage = 0;
+        vc->env_val = -92544; /* -72.3 dB * 128 */
     }
+
+    psz_voice_setup_sweep(vc, pl, tr, play_note, dur_ticks);
+    vc->base_step = psz_voice_calc_base_step(ip.type, wv, play_note, ip.base_note);
     vc->step = vc->base_step;
 }
 
@@ -719,6 +823,7 @@ static void sseq_init_track(PszTrack *tr, uint32_t start_pc) {
     tr->pan = 64;
     tr->bend_range = 2;
     tr->note_wait = 1;
+    tr->porta_key = 60;
     tr->mod_speed = 16;
     tr->mod_range = 1;
     tr->ov_atk = tr->ov_dec = tr->ov_sus = tr->ov_rel = -1;
@@ -876,11 +981,28 @@ static void sseq_step_track(int pidx, int tidx) {
                 case 0xC4: tr->pitch_bend = (int8_t)val; break;
                 case 0xC5: tr->bend_range = (uint8_t)val; break;
                 case 0xC7: tr->note_wait = (uint8_t)(val != 0); break;
-                case 0xC8: tr->tie = (uint8_t)(val != 0); break;
+                case 0xC8: {
+                    uint8_t new_tie = (uint8_t)(val != 0);
+                    if (tr->tie && !new_tie) {
+                        /* Untie: release any held voices on this track */
+                        for (int vi = 0; vi < PSZ_AUDIO_MAX_VOICES; vi++) {
+                            PszVoice *ev = &g_audio.voices[vi];
+                            if (ev->active && ev->player_idx == pidx && ev->track_idx == tidx && ev->env_stage < 3) {
+                                ev->env_stage = 3;
+                                ev->gate_ticks = 0;
+                            }
+                        }
+                    }
+                    tr->tie = new_tie;
+                    break;
+                }
+                case 0xC9: tr->porta_key = (uint8_t)(val & 127); tr->porta_key_set = 1; break;
                 case 0xCA: tr->mod_depth = (uint8_t)val; break;
                 case 0xCB: tr->mod_speed = (uint8_t)val; break;
                 case 0xCC: tr->mod_type  = (uint8_t)val; break;
                 case 0xCD: tr->mod_range = (uint8_t)val; break;
+                case 0xCE: tr->porta_on  = (uint8_t)(val != 0); break;
+                case 0xCF: tr->porta_time = (uint8_t)(val & 127); break;
                 case 0xD0: tr->ov_atk = val & 127; break;
                 case 0xD1: tr->ov_dec = val & 127; break;
                 case 0xD2: tr->ov_sus = val & 127; break;
@@ -900,6 +1022,7 @@ static void sseq_step_track(int pidx, int tidx) {
             READ_ARG(3, val);
             if (op == 0xE0) tr->mod_delay = (uint16_t)(val & 0xffff);
             else if (op == 0xE1) pl->tempo = (uint16_t)(val > 0 ? val : 120);
+            else if (op == 0xE3) tr->sweep_pitch = (int16_t)val;
         } else if (op == 0xFC) { /* Loop End */
             if (tr->loop_sp > 0) {
                 int top = tr->loop_sp - 1;
@@ -919,7 +1042,8 @@ static void sseq_step_track(int pidx, int tidx) {
         } else if (op == 0xFF) { /* End of Track */
             tr->active = 0;
         } else {
-            /* Unknown opcode: stop track safely */
+            /* Unknown opcode: record diagnostic and stop track safely */
+            g_audio.dbg_unk_opcodes++;
             tr->active = 0;
         }
         #undef READ_ARG
@@ -978,10 +1102,19 @@ static int psz_audio_start_seq_internal(uint32_t handle_key, int is_bgm, int sda
     const uint8_t *brec = sdat_get_info(sd, 2, bank_id);
     if (!brec) return 0;
 
-    /* If BGM handle, stop any existing BGM (and STRM!) cleanly */
+    /* If BGM handle, stop any existing BGM (and STRM!) cleanly.
+     * If SFX handle (e.g. shared DAT_0211c85c+0xbc), detach old players from handle_key
+     * without killing them so concurrent SFX finish naturally and SetVol/SetPan only
+     * affect the newly started SFX (matching NitroSDK NNS_SndHandle semantics)! */
     if (is_bgm) {
         psz_audio_stop_handle(handle_key, 0);
         g_audio.strm.active = 0;
+    } else if (handle_key != 0) {
+        for (int i = 1; i < PSZ_AUDIO_MAX_PLAYERS; i++) {
+            if (g_audio.players[i].active && g_audio.players[i].handle_key == handle_key) {
+                g_audio.players[i].handle_key = 0;
+            }
+        }
     }
 
     int pidx = is_bgm ? 0 : -1;
@@ -1028,7 +1161,12 @@ static int psz_audio_start_seq(uint32_t handle_key, uint32_t seq_no) {
     if (!sdata || ssz < 0x1c || memcmp(sdata, "SSEQ", 4) != 0) return 0;
     uint32_t data_off = aud_r32(sdata + 0x18);
     if (data_off >= ssz) return 0;
-    return psz_audio_start_seq_internal(handle_key, 1, slot, sdata + data_off, ssz - data_off, 0, bank_id, vol);
+    int ok = psz_audio_start_seq_internal(handle_key, 1, slot, sdata + data_off, ssz - data_off, 0, bank_id, vol);
+    if (ok) {
+        g_audio.last_bgm_seq = (int)seq_no;
+        aud_copy_str(g_audio.last_bgm_sdat, sizeof(g_audio.last_bgm_sdat), sd->path);
+    }
+    return ok;
 }
 
 static int psz_audio_start_seqarc(uint32_t handle_key, uint32_t arc_no, uint32_t idx) {
@@ -1129,7 +1267,7 @@ static void psz_audio_set_pan(uint32_t handle_key, uint32_t track_mask, int pan)
         if (g_audio.players[i].active && g_audio.players[i].handle_key == handle_key) {
             for (int t = 0; t < PSZ_AUDIO_MAX_TRACKS; t++) {
                 if (track_mask & (1u << t)) {
-                    g_audio.players[i].tracks[t].pan_override = (int8_t)pan;
+                    g_audio.players[i].ext_pan[t] = (int8_t)pan;
                 }
             }
         }
@@ -1225,6 +1363,14 @@ static void psz_audio_tick_192hz(void) {
         int any_track = 0;
         while (pl->tempo_acc >= 240u) {
             pl->tempo_acc -= 240u;
+            /* Decrement note gate_ticks on sequencer tempo ticks (exact DS NitroSDK timing!) */
+            for (int v = 0; v < PSZ_AUDIO_MAX_VOICES; v++) {
+                PszVoice *vc = &g_audio.voices[v];
+                if (vc->active && vc->player_idx == p && vc->gate_ticks > 0) {
+                    vc->gate_ticks--;
+                    if (vc->gate_ticks == 0 && vc->env_stage < 3) vc->env_stage = 3;
+                }
+            }
             for (int t = 0; t < PSZ_AUDIO_MAX_TRACKS; t++) {
                 if (pl->tracks[t].active) sseq_step_track(p, t);
             }
@@ -1244,7 +1390,7 @@ static void psz_audio_tick_192hz(void) {
         }
     }
 
-    /* 2. Tick all active voices (gate, ADSR, pitch bend, vibrato LFO) */
+    /* 2. Tick all active voices at 192 Hz (DS ADSR, portamento/sweep, pitch bend, LFO) */
     for (int v = 0; v < PSZ_AUDIO_MAX_VOICES; v++) {
         PszVoice *vc = &g_audio.voices[v];
         if (!vc->active) continue;
@@ -1252,28 +1398,51 @@ static void psz_audio_tick_192hz(void) {
         PszTrack *tr = &pl->tracks[vc->track_idx];
 
         vc->age_ticks++;
-        if (vc->gate_ticks > 0) {
-            vc->gate_ticks--;
-            if (vc->gate_ticks == 0 && vc->env_stage < 3) vc->env_stage = 3;
-        }
 
-        /* ADSR step */
+        /* Exact Nintendo DS centibel ADSR step (-92544..0) */
         if (vc->env_stage == 0) {
-            vc->env_level += vc->atk_rate;
-            if (vc->env_level >= 1.0f) { vc->env_level = 1.0f; vc->env_stage = 1; }
+            int32_t next = (int32_t)(((int64_t)vc->env_val * (int64_t)vc->atk_coeff) >> 8);
+            if (next == vc->env_val || next >= 0) {
+                vc->env_val = 0;
+                vc->env_stage = 1;
+            } else {
+                vc->env_val = next;
+            }
         } else if (vc->env_stage == 1) {
-            vc->env_level -= vc->dec_rate;
-            if (vc->env_level <= vc->sus_level) { vc->env_level = vc->sus_level; vc->env_stage = 2; }
+            vc->env_val -= vc->dec_rate;
+            if (vc->env_val <= vc->sus_val) {
+                vc->env_val = vc->sus_val;
+                vc->env_stage = 2;
+            }
         } else if (vc->env_stage == 3) {
-            vc->env_level -= vc->rel_rate;
-            if (vc->env_level <= 0.0005f) { vc->active = 0; continue; }
+            vc->env_val -= vc->rel_rate;
+            if (vc->env_val <= -92544) {
+                vc->active = 0;
+                continue;
+            }
         }
 
-        /* Pitch bend + vibrato modulation */
+        /* Pitch bend + Portamento/Sweep + LFO (pitch / volume / pan) */
         double bend_semi = ((double)tr->pitch_bend / 128.0) * (double)tr->bend_range;
-        if (tr->mod_depth > 0 && tr->mod_type == 0 && vc->age_ticks >= tr->mod_delay) {
-            vc->lfo_phase += (float)tr->mod_speed * (6.2831853f / 192.0f) * 0.25f;
-            bend_semi += aud_sinf(vc->lfo_phase) * ((double)tr->mod_depth / 127.0) * (double)tr->mod_range * 0.5;
+        if (vc->sweep_len > 0 && vc->sweep_cnt < vc->sweep_len) {
+            double sw64 = (double)vc->sweep_pitch * (double)(vc->sweep_len - vc->sweep_cnt) / (double)vc->sweep_len;
+            bend_semi += sw64 / 64.0;
+            vc->sweep_cnt++;
+        }
+
+        vc->lfo_vol_db = 0;
+        vc->lfo_pan = 0;
+        if (tr->mod_depth > 0 && vc->age_ticks >= tr->mod_delay) {
+            vc->lfo_counter = (vc->lfo_counter + (uint32_t)tr->mod_speed * 64u) & 0x7fffu;
+            float lfo_sin = aud_sinf((float)vc->lfo_counter * (6.2831853f / 32768.0f));
+            float lfo_amp = lfo_sin * ((float)tr->mod_depth / 127.0f) * (float)tr->mod_range;
+            if (tr->mod_type == 0) {
+                bend_semi += (double)lfo_amp;
+            } else if (tr->mod_type == 1) {
+                vc->lfo_vol_db = (int)(lfo_amp * 60.0f);
+            } else if (tr->mod_type == 2) {
+                vc->lfo_pan = (int)(lfo_amp * 63.0f);
+            }
         }
         vc->step = vc->base_step * aud_pow2(bend_semi / 12.0);
     }
@@ -1332,33 +1501,35 @@ static void psz_audio_mix_s16(int16_t *out_stereo, int num_frames) {
                         vc->active = 0;
                     }
                 }
-            } else if (vc->type == 2) { /* PSG Pulse */
+            } else if (vc->type == 2) { /* PSG Pulse (DS SPU full-scale square wave) */
                 int phase8 = ((int)vc->pos) & 7;
                 int thresh = (vc->duty < 7) ? (vc->duty + 1) : 7;
-                smp = (phase8 < thresh) ? 0.35f : -0.35f;
+                smp = (phase8 < thresh) ? 0.85f : -0.85f;
                 vc->pos += vc->step;
                 if (vc->pos >= 8.0) vc->pos = aud_fmod(vc->pos, 8.0);
-            } else if (vc->type == 3) { /* PSG Noise */
+            } else if (vc->type == 3) { /* PSG Noise (15-bit DS LFSR) */
                 double prev = vc->pos;
                 vc->pos += vc->step;
                 if ((int)vc->pos != (int)prev) {
                     uint16_t b = (vc->lfsr & 1u) ^ ((vc->lfsr >> 1) & 1u);
                     vc->lfsr = (uint16_t)((vc->lfsr >> 1) | (b << 14));
                 }
-                smp = (vc->lfsr & 1u) ? 0.30f : -0.30f;
+                smp = (vc->lfsr & 1u) ? 0.75f : -0.75f;
             }
 
             PszSeqPlayer *pl = &g_audio.players[vc->player_idx];
             PszTrack *tr = &pl->tracks[vc->track_idx];
-            float gain = vc->env_level
-                       * ds_vol_to_gain(vc->vel)
-                       * ds_vol_to_gain(tr->vol)
-                       * ds_vol_to_gain(tr->expr)
-                       * ds_vol_to_gain(pl->master_vol)
-                       * ds_vol_to_gain(pl->seq_vol)
-                       * ds_vol_to_gain((int)pl->player_vol);
+            int total_db = (vc->env_val >> 7)
+                         + ds_db_sq(vc->vel)
+                         + ds_db_sq(tr->vol)
+                         + ds_db_sq(tr->expr)
+                         + ds_db_sq(pl->master_vol)
+                         + ds_db_sq(pl->seq_vol)
+                         + ds_db_sq((int)pl->player_vol)
+                         + vc->lfo_vol_db;
+            float gain = ds_db_to_gain(total_db);
 
-            int pan = (int)tr->pan + ((int)vc->inst_pan - 64) + (int)tr->pan_override;
+            int pan = (int)tr->pan + ((int)vc->inst_pan - 64) + (int)pl->ext_pan[vc->track_idx] + vc->lfo_pan;
             if (pan < 0) pan = 0;
             if (pan > 127) pan = 127;
             float p = (float)pan / 127.0f;
