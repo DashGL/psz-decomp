@@ -8,6 +8,7 @@
 #include <android/bitmap.h>
 #include <android/log.h>
 #include <ctype.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +18,7 @@
 #include "wasm-rt.h"
 #include "psz_game.h"
 #include "psz_gx3d.h"
+#include "psz_audio.h"
 
 #define LOG_TAG "PSZ"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  LOG_TAG, __VA_ARGS__)
@@ -42,6 +44,10 @@ struct w2c_env {
     char save_path[1024];
     uint32_t fb_top[DS_W * DS_H];
     uint32_t fb_bot[DS_W * DS_H];
+    uint32_t fb_top_v0[DS_W * DS_H];
+    uint32_t fb_bot_v0[DS_W * DS_H];
+    int has_v0;
+    int fps_mode; /* 60 = 3D midpoint interpolation, 30 = authentic DS */
     uint64_t frame_count;
     uint64_t t0_ns;
     int vblank_pumped_this_frame;
@@ -53,6 +59,7 @@ struct w2c_env {
 static struct w2c_env g_env;
 static w2c_psz__game *g_game = NULL;
 static int g_booted = 0;
+static pthread_mutex_t g_aud_mtx = PTHREAD_MUTEX_INITIALIZER;
 
 void psz_log_call_indirect_fail(unsigned int idx, unsigned int table_size) {
     LOGE("[CALL_INDIRECT FAIL] idx=%u table_size=%u", idx, table_size);
@@ -463,6 +470,14 @@ void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) { (void)env; (
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
     if (env->vblank_pumped_this_frame == 0) {
         pump_input_and_render(env);
+        if (env->fps_mode == 60) {
+            memcpy(env->fb_top_v0, env->fb_top, sizeof(env->fb_top));
+            memcpy(env->fb_bot_v0, env->fb_bot, sizeof(env->fb_bot));
+            env->has_v0 = 1;
+        }
+    } else if (env->fps_mode == 60 && env->vblank_pumped_this_frame == 1) {
+        /* Render interpolated t=0.5 midpoint 3D frame into fb_top / fb_bot */
+        pump_input_and_render(env);
     } else {
         env->frame_count++;
     }
@@ -565,27 +580,137 @@ void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 a) { (void)env;(voi
 u32  w2c_env_psz_host_net_send(struct w2c_env *env, u32 p, u32 n) { (void)env;(void)p;(void)n; return (u32)-1; }
 u32  w2c_env_psz_host_net_poll(struct w2c_env *env, u32 o, u32 m) { (void)env;(void)o;(void)m; return 0u; }
 
-/* DS Audio & 60 FPS hooks (Android AudioTrack backend planned next) */
-void w2c_env_psz_host_snd_init(struct w2c_env *env) { (void)env; }
-u32  w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 s, u32 p) { (void)env;(void)s;(void)p; return 1u; }
-void w2c_env_psz_host_snd_select_sdat(struct w2c_env *env, u32 s) { (void)env;(void)s; }
-u32  w2c_env_psz_host_snd_play_seq(struct w2c_env *env, u32 h, u32 n) { (void)env;(void)h;(void)n; return 0u; }
-u32  w2c_env_psz_host_snd_play_seqarc(struct w2c_env *env, u32 h, u32 a, u32 i) { (void)env;(void)h;(void)a;(void)i; return 0u; }
-u32  w2c_env_psz_host_snd_play_strm(struct w2c_env *env, u32 h, u32 n, u32 p) { (void)env;(void)h;(void)n;(void)p; return 0u; }
-void w2c_env_psz_host_snd_stop(struct w2c_env *env, u32 h, u32 f) { (void)env;(void)h;(void)f; }
-void w2c_env_psz_host_snd_stop_all(struct w2c_env *env, u32 f) { (void)env;(void)f; }
-void w2c_env_psz_host_snd_set_vol(struct w2c_env *env, u32 h, u32 v, u32 f) { (void)env;(void)h;(void)v;(void)f; }
-void w2c_env_psz_host_snd_set_pan(struct w2c_env *env, u32 h, u32 m, u32 p) { (void)env;(void)h;(void)m;(void)p; }
-void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *env, u32 v) { (void)env;(void)v; }
-u32  w2c_env_psz_host_snd_is_active(struct w2c_env *env, u32 h) { (void)env;(void)h; return 0u; }
-u32  w2c_env_psz_host_snd_var(struct w2c_env *env, u32 h, u32 v, u32 w, u32 val) { (void)env;(void)h;(void)v;(void)w;(void)val; return 0u; }
-u32  w2c_env_psz_host_fps_mode(struct w2c_env *env) { (void)env; return 30u; }
+/* ---- DS Audio Engine (SDAT / SSEQ / SSAR / SBNK / SWAR / STRM) & 60 FPS ---- */
+void w2c_env_psz_host_snd_init(struct w2c_env *env) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    psz_audio_init_state();
+    pthread_mutex_unlock(&g_aud_mtx);
+    LOGI("[audio] Android DS audio engine initialized (44.1 kHz stereo)");
+}
+
+u32 w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 slot, u32 path_ptr) {
+    const char *raw = (const char *)mem_ptr(env, path_ptr);
+    if (!raw || !env->rom_buf) return 0u;
+    const char *rel = raw;
+    if (strncmp(rel, "rom:", 4) == 0) rel += 4;
+    while (*rel == '/') rel++;
+    int fid = nds_fnt_find_file_id(env, rel);
+    uint32_t fstart = 0, fsize = 0;
+    int ok = 0;
+    if (fid >= 0 && rom_fid_bounds(env, (uint32_t)fid, &fstart, &fsize)) {
+        pthread_mutex_lock(&g_aud_mtx);
+        ok = psz_audio_load_sdat_mem((int)slot, rel, env->rom_buf + fstart, fsize, 0);
+        pthread_mutex_unlock(&g_aud_mtx);
+    }
+    if (ok) LOGI("[audio] SDAT slot %u loaded: %s", slot, rel);
+    else    LOGE("[audio] SDAT slot %u FAILED: %s", slot, rel);
+    return (u32)ok;
+}
+
+void w2c_env_psz_host_snd_select_sdat(struct w2c_env *env, u32 slot) {
+    (void)env;
+    if (slot < PSZ_AUDIO_MAX_SDATS) {
+        pthread_mutex_lock(&g_aud_mtx);
+        g_audio.cur_sdat = (int)slot;
+        pthread_mutex_unlock(&g_aud_mtx);
+    }
+}
+
+u32 w2c_env_psz_host_snd_play_seq(struct w2c_env *env, u32 handle, u32 seq_no) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    int ok = psz_audio_start_seq(handle, seq_no);
+    pthread_mutex_unlock(&g_aud_mtx);
+    return (u32)ok;
+}
+
+u32 w2c_env_psz_host_snd_play_seqarc(struct w2c_env *env, u32 handle, u32 arc_no, u32 idx) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    int ok = psz_audio_start_seqarc(handle, arc_no, idx);
+    pthread_mutex_unlock(&g_aud_mtx);
+    return (u32)ok;
+}
+
+u32 w2c_env_psz_host_snd_play_strm(struct w2c_env *env, u32 handle, u32 strm_no, u32 start_pos) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    int ok = psz_audio_start_strm(handle, strm_no, start_pos);
+    pthread_mutex_unlock(&g_aud_mtx);
+    return (u32)ok;
+}
+
+void w2c_env_psz_host_snd_stop(struct w2c_env *env, u32 handle, u32 fade_frames) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    psz_audio_stop_handle(handle, (int)fade_frames);
+    pthread_mutex_unlock(&g_aud_mtx);
+}
+
+void w2c_env_psz_host_snd_stop_all(struct w2c_env *env, u32 fade_frames) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    psz_audio_stop_all((int)fade_frames);
+    pthread_mutex_unlock(&g_aud_mtx);
+}
+
+void w2c_env_psz_host_snd_set_vol(struct w2c_env *env, u32 handle, u32 vol, u32 fade_frames) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    if ((int)fade_frames > 0) psz_audio_move_vol(handle, (int)vol, (int)fade_frames);
+    else                      psz_audio_set_vol(handle, (int)vol);
+    pthread_mutex_unlock(&g_aud_mtx);
+}
+
+void w2c_env_psz_host_snd_set_pan(struct w2c_env *env, u32 handle, u32 track_mask, u32 pan) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    psz_audio_set_pan(handle, track_mask, (int)pan);
+    pthread_mutex_unlock(&g_aud_mtx);
+}
+
+void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *env, u32 vol) {
+    (void)env;
+    int v = (int)vol;
+    if (v < 0) v = 0;
+    if (v > 127) v = 127;
+    pthread_mutex_lock(&g_aud_mtx);
+    g_audio.master_vol = (float)v / 127.0f;
+    pthread_mutex_unlock(&g_aud_mtx);
+}
+
+u32 w2c_env_psz_host_snd_is_active(struct w2c_env *env, u32 handle) {
+    (void)env;
+    pthread_mutex_lock(&g_aud_mtx);
+    int act = psz_audio_is_active(handle);
+    pthread_mutex_unlock(&g_aud_mtx);
+    return (u32)act;
+}
+
+u32 w2c_env_psz_host_snd_var(struct w2c_env *env, u32 handle, u32 var_no, u32 write_flag, u32 val) {
+    (void)env;
+    int16_t res = 0;
+    pthread_mutex_lock(&g_aud_mtx);
+    if (write_flag) psz_audio_write_var(handle, (int)var_no, (int16_t)val);
+    else            res = psz_audio_read_var(handle, (int)var_no);
+    pthread_mutex_unlock(&g_aud_mtx);
+    return (u32)(int32_t)res;
+}
+
+u32 w2c_env_psz_host_fps_mode(struct w2c_env *env) {
+    return (env && env->fps_mode == 60) ? 60u : 30u;
+}
 
 /* ---- JNI Entry Points ---- */
 JNIEXPORT jint JNICALL
 Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring jRomPath, jstring jSavePath) {
     (void)thiz;
     if (g_game) {
+        pthread_mutex_lock(&g_aud_mtx);
+        g_booted = 0;
+        psz_audio_shutdown_state();
+        pthread_mutex_unlock(&g_aud_mtx);
         wasm2c_psz__game_free(g_game);
         free(g_game);
         g_game = NULL;
@@ -615,6 +740,7 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
 
     g_env.cur_keyinput = 0x03ffu;
     g_env.cur_keyxy = 0x2c00u;
+    g_env.fps_mode = 60; /* Default 60 FPS 3D midpoint interpolation */
     g_env.t0_ns = now_ns();
 
     if (!wasm_rt_is_initialized()) wasm_rt_init();
@@ -725,12 +851,36 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
         m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(g_env.cur_keyxy >> 8);
     }
     g_env.vblank_pumped_this_frame = 0;
+    g_env.has_v0 = 0;
 
     u32 cont = w2c_psz__game_psz_boot_frame(g_game);
     if (!g_env.vblank_pumped_this_frame) {
         pump_input_and_render(&g_env);
     }
 
+    /* When 60 FPS midpoint interpolation produced 2 distinct frames (V0 + V1),
+     * return V0 in topBmp/botBmp first; Java presents V0, waits 16.67ms, then
+     * calls nativeCopyMidpoint() to present V1! */
+    const uint32_t *src_top = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_top_v0 : g_env.fb_top;
+    const uint32_t *src_bot = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_bot_v0 : g_env.fb_bot;
+
+    void *pix = NULL;
+    if (topBmp && AndroidBitmap_lockPixels(jenv, topBmp, &pix) == ANDROID_BITMAP_RESULT_SUCCESS) {
+        memcpy(pix, src_top, sizeof(g_env.fb_top));
+        AndroidBitmap_unlockPixels(jenv, topBmp);
+    }
+    if (botBmp && AndroidBitmap_lockPixels(jenv, botBmp, &pix) == ANDROID_BITMAP_RESULT_SUCCESS) {
+        memcpy(pix, src_bot, sizeof(g_env.fb_bot));
+        AndroidBitmap_unlockPixels(jenv, botBmp);
+    }
+    if (!cont) return 0;
+    return (jint)(g_env.vblank_pumped_this_frame > 0 ? g_env.vblank_pumped_this_frame : 1);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dashgl_psz_MainActivity_nativeCopyMidpoint(JNIEnv *jenv, jobject thiz, jobject topBmp, jobject botBmp) {
+    (void)thiz;
+    if (!g_booted || !g_env.has_v0 || g_env.vblank_pumped_this_frame < 2) return 0;
     void *pix = NULL;
     if (topBmp && AndroidBitmap_lockPixels(jenv, topBmp, &pix) == ANDROID_BITMAP_RESULT_SUCCESS) {
         memcpy(pix, g_env.fb_top, sizeof(g_env.fb_top));
@@ -740,14 +890,35 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
         memcpy(pix, g_env.fb_bot, sizeof(g_env.fb_bot));
         AndroidBitmap_unlockPixels(jenv, botBmp);
     }
-    if (!cont) return 0;
-    return (jint)(g_env.vblank_pumped_this_frame > 0 ? g_env.vblank_pumped_this_frame : 1);
+    return 1;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dashgl_psz_MainActivity_nativeAudioMix(JNIEnv *jenv, jobject thiz, jshortArray jOut, jint numFrames) {
+    (void)thiz;
+    if (!jOut || numFrames <= 0) return 0;
+    jsize cap = (*jenv)->GetArrayLength(jenv, jOut);
+    if ((jsize)numFrames * 2 > cap) numFrames = cap / 2;
+    jshort *buf = (*jenv)->GetShortArrayElements(jenv, jOut, NULL);
+    if (!buf) return 0;
+    pthread_mutex_lock(&g_aud_mtx);
+    if (g_booted && g_audio.inited) {
+        psz_audio_mix_s16((int16_t *)buf, (int)numFrames);
+    } else {
+        memset(buf, 0, (size_t)numFrames * 2u * sizeof(int16_t));
+    }
+    pthread_mutex_unlock(&g_aud_mtx);
+    (*jenv)->ReleaseShortArrayElements(jenv, jOut, buf, 0);
+    return numFrames;
 }
 
 JNIEXPORT void JNICALL
 Java_com_dashgl_psz_MainActivity_nativeShutdown(JNIEnv *jenv, jobject thiz) {
     (void)jenv; (void)thiz;
+    pthread_mutex_lock(&g_aud_mtx);
     g_booted = 0;
+    psz_audio_shutdown_state();
+    pthread_mutex_unlock(&g_aud_mtx);
     if (g_game) {
         wasm2c_psz__game_free(g_game);
         free(g_game);

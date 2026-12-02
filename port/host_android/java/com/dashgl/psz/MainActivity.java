@@ -9,8 +9,12 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Process;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -39,6 +43,8 @@ public class MainActivity extends Activity {
     private native int nativeInit(String romPath, String savePath);
     private native int nativeStepFrame(int keyLo, int keyXy, int touchX, int touchY, int touchDown,
                                        Bitmap topBmp, Bitmap botBmp);
+    private native int nativeCopyMidpoint(Bitmap topBmp, Bitmap botBmp);
+    private native int nativeAudioMix(short[] outStereo, int numFrames);
     private native void nativeShutdown();
 
     private File romFile;
@@ -191,6 +197,18 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (gameView != null) gameView.setAudioPaused(true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (gameView != null) gameView.setAudioPaused(false);
+    }
+
+    @Override
     protected void onDestroy() {
         if (gameView != null) gameView.stopLoop();
         nativeShutdown();
@@ -265,7 +283,10 @@ public class MainActivity extends Activity {
 
     private class GameView extends SurfaceView implements SurfaceHolder.Callback, Runnable {
         private Thread renderThread;
+        private Thread audioThread;
         private volatile boolean running = false;
+        private volatile boolean audioPaused = false;
+        private AudioTrack audioTrack;
         private final Bitmap topBmp = Bitmap.createBitmap(DS_W, DS_H, Bitmap.Config.ARGB_8888);
         private final Bitmap botBmp = Bitmap.createBitmap(DS_W, DS_H, Bitmap.Config.ARGB_8888);
         private final Paint bmpPaint = new Paint();
@@ -404,8 +425,108 @@ public class MainActivity extends Activity {
             stopLoop();
         }
 
+        void setAudioPaused(boolean paused) {
+            audioPaused = paused;
+            AudioTrack at = audioTrack;
+            if (at != null) {
+                try {
+                    if (paused) at.pause();
+                    else if (running) at.play();
+                } catch (IllegalStateException ignored) {}
+            }
+        }
+
+        private void startAudioThread() {
+            if (audioThread != null) return;
+            audioThread = new Thread(() -> {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+                final int rate = 44100;
+                final int chunkFrames = 512;
+                int minBytes = AudioTrack.getMinBufferSize(
+                        rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+                int bufBytes = Math.max(minBytes, chunkFrames * 4 * 4);
+                AudioTrack at = null;
+                try {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build();
+                    AudioFormat fmt = new AudioFormat.Builder()
+                            .setSampleRate(rate)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                            .build();
+                    at = new AudioTrack(attrs, fmt, bufBytes, AudioTrack.MODE_STREAM, 0);
+                    audioTrack = at;
+                    if (!audioPaused) at.play();
+                    short[] pcm = new short[chunkFrames * 2];
+                    while (running) {
+                        if (audioPaused) {
+                            try { Thread.sleep(15); } catch (InterruptedException ignored) {}
+                            continue;
+                        }
+                        int got = nativeAudioMix(pcm, chunkFrames);
+                        if (got > 0) {
+                            at.write(pcm, 0, got * 2);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    audioTrack = null;
+                    if (at != null) {
+                        try { at.pause(); at.flush(); at.release(); } catch (Throwable ignored) {}
+                    }
+                }
+            }, "PSZ-Audio");
+            audioThread.setDaemon(true);
+            audioThread.start();
+        }
+
+        private void drawFrame() {
+            Canvas c = getHolder().lockCanvas();
+            if (c != null) {
+                try {
+                    layoutRects(c.getWidth(), c.getHeight());
+                    c.drawColor(Color.rgb(11, 15, 24));
+                    c.drawBitmap(topBmp, null, topRect, bmpPaint);
+                    c.drawBitmap(botBmp, null, botRect, bmpPaint);
+
+                    c.drawRoundRect(toggleBtn, 10f, 10f, uiFill);
+                    c.drawRoundRect(toggleBtn, 10f, 10f, uiStroke);
+                    c.drawText("PAD", toggleBtn.centerX(), toggleBtn.centerY() + uiText.getTextSize() * 0.35f, uiText);
+
+                    if (showOverlay) {
+                        for (int i = 0; i < vBtns.length; i++) {
+                            RectF r = vBtns[i];
+                            c.drawRoundRect(r, 14f, 14f, uiFill);
+                            c.drawRoundRect(r, 14f, 14f, uiStroke);
+                            c.drawText(vLabels[i], r.centerX(), r.centerY() + uiText.getTextSize() * 0.35f, uiText);
+                        }
+                    }
+                } finally {
+                    getHolder().unlockCanvasAndPost(c);
+                }
+            }
+        }
+
+        private long paceVBlank(long nextNs, long vblankNs) {
+            nextNs += vblankNs;
+            long sleepNs = nextNs - System.nanoTime();
+            if (sleepNs > 1000000L) {
+                try { Thread.sleep(sleepNs / 1000000L, (int) (sleepNs % 1000000L)); }
+                catch (InterruptedException ignored) {}
+            } else if (sleepNs < -vblankNs * 4) {
+                nextNs = System.nanoTime();
+            }
+            return nextNs;
+        }
+
         void stopLoop() {
             running = false;
+            if (audioThread != null) {
+                try { audioThread.join(1000); } catch (InterruptedException ignored) {}
+                audioThread = null;
+            }
             if (renderThread != null) {
                 try { renderThread.join(1000); } catch (InterruptedException ignored) {}
                 renderThread = null;
@@ -419,6 +540,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> showSetupUi("Failed to boot ROM (error " + rc + "). Please choose Phantasy Star 0 (USA).nds again."));
                 return;
             }
+            startAudioThread();
             final long vblankNs = 16666667L;
             long nextNs = System.nanoTime();
             while (running) {
@@ -427,38 +549,17 @@ public class MainActivity extends Activity {
                 int vblanks = nativeStepFrame(klo, kxy, touchX, touchY, touchDown, topBmp, botBmp);
                 if (vblanks == 0) break;
 
-                Canvas c = getHolder().lockCanvas();
-                if (c != null) {
-                    try {
-                        layoutRects(c.getWidth(), c.getHeight());
-                        c.drawColor(Color.rgb(11, 15, 24));
-                        c.drawBitmap(topBmp, null, topRect, bmpPaint);
-                        c.drawBitmap(botBmp, null, botRect, bmpPaint);
+                drawFrame();
+                nextNs = paceVBlank(nextNs, vblankNs);
 
-                        c.drawRoundRect(toggleBtn, 10f, 10f, uiFill);
-                        c.drawRoundRect(toggleBtn, 10f, 10f, uiStroke);
-                        c.drawText("PAD", toggleBtn.centerX(), toggleBtn.centerY() + uiText.getTextSize() * 0.35f, uiText);
-
-                        if (showOverlay) {
-                            for (int i = 0; i < vBtns.length; i++) {
-                                RectF r = vBtns[i];
-                                c.drawRoundRect(r, 14f, 14f, uiFill);
-                                c.drawRoundRect(r, 14f, 14f, uiStroke);
-                                c.drawText(vLabels[i], r.centerX(), r.centerY() + uiText.getTextSize() * 0.35f, uiText);
-                            }
-                        }
-                    } finally {
-                        getHolder().unlockCanvasAndPost(c);
+                if (vblanks >= 2 && running) {
+                    if (nativeCopyMidpoint(topBmp, botBmp) != 0) {
+                        drawFrame();
                     }
-                }
-                long stepNs = (long) vblanks * vblankNs;
-                nextNs += stepNs;
-                long sleepNs = nextNs - System.nanoTime();
-                if (sleepNs > 1000000L) {
-                    try { Thread.sleep(sleepNs / 1000000L, (int) (sleepNs % 1000000L)); }
-                    catch (InterruptedException ignored) {}
-                } else if (sleepNs < -stepNs * 4) {
-                    nextNs = System.nanoTime();
+                    nextNs = paceVBlank(nextNs, vblankNs);
+                    for (int extra = 2; extra < vblanks && running; extra++) {
+                        nextNs = paceVBlank(nextNs, vblankNs);
+                    }
                 }
             }
         }
