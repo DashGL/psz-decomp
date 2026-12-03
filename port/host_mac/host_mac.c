@@ -957,10 +957,65 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
         return;
     }
 
+    /* Full-Bleed Single-Screen City Shop / Facility (GS 8):
+     * Shopkeeper & stall (eng1, cropped y=0..166 to remove DS '(B) Back' tab) fills the full widescreen
+     * frame edge-to-edge while the interactive Shop Menu (eng0) floats cleanly on the RIGHT — zero PiP! */
+    if (scene_mode == PSZ_SCENE_FACILITY) {
+        render_ds_screen_ex(mem, 1, tmp_front, 4u);
+        render_ds_screen_ex(mem, 0, tmp_behind, 4u);
+        const int bg_src_h = 166;
+        for (int hy = 0; hy < hd_h; hy++) {
+            int sy = (hy * bg_src_h) / hd_h;
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *src_row = tmp_front + sy * DS_W;
+            for (int hx = 0; hx < hd_w; hx++) {
+                int sx = (hx * DS_W) / hd_w;
+                uint32_t p = src_row[sx];
+                if (hx > (hd_w * 38) / 100) {
+                    uint32_t t = (uint32_t)(((hx - (hd_w * 38) / 100) * 84) / ((hd_w * 62) / 100 + 1));
+                    if (t > 84u) t = 84u;
+                    uint32_t it = 255u - t;
+                    uint32_t r = (((p >> 16) & 0xffu) * it + 14u * t) / 255u;
+                    uint32_t g = (((p >> 8) & 0xffu) * it + 24u * t) / 255u;
+                    uint32_t b = ((p & 0xffu) * it + 44u * t) / 255u;
+                    p = 0xff000000u | (r << 16) | (g << 8) | b;
+                }
+                dst[hx] = p;
+            }
+        }
+        int box_x0 = (hd_w * 45) / 100, box_x1 = (hd_w * 98) / 100;
+        int box_y0 = (hd_h * 8) / 100,  box_y1 = (hd_h * 87) / 100;
+        int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+        if (bw_box > 16 && bh_box > 16) {
+            int aw = bw_box, ah = (aw * DS_H) / DS_W;
+            if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+            int ax0 = box_x0 + (bw_box - aw) / 2;
+            int ay0 = box_y0 + (bh_box - ah) / 2;
+            for (int dy = -3; dy < ah + 3; dy++) {
+                int hy = ay0 + dy;
+                if (hy < 0 || hy >= hd_h) continue;
+                uint32_t *dst = out_hd + hy * hd_w;
+                for (int dx = -3; dx < aw + 3; dx++) {
+                    int hx = ax0 + dx;
+                    if (hx < 0 || hx >= hd_w) continue;
+                    if (dx < 0 || dx >= aw || dy < 0 || dy >= ah) {
+                        int is_inner = (dx >= -1 && dx <= aw && dy >= -1 && dy <= ah);
+                        dst[hx] = is_inner ? 0xff92c8ecu : 0xff2a3448u;
+                        continue;
+                    }
+                    int sx = (dx * DS_W) / aw;
+                    int sy = (dy * DS_H) / ah;
+                    uint32_t p = tmp_behind[sy * DS_W + sx];
+                    if (!psz_is_ds_magenta_key(p)) dst[hx] = p;
+                }
+            }
+        }
+        return;
+    }
+
     /* Controlled Single-Screen Race/Class Artwork Showcase (GS9 p0):
      * Full-bleed icy-blue studio gradient + official DS Race/Class illustration framed cleanly on the right! */
-    if (scene_mode == PSZ_SCENE_STUDIO_ART || scene_mode == PSZ_SCENE_FACILITY) {
-        int is_fac = (scene_mode == PSZ_SCENE_FACILITY);
+    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
         render_ds_screen_ex(mem, 0, tmp_behind, 4u);
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
@@ -968,12 +1023,12 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
                 dst[hx] = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, 0);
             }
         }
-        const int src_y0 = is_fac ? 0 : 24;
+        const int src_y0 = 24;
         const int src_h  = DS_H - src_y0;
-        int box_x0 = (hd_w * (is_fac ? 2 : 45)) / 100;
-        int box_x1 = (hd_w * (is_fac ? 56 : 96)) / 100;
-        int box_y0 = (hd_h * (is_fac ? 9 : 7)) / 100;
-        int box_y1 = (hd_h * (is_fac ? 86 : 87)) / 100;
+        int box_x0 = (hd_w * 45) / 100;
+        int box_x1 = (hd_w * 96) / 100;
+        int box_y0 = (hd_h * 7) / 100;
+        int box_y1 = (hd_h * 87) / 100;
         int bw_box = box_x1 - box_x0;
         int bh_box = box_y1 - box_y0;
         if (bw_box > 16 && bh_box > 16) {
@@ -982,7 +1037,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
             if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / src_h; }
             int ax0 = box_x0 + (bw_box - aw) / 2;
             int ay0 = box_y0 + (bh_box - ah) / 2;
-            uint32_t frame_col = is_fac ? 0xff2a3448u : 0xff5f87acu;
+            uint32_t frame_col = 0xff5f87acu;
             for (int dy = -2; dy < ah + 2; dy++) {
                 int hy = ay0 + dy;
                 if (hy < 0 || hy >= hd_h) continue;
@@ -1614,7 +1669,7 @@ static void pump_input_and_render(struct w2c_env *env) {
             }
             int scene_mode = psz_select_single_scene_mode(env->screen_mode == PSZ_LAYOUT_SINGLE,
                                                           env->single_swap, fe.gs, fe.page_id);
-            gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode));
+            gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode, fe.gs));
             gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
 
             int eng0_w = bw * sc;
@@ -1652,11 +1707,10 @@ static void pump_input_and_render(struct w2c_env *env) {
                     SDL_RenderFillRect(env->ren, &full);
                     SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_sub);
                 } else if (cur_gs == 8) {
-                    /* City Shops & Facilities (GS 8 / ov012): psz-godot SideStage split!
-                     * Interactive Shop Menu (eng0) renders BIG on the LEFT of r_main (2..56% X);
-                     * Shopkeeper portrait & stall (eng1) sits cleanly on the RIGHT (58..98% X) with ZERO overlap! */
-                    int bx0 = (r_main.w * 2) / 100, bx1 = (r_main.w * 56) / 100;
-                    int by0 = (r_main.h * 9) / 100, by1 = (r_main.h * 86) / 100;
+                    /* Full-bleed unified City Shop (GS 8): eng1 Shopkeeper & stall fill r_main and
+                     * interactive Shop Menu (eng0) floats cleanly on the RIGHT (45..98% X, 8..87% Y) — zero PiP! */
+                    int bx0 = (r_main.w * 45) / 100, bx1 = (r_main.w * 98) / 100;
+                    int by0 = (r_main.h * 8) / 100,  by1 = (r_main.h * 87) / 100;
                     int mw = bx1 - bx0, mh = (mw * DS_H) / DS_W;
                     if (mh > (by1 - by0)) { mh = by1 - by0; mw = (mh * DS_W) / DS_H; }
                     SDL_Rect r_menu = {
@@ -1664,22 +1718,7 @@ static void pump_input_and_render(struct w2c_env *env) {
                         r_main.y + by0 + ((by1 - by0) - mh) / 2,
                         mw, mh
                     };
-                    env->rect_bot = r_menu; /* touch clicks on LEFT Shop Menu -> DS touchscreen! */
-
-                    int px0 = (r_main.w * 58) / 100, px1 = (r_main.w * 98) / 100;
-                    int py0 = (r_main.h * 14) / 100, py1 = (r_main.h * 82) / 100;
-                    int pw = px1 - px0, ph = (pw * DS_H) / DS_W;
-                    if (ph > (py1 - py0)) { ph = py1 - py0; pw = (ph * DS_W) / DS_H; }
-                    SDL_Rect r_port = {
-                        r_main.x + px0 + ((px1 - px0) - pw) / 2,
-                        r_main.y + py0 + ((py1 - py0) - ph) / 2,
-                        pw, ph
-                    };
-                    SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
-                    SDL_Rect frame = { r_port.x - 3, r_port.y - 3, r_port.w + 6, r_port.h + 6 };
-                    SDL_SetRenderDrawColor(env->ren, 42, 52, 72, 245);
-                    SDL_RenderFillRect(env->ren, &frame);
-                    SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_port);
+                    env->rect_bot = r_menu; /* touch clicks on RIGHT Shop Menu -> DS touchscreen! */
                 } else if (cur_gs == 12) {
                     /* Story Visual Novel Cutscenes: Top screen ONLY + sleek CC0 Skip/Log corner prompts */
                     env->rect_bot = r_main;

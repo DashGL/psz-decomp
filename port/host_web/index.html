@@ -139,6 +139,11 @@
     left: 18px; top: 18px; bottom: 50px;
     width: 382px; padding: 0 8px 8px; gap: 5px;
   }
+  #stage.single.vita-fixed .psz-win.modal {
+    left: 50%; top: 50%; bottom: auto;
+    width: 410px;
+    transform: translate(-50%, -50%);
+  }
   #stage.single.vita-fixed .psz-pill { padding: 6px 10px; font-size: 12px; }
   #stage.single.vita-fixed .psz-ribbon { padding: 6px 12px; font-size: 14px; }
   #stage.single.vita-fixed .psz-inset { padding: 6px 9px; font-size: 11px; }
@@ -197,21 +202,24 @@
     border: 2px solid #2a3448;
     box-shadow: 0 0 0 9999px rgba(4, 8, 18, 0.72), 0 10px 28px rgba(0, 0, 0, 0.55);
   }
-  /* City Shops & Facilities (GS 8): psz-godot shop-3d SideStage split (Menu LEFT in eng0, Shopkeeper RIGHT in eng1!) */
-  #stage.single.sub-facility #botCanvas {
+  /* PSO Start Menu deep submenus (HUD[3..13]): docked inside StartMenu.tsx L-frame, keeping live 3D visible! */
+  #stage.single.sub-pso-sub #botCanvas {
     display: block;
-    left: auto; right: 2%; top: 18%; transform: none;
-    width: 40%; height: auto; max-height: 66%;
-    aspect-ratio: 256 / 192;
-    background: #1e2838;
-    border: 2px solid #2a3448;
-    border-radius: 6px;
-    box-shadow: 0 8px 24px rgba(10, 18, 36, 0.36);
-    pointer-events: none;
+    left: 236px; top: auto; bottom: 14px; transform: none;
+    width: 452px; height: 339px; max-height: none;
+    background: #14223a;
+    border: 2px solid rgba(120, 168, 224, 0.85);
+    border-radius: 5px;
+    box-shadow: 0 6px 22px rgba(8, 16, 36, 0.48);
   }
-  #stage.single.vita-fixed.sub-facility #botCanvas {
-    left: auto; right: 20px; top: 96px; transform: none;
-    width: 384px; height: 288px; max-height: none;
+  #stage.single.sub-dialog #botCanvas {
+    display: block;
+    left: 50%; top: auto; bottom: 18px; transform: translateX(-50%);
+    width: 460px; height: 345px; max-height: 70%;
+    background: transparent;
+    border: 2px solid rgba(104, 200, 255, 0.72);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(4, 10, 26, 0.52);
   }
   /* Canonical psz-godot UI Theme (MenuDesign.tsx + shop-3d/theme.ts + PSZ_SLATS_PALETTE) */
   #frontendUi {
@@ -380,50 +388,107 @@
   }
   .psz-vn-btn:hover { background: rgba(240, 160, 32, 0.25); }
   .psz-vn-btn img { width: 20px; height: 20px; display: block; }
-  /* Gameplay Status HUD adapted directly from psz-godot MenuDesign.tsx / StartMenu.tsx */
-  .psz-play-hud {
-    position: absolute; left: 14px; top: 12px; width: 242px;
-    background: rgba(168, 204, 232, 0.88);
-    background-image: repeating-linear-gradient(
-      0deg, transparent 0px, transparent 2px, rgba(120, 160, 200, 0.10) 2px, rgba(120, 160, 200, 0.10) 4px
-    );
-    border: 1px solid #7aa0c0; border-top: 3px solid #2a3448;
-    border-radius: 5px; padding: 7px 10px;
-    box-shadow: 0 3px 12px rgba(10, 20, 40, 0.36);
-    pointer-events: none; color: #1a1a2a;
+  /* Native PSZ Vector SVG Gameplay HUD (Top-Left Status Plate + Bottom-Right 3-Slot Hex Action Palette) */
+  .psz-svg-hud {
+    position: absolute; left: 12px; top: 10px; width: 274px; height: 84px;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 8px rgba(4, 12, 28, 0.58));
   }
-  .psz-play-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    margin-bottom: 5px; font-size: 12px; font-weight: 800; letter-spacing: 0.02em;
+  .psz-svg-palette {
+    position: absolute; right: 12px; bottom: 10px; width: 236px; height: 112px;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 10px rgba(4, 12, 28, 0.62));
   }
-  .psz-play-gem {
-    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
-    background: #d03030; border: 1.5px solid #f06060; margin-right: 5px; vertical-align: -1px;
+  /* PSO L-Shaped Start Menu (adapted directly from psz-godot/web/src/start-menu/StartMenu.tsx) */
+  .pso-l-left {
+    position: absolute; z-index: 1; top: 0; left: 0; width: 224px; height: 266px;
+    background: rgba(40, 60, 100, 0.82);
+    border-right: 1.5px solid rgba(100, 150, 210, 0.6);
+    pointer-events: none;
   }
-  .psz-play-lv {
-    background: #2a3448; color: #f8c840; border-radius: 3px;
-    padding: 1px 6px; font-size: 10px; font-weight: 800;
+  .pso-l-bot {
+    position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 278px;
+    background: rgba(40, 60, 100, 0.82);
+    border-top: 1.5px solid rgba(100, 150, 210, 0.6);
+    pointer-events: none;
   }
-  .psz-bar-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-  .psz-bar-lbl { width: 20px; font-size: 10px; font-weight: 800; color: #1a1a2a; }
-  .psz-bar-track {
-    flex: 1; height: 9px; border-radius: 5px; overflow: hidden;
-    background: #d8e8d8; border: 1px solid rgba(0, 0, 0, 0.18);
+  .pso-l-bot.sub-mode { height: 196px; }
+  .pso-l-left.sub-mode { height: 348px; }
+  .pso-col {
+    position: absolute; z-index: 2; top: 10px; left: 10px; width: 204px;
+    display: flex; flex-direction: column; gap: 7px;
+    pointer-events: auto;
   }
-  .psz-bar-track.pp-track { background: #d8d8f0; }
-  .psz-bar-fill { height: 100%; border-radius: 4px; transition: width 0.08s linear; }
-  .psz-bar-fill.hp { background: linear-gradient(90deg, #28a840, #44bb44); }
-  .psz-bar-fill.hp.low { background: linear-gradient(90deg, #cc2222, #f07020); }
-  .psz-bar-fill.pp { background: linear-gradient(90deg, #2868cc, #4488ee); }
-  .psz-bar-num {
-    width: 62px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px; font-weight: 700; color: #1a1a2a;
+  .pso-card {
+    background: rgba(200, 215, 235, 0.93);
+    border: 1.5px solid rgba(120, 160, 210, 0.78);
+    border-radius: 4px;
+    box-shadow: 0 2px 6px rgba(20, 40, 70, 0.34);
+    color: #1a2540;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  .psz-play-foot {
-    display: flex; justify-content: space-between; margin-top: 4px; padding-top: 4px;
-    border-top: 1px solid #7aa0c0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px; font-weight: 700; color: #2a3448;
+  .pso-sec-lbl {
+    background: rgba(50, 75, 120, 0.92);
+    border: 1px solid rgba(100, 150, 210, 0.65);
+    border-radius: 4px; padding: 5px 12px;
+    color: #e8eef8; font-size: 13px; font-weight: 700; letter-spacing: 0.06em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .pso-status { padding: 7px 10px; }
+  .pso-status-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .pso-gem {
+    width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0;
+    background: #d03030; border: 1.5px solid #f06060;
+  }
+  .pso-name { font-size: 13px; font-weight: 800; color: #1a2540; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pso-lv { font-size: 11px; font-weight: 700; color: #2b4a78; }
+  .pso-bar { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; font-size: 10px; }
+  .pso-bar-lbl { width: 16px; color: #4a5a78; font-weight: 700; }
+  .pso-bar-bg { flex: 1; height: 8px; background: rgba(0, 0, 0, 0.16); border-radius: 2px; overflow: hidden; border: 1px solid rgba(0, 0, 0, 0.12); }
+  .pso-bar-hp { height: 100%; background: linear-gradient(90deg, #1a8830, #28b848); }
+  .pso-bar-hp.low { background: linear-gradient(90deg, #b82020, #e86020); }
+  .pso-bar-pp { height: 100%; background: linear-gradient(90deg, #1858a8, #2878d8); }
+  .pso-bar-val { width: 46px; text-align: right; color: #1a2540; font-weight: 700; font-size: 9.5px; }
+  .pso-menu-list { padding: 3px 0; }
+  .pso-menu-row {
+    padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 600;
+    color: #1a2540; letter-spacing: 0.04em;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .pso-menu-row:hover { background: rgba(224, 136, 32, 0.22); }
+  .pso-menu-row.sel { background: #e08820; color: #fff; font-weight: 800; }
+  .pso-menu-row.dis { opacity: 0.45; }
+  .pso-desc { padding: 8px 10px; font-size: 11px; line-height: 1.4; color: #1a2540; min-height: 44px; }
+  .pso-info-wrap {
+    position: absolute; z-index: 2; right: 18px; bottom: 32px; width: 356px; height: 234px;
+    pointer-events: auto;
+  }
+  .pso-info-head {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid rgba(100, 140, 190, 0.35);
+  }
+  .pso-info-arr {
+    color: #20a848; font-size: 14px; font-weight: 800; cursor: pointer;
+    padding: 0 6px; user-select: none;
+  }
+  .pso-info-pill {
+    color: #e8eef8; font-size: 11px; font-weight: 700;
+    background: rgba(50, 80, 130, 0.72); border: 1px solid rgba(100, 150, 210, 0.5);
+    padding: 2px 10px; border-radius: 3px;
+  }
+  .pso-info-body { padding: 8px 14px; }
+  .pso-info-row {
+    display: flex; justify-content: space-between; padding: 5px 0; font-size: 13px;
+    border-bottom: 1px solid rgba(100, 140, 190, 0.18);
+  }
+  .pso-info-row:last-child { border-bottom: none; }
+  .pso-info-k { color: #4a5a78; font-weight: 600; }
+  .pso-info-v { color: #1a2540; font-weight: 800; }
+  .pso-foot-hint {
+    position: absolute; z-index: 2; left: 236px; bottom: 8px;
+    display: flex; gap: 14px; font-size: 10.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: rgba(200, 222, 248, 0.78); pointer-events: none;
   }
   #singleHud {
     display: none;
@@ -474,7 +539,7 @@
     </div>
     <div class="controls">
       <button id="btnRes" title="Cycle 3D Resolution 1x–4x (F6)">Res: 2x HD</button>
-      <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">60 FPS</button>
+      <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">30 FPS</button>
       <button id="btnMute" title="Toggle Audio Mute (M)">Sound: ON</button>
       <button id="btnLayout" title="Cycle Single / Vertical / Side-by-Side (F2)">Layout: Single</button>
       <button id="btnAspect" title="Cycle Viewport: PS Vita 960×544 / Fit / 4:3 / 16:10 / 16:9 / 21:9 (F8)">Vita 960×544</button>
@@ -655,9 +720,41 @@
     }
   });
   window.addEventListener("pointerup", () => { uiRotHold = 0; });
+  let psoInfoPage = 0;
+  function driveStartMenuTo(targetIdx, confirm) {
+    if (!lastFeSnap || lastFeSnap.gs !== 1 || lastFeSnap.hud_id !== 1) return;
+    const isMain = (lastFeSnap.sm_state === 2);
+    const cur = isMain ? lastFeSnap.sm_cursor : lastFeSnap.sm_sub_cursor;
+    const count = lastFeSnap.sm_count || 1;
+    uiPulseQueue.length = 0;
+    const diff = targetIdx - cur;
+    if (diff !== 0) {
+      let downSteps = ((diff % count) + count) % count;
+      let upSteps = ((count - downSteps) % count);
+      if (downSteps <= upSteps) {
+        for (let i = 0; i < downSteps; i++) pushUiKey(7, false, 2, 2); // DOWN
+      } else {
+        for (let i = 0; i < upSteps; i++) pushUiKey(6, false, 2, 2); // UP
+      }
+    }
+    if (confirm) pushUiKey(0, false, 3, 4); // A
+  }
   frontendUi.addEventListener("click", (e) => {
     if (!running || !lastFeSnap) return;
     if (e.target.closest(".psz-title-prompt")) { clickStartFrames = 4; return; }
+    const infoBtn = e.target.closest("[data-pso-info]");
+    if (infoBtn) {
+      const dir = parseInt(infoBtn.dataset.psoInfo, 10) || 0;
+      psoInfoPage = (psoInfoPage + dir + 4) % 4;
+      lastFeSig = "";
+      return;
+    }
+    const smRow = e.target.closest("[data-sm-row]");
+    if (smRow) {
+      const idx = parseInt(smRow.dataset.smRow, 10);
+      if (!Number.isNaN(idx)) driveStartMenuTo(idx, true);
+      return;
+    }
     const act = e.target.closest("[data-act]");
     if (act) {
       const a = act.dataset.act;
@@ -745,11 +842,12 @@
     if (screenMode === "single") {
       if (aspectMode === "vita") cls.push("vita-fixed");
       if (lastSubMode === "opaque") cls.push("sub-opaque");
-      else if (lastSubMode === "facility") cls.push("sub-facility");
+      else if (lastSubMode === "pso-sub") cls.push("sub-pso-sub");
+      else if (lastSubMode === "dialog") cls.push("sub-dialog");
       else if (lastSubMode === "overlay") cls.push("sub-overlay");
       if (frontendActive && lastSubMode !== "opaque") cls.push("fe-active");
       const inGameplay = lastFeSnap && lastFeSnap.gs === 1 && lastFeSnap.hud_id <= 0;
-      if (!lastSubMode && showHud && (inGameplay || !frontendActive)) cls.push("hud-visible");
+      if (!lastSubMode && showHud && !inGameplay && !frontendActive) cls.push("hud-visible");
     }
     stage.className = cls.join(" ");
     if (wasmInst && wasmInst.exports.psz_web_set_single_mode) {
@@ -934,8 +1032,8 @@
   function updateFacilityTouchFromTop(e) {
     const rect = topCanvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return false;
-    const bx0 = rect.width * 0.02, bx1 = rect.width * 0.56;
-    const by0 = rect.height * 0.09, by1 = rect.height * 0.86;
+    const bx0 = rect.width * 0.45, bx1 = rect.width * 0.98;
+    const by0 = rect.height * 0.08, by1 = rect.height * 0.87;
     let aw = bx1 - bx0, ah = aw * 192 / 256;
     if (ah > (by1 - by0)) { ah = by1 - by0; aw = ah * 256 / 192; }
     const ax0 = rect.left + bx0 + ((bx1 - bx0) - aw) * 0.5;
@@ -950,29 +1048,30 @@
   }
   topCanvas.addEventListener("pointerdown", (e) => {
     if (!running || screenMode !== "single" || !wasmInst) return;
-    if (lastSubMode === "facility" && updateFacilityTouchFromTop(e)) {
+    const gsNow = wasmInst.exports.psz_web_gamestate();
+    if (gsNow === 8 && updateFacilityTouchFromTop(e)) {
       topCanvas.setPointerCapture(e.pointerId);
       pointerHeld = true;
       touchLatched = true;
       return;
     }
-    if (wasmInst.exports.psz_web_gamestate() === 0) {
+    if (gsNow === 0) {
       clickStartFrames = 4;
     }
   });
   topCanvas.addEventListener("pointermove", (e) => {
-    if (screenMode === "single" && lastSubMode === "facility" && (e.buttons & 1)) {
+    if (screenMode === "single" && wasmInst && wasmInst.exports.psz_web_gamestate() === 8 && (e.buttons & 1)) {
       updateFacilityTouchFromTop(e);
     }
   });
   topCanvas.addEventListener("pointerup", () => {
-    if (lastSubMode === "facility") {
+    if (wasmInst && wasmInst.exports.psz_web_gamestate() === 8) {
       pointerHeld = false;
       if (!touchLatched) touchDown = 0;
     }
   });
   topCanvas.addEventListener("pointercancel", () => {
-    if (lastSubMode === "facility") { pointerHeld = false; touchDown = 0; touchLatched = false; }
+    if (wasmInst && wasmInst.exports.psz_web_gamestate() === 8) { pointerHeld = false; touchDown = 0; touchLatched = false; }
   });
   botCanvas.addEventListener("pointerdown", (e) => {
     botCanvas.setPointerCapture(e.pointerId);
@@ -1010,6 +1109,15 @@
       e.preventDefault();
       toggleHud();
       return;
+    }
+    if (running && screenMode === "single" && lastFeSnap && lastFeSnap.gs === 1 && lastFeSnap.hud_id === 1) {
+      if (e.code === "ArrowLeft" || e.code === "KeyQ") {
+        psoInfoPage = (psoInfoPage + 3) % 4;
+        lastFeSig = "";
+      } else if (e.code === "ArrowRight" || e.code === "KeyE") {
+        psoInfoPage = (psoInfoPage + 1) % 4;
+        lastFeSig = "";
+      }
     }
     if (e.code === "F11") {
       e.preventDefault();
@@ -1399,6 +1507,15 @@
           name: readCstr(u8, o + 20, 16),
         });
       }
+      const pal_slots = [];
+      for (let i = 0; i < 6; i++) pal_slots.push(dv.getInt32(252 + i * 4, true));
+      const pal_states = [];
+      for (let i = 0; i < 3; i++) pal_states.push(dv.getInt32(276 + i * 4, true));
+      const sm_ids = [], sm_enabled = [];
+      for (let i = 0; i < 9; i++) {
+        sm_ids.push(dv.getInt32(304 + i * 4, true));
+        sm_enabled.push(dv.getInt32(340 + i * 4, true));
+      }
       return {
         gs: dv.getInt32(0, true),
         page_id: dv.getInt32(4, true),
@@ -1426,7 +1543,319 @@
         play_max_pp: dv.getInt32(208, true),
         play_pb: dv.getInt32(212, true),
         play_meseta: dv.getInt32(216, true),
+        play_exp: dv.getInt32(220, true),
+        play_next_exp: dv.getInt32(224, true),
+        play_atp: dv.getInt32(228, true),
+        play_mst: dv.getInt32(232, true),
+        play_ata: dv.getInt32(236, true),
+        play_evp: dv.getInt32(240, true),
+        play_dfp: dv.getInt32(244, true),
+        pal_page: dv.getInt32(248, true),
+        pal_slots,
+        pal_states,
+        sm_state: dv.getInt32(288, true),
+        sm_cursor: dv.getInt32(292, true),
+        sm_sub_cursor: dv.getInt32(296, true),
+        sm_count: dv.getInt32(300, true),
+        sm_ids,
+        sm_enabled,
       };
+    }
+
+    // Native PSZ Action Palette metadata & crisp custom vector SVG glyphs
+    function pszActionMeta(id) {
+      if (id === 0 || id === 4) return { lbl: "DODGE", col: "#38d8ff", kind: "dodge" };
+      if (id === 1) return { lbl: "ATTACK", col: "#58e880", kind: "atk" };
+      if (id === 2) return { lbl: "HEAVY", col: "#ff6448", kind: "heavy" };
+      if (id === 3) return { lbl: "PA", col: "#ffd840", kind: "pa" };
+      if (id === 5 || id === 6) return { lbl: "FOIE", col: "#ff6a28", kind: "fire" };
+      if (id === 7 || id === 8) return { lbl: "BARTA", col: "#4cc8ff", kind: "ice" };
+      if (id === 9 || id === 10) return { lbl: "ZONDE", col: "#ffe038", kind: "bolt" };
+      if (id === 11 || id === 12) return { lbl: "GRANTS", col: "#fff098", kind: "light" };
+      if (id === 13 || id === 14) return { lbl: "MEGID", col: "#b458ff", kind: "dark" };
+      if (id === 15 || id === 16) return { lbl: "RESTA", col: "#48f088", kind: "heal" };
+      if (id === 17 || id === 18) return { lbl: "ANTI", col: "#70e8d0", kind: "anti" };
+      if (id === 19 || id === 20) return { lbl: "SHIFTA", col: "#ff5c5c", kind: "buff" };
+      if (id === 21 || id === 22) return { lbl: "DEBAND", col: "#5c9cff", kind: "shield" };
+      if (id === 23 || id === 24) return { lbl: "JELLEN", col: "#e078c8", kind: "debuff" };
+      if (id === 25 || id === 26) return { lbl: "ZALURE", col: "#a888ff", kind: "debuff" };
+      if (id === 27) return { lbl: "MONOMATE", col: "#48e070", kind: "mate" };
+      if (id === 28) return { lbl: "DIMATE", col: "#a8e840", kind: "mate" };
+      if (id === 29) return { lbl: "TRIMATE", col: "#ffc430", kind: "mate" };
+      if (id === 30) return { lbl: "MONOFLUID", col: "#48b0ff", kind: "fluid" };
+      if (id === 31) return { lbl: "DIFLUID", col: "#6888ff", kind: "fluid" };
+      if (id === 32) return { lbl: "TRIFLUID", col: "#9870ff", kind: "fluid" };
+      if (id >= 33 && id <= 35) return { lbl: "ATOMIZER", col: "#ff88c8", kind: "atom" };
+      if (id === 36) return { lbl: "TELEPIPE", col: "#60f0e8", kind: "pipe" };
+      if (id >= 37 && id <= 41) return { lbl: "TRAP", col: "#ff9038", kind: "trap" };
+      return { lbl: "---", col: "#607898", kind: "empty" };
+    }
+    function pszActionGlyphSvg(kind, col) {
+      switch (kind) {
+        case "atk": return `<path d="M-9,8 L6,-7 M2,-8 L9,-9 L8,-2 M-6,3 L-1,8 M-10,10 L-6,6" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+        case "heavy": return `<path d="M-9,8 L7,-8 M1,-9 L9,-9 L9,-1" stroke="${col}" stroke-width="2.8" stroke-linecap="round" fill="none"/><path d="M-8,-6 L-3,-2 M-10,0 L-5,1 M2,4 L7,8" stroke="#ffd040" stroke-width="1.8" stroke-linecap="round"/>`;
+        case "pa": return `<polygon points="0,-10 3,-3 10,0 3,3 0,10 -3,3 -10,0 -3,-3" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        case "dodge": return `<path d="M-9,0 L2,0 M-2,-6 L5,0 L-2,6 M4,-5 L10,0 L4,5" stroke="${col}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+        case "fire": return `<path d="M0,-10 C4,-5 8,-1 6,5 C4,9 -4,9 -6,5 C-8,0 -3,-4 -1,-6 C-1,-3 1,-2 0,-10 Z" fill="${col}" stroke="#ffe080" stroke-width="1"/>`;
+        case "ice": return `<path d="M0,-10 L0,10 M-8,-5 L8,5 M-8,5 L8,-5 M-3,-8 L0,-5 L3,-8 M-3,8 L0,5 L3,8" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+        case "bolt": return `<polygon points="2,-10 -6,1 0,1 -2,10 7,-2 1,-2" fill="${col}" stroke="#fff" stroke-width="0.9"/>`;
+        case "light": return `<circle r="4.5" fill="#fff" stroke="${col}" stroke-width="1.6"/><path d="M0,-10 L0,-6 M0,6 L0,10 M-10,0 L-6,0 M6,0 L10,0 M-7,-7 L-4,-4 M4,4 L7,7 M-7,7 L-4,4 M4,-4 L7,-7" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`;
+        case "dark": return `<circle r="6" fill="#2a1048" stroke="${col}" stroke-width="2.2"/><circle r="2.4" fill="${col}"/>`;
+        case "heal": return `<path d="M-3,-9 H3 V-3 H9 V3 H3 V9 H-3 V3 H-9 V-3 H-3 Z" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        case "anti": return `<circle r="7.5" fill="none" stroke="${col}" stroke-width="2"/><path d="M-4,0 L-1,3 L5,-4" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+        case "buff": return `<path d="M0,-9 L7,-1 H3 V9 H-3 V-1 H-7 Z" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        case "shield": return `<path d="M0,-9 L8,-5 V1 C8,6 4,9 0,10 C-4,9 -8,6 -8,1 V-5 Z" fill="${col}" stroke="#fff" stroke-width="1.1"/>`;
+        case "debuff": return `<path d="M0,9 L7,1 H3 V-9 H-3 V1 H-7 Z" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        case "mate": return `<rect x="-5.5" y="-8" width="11" height="16" rx="5" fill="${col}" stroke="#fff" stroke-width="1.2"/><line x1="-5" y1="0" x2="5" y2="0" stroke="#102030" stroke-width="1.6"/><rect x="-3" y="-10" width="6" height="2.5" rx="1" fill="#d8e8f8"/>`;
+        case "fluid": return `<path d="M-3,-9 H3 V-5 L8,5 C9,8 7,9 4,9 H-4 C-7,9 -9,8 -8,5 L-3,-5 Z" fill="${col}" stroke="#fff" stroke-width="1.2"/>`;
+        case "atom": return `<circle r="6.5" fill="${col}" stroke="#fff" stroke-width="1.2"/><circle r="2.2" fill="#fff"/>`;
+        case "pipe": return `<ellipse rx="8" ry="4" fill="none" stroke="${col}" stroke-width="2"/><ellipse rx="4.5" ry="8" fill="none" stroke="#fff" stroke-width="1.2"/>`;
+        case "trap": return `<polygon points="0,-9 9,7 -9,7" fill="${col}" stroke="#fff" stroke-width="1.2"/><circle cy="2" r="2" fill="#182030"/>`;
+        case "pb": return `<circle r="7.5" fill="none" stroke="${col}" stroke-width="2"/><polygon points="0,-6 5,4 -5,4" fill="#fff"/>`;
+        default: return `<circle r="3" fill="${col}" opacity="0.5"/>`;
+      }
+    }
+    function renderPszSvgGameplayHud(fe) {
+      const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
+      const pname = (sl && sl.name) ? sl.name : "HUNTER";
+      const pcls = (sl && sl.class_id >= 0 && sl.class_id < CLASS_NAMES.length) ? CLASS_NAMES[sl.class_id] : "";
+      const hp = Math.max(0, Math.min(fe.play_hp, fe.play_max_hp));
+      const pp = Math.max(0, Math.min(fe.play_pp, fe.play_max_pp));
+      const hpRatio = fe.play_max_hp > 0 ? hp / fe.play_max_hp : 1;
+      const ppRatio = fe.play_max_pp > 0 ? pp / fe.play_max_pp : 1;
+      const lowHp = hpRatio <= 0.25;
+      const pb = Math.max(0, Math.min(100, fe.play_pb));
+      const pbCirc = 2 * Math.PI * 19;
+      const pbDash = ((pb / 100) * pbCirc).toFixed(1);
+      // 10 beveled segments for HP and PP (matches retail ov004 10-tile gauges!)
+      const hpSegs = [], ppSegs = [];
+      for (let i = 0; i < 10; i++) {
+        const x = 76 + i * 11.4;
+        const hpFill = Math.max(0, Math.min(1, hpRatio * 10 - i));
+        const ppFill = Math.max(0, Math.min(1, ppRatio * 10 - i));
+        hpSegs.push(`<rect x="${x.toFixed(1)}" y="34" width="9.4" height="8" rx="1.5" fill="#0b1a28" stroke="#2c4e6c" stroke-width="0.7"/>`);
+        if (hpFill > 0.02) {
+          hpSegs.push(`<rect x="${(x + 0.7).toFixed(1)}" y="34.7" width="${(8 * hpFill).toFixed(1)}" height="6.6" rx="1" fill="${lowHp ? "url(#hpLowG)" : "url(#hpG)"}"/>`);
+        }
+        ppSegs.push(`<rect x="${x.toFixed(1)}" y="48" width="9.4" height="8" rx="1.5" fill="#0b1a28" stroke="#2c4e6c" stroke-width="0.7"/>`);
+        if (ppFill > 0.02) {
+          ppSegs.push(`<rect x="${(x + 0.7).toFixed(1)}" y="48.7" width="${(8 * ppFill).toFixed(1)}" height="6.6" rx="1" fill="url(#ppG)"/>`);
+        }
+      }
+      // Native PSZ Staggered 3-Slot Hex Action Palette (LEFT=Y/West, CENTER-LOW=B/South, RIGHT=A/East)
+      const pg = fe.pal_page === 1 ? 1 : 0;
+      const slotBtns = confirmSouth
+        ? (promptStyle === "xbox" ? ["X", "B", "A"] : ["□", "○", "×"])
+        : ["Y", "B", "A"];
+      const slotPos = [
+        { cx: 58, cy: 48, idx: 0 },
+        { cx: 118, cy: 76, idx: 1 },
+        { cx: 178, cy: 48, idx: 2 },
+      ];
+      const palCol = pg === 1 ? "#f8b830" : "#5cc8ff";
+      const hexSlotsSvg = slotPos.map(({ cx, cy, idx }) => {
+        const aid = fe.pal_slots[pg * 3 + idx];
+        const st = fe.pal_states[idx] || 1;
+        const meta = pszActionMeta(aid);
+        const active = st >= 2;
+        const ringCol = active ? "#ffe050" : palCol;
+        const pts = "0,-25 22,-12.5 22,12.5 0,25 -22,12.5 -22,-12.5";
+        return `<g transform="translate(${cx},${cy})">
+          <polygon points="${pts}" fill="${active ? "rgba(44,72,118,0.95)" : "rgba(12,24,46,0.88)"}" stroke="${ringCol}" stroke-width="${active ? 2.4 : 1.7}"/>
+          <polygon points="0,-21 18,-10.5 18,10.5 0,21 -18,10.5 -18,-10.5" fill="rgba(255,255,255,0.05)" stroke="rgba(180,224,255,0.28)" stroke-width="0.8"/>
+          <g transform="translate(0,-2)">${pszActionGlyphSvg(meta.kind, meta.col)}</g>
+          <text x="0" y="17.5" text-anchor="middle" fill="#e8f4ff" font-size="6.4" font-weight="800" font-family="ui-monospace,monospace">${escHtml(meta.lbl.slice(0, 7))}</text>
+          <g transform="translate(-17,-18)">
+            <circle r="7.5" fill="#182844" stroke="${ringCol}" stroke-width="1.2"/>
+            <text x="0" y="2.8" text-anchor="middle" fill="#fff" font-size="8" font-weight="800" font-family="sans-serif">${slotBtns[idx]}</text>
+          </g>
+        </g>`;
+      }).join("");
+
+      return `
+        <svg class="psz-svg-hud" viewBox="0 0 274 84" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="hudBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#183254" stop-opacity="0.92"/>
+              <stop offset="100%" stop-color="#0c1b32" stop-opacity="0.90"/>
+            </linearGradient>
+            <linearGradient id="hudRim" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#8ce0ff"/>
+              <stop offset="60%" stop-color="#4ba0dc"/>
+              <stop offset="100%" stop-color="#284c78"/>
+            </linearGradient>
+            <linearGradient id="hpG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#68f898"/><stop offset="100%" stop-color="#1cb048"/></linearGradient>
+            <linearGradient id="hpLowG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff8060"/><stop offset="100%" stop-color="#d82028"/></linearGradient>
+            <linearGradient id="ppG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#78d4ff"/><stop offset="100%" stop-color="#2078e0"/></linearGradient>
+          </defs>
+          <polygon points="12,4 260,4 270,14 270,70 256,80 12,80 4,70 4,14" fill="url(#hudBg)" stroke="url(#hudRim)" stroke-width="1.6"/>
+          <polygon points="56,6 258,6 266,14 266,24 56,24" fill="rgba(168,208,242,0.16)"/>
+          <!-- Circular Photon Blast Charge Orb -->
+          <g transform="translate(30,42)">
+            <circle r="22" fill="#091526" stroke="#3c6e9c" stroke-width="1.6"/>
+            <circle r="19" fill="none" stroke="rgba(100,160,210,0.22)" stroke-width="3.6"/>
+            <circle r="19" fill="none" stroke="${pb >= 100 ? "#ffd840" : "#44d8ff"}" stroke-width="3.6" stroke-linecap="round"
+              stroke-dasharray="${pbDash} ${pbCirc.toFixed(1)}" transform="rotate(-90)"/>
+            <text x="0" y="-2" text-anchor="middle" fill="${pb >= 100 ? "#ffe060" : "#9cd8ff"}" font-size="7.5" font-weight="800" font-family="ui-monospace,monospace">PB</text>
+            <text x="0" y="9" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="800" font-family="ui-monospace,monospace">${pb}%</text>
+          </g>
+          <!-- Nameplate + Class + Level -->
+          <circle cx="64" cy="15" r="4.5" fill="#e03838" stroke="#ff8888" stroke-width="1.2"/>
+          <text x="73" y="18.5" fill="#f0f8ff" font-size="11.5" font-weight="800" font-family="system-ui,sans-serif">${escHtml(pname)} <tspan fill="#9ec8ec" font-size="9.5" font-weight="700">${escHtml(pcls)}</tspan></text>
+          <rect x="220" y="8" width="42" height="14" rx="3" fill="#223858" stroke="#62a8dc" stroke-width="0.9"/>
+          <text x="241" y="18" text-anchor="middle" fill="#ffd858" font-size="9.5" font-weight="800" font-family="ui-monospace,monospace">Lv ${fe.play_lv}</text>
+          <!-- 10-Segment HP & PP Gauges -->
+          <text x="58" y="41" fill="#80f0a0" font-size="9" font-weight="800" font-family="ui-monospace,monospace">HP</text>
+          ${hpSegs.join("")}
+          <text x="264" y="41" text-anchor="end" fill="#f0f8ff" font-size="9.5" font-weight="800" font-family="ui-monospace,monospace">${hp}/${fe.play_max_hp}</text>
+          <text x="58" y="55" fill="#78c8ff" font-size="9" font-weight="800" font-family="ui-monospace,monospace">PP</text>
+          ${ppSegs.join("")}
+          <text x="264" y="55" text-anchor="end" fill="#e0f0ff" font-size="9.5" font-weight="800" font-family="ui-monospace,monospace">${pp}/${fe.play_max_pp}</text>
+          <!-- Meseta + Start Menu hint -->
+          <text x="58" y="72" fill="#90b8d8" font-size="8.5" font-weight="700" font-family="ui-monospace,monospace">START: MENU</text>
+          <text x="264" y="72" text-anchor="end" fill="#ffd860" font-size="9.5" font-weight="800" font-family="ui-monospace,monospace">${fe.play_meseta.toLocaleString()} MST</text>
+        </svg>
+        <svg class="psz-svg-palette" viewBox="0 0 236 112" xmlns="http://www.w3.org/2000/svg">
+          <!-- Futuristic connecting cradle behind the 3 staggered hex slots -->
+          <path d="M36,48 L96,76 L140,76 L200,48" fill="none" stroke="${palCol}" stroke-width="2" stroke-opacity="0.45"/>
+          <path d="M118,22 L118,48" fill="none" stroke="${palCol}" stroke-width="1.5" stroke-opacity="0.5"/>
+          <!-- R Page Toggle Indicator -->
+          <g transform="translate(118,16)">
+            <rect x="-34" y="-10" width="68" height="19" rx="9.5" fill="${pg === 1 ? "rgba(224,136,32,0.92)" : "rgba(16,32,58,0.88)"}" stroke="${palCol}" stroke-width="1.4"/>
+            <text x="0" y="3" text-anchor="middle" fill="#fff" font-size="9" font-weight="800" font-family="ui-monospace,monospace">R · PAGE ${pg + 1}</text>
+          </g>
+          ${hexSlotsSvg}
+        </svg>`;
+    }
+
+    const SM_META = {
+      0:  ["Items",          "Use consumables and manage carried items."],
+      1:  ["Equip",          "Equip weapons, armor, units, and mags."],
+      2:  ["Palette",        "Customize the 6-slot Action Palette."],
+      3:  ["Mags",           "Feed and inspect your partner Mag."],
+      4:  ["Techs",          "View learned Photon Techniques."],
+      5:  ["Quest",          "View current quest objectives or abandon."],
+      6:  ["Quest Info",     "Check active quest details and target."],
+      7:  ["Abandon Quest",  "Cancel current quest and return to city."],
+      8:  ["Event",          "View personal story event options."],
+      9:  ["Party",          "Manage party and wireless connections."],
+      10: ["System",         "Save game progress or return to title."],
+      11: ["Save",           "Save your current character progress."],
+      12: ["Return to Title","Save and return to the Title Screen."],
+    };
+    const HUD_SUB_LABELS = {
+      3: "Palette", 4: "Equip", 5: "Items", 6: "Mags", 8: "Quest Info",
+      9: "Quest", 11: "Techs", 12: "Save", 13: "System", 17: "Party", 18: "Event",
+    };
+    function renderPsoStatusCard(fe) {
+      const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
+      const pname = (sl && sl.name) ? sl.name : "HUNTER";
+      const hp = Math.max(0, Math.min(fe.play_hp, fe.play_max_hp));
+      const pp = Math.max(0, Math.min(fe.play_pp, fe.play_max_pp));
+      const hpPct = fe.play_max_hp > 0 ? Math.round((hp * 100) / fe.play_max_hp) : 100;
+      const ppPct = fe.play_max_pp > 0 ? Math.round((pp * 100) / fe.play_max_pp) : 100;
+      return `
+        <div class="pso-card pso-status">
+          <div class="pso-status-top">
+            <span class="pso-gem"></span>
+            <span class="pso-name">${escHtml(pname)}</span>
+            <span class="pso-lv">Lv${fe.play_lv}</span>
+          </div>
+          <div class="pso-bar">
+            <span class="pso-bar-lbl">HP</span>
+            <div class="pso-bar-bg"><div class="pso-bar-hp${hpPct <= 25 ? " low" : ""}" style="width:${hpPct}%"></div></div>
+            <span class="pso-bar-val">${hp}/${fe.play_max_hp}</span>
+          </div>
+          <div class="pso-bar" style="margin-bottom:0">
+            <span class="pso-bar-lbl">PP</span>
+            <div class="pso-bar-bg"><div class="pso-bar-pp" style="width:${ppPct}%"></div></div>
+            <span class="pso-bar-val">${pp}/${fe.play_max_pp}</span>
+          </div>
+        </div>`;
+    }
+    function renderPsoStartMenuHtml(fe) {
+      const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
+      const pcls = (sl && sl.class_id >= 0 && sl.class_id < CLASS_NAMES.length) ? CLASS_NAMES[sl.class_id] : "Hunter";
+      if (fe.hud_id !== 1) {
+        const lbl = HUD_SUB_LABELS[fe.hud_id] || "Menu";
+        return `
+          <div class="pso-l-left sub-mode"></div>
+          <div class="pso-l-bot sub-mode"></div>
+          <div class="pso-col">
+            ${renderPsoStatusCard(fe)}
+            <div class="pso-sec-lbl">${escHtml(lbl)}</div>
+          </div>
+          <div class="pso-foot-hint"><span>↑↓ Navigate</span><span>A: Select</span><span>B: Back</span><span>Start: Close</span></div>`;
+      }
+      const isMain = (fe.sm_state === 2);
+      const cur = isMain ? fe.sm_cursor : fe.sm_sub_cursor;
+      const cnt = Math.max(0, Math.min(9, fe.sm_count));
+      const secTitle = fe.sm_state === 5 ? "Quest" : (fe.sm_state === 9 ? "System" : "");
+      const rows = [];
+      let curDesc = "Select a menu option.";
+      for (let i = 0; i < cnt; i++) {
+        const id = fe.sm_ids[i];
+        const en = fe.sm_enabled[i] !== 0;
+        const [lbl, desc] = SM_META[id] || [`Menu ${id}`, ""];
+        const sel = (i === cur);
+        if (sel) curDesc = desc || lbl;
+        rows.push(`<div class="pso-menu-row${sel ? " sel" : ""}${en ? "" : " dis"}" data-sm-row="${i}"><span>${escHtml(lbl)}</span>${sel ? "<span>▸</span>" : ""}</div>`);
+      }
+      const p1Names = [0, 1, 2].map(k => pszActionMeta(fe.pal_slots[k]).lbl).join(" / ");
+      const p2Names = [3, 4, 5].map(k => pszActionMeta(fe.pal_slots[k]).lbl).join(" / ");
+      const pages = [
+        [
+          ["Lv", `${fe.play_lv}`],
+          ["Type", pcls],
+          ["Exp Pts", fe.play_exp.toLocaleString()],
+          ["To Next Lv", fe.play_next_exp.toLocaleString()],
+          ["Meseta", fe.play_meseta.toLocaleString()],
+        ],
+        [
+          ["ATP", `${fe.play_atp}`],
+          ["ATA", `${fe.play_ata}`],
+          ["HP", `${fe.play_hp} / ${fe.play_max_hp}`],
+          ["PP", `${fe.play_pp} / ${fe.play_max_pp}`],
+          ["PB Charge", `${Math.max(0, Math.min(100, fe.play_pb))}%`],
+        ],
+        [
+          ["DFP", `${fe.play_dfp}`],
+          ["EVP", `${fe.play_evp}`],
+          ["MST", `${fe.play_mst}`],
+          ["Class", pcls],
+          ["Status", fe.play_hp > 0 ? "Normal" : "KO"],
+        ],
+        [
+          ["Palette P1", p1Names],
+          ["Palette P2", p2Names],
+          ["Meseta", fe.play_meseta.toLocaleString()],
+          ["PB Gauge", `${Math.max(0, Math.min(100, fe.play_pb))}%`],
+          ["Active Pg", `Page ${(fe.pal_page === 1 ? 2 : 1)}`],
+        ],
+      ];
+      const infoRows = pages[psoInfoPage].map(([k, v]) =>
+        `<div class="pso-info-row"><span class="pso-info-k">${escHtml(k)}</span><span class="pso-info-v">${escHtml(v)}</span></div>`
+      ).join("");
+      return `
+        <div class="pso-l-left"></div>
+        <div class="pso-l-bot"></div>
+        <div class="pso-col">
+          ${renderPsoStatusCard(fe)}
+          ${secTitle ? `<div class="pso-sec-lbl">${escHtml(secTitle)}</div>` : ""}
+          <div class="pso-card pso-menu-list">${rows.join("")}</div>
+          <div class="pso-card pso-desc">${escHtml(curDesc)}</div>
+        </div>
+        <div class="pso-info-wrap">
+          <div class="pso-card" style="height:100%;display:flex;flex-direction:column">
+            <div class="pso-info-head">
+              <span class="pso-info-arr" data-pso-info="-1">◀</span>
+              <span class="pso-info-pill">L ${psoInfoPage + 1}/4 R</span>
+              <span class="pso-info-arr" data-pso-info="1">▶</span>
+            </div>
+            <div class="pso-info-body">${infoRows}</div>
+          </div>
+        </div>
+        <div class="pso-foot-hint"><span>↑↓ Navigate</span><span>A: Select</span><span>B / Start: Close</span><span>◀▶ Info Pages</span></div>`;
     }
     function hintBarHtml(items) {
       const p = promptStyle;
@@ -1456,8 +1885,8 @@
         return { active: false, subMode: "" };
       }
 
-      // City Shops & Facilities (GS 8): psz-godot shop-3d SideStage layout!
-      // Interactive Shop Menu (eng0) sits BIG on the LEFT (2..56% X); Shopkeeper portrait & stall (eng1) sits on the RIGHT!
+      // City Shops & Facilities (GS 8): Full-bleed unified single-screen Shop (NO Picture-in-Picture!)
+      // Shopkeeper + stall fill topCanvas edge-to-edge while Shop Menu floats cleanly on the right!
       if (fe.gs === 8) {
         const okIc = confirmSouth ? "south" : "east";
         const backIc = confirmSouth ? "east" : "south";
@@ -1466,7 +1895,7 @@
           lastFeSig = sig;
           frontendUi.innerHTML = hintBarHtml([[okIc, "SELECT"], [backIc, "BACK"], ["l", "PREV TAB"], ["r", "NEXT TAB"]]);
         }
-        return { active: true, subMode: "facility" };
+        return { active: true, subMode: "" };
       }
 
       // Story Visual Novel Cutscenes (GS 12): Top screen ONLY + sleek CC0 Skip/Log corner prompts!
@@ -1484,45 +1913,38 @@
       }
 
       // Story & Multi-Mode Gameplay (GS 1):
-      // - hud_id >= 1 (Start Menu / Items / Equip / Palette / Mags / Techs / Save / Quit): float cleanly over live 3D game!
-      // - hud_id <= 0 (Walking / Combat): Top screen ONLY + live native Status HUD + CC0 Action Palette!
+      // - hud_id == 1: Native psz-godot/start-menu PSO L-shaped Start Menu (ZERO raw DS screen!)
+      // - hud_id == 14/15: Clean bottom NPC Dialog / Info Box
+      // - hud_id >= 2: Interactive submenu docked seamlessly inside PSO L-frame (live 3D visible!)
+      // - hud_id <= 0: Top screen ONLY + Native PSZ Vector SVG Status HUD + Staggered 3-Slot Hex Action Palette!
       if (fe.gs === 1) {
-        if (fe.hud_id >= 1) {
+        if (fe.hud_id === 14 || fe.hud_id === 15) {
           if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
-          return { active: false, subMode: "opaque" };
+          return { active: false, subMode: "dialog" };
+        }
+        if (fe.hud_id === 1) {
+          const sig = `1:sm:${fe.sm_state}:${fe.sm_cursor}:${fe.sm_sub_cursor}:${fe.sm_count}:${fe.sm_ids.join(",")}:${fe.sm_enabled.join(",")}:${psoInfoPage}:${fe.play_lv}:${fe.play_hp}:${fe.play_pp}:${fe.play_meseta}:${fe.play_atp}:${fe.play_dfp}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = renderPsoStartMenuHtml(fe);
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.hud_id >= 2) {
+          const sig = `1:sub:${fe.hud_id}:${fe.play_lv}:${fe.play_hp}:${fe.play_pp}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = renderPsoStartMenuHtml(fe);
+          }
+          return { active: true, subMode: "pso-sub" };
         }
         if (showHud && fe.play_max_hp > 0) {
           const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
           const pname = (sl && sl.name) ? sl.name : "HUNTER";
-          const pcls = (sl && sl.class_id >= 0 && sl.class_id < CLASS_NAMES.length) ? CLASS_NAMES[sl.class_id] : "";
-          const hp = Math.max(0, Math.min(fe.play_hp, fe.play_max_hp));
-          const pp = Math.max(0, Math.min(fe.play_pp, fe.play_max_pp));
-          const hpPct = fe.play_max_hp > 0 ? Math.round((hp * 100) / fe.play_max_hp) : 100;
-          const ppPct = fe.play_max_pp > 0 ? Math.round((pp * 100) / fe.play_max_pp) : 100;
-          const sig = `1:${pname}:${pcls}:${fe.play_lv}:${hp}/${fe.play_max_hp}:${pp}/${fe.play_max_pp}:${fe.play_pb}:${fe.play_meseta}`;
+          const sig = `1:svg:${pname}:${fe.play_lv}:${fe.play_hp}/${fe.play_max_hp}:${fe.play_pp}/${fe.play_max_pp}:${fe.play_pb}:${fe.play_meseta}:${fe.pal_page}:${fe.pal_slots.join(",")}:${fe.pal_states.join(",")}:${promptStyle}:${confirmSouth}`;
           if (sig !== lastFeSig) {
             lastFeSig = sig;
-            frontendUi.innerHTML = `
-              <div class="psz-play-hud">
-                <div class="psz-play-head">
-                  <span><span class="psz-play-gem"></span>${escHtml(pname)} <span style="color:#3a4a5a;font-weight:700;font-size:11px">${escHtml(pcls)}</span></span>
-                  <span class="psz-play-lv">Lv ${fe.play_lv}</span>
-                </div>
-                <div class="psz-bar-row">
-                  <span class="psz-bar-lbl">HP</span>
-                  <div class="psz-bar-track"><div class="psz-bar-fill hp${hpPct <= 25 ? " low" : ""}" style="width:${hpPct}%"></div></div>
-                  <span class="psz-bar-num">${hp}/${fe.play_max_hp}</span>
-                </div>
-                <div class="psz-bar-row">
-                  <span class="psz-bar-lbl">PP</span>
-                  <div class="psz-bar-track pp-track"><div class="psz-bar-fill pp" style="width:${ppPct}%"></div></div>
-                  <span class="psz-bar-num">${pp}/${fe.play_max_pp}</span>
-                </div>
-                <div class="psz-play-foot">
-                  <span>PB ${Math.max(0, Math.min(100, fe.play_pb))}%</span>
-                  <span style="color:#886600">${fe.play_meseta.toLocaleString()} MST</span>
-                </div>
-              </div>`;
+            frontendUi.innerHTML = renderPszSvgGameplayHud(fe);
           }
           return { active: true, subMode: "" };
         }
@@ -1812,7 +2234,7 @@
         topCtx.putImageData(isV0 ? eng0ImgV0 : eng0Img, 0, 0);
         if (wantMode) {
           if (botCanvas.width !== 256 || botCanvas.height !== 192) { botCanvas.width = 256; botCanvas.height = 192; }
-          const useOpaque = (wantMode === "opaque" || wantMode === "facility");
+          const useOpaque = (wantMode === "opaque" || wantMode === "pso-sub" || wantMode === "dialog");
           botCtx.putImageData(useOpaque ? (isV0 ? eng1ImgV0 : eng1Img) : eng1AlphaImg, 0, 0);
         }
         return;
@@ -1839,8 +2261,9 @@
     let audioCtx = null;
     let audioNode = null;
     let audioMuted = false;
-    let fpsMode = 60;
+    let fpsMode = (resScale >= 2) ? 30 : 60;
     wasmInst.exports.psz_web_set_fps(fpsMode);
+    $("btnFps").textContent = `${fpsMode} FPS`;
     wasmInst.exports.psz_web_set_audio(0, 100);
 
     function ensureWebAudio() {

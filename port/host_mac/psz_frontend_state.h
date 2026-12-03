@@ -58,7 +58,26 @@ typedef struct {
     psz_i32_t play_max_pp;   /* Live max PP */
     psz_i32_t play_pb;       /* Live Photon Blast gauge (0..100) */
     psz_i32_t play_meseta;   /* Live Meseta */
-} PszFrontendUiState;        /* 188 + 32 = 220 bytes */
+    /* Live RPG Stats (offsets 220..247) */
+    psz_i32_t play_exp;
+    psz_i32_t play_next_exp;
+    psz_i32_t play_atp;
+    psz_i32_t play_dfp;
+    psz_i32_t play_mst;
+    psz_i32_t play_evp;
+    psz_i32_t play_ata;
+    /* Live Action Palette (offsets 248..287) */
+    psz_i32_t pal_page;      /* 0=Page 1 (normal), 1=Page 2 (R held) */
+    psz_i32_t pal_slots[6];  /* Action IDs: [0..2]=Page 1 (Y/B/A), [3..5]=Page 2 (R+Y/B/A) */
+    psz_i32_t pal_states[3]; /* Active page slot states (1=idle, 2=trigger, 3/4=charging) */
+    /* Live HUD[1] Start Menu snapshot (offsets 288..375) */
+    psz_i32_t sm_state;      /* 2=Main Start Menu, 5=Quest Submenu, 9=System Submenu */
+    psz_i32_t sm_cursor;     /* Main menu cursor 0..sm_count-1 */
+    psz_i32_t sm_sub_cursor; /* Submenu cursor 0..1 */
+    psz_i32_t sm_count;      /* Visible menu entry count (0..9) */
+    psz_i32_t sm_ids[9];     /* Live StartMenuEntry.id values */
+    psz_i32_t sm_enabled[9]; /* 1=enabled, 0=disabled */
+} PszFrontendUiState;        /* 376 bytes */
 
 /* Class ID 0..13 metadata (exact NTR-C24E retail ROM ordering) */
 static const char *const k_psz_class_names[14] = {
@@ -148,8 +167,11 @@ static inline int psz_select_single_scene_mode(int single_mode, int single_swapp
     return PSZ_SCENE_NORMAL;
 }
 
-static inline float psz_scene_3d_shift_x(int scene_mode) {
-    return (scene_mode == PSZ_SCENE_STUDIO_3D) ? 0.19f : 0.0f;
+static inline float psz_scene_3d_shift_x(int scene_mode, int gs) {
+    if (scene_mode != PSZ_SCENE_STUDIO_3D) return 0.0f;
+    /* GS3 (Select File/Mode) already frames the character right-of-center in DS camera space;
+     * a modest +0.06 shift centers the Hunter cleanly in the right half without pushing off-screen. */
+    return (gs == 3) ? 0.06f : 0.15f;
 }
 
 /* Procedural backdrop pixel (ARGB8888) adapted directly from psz-godot:

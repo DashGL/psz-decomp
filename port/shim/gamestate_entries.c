@@ -1257,6 +1257,19 @@ extern u32   FUN_overlay_11__02123008(const void *, int);
 extern void *FUN_02072af0(void);
 extern void *FUN_02077930(void);
 extern void  FUN_02077b30(void *, void *);
+extern void *FUN_02077c44(void *, s32, s32);
+extern void *FUN_020b07b0(void *);
+extern void *FUN_020b0828(void *);
+extern void  FUN_02039534(void *, void *);
+extern int   FUN_020b5b64(void *, void *, int);
+extern int   FUN_020b5c64(void *, void *, int);
+extern int   FUN_020b5d54(void *, void *, int);
+extern int   FUN_020b5e54(void *, void *, int);
+extern int   FUN_020b5f5c(void *, void *, int);
+extern void *FUN_overlay_4__0211fa60(void);
+extern void *FUN_overlay_4__0212066c(void);
+extern int   FUN_overlay_4__02121884(void *);
+extern int   FUN_overlay_4__02121abc(void *);
 extern void *DAT_02108d04;
 
 static PszFrontendUiState g_psz_frontend_ui;
@@ -1318,6 +1331,27 @@ u32 psz_port_query_frontend_ui(void) {
     st->play_max_pp = 0;
     st->play_pb = 0;
     st->play_meseta = 0;
+    st->play_exp = 0;
+    st->play_next_exp = 0;
+    st->play_atp = 0;
+    st->play_dfp = 0;
+    st->play_mst = 0;
+    st->play_evp = 0;
+    st->play_ata = 0;
+    st->pal_page = 0;
+    {
+        int pi;
+        for (pi = 0; pi < 6; pi++) st->pal_slots[pi] = -1;
+        for (pi = 0; pi < 3; pi++) st->pal_states[pi] = 0;
+    }
+    st->sm_state = -1;
+    st->sm_cursor = 0;
+    st->sm_sub_cursor = 0;
+    st->sm_count = 0;
+    {
+        int si;
+        for (si = 0; si < 9; si++) { st->sm_ids[si] = -1; st->sm_enabled[si] = 0; }
+    }
     st->frame_tick++;
 
     if (sm && FUN_02087138(sm) != 0) {
@@ -1332,6 +1366,8 @@ u32 psz_port_query_frontend_ui(void) {
         if (DAT_02108d04 && hud_src) {
             u32 stats_buf[10];
             const u8 *sb = (const u8 *)stats_buf;
+            u8 *pl = (u8 *)DAT_02108d04;
+            u8 eq_a[16], eq_b[16];
             FUN_02077b30(hud_src, stats_buf);
             st->play_lv     = (s32)sb[0];
             st->play_pb     = (s32)sb[1];
@@ -1339,17 +1375,70 @@ u32 psz_port_query_frontend_ui(void) {
             st->play_hp     = *(const s32 *)(sb + 8);
             st->play_max_pp = *(const s32 *)(sb + 12);
             st->play_pp     = *(const s32 *)(sb + 16);
+            if (sm) {
+                FUN_02039534(eq_a, FUN_020b07b0(sm));
+                FUN_02039534(eq_b, FUN_020b0828(sm));
+                st->play_atp = FUN_020b5b64(pl + 0x20, eq_a, -1);
+                st->play_dfp = FUN_020b5e54(pl + 0x20, eq_b, -1);
+                st->play_mst = FUN_020b5c64(pl + 0x20, eq_a, -1);
+                st->play_evp = FUN_020b5f5c(pl + 0x20, eq_b, -1);
+                st->play_ata = FUN_020b5d54(pl + 0x20, eq_a, -1);
+            }
+            /* Live 6-slot Action Palette (Page 1 & Page 2) */
+            {
+                u8 *ap = (u8 *)FUN_overlay_4__0211fa60();
+                s32 cur_set = (ap && *(s32 *)ap == 1) ? 1 : 0;
+                int s, k;
+                st->pal_page = cur_set;
+                for (s = 0; s < 2; s++) {
+                    for (k = 0; k < 3; k++) {
+                        u8 *ent = (u8 *)FUN_02077c44(hud_src, s, k);
+                        if (ent) {
+                            st->pal_slots[s * 3 + k] = *(s32 *)(ent + 4);
+                            if (s == cur_set) st->pal_states[k] = *(s32 *)(ent + 0);
+                        }
+                    }
+                }
+            }
+        }
+        /* Live HUD[1] Start Menu state & visible entries */
+        if (st->hud_id == 1) {
+            u8 *sm_obj = (u8 *)FUN_overlay_4__0212066c();
+            if (sm_obj) {
+                s32 cnt = *(s32 *)(sm_obj + 0x158);
+                int i;
+                if (cnt < 0) cnt = 0;
+                if (cnt > 9) cnt = 9;
+                st->sm_state      = *(s32 *)(sm_obj + 0x88);
+                st->sm_cursor     = *(s32 *)(sm_obj + 0x90);
+                st->sm_sub_cursor = *(s32 *)(sm_obj + 0x94);
+                st->sm_count      = cnt;
+                for (i = 0; i < cnt; i++) {
+                    u8 *ent = sm_obj + 0xa4 + i * 20;
+                    u32 id = *(u32 *)ent;
+                    int en = 1;
+                    if (id == 5u) en = FUN_overlay_4__02121884(sm_obj);
+                    else if (id == 11u) en = FUN_overlay_4__02121abc(sm_obj);
+                    else if (id == 7u && *(u16 *)(ent + 12) == 0x2au) en = 0;
+                    st->sm_ids[i] = (s32)id;
+                    st->sm_enabled[i] = en;
+                }
+            }
         }
         if (sm && st->active_slot >= 0 && st->active_slot < 3) {
             const u8 *src = (const u8 *)FUN_020870c4(sm);
             if (src) {
                 PszFrontendSlot *sl = &st->slots[st->active_slot];
+                s32 exp_cur = *(const s32 *)(src + 0x2c);
+                s32 exp_req = *(const s32 *)(src + 0x30);
                 sl->occupied = (src[100] != 0) ? 1 : 0;
                 sl->level = (st->play_lv > 0) ? st->play_lv : (s32)src[86];
                 sl->class_id = (s32)src[36];
                 sl->meseta = *(const s32 *)(src + 52);
                 sl->playtime_sec = *(const s32 *)(src + 104);
                 st->play_meseta = sl->meseta;
+                st->play_exp = exp_cur;
+                st->play_next_exp = (exp_req > exp_cur) ? (exp_req - exp_cur) : 0;
                 fe_decode_psz_name(sl->name, (int)sizeof(sl->name), src);
             }
         }

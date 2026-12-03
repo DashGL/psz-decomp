@@ -560,6 +560,26 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
 /* Composite Main Engine (eng 0) at native HD 3D scale (base_w*S x 192*S, 4:3..21:9)
  * with controlled Single-Screen scenes (Splash/Title/3D Studio/Race Art) & anti-magenta wing clamping,
  * swizzled to RGBA8888 for zero-copy HTML5 Canvas ImageData. */
+static uint32_t g_studio_cache_argb[GX_MAX_W * GX_MAX_H];
+static uint32_t g_studio_cache_rgba[GX_MAX_W * GX_MAX_H];
+static int g_studio_cache_w = 0, g_studio_cache_h = 0, g_studio_cache_starry = -1;
+
+static void ensure_studio_cache(int hd_w, int hd_h, int starry) {
+    if (g_studio_cache_w == hd_w && g_studio_cache_h == hd_h && g_studio_cache_starry == starry) return;
+    for (int hy = 0; hy < hd_h; hy++) {
+        uint32_t *dst_a = g_studio_cache_argb + hy * hd_w;
+        uint32_t *dst_r = g_studio_cache_rgba + hy * hd_w;
+        for (int hx = 0; hx < hd_w; hx++) {
+            uint32_t p = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, starry);
+            dst_a[hx] = p;
+            dst_r[hx] = argb_to_rgba(p);
+        }
+    }
+    g_studio_cache_w = hd_w;
+    g_studio_cache_h = hd_h;
+    g_studio_cache_starry = starry;
+}
+
 static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, int base_w, int scene_mode) {
     base_w = gx_clamp_base_w(base_w);
     if (scale <= 1 && base_w == DS_W && scene_mode == PSZ_SCENE_NORMAL) {
@@ -590,28 +610,34 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
         int title_src_h = (hd_h * 90) / 100;
         uint32_t use_evy = evy;
         if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
+        ensure_studio_cache(hd_w, hd_h, starry);
+        int do_fade = ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u);
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *bg_a = g_studio_cache_argb + hy * hd_w;
+            const uint32_t *bg_r = g_studio_cache_rgba + hy * hd_w;
             int sy3 = cover_title ? ((hy * title_src_h) / hd_h) : hy;
             const uint32_t *gxr = has_3d ? (g_gx.fb_front + sy3 * hd_w) : NULL;
             for (int hx = 0; hx < hd_w; hx++) {
-                uint32_t bg = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, starry);
-                uint32_t p = bg;
+                uint32_t p = bg_a[hx];
+                int touched = 0;
                 if (gxr) {
                     int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
                     uint32_t px3 = gxr[sx3];
                     uint32_t a = px3 >> 24;
                     if (a >= 250u) {
                         p = 0xff000000u | (px3 & 0x00ffffffu);
+                        touched = 1;
                     } else if (a > 0u) {
                         uint32_t ia = 255u - a;
-                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
-                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
-                        uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((p >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((p >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (p & 0xffu) * ia) / 255u;
                         p = 0xff000000u | (r << 16) | (g << 8) | b;
+                        touched = 1;
                     }
                 }
-                if ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u) {
+                if (do_fade) {
                     uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
                     if (mb_mode == 1) {
                         r += ((255u - r) * use_evy) >> 4;
@@ -622,32 +648,89 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
                         g -= (g * use_evy) >> 4;
                         b -= (b * use_evy) >> 4;
                     }
-                    p = 0xff000000u | (r << 16) | (g << 8) | b;
+                    dst[hx] = argb_to_rgba(0xff000000u | (r << 16) | (g << 8) | b);
+                } else {
+                    dst[hx] = touched ? argb_to_rgba(p) : bg_r[hx];
                 }
-                dst[hx] = argb_to_rgba(p);
             }
         }
         return;
     }
 
-    if (scene_mode == PSZ_SCENE_STUDIO_ART || scene_mode == PSZ_SCENE_FACILITY) {
-        int is_fac = (scene_mode == PSZ_SCENE_FACILITY);
-        render_ds_screen_ex(mem, 0, g_tmp_behind, 4u); /* RGBA8888, capped white fade */
+    if (scene_mode == PSZ_SCENE_FACILITY) {
+        /* Full-Bleed Single-Screen City Shop / Facility (GS 8):
+         * Shopkeeper portrait & stall (eng1, cropped y=0..166 to remove DS '(B) Back' corner tab)
+         * fills the ENTIRE widescreen canvas edge-to-edge (Shopkeeper stands left facing right!),
+         * and the interactive Shop Menu (eng0) floats cleanly on the RIGHT — zero Picture-in-Picture! */
+        render_ds_screen_ex(mem, 1, g_tmp_front, 4u);  /* eng1 = Shopkeeper + Stall (RGBA) */
+        render_ds_screen_ex(mem, 0, g_tmp_behind, 4u); /* eng0 = Interactive Shop Menu (RGBA) */
+        const int bg_src_h = 166; /* crop bottom 26px DS '(B) Back' tab */
         for (int hy = 0; hy < hd_h; hy++) {
+            int sy = (hy * bg_src_h) / hd_h;
             uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *src_row = g_tmp_front + sy * DS_W;
             for (int hx = 0; hx < hd_w; hx++) {
-                dst[hx] = argb_to_rgba(psz_studio_bg_pixel(hx, hy, hd_w, hd_h, 0));
+                int sx = (hx * DS_W) / hd_w;
+                uint32_t p = src_row[sx];
+                /* Subtle right-side atmospheric tint behind the floating Shop Menu (SideStage contrast) */
+                if (hx > (hd_w * 38) / 100) {
+                    uint32_t t = (uint32_t)(((hx - (hd_w * 38) / 100) * 84) / ((hd_w * 62) / 100 + 1));
+                    if (t > 84u) t = 84u;
+                    uint32_t it = 255u - t;
+                    uint32_t r = ((p & 0xffu) * it + 14u * t) / 255u;
+                    uint32_t g = (((p >> 8) & 0xffu) * it + 24u * t) / 255u;
+                    uint32_t b = (((p >> 16) & 0xffu) * it + 44u * t) / 255u;
+                    p = 0xff000000u | (b << 16) | (g << 8) | r;
+                }
+                dst[hx] = p;
             }
         }
-        /* PSZ_SCENE_STUDIO_ART: crop top 24px DS banner -> pure 256x168 character art (45..96% X)
-         * PSZ_SCENE_FACILITY (GS8 Shops/Facilities): psz-godot SideStage split -> interactive Shop Menu
-         * (eng0, swap_lcd=1 touchscreen) BIG on the LEFT (2..56% X) while Shopkeeper portrait (eng1) sits RIGHT! */
-        const int src_y0 = is_fac ? 0 : 24;
+        /* Float crisp interactive Shop Menu (eng0) cleanly on the RIGHT (45..98% X, 8..87% Y) */
+        int box_x0 = (hd_w * 45) / 100, box_x1 = (hd_w * 98) / 100;
+        int box_y0 = (hd_h * 8) / 100,  box_y1 = (hd_h * 87) / 100;
+        int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+        if (bw_box > 16 && bh_box > 16) {
+            int aw = bw_box, ah = (aw * DS_H) / DS_W;
+            if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+            int ax0 = box_x0 + (bw_box - aw) / 2;
+            int ay0 = box_y0 + (bh_box - ah) / 2;
+            uint32_t outer_rgba = argb_to_rgba(0xff2a3448u);
+            uint32_t rim_rgba   = argb_to_rgba(0xff92c8ecu);
+            for (int dy = -3; dy < ah + 3; dy++) {
+                int hy = ay0 + dy;
+                if (hy < 0 || hy >= hd_h) continue;
+                uint32_t *dst = out_hd + hy * hd_w;
+                for (int dx = -3; dx < aw + 3; dx++) {
+                    int hx = ax0 + dx;
+                    if (hx < 0 || hx >= hd_w) continue;
+                    if (dx < 0 || dx >= aw || dy < 0 || dy >= ah) {
+                        int is_inner = (dx >= -1 && dx <= aw && dy >= -1 && dy <= ah);
+                        dst[hx] = is_inner ? rim_rgba : outer_rgba;
+                        continue;
+                    }
+                    int sx = (dx * DS_W) / aw;
+                    int sy = (dy * DS_H) / ah;
+                    uint32_t p_rgba = g_tmp_behind[sy * DS_W + sx];
+                    uint32_t p_argb = argb_to_rgba(p_rgba);
+                    if (!psz_is_ds_magenta_key(p_argb)) {
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
+        render_ds_screen_ex(mem, 0, g_tmp_behind, 4u); /* RGBA8888, capped white fade */
+        ensure_studio_cache(hd_w, hd_h, 0);
+        memcpy(out_hd, g_studio_cache_rgba, (size_t)hd_w * (size_t)hd_h * sizeof(uint32_t));
+        const int src_y0 = 24;
         const int src_h  = DS_H - src_y0;
-        int box_x0 = (hd_w * (is_fac ? 2 : 45)) / 100;
-        int box_x1 = (hd_w * (is_fac ? 56 : 96)) / 100;
-        int box_y0 = (hd_h * (is_fac ? 9 : 7)) / 100;
-        int box_y1 = (hd_h * (is_fac ? 86 : 87)) / 100;
+        int box_x0 = (hd_w * 45) / 100;
+        int box_x1 = (hd_w * 96) / 100;
+        int box_y0 = (hd_h * 7) / 100;
+        int box_y1 = (hd_h * 87) / 100;
         int bw_box = box_x1 - box_x0;
         int bh_box = box_y1 - box_y0;
         if (bw_box > 16 && bh_box > 16) {
@@ -656,7 +739,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
             if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / src_h; }
             int ax0 = box_x0 + (bw_box - aw) / 2;
             int ay0 = box_y0 + (bh_box - ah) / 2;
-            uint32_t frame_rgba = argb_to_rgba(is_fac ? 0xff2a3448u : 0xff5f87acu);
+            uint32_t frame_rgba = argb_to_rgba(0xff5f87acu);
             for (int dy = -2; dy < ah + 2; dy++) {
                 int hy = ay0 + dy;
                 if (hy < 0 || hy >= hd_h) continue;
@@ -671,7 +754,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
                     int sx = (dx * DS_W) / aw;
                     int sy = src_y0 + (dy * src_h) / ah;
                     uint32_t p_rgba = g_tmp_behind[sy * DS_W + sx];
-                    uint32_t p_argb = argb_to_rgba(p_rgba); /* R<->B self-inverse */
+                    uint32_t p_argb = argb_to_rgba(p_rgba);
                     if (!psz_is_ds_magenta_key(p_argb)) {
                         dst[hx] = p_rgba;
                     }
@@ -716,6 +799,41 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
 
     uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
     if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(backdrop)) backdrop = 0xffffffffu;
+    /* Pure-3D fast path (City/Field gameplay with no 2D BGs & no OAM on Engine A):
+     * skips 2D tilemap/OAM scan and fuses ARGB->RGBA + brightness fade into ONE linear pass! */
+    if ((dispcnt & 0x0e00u) == 0u && (dispcnt & (1u << 12)) == 0u) {
+        uint32_t bg = (scene_mode == PSZ_SCENE_SPLASH) ? 0xffffffffu
+                    : (psz_is_ds_magenta_key(backdrop) ? 0xff0a1020u : backdrop);
+        uint32_t bg_rgba = argb_to_rgba(bg);
+        int do_fade = ((mb_mode == 1 || mb_mode == 2) && evy > 0u);
+        int npix = hd_w * hd_h;
+        const uint32_t *gxp = g_gx.fb_front;
+        for (int i = 0; i < npix; i++) {
+            uint32_t px3 = gxp[i];
+            uint32_t a = px3 >> 24;
+            uint32_t p;
+            if (a == 0u) {
+                if (!do_fade) { out_hd[i] = bg_rgba; continue; }
+                p = bg;
+            } else if (a >= 250u) {
+                p = 0xff000000u | (px3 & 0x00ffffffu);
+            } else {
+                uint32_t ia = 255u - a;
+                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
+                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
+                uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
+                p = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            if (do_fade) {
+                uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+                if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+                else              { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+                p = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            out_hd[i] = argb_to_rgba(p);
+        }
+        return;
+    }
     for (int i = 0; i < DS_W * DS_H; i++) {
         g_tmp_behind[i] = backdrop;
         g_tmp_front[i] = 0u;
@@ -988,18 +1106,22 @@ static void pump_input_and_render(struct w2c_env *env) {
                                                   g_web_single_swapped != 0u,
                                                   g_web_frontend_ui.gs,
                                                   g_web_frontend_ui.page_id);
-    gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode));
+    gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode, g_web_frontend_ui.gs));
     gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
 
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
     render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w, scene_mode);
-    if (!g_web_single_mode || g_web_single_swapped ||
-        g_web_gamestate == 8 ||
-        (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 1)) {
+    /* Only render Engine B (bottom screen) when actually visible:
+     * In Single-Screen mode, GS0/GS3/GS8/GS9(studio)/GS12 and GS1 HUD[0..1] (Gameplay & native PSO Start Menu)
+     * never display raw eng1, so skipping it eliminates wasted 2D tilemap/OAM CPU work! */
+    int need_eng1 = (!g_web_single_mode || g_web_single_swapped ||
+                     (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2));
+    if (need_eng1) {
         render_ds_screen(m->data, 1, g_fb_eng1_rgba);
     }
     if (g_web_single_mode && !g_web_single_swapped && scene_mode == PSZ_SCENE_NORMAL &&
-        g_web_gamestate != 1 && g_web_gamestate != 12 && g_web_gamestate != 14 && g_web_swap_lcd) {
+        g_web_gamestate != 1 && g_web_gamestate != 8 && g_web_gamestate != 12 &&
+        g_web_gamestate != 14 && g_web_swap_lcd) {
         render_ds_sub_transparent_rgba(m->data, g_fb_eng1_alpha_rgba);
     }
     env->frame_count++;
@@ -1058,7 +1180,10 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
         uint32_t bw = (uint32_t)gx_clamp_base_w((int)g_web_base_w);
         size_t hd_bytes = (size_t)(bw * g_web_res_scale) * (size_t)(DS_H * g_web_res_scale) * sizeof(uint32_t);
         memcpy(g_fb_eng0_hd_v0, g_fb_eng0_hd, hd_bytes);
-        memcpy(g_fb_eng1_v0_rgba, g_fb_eng1_rgba, sizeof(g_fb_eng1_rgba));
+        if (!g_web_single_mode || g_web_single_swapped ||
+            (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2)) {
+            memcpy(g_fb_eng1_v0_rgba, g_fb_eng1_rgba, sizeof(g_fb_eng1_rgba));
+        }
     } else if (env->vblank_pumped_this_frame == 1 && g_web_fps_mode == 60u && g_web_gamestate == 1) {
         pump_input_and_render(env);
     } else {
