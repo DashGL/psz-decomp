@@ -1,0 +1,15 @@
+// FUN_02053c54 - readable. matched: src/arm9/FUN_02053c54.c
+/* Transition Wireless Manager from STOP to READY by dispatching the DISABLE command. */
+#include "psz_nitro_arm_v4.h"
+
+s32 WM_Disable(void *callback)
+{
+    s32 err_code = WMi_CheckStateEx(1, WM_STATE_STOP);
+    if (err_code)
+        return err_code;
+    WMi_SetCallbackTable(WM_APIID_DISABLE, callback);
+    err_code = WMi_SendCommand(WM_APIID_DISABLE, 0);
+    if (!err_code)
+        err_code = WM_ERRCODE_OPERATING;
+    return err_code;
+}
