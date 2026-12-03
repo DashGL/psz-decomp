@@ -60,6 +60,7 @@
 #define PSZ_DATA_DIR  "ux0:data/psz"
 #define PSZ_SAVE_PATH "ux0:data/psz/psz_save.sav"
 #define PSZ_LOG_PATH  "ux0:data/psz/psz_vita.log"
+#define PSZ_CFG_PATH  "ux0:data/psz/psz_vita.cfg"
 
 typedef struct {
     int in_use;
@@ -119,10 +120,44 @@ static uint64_t  g_fps_win_t0      = 0;
 static uint32_t  g_fps_win_frames  = 0;
 static uint32_t  g_fps_tenths      = 0;
 static int       g_show_fps        = 1;
+static int       g_swap_xo         = 0; /* 0: X=Accept O=Cancel, 1: O=Accept X=Cancel */
+static int       g_vita_opt_cur    = 0;
+static int       g_prev_gs_for_opt = -1;
 static int       g_select_combo    = 0;
 static int       g_toast_frames    = 0;
 static char      g_toast_msg[64]   = {0};
 static int       g_autotest_active = 0;
+
+static void vita_cfg_load(void) {
+    SceUID fd = sceIoOpen(PSZ_CFG_PATH, SCE_O_RDONLY, 0);
+    if (fd < 0) return;
+    char buf[128];
+    int n = sceIoRead(fd, buf, sizeof(buf) - 1);
+    sceIoClose(fd);
+    if (n <= 0) return;
+    buf[n] = '\0';
+    int v;
+    const char *p;
+    if ((p = strstr(buf, "fps=")) != NULL && sscanf(p + 4, "%d", &v) == 1) {
+        g_fps_mode = (v == 60) ? 60u : 30u;
+    }
+    if ((p = strstr(buf, "swap_xo=")) != NULL && sscanf(p + 8, "%d", &v) == 1) {
+        g_swap_xo = v ? 1 : 0;
+    }
+    if ((p = strstr(buf, "show_fps=")) != NULL && sscanf(p + 9, "%d", &v) == 1) {
+        g_show_fps = v ? 1 : 0;
+    }
+}
+
+static void vita_cfg_save(void) {
+    SceUID fd = sceIoOpen(PSZ_CFG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+    if (fd < 0) return;
+    char buf[128];
+    int n = snprintf(buf, sizeof(buf), "fps=%u\nswap_xo=%d\nshow_fps=%d\n",
+                     g_fps_mode, g_swap_xo, g_show_fps);
+    if (n > 0) sceIoWrite(fd, buf, (SceSize)n);
+    sceIoClose(fd);
+}
 static int       g_autotest_stage  = 0;
 static int       g_autotest_timer  = 0;
 static int       g_autotest_in_st  = 0;
@@ -1060,14 +1095,30 @@ static void draw_psz_pill(uint32_t *fb, int x, int y, int w, int h, int sel,
 }
 
 static void draw_hint_bar(uint32_t *fb, const char *txt) {
-    int tw = fb_text_width(txt, 1);
+    char swapped[160];
+    const char *use = txt;
+    if (g_swap_xo && txt) {
+        size_t len = strlen(txt);
+        if (len >= sizeof(swapped)) len = sizeof(swapped) - 1;
+        memcpy(swapped, txt, len);
+        swapped[len] = '\0';
+        for (size_t i = 0; i + 1 < len; i++) {
+            int at_tok = (i == 0 || swapped[i - 1] == ' ' || swapped[i - 1] == '+' || swapped[i - 1] == '/');
+            if (at_tok && swapped[i + 1] == ':') {
+                if (swapped[i] == 'X') swapped[i] = 'O';
+                else if (swapped[i] == 'O') swapped[i] = 'X';
+            }
+        }
+        use = swapped;
+    }
+    int tw = fb_text_width(use, 1);
     int bw = tw + 30;
     int bx = (VITA_W - bw) / 2;
     int by = VITA_H - 30;
     fb_fill_rect(fb, bx, by, bw, 22, 168, 204, 232, 224);
     fb_fill_rect(fb, bx, by, bw, 2, 42, 52, 72, 255);
     fb_draw_rect(fb, bx, by, bw, 22, 112, 152, 188, 255);
-    fb_draw_text(fb, bx + 15, by + 8, 1, 26, 26, 42, 255, txt);
+    fb_draw_text(fb, bx + 15, by + 8, 1, 26, 26, 42, 255, use);
 }
 
 static void draw_pso_status_card(uint32_t *fb, const PszFrontendUiState *fe) {
@@ -1264,7 +1315,7 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
             }
             draw_psz_pill(fb, 34, 252, 392, 42, fe->cursor == 3, "OPTIONS", "", "");
             draw_psz_pill(fb, 34, 302, 392, 42, fe->cursor == 4, "RETURN TO TITLE", "", "");
-            draw_hint_bar(fb, "X: SELECT   O: TITLE   L/R: ROTATE   SELECT+R: 1X/2X HD");
+            draw_hint_bar(fb, "X: SELECT   O: TITLE   L/R: ROTATE   SELECT+L: 30/60 FPS");
             return;
         }
         if (fe->page_id == 2) {
@@ -1340,13 +1391,17 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
     }
 
     if (fe->gs == 10) {
-        draw_psz_win(fb, 24, 28, 440, 260, "OPTIONS");
+        draw_psz_win(fb, 24, 28, 460, 314, "OPTIONS");
         char fbuf[32];
         snprintf(fbuf, sizeof(fbuf), "< %u FPS >", g_fps_mode);
-        draw_psz_pill(fb, 34, 78, 420, 46, fe->cursor == 0, "3D RENDERER (SCEGXM GPU)", "960X544 HD", "");
-        draw_psz_pill(fb, 34, 134, 420, 46, fe->cursor == 1, "FRAME RATE (FIELD INTERP)", fbuf, "");
-        draw_psz_pill(fb, 34, 190, 420, 46, fe->cursor >= 2, "RETURN TO SELECT FILE", "O: BACK", "");
-        draw_hint_bar(fb, "LEFT/RIGHT OR SELECT+L: 30/60 FPS   SELECT+UP: FPS HUD   O: BACK");
+        const char *xo_val  = g_swap_xo  ? "< O / X >" : "< X / O >";
+        const char *fps_val = g_show_fps ? "< SHOW >"  : "< HIDE >";
+        const char *back_lbl = g_swap_xo ? "X: BACK"   : "O: BACK";
+        draw_psz_pill(fb, 34, 78,  440, 46, g_vita_opt_cur == 0, "FRAME RATE",            fbuf,     "");
+        draw_psz_pill(fb, 34, 134, 440, 46, g_vita_opt_cur == 1, "ACCEPT / CANCEL",       xo_val,   "");
+        draw_psz_pill(fb, 34, 190, 440, 46, g_vita_opt_cur == 2, "FPS COUNTER",           fps_val,  "");
+        draw_psz_pill(fb, 34, 246, 440, 46, g_vita_opt_cur == 3, "RETURN TO SELECT FILE", back_lbl, "");
+        draw_hint_bar(fb, "UP/DOWN: MOVE   LEFT/RIGHT/X: CHANGE   O: BACK");
         return;
     }
 
@@ -1459,7 +1514,9 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
                              blits[i][4], blits[i][5], blits[i][6], blits[i][7]);
             }
             fb_draw_text(fb, 236, VITA_H - 18, 1, 200, 222, 248, 220,
-                         "D-PAD: NAVIGATE   X: SELECT   O: BACK   L/R: DETAIL   START: CLOSE");
+                         g_swap_xo
+                             ? "D-PAD: NAVIGATE   O: SELECT   X: BACK   L/R: DETAIL   START: CLOSE"
+                             : "D-PAD: NAVIGATE   X: SELECT   O: BACK   L/R: DETAIL   START: CLOSE");
             return;
         }
         /* Live Field Gameplay (HUD[0]): Official DS Engine B HUD[0] widgets on the 3 corners! */
@@ -1498,6 +1555,7 @@ static void poll_vita_input(struct w2c_env *env) {
     if (((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_LTRIGGER)) ||
         ((b & SCE_CTRL_LTRIGGER) && (newly & SCE_CTRL_SELECT))) {
         g_fps_mode = (g_fps_mode == 30u) ? 60u : 30u;
+        vita_cfg_save();
         snprintf(g_toast_msg, sizeof(g_toast_msg), "FRAME RATE: %u FPS%s",
                  g_fps_mode, g_fps_mode == 60u ? " (FIELD INTERP)" : " (NATIVE)");
         g_toast_frames = 75;
@@ -1506,18 +1564,68 @@ static void poll_vita_input(struct w2c_env *env) {
     if (((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_UP)) ||
         ((b & SCE_CTRL_UP) && (newly & SCE_CTRL_SELECT))) {
         g_show_fps = !g_show_fps;
-        snprintf(g_toast_msg, sizeof(g_toast_msg), "FPS OVERLAY: %s", g_show_fps ? "ON" : "OFF");
+        vita_cfg_save();
+        snprintf(g_toast_msg, sizeof(g_toast_msg), "FPS COUNTER: %s", g_show_fps ? "SHOW" : "HIDE");
         g_toast_frames = 45;
         return;
     }
-    /* Direct FPS toggle inside Options menu (GS 10, cursor == 1) with Left/Right/Cross */
-    if (g_fe.gs == 10 && g_fe.cursor == 1 &&
-        (newly & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT | SCE_CTRL_CROSS))) {
-        g_fps_mode = (g_fps_mode == 30u) ? 60u : 30u;
-        snprintf(g_toast_msg, sizeof(g_toast_msg), "FRAME RATE: %u FPS%s",
-                 g_fps_mode, g_fps_mode == 60u ? " (FIELD INTERP)" : " (NATIVE)");
-        g_toast_frames = 75;
-        b &= ~(SCE_CTRL_LEFT | SCE_CTRL_RIGHT | SCE_CTRL_CROSS);
+
+    /* Native PS Vita Options menu (GS 10): 4 rows (FPS, Accept/Cancel X<->O, FPS Counter, Return) */
+    static int s_opt_stick_prev = 0;
+    static int s_opt_exit_frames = 0;
+    if (g_fe.gs == 10 && g_prev_gs_for_opt != 10) {
+        g_vita_opt_cur = 0;
+        s_opt_exit_frames = 0;
+    }
+    g_prev_gs_for_opt = g_fe.gs;
+    if (g_fe.gs == 10 && !g_autotest_active) {
+        int sdir = 0;
+        if ((int)pad.ly - 128 < -55) sdir |= 1;
+        if ((int)pad.ly - 128 >  55) sdir |= 2;
+        if ((int)pad.lx - 128 < -55) sdir |= 4;
+        if ((int)pad.lx - 128 >  55) sdir |= 8;
+        int snew = sdir & ~s_opt_stick_prev;
+        s_opt_stick_prev = sdir;
+
+        uint32_t btn_accept = g_swap_xo ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS;
+        uint32_t btn_cancel = g_swap_xo ? SCE_CTRL_CROSS  : SCE_CTRL_CIRCLE;
+        if ((newly & SCE_CTRL_UP)   || (snew & 1)) g_vita_opt_cur = (g_vita_opt_cur + 3) & 3;
+        if ((newly & SCE_CTRL_DOWN) || (snew & 2)) g_vita_opt_cur = (g_vita_opt_cur + 1) & 3;
+        int do_toggle = ((newly & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT | btn_accept)) != 0u) || ((snew & (4 | 8)) != 0);
+        if (do_toggle) {
+            if (g_vita_opt_cur == 0) {
+                g_fps_mode = (g_fps_mode == 30u) ? 60u : 30u;
+                vita_cfg_save();
+                snprintf(g_toast_msg, sizeof(g_toast_msg), "FRAME RATE: %u FPS%s",
+                         g_fps_mode, g_fps_mode == 60u ? " (FIELD INTERP)" : " (NATIVE)");
+                g_toast_frames = 75;
+            } else if (g_vita_opt_cur == 1) {
+                g_swap_xo = !g_swap_xo;
+                vita_cfg_save();
+                snprintf(g_toast_msg, sizeof(g_toast_msg), "ACCEPT: %s   CANCEL: %s",
+                         g_swap_xo ? "O" : "X", g_swap_xo ? "X" : "O");
+                g_toast_frames = 75;
+            } else if (g_vita_opt_cur == 2) {
+                g_show_fps = !g_show_fps;
+                vita_cfg_save();
+                snprintf(g_toast_msg, sizeof(g_toast_msg), "FPS COUNTER: %s", g_show_fps ? "SHOW" : "HIDE");
+                g_toast_frames = 60;
+            } else if (g_vita_opt_cur == 3 && (newly & btn_accept)) {
+                s_opt_exit_frames = 5;
+            }
+        }
+        if (newly & btn_cancel) s_opt_exit_frames = 5;
+        /* Keep DS Options menu from seeing swallowed nav/accept presses; only forward Cancel pulse to exit */
+        if (s_opt_exit_frames > 0) {
+            s_opt_exit_frames--;
+            uint32_t active_cancel = g_swap_xo ? SCE_CTRL_CROSS : SCE_CTRL_CIRCLE;
+            b = active_cancel;
+        } else {
+            b = 0u;
+        }
+    } else {
+        s_opt_stick_prev = 0;
+        s_opt_exit_frames = 0;
     }
 
     /* InfoPanel page toggle on PSO Start Menu (GS 1 HUD[1]) */
@@ -1706,8 +1814,10 @@ static void poll_vita_input(struct w2c_env *env) {
     /* Map Vita buttons + Left/Right analog sticks -> DS active-low KEYINPUT (bits 0..9) + KEYXY (X=bit10, Y=bit11) */
     uint16_t ki  = 0x03ffu;
     uint16_t kxy = 0x2c00u; /* NitroSDK PAD_Read shared KEYXY: X=bit10, Y=bit11, Debug=bit13 (active-low) */
-    if (b & SCE_CTRL_CROSS)    ki  &= ~(1u << 0);  /* A */
-    if (b & SCE_CTRL_CIRCLE)   ki  &= ~(1u << 1);  /* B */
+    uint32_t btn_a = (g_swap_xo && !g_autotest_active) ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS;
+    uint32_t btn_b = (g_swap_xo && !g_autotest_active) ? SCE_CTRL_CROSS  : SCE_CTRL_CIRCLE;
+    if (b & btn_a)             ki  &= ~(1u << 0);  /* DS A (Accept) */
+    if (b & btn_b)             ki  &= ~(1u << 1);  /* DS B (Cancel) */
     if (b & SCE_CTRL_START)    ki  &= ~(1u << 3);  /* START */
     if (b & SCE_CTRL_RIGHT)    ki  &= ~(1u << 4);
     if (b & SCE_CTRL_LEFT)     ki  &= ~(1u << 5);
@@ -1718,13 +1828,15 @@ static void poll_vita_input(struct w2c_env *env) {
     if (b & SCE_CTRL_TRIANGLE) kxy &= ~(1u << 10); /* X */
     if (b & SCE_CTRL_SQUARE)   kxy &= ~(1u << 11); /* Y */
 
-    /* Left Analog Stick -> DS D-Pad */
-    int lx = (int)pad.lx - 128;
-    int ly = (int)pad.ly - 128;
-    if (lx > 42)  ki &= ~(1u << 4);
-    if (lx < -42) ki &= ~(1u << 5);
-    if (ly < -42) ki &= ~(1u << 6);
-    if (ly > 42)  ki &= ~(1u << 7);
+    /* Left Analog Stick -> DS D-Pad (swallowed inside GS 10 Vita Options menu) */
+    if (g_fe.gs != 10 || g_autotest_active) {
+        int lx = (int)pad.lx - 128;
+        int ly = (int)pad.ly - 128;
+        if (lx > 42)  ki &= ~(1u << 4);
+        if (lx < -42) ki &= ~(1u << 5);
+        if (ly < -42) ki &= ~(1u << 6);
+        if (ly > 42)  ki &= ~(1u << 7);
+    }
 
     /* Right Analog Stick -> L/R Camera Rotate */
     int rx = (int)pad.rx - 128;
@@ -2246,6 +2358,7 @@ static int boot_psz_from_rom(SceUID rom_fd, uint32_t rom_size) {
     g_env.cur_keyxy = 0x2c00u;
     g_env.t0_us = sceKernelGetProcessTimeWide();
 
+    vita_cfg_load();
     vita_save_load();
     wasm_rt_init();
     gx_init();
