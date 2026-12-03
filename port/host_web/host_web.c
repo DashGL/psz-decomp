@@ -981,6 +981,7 @@ static void pump_input_and_render(struct w2c_env *env) {
                                                   g_web_frontend_ui.gs,
                                                   g_web_frontend_ui.page_id);
     gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode));
+    gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
 
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
     render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w, scene_mode);

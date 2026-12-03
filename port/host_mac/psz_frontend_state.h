@@ -121,7 +121,8 @@ enum {
     PSZ_SCENE_SPLASH     = 1, /* GS14 SEGA/Sonic Team/CRIWARE: pure white edge-to-edge splash backdrop */
     PSZ_SCENE_TITLE      = 2, /* GS0 Title: full-bleed celestial night sky + live 3D clouds & pillar */
     PSZ_SCENE_STUDIO_3D  = 3, /* GS3/GS9 3D showcase: full-bleed icy-blue PSZ studio + right-shifted 3D char */
-    PSZ_SCENE_STUDIO_ART = 4  /* GS9 p0 Race/Class: full-bleed icy-blue PSZ studio + right-framed race art */
+    PSZ_SCENE_STUDIO_ART = 4, /* GS9 p0 Race/Class: full-bleed icy-blue PSZ studio + right-framed race art */
+    PSZ_SCENE_VN         = 5  /* GS12 Story Events / VN Cutscenes: widescreen letterbox + full-bleed VN bg */
 };
 
 static inline int psz_is_ds_magenta_key(psz_u32_t argb) {
@@ -136,6 +137,7 @@ static inline int psz_select_single_scene_mode(int single_mode, int single_swapp
     if (!single_mode || single_swapped) return PSZ_SCENE_NORMAL;
     if (gs == 14) return PSZ_SCENE_SPLASH;
     if (gs == 0)  return PSZ_SCENE_TITLE;
+    if (gs == 12) return PSZ_SCENE_VN;
     if (gs == 3 && (page_id == 0 || page_id == 1 || page_id == 2)) return PSZ_SCENE_STUDIO_3D;
     if (gs == 9) {
         if (page_id == 0) return PSZ_SCENE_STUDIO_ART;

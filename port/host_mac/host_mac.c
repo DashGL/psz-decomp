@@ -1609,6 +1609,7 @@ static void pump_input_and_render(struct w2c_env *env) {
             int scene_mode = psz_select_single_scene_mode(env->screen_mode == PSZ_LAYOUT_SINGLE,
                                                           env->single_swap, fe.gs, fe.page_id);
             gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode));
+            gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
 
             int eng0_w = bw * sc;
             render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw, scene_mode);

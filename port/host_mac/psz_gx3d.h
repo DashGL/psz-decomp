@@ -118,6 +118,7 @@ typedef struct {
 
     GxTransTri trans_tris[GX_MAX_TRANS_TRIS];
     int        trans_cnt;
+    int        vn_wide_bg; /* 1 during GS12 Visual Novel scenes: expand Z=500 VN backdrop to full widescreen */
 } GxState;
 
 static GxState g_gx;
@@ -208,6 +209,10 @@ static void gx_set_scale(int scale) {
 
 static inline void gx_set_scene_shift_x(float frac) {
     g_gx.scene_shift_x = frac;
+}
+
+static inline void gx_set_vn_wide_bg(int en) {
+    g_gx.vn_wide_bg = en ? 1 : 0;
 }
 
 static void gx_init(void) {
@@ -667,6 +672,75 @@ static void gx_submit_tri(const uint8_t *ram, const GxVert *a, const GxVert *b, 
     }
 }
 
+/* Expand widescreen screen-space ortho quads cleanly:
+ *  1) Visual Novel backdrops (GS12 Z=500, poly_id=0): aspect-preserving cover zoom edge-to-edge
+ *     so VN backgrounds fill 960x544 / 16:9 / 21:9 cleanly while portraits (Z=400/300) & dialog box stay crisp.
+ *  2) Cinematic letterbox bars & full-screen fades (Dairon City pan, area intros, boss intros):
+ *     expand horizontally across the full widescreen viewport instead of stopping at the center 4:3 edges. */
+static inline void gx_expand_widescreen_quad(GxVert q[4]) {
+    int sc = (g_gx.scale > 0) ? g_gx.scale : 1;
+    int ds_w_hd = GX_W * sc;
+    if (g_gx.w <= ds_w_hd) return;
+
+    float w_min = q[0].w, w_max = q[0].w;
+    for (int i = 1; i < 4; i++) {
+        if (q[i].w < w_min) w_min = q[i].w;
+        if (q[i].w > w_max) w_max = q[i].w;
+    }
+    if (w_min <= 1e-4f || fabsf(w_max - w_min) > 1e-3f * w_max) return; /* perspective 3D geometry */
+
+    float min_nx = 1e9f, max_nx = -1e9f, min_ny = 1e9f, max_ny = -1e9f;
+    float max_c = 0.0f;
+    for (int i = 0; i < 4; i++) {
+        float invw = 1.0f / q[i].w;
+        float nx = q[i].x * invw;
+        float ny = q[i].y * invw;
+        if (nx < min_nx) min_nx = nx;
+        if (nx > max_nx) max_nx = nx;
+        if (ny < min_ny) min_ny = ny;
+        if (ny > max_ny) max_ny = ny;
+        if (q[i].r > max_c) max_c = q[i].r;
+        if (q[i].g > max_c) max_c = q[i].g;
+        if (q[i].b > max_c) max_c = q[i].b;
+    }
+
+    float wide_ratio = (float)g_gx.w / (float)ds_w_hd;
+    uint32_t tex_fmt = (g_gx.teximage_param >> 26) & 7u;
+    uint32_t poly_id = (g_gx.poly_attr >> 24) & 63u;
+
+    /* 1) Visual Novel backdrop plane (ov017 Z=500 -> mtx_pos[14] ~= 0.122, poly_id=0):
+     *    uniform aspect-preserving cover zoom -> full edge-to-edge backdrop!
+     *    DS VN backdrops are 256x144 (above the dialog box); top-anchoring them at 4:3->16:9
+     *    scales 144 * 1.33 = 192px, filling 100% to the bottom corners behind the dialog box! */
+    if (g_gx.vn_wide_bg && poly_id == 0u) {
+        float mz = fabsf(g_gx.mtx_pos[14]);
+        int is_vn_bg_z = (mz > 0.110f && mz < 0.135f);
+        int is_full_bg = (min_nx <= -0.94f && max_nx >= 0.94f && min_ny <= -0.94f && max_ny >= 0.94f);
+        if (is_vn_bg_z || is_full_bg) {
+            int top_anchor = (min_ny > -0.68f && max_ny >= 0.85f);
+            for (int i = 0; i < 4; i++) {
+                q[i].x *= wide_ratio;
+                if (top_anchor) {
+                    q[i].y = q[i].w - (q[i].w - q[i].y) * wide_ratio;
+                } else {
+                    q[i].y *= wide_ratio;
+                }
+            }
+            return;
+        }
+    }
+
+    /* 2) Full-width cinematic letterbox bars & screen fades (untextured or dark top/bottom band) */
+    if (min_nx <= -0.94f && max_nx >= 0.94f) {
+        int is_top_bot_band = ((max_ny >= 0.94f || min_ny <= -0.94f) && (max_ny - min_ny) <= 0.48f);
+        if (tex_fmt == 0u || (max_c <= 0.15f && is_top_bot_band)) {
+            for (int i = 0; i < 4; i++) {
+                q[i].x *= wide_ratio;
+            }
+        }
+    }
+}
+
 static void gx_push_vertex(uint8_t *ram) {
     g_gx.dbg_verts++;
     gx_sync_clip_to_ram(ram);
@@ -710,8 +784,10 @@ static void gx_push_vertex(uint8_t *ram) {
     case 1: /* Quads */
         g_gx.prim_v[g_gx.prim_cnt++] = v;
         if (g_gx.prim_cnt == 4) {
-            gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[1], &g_gx.prim_v[2]);
-            gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[2], &g_gx.prim_v[3]);
+            GxVert q[4] = { g_gx.prim_v[0], g_gx.prim_v[1], g_gx.prim_v[2], g_gx.prim_v[3] };
+            gx_expand_widescreen_quad(q);
+            gx_submit_tri(ram, &q[0], &q[1], &q[2]);
+            gx_submit_tri(ram, &q[0], &q[2], &q[3]);
             g_gx.prim_cnt = 0;
         }
         break;
