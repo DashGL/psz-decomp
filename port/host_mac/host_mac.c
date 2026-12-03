@@ -912,16 +912,21 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
     if (scene_mode == PSZ_SCENE_TITLE || scene_mode == PSZ_SCENE_STUDIO_3D) {
         int starry = (scene_mode == PSZ_SCENE_TITLE) ? 1 : 0;
         /* Cap blinding white fade in Character Studio so transitions feel crisp & instant */
+        int cover_title = (starry && has_3d && x_off > 0) ? 1 : 0;
+        int title_src_w = DS_W * scale;
+        int title_src_h = (hd_h * 90) / 100;
         uint32_t use_evy = evy;
         if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
-            const uint32_t *gxr = has_3d ? (g_gx.fb_front + hy * hd_w) : NULL;
+            int sy3 = cover_title ? ((hy * title_src_h) / hd_h) : hy;
+            const uint32_t *gxr = has_3d ? (g_gx.fb_front + sy3 * hd_w) : NULL;
             for (int hx = 0; hx < hd_w; hx++) {
                 uint32_t bg = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, starry);
                 uint32_t p = bg;
                 if (gxr) {
-                    uint32_t px3 = gxr[hx];
+                    int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
+                    uint32_t px3 = gxr[sx3];
                     uint32_t a = px3 >> 24;
                     if (a >= 250u) {
                         p = 0xff000000u | (px3 & 0x00ffffffu);
@@ -954,7 +959,8 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
 
     /* Controlled Single-Screen Race/Class Artwork Showcase (GS9 p0):
      * Full-bleed icy-blue studio gradient + official DS Race/Class illustration framed cleanly on the right! */
-    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
+    if (scene_mode == PSZ_SCENE_STUDIO_ART || scene_mode == PSZ_SCENE_FACILITY) {
+        int is_fac = (scene_mode == PSZ_SCENE_FACILITY);
         render_ds_screen_ex(mem, 0, tmp_behind, 4u);
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
@@ -962,13 +968,12 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
                 dst[hx] = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, 0);
             }
         }
-        /* Crop out redundant top 24px DS "Create Character" header bar -> pure 256x168 character art */
-        const int src_y0 = 24;
+        const int src_y0 = is_fac ? 0 : 24;
         const int src_h  = DS_H - src_y0;
-        int box_x0 = (hd_w * 45) / 100;
-        int box_x1 = (hd_w * 96) / 100;
-        int box_y0 = (hd_h * 7) / 100;
-        int box_y1 = (hd_h * 87) / 100;
+        int box_x0 = (hd_w * (is_fac ? 2 : 45)) / 100;
+        int box_x1 = (hd_w * (is_fac ? 56 : 96)) / 100;
+        int box_y0 = (hd_h * (is_fac ? 9 : 7)) / 100;
+        int box_y1 = (hd_h * (is_fac ? 86 : 87)) / 100;
         int bw_box = box_x1 - box_x0;
         int bh_box = box_y1 - box_y0;
         if (bw_box > 16 && bh_box > 16) {
@@ -977,6 +982,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
             if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / src_h; }
             int ax0 = box_x0 + (bw_box - aw) / 2;
             int ay0 = box_y0 + (bh_box - ah) / 2;
+            uint32_t frame_col = is_fac ? 0xff2a3448u : 0xff5f87acu;
             for (int dy = -2; dy < ah + 2; dy++) {
                 int hy = ay0 + dy;
                 if (hy < 0 || hy >= hd_h) continue;
@@ -985,7 +991,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
                     int hx = ax0 + dx;
                     if (hx < 0 || hx >= hd_w) continue;
                     if (dx < 0 || dx >= aw || dy < 0 || dy >= ah) {
-                        dst[hx] = 0xff5f87acu; /* Crisp icy-blue showcase frame */
+                        dst[hx] = frame_col;
                         continue;
                     }
                     int sx = (dx * DS_W) / aw;
@@ -1645,6 +1651,35 @@ static void pump_input_and_render(struct w2c_env *env) {
                     SDL_Rect full = { 0, 0, ww, wh };
                     SDL_RenderFillRect(env->ren, &full);
                     SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_sub);
+                } else if (cur_gs == 8) {
+                    /* City Shops & Facilities (GS 8 / ov012): psz-godot SideStage split!
+                     * Interactive Shop Menu (eng0) renders BIG on the LEFT of r_main (2..56% X);
+                     * Shopkeeper portrait & stall (eng1) sits cleanly on the RIGHT (58..98% X) with ZERO overlap! */
+                    int bx0 = (r_main.w * 2) / 100, bx1 = (r_main.w * 56) / 100;
+                    int by0 = (r_main.h * 9) / 100, by1 = (r_main.h * 86) / 100;
+                    int mw = bx1 - bx0, mh = (mw * DS_H) / DS_W;
+                    if (mh > (by1 - by0)) { mh = by1 - by0; mw = (mh * DS_W) / DS_H; }
+                    SDL_Rect r_menu = {
+                        r_main.x + bx0 + ((bx1 - bx0) - mw) / 2,
+                        r_main.y + by0 + ((by1 - by0) - mh) / 2,
+                        mw, mh
+                    };
+                    env->rect_bot = r_menu; /* touch clicks on LEFT Shop Menu -> DS touchscreen! */
+
+                    int px0 = (r_main.w * 58) / 100, px1 = (r_main.w * 98) / 100;
+                    int py0 = (r_main.h * 14) / 100, py1 = (r_main.h * 82) / 100;
+                    int pw = px1 - px0, ph = (pw * DS_H) / DS_W;
+                    if (ph > (py1 - py0)) { ph = py1 - py0; pw = (ph * DS_W) / DS_H; }
+                    SDL_Rect r_port = {
+                        r_main.x + px0 + ((px1 - px0) - pw) / 2,
+                        r_main.y + py0 + ((py1 - py0) - ph) / 2,
+                        pw, ph
+                    };
+                    SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
+                    SDL_Rect frame = { r_port.x - 3, r_port.y - 3, r_port.w + 6, r_port.h + 6 };
+                    SDL_SetRenderDrawColor(env->ren, 42, 52, 72, 245);
+                    SDL_RenderFillRect(env->ren, &frame);
+                    SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_port);
                 } else if (cur_gs == 12) {
                     /* Story Visual Novel Cutscenes: Top screen ONLY + sleek CC0 Skip/Log corner prompts */
                     env->rect_bot = r_main;

@@ -585,16 +585,21 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
 
     if (scene_mode == PSZ_SCENE_TITLE || scene_mode == PSZ_SCENE_STUDIO_3D) {
         int starry = (scene_mode == PSZ_SCENE_TITLE) ? 1 : 0;
+        int cover_title = (starry && has_3d && x_off > 0) ? 1 : 0;
+        int title_src_w = DS_W * scale;
+        int title_src_h = (hd_h * 90) / 100;
         uint32_t use_evy = evy;
         if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
-            const uint32_t *gxr = has_3d ? (g_gx.fb_front + hy * hd_w) : NULL;
+            int sy3 = cover_title ? ((hy * title_src_h) / hd_h) : hy;
+            const uint32_t *gxr = has_3d ? (g_gx.fb_front + sy3 * hd_w) : NULL;
             for (int hx = 0; hx < hd_w; hx++) {
                 uint32_t bg = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, starry);
                 uint32_t p = bg;
                 if (gxr) {
-                    uint32_t px3 = gxr[hx];
+                    int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
+                    uint32_t px3 = gxr[sx3];
                     uint32_t a = px3 >> 24;
                     if (a >= 250u) {
                         p = 0xff000000u | (px3 & 0x00ffffffu);
@@ -625,7 +630,8 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
         return;
     }
 
-    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
+    if (scene_mode == PSZ_SCENE_STUDIO_ART || scene_mode == PSZ_SCENE_FACILITY) {
+        int is_fac = (scene_mode == PSZ_SCENE_FACILITY);
         render_ds_screen_ex(mem, 0, g_tmp_behind, 4u); /* RGBA8888, capped white fade */
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
@@ -633,13 +639,15 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
                 dst[hx] = argb_to_rgba(psz_studio_bg_pixel(hx, hy, hd_w, hd_h, 0));
             }
         }
-        /* Crop out redundant top 24px DS "Create Character" header bar -> pure 256x168 character art */
-        const int src_y0 = 24;
+        /* PSZ_SCENE_STUDIO_ART: crop top 24px DS banner -> pure 256x168 character art (45..96% X)
+         * PSZ_SCENE_FACILITY (GS8 Shops/Facilities): psz-godot SideStage split -> interactive Shop Menu
+         * (eng0, swap_lcd=1 touchscreen) BIG on the LEFT (2..56% X) while Shopkeeper portrait (eng1) sits RIGHT! */
+        const int src_y0 = is_fac ? 0 : 24;
         const int src_h  = DS_H - src_y0;
-        int box_x0 = (hd_w * 45) / 100;
-        int box_x1 = (hd_w * 96) / 100;
-        int box_y0 = (hd_h * 7) / 100;
-        int box_y1 = (hd_h * 87) / 100;
+        int box_x0 = (hd_w * (is_fac ? 2 : 45)) / 100;
+        int box_x1 = (hd_w * (is_fac ? 56 : 96)) / 100;
+        int box_y0 = (hd_h * (is_fac ? 9 : 7)) / 100;
+        int box_y1 = (hd_h * (is_fac ? 86 : 87)) / 100;
         int bw_box = box_x1 - box_x0;
         int bh_box = box_y1 - box_y0;
         if (bw_box > 16 && bh_box > 16) {
@@ -648,7 +656,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
             if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / src_h; }
             int ax0 = box_x0 + (bw_box - aw) / 2;
             int ay0 = box_y0 + (bh_box - ah) / 2;
-            uint32_t frame_rgba = argb_to_rgba(0xff5f87acu);
+            uint32_t frame_rgba = argb_to_rgba(is_fac ? 0xff2a3448u : 0xff5f87acu);
             for (int dy = -2; dy < ah + 2; dy++) {
                 int hy = ay0 + dy;
                 if (hy < 0 || hy >= hd_h) continue;
@@ -986,6 +994,7 @@ static void pump_input_and_render(struct w2c_env *env) {
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
     render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w, scene_mode);
     if (!g_web_single_mode || g_web_single_swapped ||
+        g_web_gamestate == 8 ||
         (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 1)) {
         render_ds_screen(m->data, 1, g_fb_eng1_rgba);
     }

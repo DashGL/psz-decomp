@@ -51,66 +51,50 @@ static void fe_draw_psz_window(SDL_Renderer *ren, int x, int y, int w, int h,
     fe_draw_rect(ren, x, y, w, h, 96, 134, 168, 255);
     fe_draw_rect(ren, x + 1, y + 1, w - 2, h - 2, 224, 240, 252, 210);
 
-    /* Chamfered dark-navy title ribbon (psz_style.gd TITLE_BG: 0.16, 0.20, 0.28) */
+    /* Signature psz-godot MenuDesign.tsx diagonal-cut dark-navy header ribbon (#2a3448 + #1e2838) */
     int rib_h = 24 + text_sc * 6;
-    fe_fill_rect(ren, x + 8, y + 8, w - 16, rib_h, 32, 46, 72, 246);
-    fe_fill_rect(ren, x + 8, y + 8 + rib_h - 2, w - 16, 2, 56, 189, 248, 220);
-    fe_draw_rect(ren, x + 8, y + 8, w - 16, rib_h, 120, 165, 206, 210);
+    int cut_w = (w * 80) / 100;
+    fe_fill_rect(ren, x + 2, y + 2, cut_w, rib_h, 42, 52, 72, 255);
+    fe_fill_rect(ren, x + 2 + cut_w, y + 2, 12, rib_h, 30, 40, 56, 255);
+    fe_fill_rect(ren, x + 2, y + 2 + rib_h, w - 4, 2, 42, 52, 72, 255);
     if (title && title[0]) {
-        int tw = psz_ui_text_width(title, text_sc);
-        int tx = x + (w - tw) / 2;
-        int ty = y + 8 + (rib_h - 7 * text_sc) / 2;
-        psz_ui_draw_text(ren, tx + 1, ty + 1, text_sc, 10, 18, 32, 220, title);
-        psz_ui_draw_text(ren, tx, ty, text_sc, 244, 250, 255, 255, title);
+        int tx = x + 14;
+        int ty = y + 2 + (rib_h - 7 * text_sc) / 2;
+        psz_ui_draw_text(ren, tx + 1, ty + 1, text_sc, 0, 0, 0, 150, title);
+        psz_ui_draw_text(ren, tx, ty, text_sc, 255, 255, 255, 255, title);
     }
 }
 
-/* Draw PSZ pill row (white-ice unselected, iconic warm amber #F0A121 when selected!) */
+/* Draw PSZ pill row (MenuDesign.tsx: white unselected, #f0a020->#f8c840 orange-gold with dark #1a1a2a text!) */
 static void fe_draw_pill(SDL_Renderer *ren, int x, int y, int w, int h,
                          int selected, int text_sc, const char *left_txt, const char *right_txt,
                          const char *sub_txt) {
     if (selected) {
-        /* Iconic PSZ warm amber-orange (#F0A121) + deep orange bevel */
-        fe_fill_rect(ren, x, y, w, h, 240, 161, 33, 248);
-        fe_fill_rect(ren, x + 2, y + 2, w - 4, h / 3, 252, 198, 92, 95);
-        fe_draw_rect(ren, x, y, w, h, 186, 108, 12, 255);
-        fe_draw_rect(ren, x + 1, y + 1, w - 2, h - 2, 255, 232, 164, 220);
-        /* Bright PSZ selection diamond pip on left */
+        fe_fill_rect(ren, x, y, w, h, 244, 178, 44, 255);
+        fe_fill_rect(ren, x + 2, y + 2, w - 4, h / 3, 248, 200, 64, 180);
+        fe_draw_rect(ren, x, y, w, h, 208, 128, 16, 255);
+        fe_draw_rect(ren, x + 1, y + 1, w - 2, h - 2, 208, 128, 16, 255);
         int py = y + h / 2;
-        fe_fill_rect(ren, x + 8, py - 4, 8, 8, 255, 250, 230, 255);
-        fe_draw_rect(ren, x + 8, py - 4, 8, 8, 150, 78, 8, 255);
+        fe_fill_rect(ren, x + 8, py - 4, 8, 8, 26, 26, 42, 255);
     } else {
-        fe_fill_rect(ren, x, y, w, h, 242, 248, 255, 222);
-        fe_draw_rect(ren, x, y, w, h, 134, 166, 196, 220);
+        fe_fill_rect(ren, x, y, w, h, 255, 255, 255, 224);
+        fe_draw_rect(ren, x, y, w, h, 150, 180, 210, 200);
     }
 
     int tx = x + (selected ? 24 : 14);
     int main_y = (sub_txt && sub_txt[0]) ? (y + 6) : (y + (h - 7 * text_sc) / 2);
-    if (selected) {
-        psz_ui_draw_text(ren, tx + 1, main_y + 1, text_sc, 110, 56, 4, 200, left_txt);
-        psz_ui_draw_text(ren, tx, main_y, text_sc, 255, 255, 255, 255, left_txt);
-    } else {
-        psz_ui_draw_text(ren, tx, main_y, text_sc, 24, 34, 52, 255, left_txt);
-    }
+    psz_ui_draw_text(ren, tx, main_y, text_sc, 26, 26, 42, 255, left_txt);
 
     if (right_txt && right_txt[0]) {
         int rw = psz_ui_text_width(right_txt, text_sc);
         int rx = x + w - rw - 12;
-        if (selected) {
-            psz_ui_draw_text(ren, rx + 1, main_y + 1, text_sc, 110, 56, 4, 200, right_txt);
-            psz_ui_draw_text(ren, rx, main_y, text_sc, 255, 252, 240, 255, right_txt);
-        } else {
-            psz_ui_draw_text(ren, rx, main_y, text_sc, 42, 74, 118, 255, right_txt);
-        }
+        psz_ui_draw_text(ren, rx, main_y, text_sc, 42, 52, 72, 255, right_txt);
     }
 
     if (sub_txt && sub_txt[0]) {
         int sub_y = main_y + 7 * text_sc + 5;
-        if (selected) {
-            psz_ui_draw_text(ren, tx, sub_y, 1, 78, 38, 4, 240, sub_txt);
-        } else {
-            psz_ui_draw_text(ren, tx, sub_y, 1, 72, 92, 118, 255, sub_txt);
-        }
+        psz_ui_draw_text(ren, tx, sub_y, 1,
+                         selected ? 42 : 58, selected ? 24 : 74, selected ? 4 : 90, 255, sub_txt);
     }
 }
 

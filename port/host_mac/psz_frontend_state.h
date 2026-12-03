@@ -119,10 +119,11 @@ static inline const char *psz_class_arch_safe(int cid) {
 enum {
     PSZ_SCENE_NORMAL     = 0, /* Standard widescreen 3D + centered 2D + anti-magenta wing clamp */
     PSZ_SCENE_SPLASH     = 1, /* GS14 SEGA/Sonic Team/CRIWARE: pure white edge-to-edge splash backdrop */
-    PSZ_SCENE_TITLE      = 2, /* GS0 Title: full-bleed celestial night sky + live 3D clouds & pillar */
-    PSZ_SCENE_STUDIO_3D  = 3, /* GS3/GS9 3D showcase: full-bleed icy-blue PSZ studio + right-shifted 3D char */
-    PSZ_SCENE_STUDIO_ART = 4, /* GS9 p0 Race/Class: full-bleed icy-blue PSZ studio + right-framed race art */
-    PSZ_SCENE_VN         = 5  /* GS12 Story Events / VN Cutscenes: widescreen letterbox + full-bleed VN bg */
+    PSZ_SCENE_TITLE      = 2, /* GS0 Title: psz-godot celestial cosmos, nebulae, crescent moon + 3D clouds */
+    PSZ_SCENE_STUDIO_3D  = 3, /* GS3/GS9 3D showcase: psz-godot icy-blue scanline studio + right-shifted 3D char */
+    PSZ_SCENE_STUDIO_ART = 4, /* GS9 p0 Race/Class: psz-godot icy-blue studio + right-framed race art */
+    PSZ_SCENE_VN         = 5, /* GS12 Story Events / VN Cutscenes: widescreen letterbox + full-bleed VN bg */
+    PSZ_SCENE_FACILITY   = 6  /* GS8 City Shops & Facilities: SideStage split (Menu left, Shopkeeper right) */
 };
 
 static inline int psz_is_ds_magenta_key(psz_u32_t argb) {
@@ -137,6 +138,7 @@ static inline int psz_select_single_scene_mode(int single_mode, int single_swapp
     if (!single_mode || single_swapped) return PSZ_SCENE_NORMAL;
     if (gs == 14) return PSZ_SCENE_SPLASH;
     if (gs == 0)  return PSZ_SCENE_TITLE;
+    if (gs == 8)  return PSZ_SCENE_FACILITY;
     if (gs == 12) return PSZ_SCENE_VN;
     if (gs == 3 && (page_id == 0 || page_id == 1 || page_id == 2)) return PSZ_SCENE_STUDIO_3D;
     if (gs == 9) {
@@ -150,32 +152,132 @@ static inline float psz_scene_3d_shift_x(int scene_mode) {
     return (scene_mode == PSZ_SCENE_STUDIO_3D) ? 0.19f : 0.0f;
 }
 
-/* Procedural icy-blue PSZ studio backdrop pixel (ARGB8888) matching psz-godot-port sky studio */
+/* Procedural backdrop pixel (ARGB8888) adapted directly from psz-godot:
+ *  - starry=1 (TitleScreen.tsx): #05051a cosmos + additive purple/blue/pink nebulae
+ *             + backlit rocky crescent moon with luminous blue halo + multi-color starfield
+ *  - starry=0 (MenuDesign.tsx / PSZ_SLATS_PALETTE): #cce0f0 -> #a8cce8 -> #c8dcea
+ *             icy-blue studio gradient + 4px scanlines + stepped gold PSZ top accent bar */
 static inline psz_u32_t psz_studio_bg_pixel(int hx, int hy, int w, int h, int starry) {
     int t = (h > 1) ? ((hy * 255) / (h - 1)) : 0;
     int r, g, b;
     if (starry) {
-        /* Deep celestial twilight gradient for Title (GS0) */
-        r = 6 + (t * 22) / 255;
-        g = 12 + (t * 40) / 255;
-        b = 32 + (t * 72) / 255;
-        if (t > 185) {
-            int ht = t - 185;
-            r += (ht * 24) / 70;
-            g += (ht * 42) / 70;
-            b += (ht * 48) / 70;
+        /* Deep cosmos base (#05051a -> subtle horizon blue glow) */
+        r = 5 + (t * 10) / 255;
+        g = 5 + (t * 18) / 255;
+        b = 26 + (t * 42) / 255;
+        if (t > 192) {
+            int ht = t - 192;
+            r += (ht * 22) / 63;
+            g += (ht * 38) / 63;
+            b += (ht * 58) / 63;
+        }
+        /* Normalized coords in 0..256 space */
+        int nx = (w > 0) ? ((hx * 256) / w) : 128;
+        int ny = (h > 0) ? ((hy * 256) / h) : 128;
+
+        /* Soft additive nebulae (TitleScreen.tsx NEBULA_COLORS: #5566ff, #aa55ff, #4488dd, #ff88cc) */
+        {
+            static const int neb[4][6] = {
+                {  56,  72, 58, 22, 26, 64 }, /* #5566ff left-upper */
+                { 198,  84, 62, 42, 20, 62 }, /* #aa55ff right-upper */
+                {  92, 168, 54, 18, 34, 56 }, /* #4488dd lower-left */
+                { 176, 152, 48, 48, 24, 40 }, /* #ff88cc lower-right */
+            };
+            for (int i = 0; i < 4; i++) {
+                int dx = nx - neb[i][0];
+                int dy = ny - neb[i][1];
+                int rad = neb[i][2];
+                int d2 = dx * dx + dy * dy;
+                int r2 = rad * rad;
+                if (d2 < r2) {
+                    int wgt = ((r2 - d2) * (r2 - d2)) / (r2 * (r2 >> 4 > 0 ? (r2 >> 4) : 1));
+                    if (wgt > 16) wgt = 16;
+                    r += (neb[i][3] * wgt) >> 4;
+                    g += (neb[i][4] * wgt) >> 4;
+                    b += (neb[i][5] * wgt) >> 4;
+                }
+            }
+        }
+
+        /* Backlit crescent Moon + luminous blue halo (TitleScreen.tsx: center-top, rim-lit below/right) */
+        {
+            int mx = (w * 50) / 100;
+            int my = (h * 42) / 100;
+            int mrad = (h * 19) / 100;
+            if (mrad < 16) mrad = 16;
+            int dx = hx - mx;
+            int dy = hy - my;
+            int d2 = dx * dx + dy * dy;
+            int mr2 = mrad * mrad;
+            int hrad = (mrad * 26) / 10;
+            int hr2 = hrad * hrad;
+            /* Luminous radial blue halo (#b4d2ff -> #5a8cdc) behind moon */
+            if (d2 < hr2) {
+                int inv = hr2 - d2;
+                int hw = (inv / (hr2 / 128 + 1));
+                int hq = (hw * hw) >> 7;
+                r += (hq * 96) >> 7;
+                g += (hq * 136) >> 7;
+                b += (hq * 210) >> 7;
+            }
+            /* Rocky shadowed moon disc + bright under/side crescent rim */
+            if (d2 < mr2) {
+                /* Subtle rocky crater hash */
+                int rx = (dx * 32) / mrad;
+                int ry = (dy * 32) / mrad;
+                int rock = (((rx * 13 + ry * 29) ^ (rx * 7 - ry * 17)) & 31) - 16;
+                /* Dark purple-indigo shadowed face (#12102a -> #2a2254) */
+                int mr = 18 + (rock >> 2);
+                int mg = 16 + (rock >> 2);
+                int mb = 44 + (rock >> 1);
+                /* Rim-light crescent: strong near edge especially on bottom & sides (TitleScreen.tsx) */
+                int edge = (d2 * 256) / mr2; /* 0 center .. 255 edge */
+                if (edge > 120) {
+                    int rf = edge - 120; /* 0..135 */
+                    int under = (dy > -(mrad / 3)) ? (128 + (dy * 120) / mrad) : 48;
+                    if (under < 32) under = 32;
+                    if (under > 240) under = 240;
+                    int rim = (rf * rf * under) >> 15;
+                    if (rim > 220) rim = 220;
+                    mr += (rim * 190) >> 8;
+                    mg += (rim * 212) >> 8;
+                    mb += (rim * 255) >> 8;
+                }
+                r = mr; g = mg; b = mb;
+            } else {
+                /* Multi-color deterministic starfield outside moon disc */
+                psz_u32_t sh = (psz_u32_t)(hx * 374761393u + hy * 668265263u);
+                sh = (sh ^ (sh >> 13)) * 1274126177u;
+                sh ^= (sh >> 16);
+                if ((sh & 0x3ffu) == 0u) {
+                    int bri = 135 + (int)((sh >> 10) & 0x7fu);
+                    int tint = (int)((sh >> 18) & 3u);
+                    if (tint == 0) { r += bri; g += bri; b += bri; }
+                    else if (tint == 1) { r += (bri * 3) >> 2; g += (bri * 7) >> 3; b += bri; }
+                    else if (tint == 2) { r += bri; g += (bri * 15) >> 4; b += (bri * 3) >> 2; }
+                    else { r += (bri * 7) >> 3; g += (bri * 3) >> 2; b += bri; }
+                }
+            }
         }
     } else {
-        /* Crisp pale icy-blue studio sky (psz_menu_backdrop.png palette) + soft right showcase spotlight */
-        r = 128 + (t * 92) / 255;
-        g = 178 + (t * 64) / 255;
-        b = 224 + (t * 28) / 255;
-        /* Soft studio pedestal horizon in lower 22% */
-        if (t > 198) {
-            int ft = t - 198;
-            r -= (ft * 28) / 57;
-            g -= (ft * 20) / 57;
-            b -= (ft * 8) / 57;
+        /* Canonical psz-godot icy-blue studio gradient (#cce0f0 -> #a8cce8 -> #c8dcea) */
+        if (t < 140) {
+            int k = (t * 255) / 140;
+            r = 204 - (k * 36) / 255;
+            g = 224 - (k * 20) / 255;
+            b = 240 - (k * 8)  / 255;
+        } else {
+            int k = ((t - 140) * 255) / 115;
+            r = 168 + (k * 32) / 255;
+            g = 204 + (k * 16) / 255;
+            b = 232 + (k * 2)  / 255;
+        }
+        /* Subtle bright horizon floor sheen in lower 16% (character_select_layout.png) */
+        if (t > 214) {
+            int ft = t - 214;
+            r += (ft * 36) / 41;
+            g += (ft * 26) / 41;
+            b += (ft * 14) / 41;
         }
         /* Subtle warm-bright studio spotlight centered on right character showcase (x ~ 71%, y ~ 48%) */
         int cx = (w * 71) / 100;
@@ -184,11 +286,21 @@ static inline psz_u32_t psz_studio_bg_pixel(int hx, int hy, int w, int h, int st
         int dy = (hy - cy) * 256 / (h > 0 ? h : 1);
         int d2 = dx * dx + dy * dy;
         if (d2 < 6400) {
-            int boost = ((6400 - d2) * 26) / 6400;
+            int boost = ((6400 - d2) * 22) / 6400;
             r += boost; g += boost; b += boost;
         }
-        /* Subtle PSZ horizontal scanline texture */
-        if ((hy & 3) == 0) { r -= 4; g -= 3; b -= 2; }
+        /* Subtle 4px PSZ horizontal scanlines (MenuDesign.tsx SCANLINES) */
+        if ((hy & 3) == 0) { r -= 5; g -= 4; b -= 2; }
+        /* Signature stepped yellow-orange PSZ top accent stripe (character_select_layout.png) */
+        int bar_h_l = (h * 26) / 1000; /* ~10px @ 384h */
+        int bar_h_r = (h * 14) / 1000; /* ~5px  @ 384h */
+        int step_x  = (w * 42) / 100;
+        int bar_h = (hx < step_x) ? bar_h_l : ((hx < step_x + 12) ? (bar_h_l - ((hx - step_x) * (bar_h_l - bar_h_r)) / 12) : bar_h_r);
+        if (hy < bar_h) {
+            r = 244; g = 180 - (hy * 36) / (bar_h > 0 ? bar_h : 1); b = 36;
+        } else if (hy == bar_h) {
+            r = 200; g = 128; b = 16;
+        }
     }
     if (r < 0) r = 0; else if (r > 255) r = 255;
     if (g < 0) g = 0; else if (g > 255) g = 255;

@@ -136,11 +136,11 @@
     max-height: calc(100% - 36px);
   }
   #stage.single.vita-fixed .psz-win {
-    left: 18px; top: 14px; bottom: 50px;
-    width: 382px; padding: 8px 10px 10px; gap: 6px;
+    left: 18px; top: 18px; bottom: 50px;
+    width: 382px; padding: 0 8px 8px; gap: 5px;
   }
   #stage.single.vita-fixed .psz-pill { padding: 6px 10px; font-size: 12px; }
-  #stage.single.vita-fixed .psz-ribbon { padding: 5px 10px; font-size: 13px; }
+  #stage.single.vita-fixed .psz-ribbon { padding: 6px 12px; font-size: 14px; }
   #stage.single.vita-fixed .psz-inset { padding: 6px 9px; font-size: 11px; }
   #stage.single.vita-fixed .psz-title-main { font-size: 48px; }
   #stage.single.vita-fixed .psz-title-rule { width: 420px; }
@@ -194,28 +194,44 @@
   #stage.single.sub-opaque #botCanvas {
     display: block;
     background: #000;
-    border: 1px solid rgba(56,189,248,0.55);
-    box-shadow: 0 0 0 9999px rgba(4, 8, 18, 0.72);
+    border: 2px solid #2a3448;
+    box-shadow: 0 0 0 9999px rgba(4, 8, 18, 0.72), 0 10px 28px rgba(0, 0, 0, 0.55);
   }
-  /* Custom psz-godot Single-Screen Frontend UI Overlay (Title / Select File / Select Mode / Create Character) */
+  /* City Shops & Facilities (GS 8): psz-godot shop-3d SideStage split (Menu LEFT in eng0, Shopkeeper RIGHT in eng1!) */
+  #stage.single.sub-facility #botCanvas {
+    display: block;
+    left: auto; right: 2%; top: 18%; transform: none;
+    width: 40%; height: auto; max-height: 66%;
+    aspect-ratio: 256 / 192;
+    background: #1e2838;
+    border: 2px solid #2a3448;
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(10, 18, 36, 0.36);
+    pointer-events: none;
+  }
+  #stage.single.vita-fixed.sub-facility #botCanvas {
+    left: auto; right: 20px; top: 96px; transform: none;
+    width: 384px; height: 288px; max-height: none;
+  }
+  /* Canonical psz-godot UI Theme (MenuDesign.tsx + shop-3d/theme.ts + PSZ_SLATS_PALETTE) */
   #frontendUi {
     display: none;
     position: absolute; inset: 0; z-index: 5;
     pointer-events: none;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   }
   #stage.single.fe-active #frontendUi { display: block; }
   .psz-win {
-    position: absolute; left: 26px; top: 22px; bottom: 64px;
-    width: clamp(300px, 40%, 456px);
-    background: linear-gradient(180deg, rgba(176, 212, 238, 0.94), rgba(154, 194, 224, 0.92));
+    position: absolute; left: 24px; top: 24px; bottom: 56px;
+    width: clamp(300px, 40%, 440px);
+    background: rgba(168, 204, 232, 0.93);
     background-image: repeating-linear-gradient(
-      0deg, rgba(110, 152, 192, 0.12) 0px, rgba(110, 152, 192, 0.12) 1px, transparent 1px, transparent 4px
+      0deg, transparent 0px, transparent 2px, rgba(120, 160, 200, 0.10) 2px, rgba(120, 160, 200, 0.10) 4px
     );
-    border: 2px solid #5f87ac;
-    box-shadow: inset 0 0 0 1px rgba(235, 246, 255, 0.8), 0 12px 32px rgba(4, 10, 24, 0.48);
-    border-radius: 6px; padding: 10px 12px 12px;
-    display: flex; flex-direction: column; gap: 8px;
+    border: 1px solid #7aa0c0; border-top: 2px solid #2a3448; border-bottom: 2px solid #7aa0c0;
+    box-shadow: 0 4px 18px rgba(10, 20, 38, 0.34);
+    border-radius: 4px; padding: 0 8px 8px;
+    display: flex; flex-direction: column; gap: 6px;
     overflow: hidden;
     pointer-events: auto;
   }
@@ -223,56 +239,60 @@
     left: 50%; top: 50%; bottom: auto; width: 380px;
     transform: translate(-50%, -50%);
   }
-  .psz-win.topbar {
-    left: 50%; top: 10px; bottom: auto; width: min(460px, 90%);
-    transform: translateX(-50%); padding: 8px 14px;
-    pointer-events: none;
-  }
+  /* Signature psz-godot diagonal-cut navy title bar (MenuDesign.tsx Panel) */
   .psz-ribbon {
-    background: linear-gradient(180deg, #2b3b5a, #1d283f);
-    border: 1px solid #7ca8cf; border-bottom: 2px solid #38bdf8;
-    border-radius: 4px; padding: 6px 12px; text-align: center;
-    color: #f4faff; font-weight: 800; font-size: 14px; letter-spacing: 0.09em;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+    position: relative; margin: 0 -8px 4px; padding: 7px 14px;
+    background: linear-gradient(135deg, #2a3448 0%, #2a3448 76%, #1e2838 76%, #1e2838 80%, #8ab8d8 80%, #a8cce8 100%);
+    border-bottom: 2px solid #2a3448;
+    color: #ffffff; font-weight: 800; font-style: italic; font-size: 15px; letter-spacing: 0.5px;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
+    text-align: left;
   }
   .psz-inset {
-    background: rgba(242, 249, 255, 0.82);
-    border: 1px solid rgba(120, 154, 186, 0.72);
-    border-radius: 4px; padding: 8px 11px; color: #162238; font-size: 12px; line-height: 1.45;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(150, 180, 210, 0.55);
+    border-radius: 3px; padding: 8px 11px; color: #1a1a2a; font-size: 12px; line-height: 1.45;
   }
-  .psz-list { display: flex; flex-direction: column; gap: 6px; flex: 1; justify-content: center; }
+  .psz-list { display: flex; flex-direction: column; gap: 4px; flex: 1; justify-content: center; }
   .psz-pill {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 8px 12px; border-radius: 4px;
-    background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(130, 162, 192, 0.8);
-    color: #182336; font-weight: 700; font-size: 13px;
+    padding: 7px 12px; border-radius: 3px;
+    background: rgba(255, 255, 255, 0.86); border: 1px solid rgba(150, 180, 210, 0.45);
+    color: #1a1a2a; font-weight: 700; font-size: 13px;
     cursor: pointer; user-select: none;
-    transition: transform 0.06s ease, filter 0.08s ease;
+    transition: background 0.08s ease;
   }
-  .psz-pill:hover { filter: brightness(1.04); }
+  .psz-pill:hover { background: rgba(255, 255, 255, 0.96); }
   .psz-pill.sel {
-    background: linear-gradient(180deg, #f8b439, #ea9415);
-    border: 2px solid #b86a08;
-    box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.85), 0 2px 8px rgba(180, 96, 0, 0.35);
-    color: #fff; text-shadow: 0 1px 2px rgba(90, 40, 0, 0.75);
+    background: linear-gradient(90deg, #f0a020 0%, #f8c840 100%);
+    border: 2px solid #d08010;
+    box-shadow: 0 2px 6px rgba(180, 100, 10, 0.28);
+    color: #1a1a2a; text-shadow: none;
   }
   .psz-pill .pip {
-    width: 9px; height: 9px; transform: rotate(45deg); flex-shrink: 0;
-    background: transparent; border: 1px solid transparent; margin-right: 4px;
+    width: 8px; height: 8px; transform: rotate(45deg); flex-shrink: 0;
+    background: transparent; border: 1px solid transparent; margin-right: 3px;
   }
-  .psz-pill.sel .pip { background: #fffbe6; border-color: #9c5206; }
+  .psz-pill.sel .pip { background: #1a1a2a; border-color: #7c4004; }
   .psz-pill .main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-  .psz-pill .sub { font-size: 11px; font-weight: 500; opacity: 0.78; margin-top: 1px; }
-  .psz-pill.sel .sub { color: #3d1d02; opacity: 0.92; text-shadow: none; font-weight: 600; }
-  .psz-pill .tag { font-size: 12px; font-weight: 800; color: #2b5082; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
-  .psz-pill.sel .tag { color: #fffce8; }
+  .psz-pill .sub { font-size: 11px; font-weight: 500; color: #3a4a5a; margin-top: 1px; }
+  .psz-pill.sel .sub { color: #2a1804; font-weight: 600; }
+  .psz-pill .tag { font-size: 11px; font-weight: 800; color: #2a3448; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+  .psz-pill.sel .tag { color: #1a1a2a; }
+  .psz-type-chip {
+    display: inline-block; padding: 1px 6px; border-radius: 3px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.04em; color: #fff;
+  }
+  .psz-type-chip.hunter { background: #d08010; }
+  .psz-type-chip.ranger { background: #5a7896; }
+  .psz-type-chip.force  { background: #2a3448; }
   .psz-arr {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 22px; height: 22px; border-radius: 4px;
-    background: rgba(20, 42, 74, 0.16); border: 1px solid rgba(20, 42, 74, 0.28);
-    font-weight: 900; font-size: 12px; cursor: pointer;
+    width: 22px; height: 22px; border-radius: 3px;
+    background: rgba(42, 52, 72, 0.14); border: 1px solid rgba(42, 52, 72, 0.30);
+    font-weight: 900; font-size: 12px; cursor: pointer; color: #1a1a2a;
   }
-  .psz-pill.sel .psz-arr { background: rgba(90, 40, 0, 0.28); border-color: rgba(255, 245, 210, 0.55); color: #fff; }
+  .psz-pill.sel .psz-arr { background: rgba(255, 255, 255, 0.45); border-color: #b06808; color: #1a1a2a; }
   .psz-title-emblem {
     position: absolute; left: 50%; top: 7%; transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; text-align: center;
@@ -325,86 +345,102 @@
     letter-spacing: 0.04em;
   }
   .psz-hintbar {
-    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
-    display: inline-flex; align-items: center; gap: 16px; flex-wrap: nowrap;
-    padding: 7px 18px; border-radius: 8px;
-    background: rgba(12, 20, 36, 0.86); border: 1px solid rgba(96, 152, 204, 0.72);
-    box-shadow: 0 4px 16px rgba(0,0,0,0.45); white-space: nowrap;
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 14px; flex-wrap: nowrap;
+    padding: 5px 18px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.84); border: 1px solid #8aa8c8;
+    box-shadow: 0 3px 12px rgba(20, 36, 62, 0.25); white-space: nowrap;
   }
+  .psz-hintbar .hud-item { color: #1a1a2a; }
   .psz-rotbar {
     position: absolute; right: 26px; bottom: 64px;
     display: inline-flex; align-items: center; gap: 8px;
     pointer-events: auto;
   }
   .psz-rotbtn {
-    padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 700;
-    background: rgba(18, 30, 52, 0.82); color: #e2f1ff;
-    border: 1px solid rgba(120, 172, 220, 0.75); cursor: pointer;
+    padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 700;
+    background: #2a3448; color: #ffffff;
+    border: 1px solid #7aa0c0; cursor: pointer;
   }
-  .psz-rotbtn:hover { background: rgba(34, 58, 96, 0.92); }
+  .psz-rotbtn:hover { background: #374560; }
   .psz-vn-prompts {
     position: absolute; right: 18px; top: 14px;
     display: inline-flex; align-items: center; gap: 10px;
-    padding: 6px 12px; border-radius: 8px;
-    background: rgba(10, 17, 32, 0.78);
-    border: 1px solid rgba(96, 165, 250, 0.65);
-    backdrop-filter: blur(4px); pointer-events: auto;
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.84);
+    border: 1px solid #8aa8c8;
+    box-shadow: 0 2px 10px rgba(10, 18, 36, 0.35);
+    pointer-events: auto;
   }
   .psz-vn-btn {
     display: inline-flex; align-items: center; gap: 5px;
-    background: transparent; border: none; color: #e2f1ff;
-    font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    background: transparent; border: none; color: #1a1a2a;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
     cursor: pointer; padding: 2px 4px; border-radius: 4px;
   }
-  .psz-vn-btn:hover { background: rgba(56, 189, 248, 0.22); }
+  .psz-vn-btn:hover { background: rgba(240, 160, 32, 0.25); }
   .psz-vn-btn img { width: 20px; height: 20px; display: block; }
+  /* Gameplay Status HUD adapted directly from psz-godot MenuDesign.tsx / StartMenu.tsx */
   .psz-play-hud {
-    position: absolute; left: 16px; top: 14px; width: 248px;
-    background: linear-gradient(180deg, rgba(14, 24, 44, 0.84), rgba(8, 15, 30, 0.80));
-    border: 1px solid rgba(96, 165, 250, 0.68);
-    border-radius: 8px; padding: 8px 11px;
-    box-shadow: 0 4px 16px rgba(2, 8, 22, 0.55);
-    backdrop-filter: blur(4px); pointer-events: none;
-    color: #eef6ff;
+    position: absolute; left: 14px; top: 12px; width: 242px;
+    background: rgba(168, 204, 232, 0.88);
+    background-image: repeating-linear-gradient(
+      0deg, transparent 0px, transparent 2px, rgba(120, 160, 200, 0.10) 2px, rgba(120, 160, 200, 0.10) 4px
+    );
+    border: 1px solid #7aa0c0; border-top: 3px solid #2a3448;
+    border-radius: 5px; padding: 7px 10px;
+    box-shadow: 0 3px 12px rgba(10, 20, 40, 0.36);
+    pointer-events: none; color: #1a1a2a;
   }
   .psz-play-head {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
-    margin-bottom: 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.03em;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-bottom: 5px; font-size: 12px; font-weight: 800; letter-spacing: 0.02em;
   }
-  .psz-play-lv { color: #fbbf24; font-size: 11px; font-weight: 800; }
+  .psz-play-gem {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    background: #d03030; border: 1.5px solid #f06060; margin-right: 5px; vertical-align: -1px;
+  }
+  .psz-play-lv {
+    background: #2a3448; color: #f8c840; border-radius: 3px;
+    padding: 1px 6px; font-size: 10px; font-weight: 800;
+  }
   .psz-bar-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-  .psz-bar-lbl { width: 20px; font-size: 10px; font-weight: 800; color: #93c5fd; }
+  .psz-bar-lbl { width: 20px; font-size: 10px; font-weight: 800; color: #1a1a2a; }
   .psz-bar-track {
-    flex: 1; height: 8px; border-radius: 4px; overflow: hidden;
-    background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.35);
+    flex: 1; height: 9px; border-radius: 5px; overflow: hidden;
+    background: #d8e8d8; border: 1px solid rgba(0, 0, 0, 0.18);
   }
-  .psz-bar-fill { height: 100%; border-radius: 3px; transition: width 0.08s linear; }
-  .psz-bar-fill.hp { background: linear-gradient(90deg, #16a34a, #4ade80); }
-  .psz-bar-fill.hp.low { background: linear-gradient(90deg, #dc2626, #f97316); }
-  .psz-bar-fill.pp { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .psz-bar-track.pp-track { background: #d8d8f0; }
+  .psz-bar-fill { height: 100%; border-radius: 4px; transition: width 0.08s linear; }
+  .psz-bar-fill.hp { background: linear-gradient(90deg, #28a840, #44bb44); }
+  .psz-bar-fill.hp.low { background: linear-gradient(90deg, #cc2222, #f07020); }
+  .psz-bar-fill.pp { background: linear-gradient(90deg, #2868cc, #4488ee); }
   .psz-bar-num {
-    width: 66px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px; font-weight: 700; color: #e2e8f0;
+    width: 62px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; font-weight: 700; color: #1a1a2a;
   }
   .psz-play-foot {
     display: flex; justify-content: space-between; margin-top: 4px; padding-top: 4px;
-    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    border-top: 1px solid #7aa0c0;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px; color: #bae6fd;
+    font-size: 10px; font-weight: 700; color: #2a3448;
   }
   #singleHud {
     display: none;
-    position: absolute; right: 20px; bottom: 18px; z-index: 6;
-    background: rgba(10, 17, 32, 0.78);
-    border: 1px solid rgba(56, 189, 248, 0.65);
-    border-radius: 10px; padding: 8px 12px;
-    backdrop-filter: blur(4px);
+    position: absolute; right: 14px; bottom: 12px; z-index: 6;
+    background: rgba(168, 204, 232, 0.88);
+    background-image: repeating-linear-gradient(
+      0deg, transparent 0px, transparent 2px, rgba(120, 160, 200, 0.10) 2px, rgba(120, 160, 200, 0.10) 4px
+    );
+    border: 1px solid #7aa0c0; border-top: 3px solid #2a3448;
+    border-radius: 6px; padding: 7px 11px;
+    box-shadow: 0 3px 12px rgba(10, 20, 40, 0.36);
     pointer-events: none;
   }
-  #stage.single.hud-visible #singleHud { display: flex; flex-direction: column; gap: 6px; }
-  .hud-row { display: flex; align-items: center; gap: 12px; }
-  .hud-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #e2e8f0; letter-spacing: 0.04em; }
-  .hud-item img { width: 22px; height: 22px; display: block; }
+  #stage.single.hud-visible #singleHud { display: flex; flex-direction: column; gap: 5px; }
+  .hud-row { display: flex; align-items: center; gap: 11px; }
+  .hud-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; color: #1a1a2a; letter-spacing: 0.03em; }
+  .hud-item img { width: 21px; height: 21px; display: block; }
   .prompt-preview {
     display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
     margin: 0 0 14px; padding: 8px 10px; border-radius: 8px;
@@ -709,6 +745,7 @@
     if (screenMode === "single") {
       if (aspectMode === "vita") cls.push("vita-fixed");
       if (lastSubMode === "opaque") cls.push("sub-opaque");
+      else if (lastSubMode === "facility") cls.push("sub-facility");
       else if (lastSubMode === "overlay") cls.push("sub-overlay");
       if (frontendActive && lastSubMode !== "opaque") cls.push("fe-active");
       const inGameplay = lastFeSnap && lastFeSnap.gs === 1 && lastFeSnap.hud_id <= 0;
@@ -894,10 +931,48 @@
       touchDown = 1;
     }
   }
-  topCanvas.addEventListener("pointerdown", () => {
-    if (running && screenMode === "single" && wasmInst && wasmInst.exports.psz_web_gamestate() === 0) {
+  function updateFacilityTouchFromTop(e) {
+    const rect = topCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const bx0 = rect.width * 0.02, bx1 = rect.width * 0.56;
+    const by0 = rect.height * 0.09, by1 = rect.height * 0.86;
+    let aw = bx1 - bx0, ah = aw * 192 / 256;
+    if (ah > (by1 - by0)) { ah = by1 - by0; aw = ah * 256 / 192; }
+    const ax0 = rect.left + bx0 + ((bx1 - bx0) - aw) * 0.5;
+    const ay0 = rect.top + by0 + ((by1 - by0) - ah) * 0.5;
+    const x = Math.floor(((e.clientX - ax0) * 256) / aw);
+    const y = Math.floor(((e.clientY - ay0) * 192) / ah);
+    if (x >= 0 && x < 256 && y >= 0 && y < 192) {
+      touchX = x; touchY = y; touchDown = 1;
+      return true;
+    }
+    return false;
+  }
+  topCanvas.addEventListener("pointerdown", (e) => {
+    if (!running || screenMode !== "single" || !wasmInst) return;
+    if (lastSubMode === "facility" && updateFacilityTouchFromTop(e)) {
+      topCanvas.setPointerCapture(e.pointerId);
+      pointerHeld = true;
+      touchLatched = true;
+      return;
+    }
+    if (wasmInst.exports.psz_web_gamestate() === 0) {
       clickStartFrames = 4;
     }
+  });
+  topCanvas.addEventListener("pointermove", (e) => {
+    if (screenMode === "single" && lastSubMode === "facility" && (e.buttons & 1)) {
+      updateFacilityTouchFromTop(e);
+    }
+  });
+  topCanvas.addEventListener("pointerup", () => {
+    if (lastSubMode === "facility") {
+      pointerHeld = false;
+      if (!touchLatched) touchDown = 0;
+    }
+  });
+  topCanvas.addEventListener("pointercancel", () => {
+    if (lastSubMode === "facility") { pointerHeld = false; touchDown = 0; touchLatched = false; }
   });
   botCanvas.addEventListener("pointerdown", (e) => {
     botCanvas.setPointerCapture(e.pointerId);
@@ -1381,6 +1456,19 @@
         return { active: false, subMode: "" };
       }
 
+      // City Shops & Facilities (GS 8): psz-godot shop-3d SideStage layout!
+      // Interactive Shop Menu (eng0) sits BIG on the LEFT (2..56% X); Shopkeeper portrait & stall (eng1) sits on the RIGHT!
+      if (fe.gs === 8) {
+        const okIc = confirmSouth ? "south" : "east";
+        const backIc = confirmSouth ? "east" : "south";
+        const sig = `8:${promptStyle}:${confirmSouth}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          frontendUi.innerHTML = hintBarHtml([[okIc, "SELECT"], [backIc, "BACK"], ["l", "PREV TAB"], ["r", "NEXT TAB"]]);
+        }
+        return { active: true, subMode: "facility" };
+      }
+
       // Story Visual Novel Cutscenes (GS 12): Top screen ONLY + sleek CC0 Skip/Log corner prompts!
       if (fe.gs === 12) {
         const sig = `12:${promptStyle}`;
@@ -1417,7 +1505,7 @@
             frontendUi.innerHTML = `
               <div class="psz-play-hud">
                 <div class="psz-play-head">
-                  <span>${escHtml(pname)} <span style="color:#93c5fd;font-weight:600;font-size:11px">${escHtml(pcls)}</span></span>
+                  <span><span class="psz-play-gem"></span>${escHtml(pname)} <span style="color:#3a4a5a;font-weight:700;font-size:11px">${escHtml(pcls)}</span></span>
                   <span class="psz-play-lv">Lv ${fe.play_lv}</span>
                 </div>
                 <div class="psz-bar-row">
@@ -1427,12 +1515,12 @@
                 </div>
                 <div class="psz-bar-row">
                   <span class="psz-bar-lbl">PP</span>
-                  <div class="psz-bar-track"><div class="psz-bar-fill pp" style="width:${ppPct}%"></div></div>
+                  <div class="psz-bar-track pp-track"><div class="psz-bar-fill pp" style="width:${ppPct}%"></div></div>
                   <span class="psz-bar-num">${pp}/${fe.play_max_pp}</span>
                 </div>
                 <div class="psz-play-foot">
                   <span>PB ${Math.max(0, Math.min(100, fe.play_pb))}%</span>
-                  <span>${fe.play_meseta.toLocaleString()} MST</span>
+                  <span style="color:#886600">${fe.play_meseta.toLocaleString()} MST</span>
                 </div>
               </div>`;
           }
@@ -1724,7 +1812,8 @@
         topCtx.putImageData(isV0 ? eng0ImgV0 : eng0Img, 0, 0);
         if (wantMode) {
           if (botCanvas.width !== 256 || botCanvas.height !== 192) { botCanvas.width = 256; botCanvas.height = 192; }
-          botCtx.putImageData(wantMode === "opaque" ? (isV0 ? eng1ImgV0 : eng1Img) : eng1AlphaImg, 0, 0);
+          const useOpaque = (wantMode === "opaque" || wantMode === "facility");
+          botCtx.putImageData(useOpaque ? (isV0 ? eng1ImgV0 : eng1Img) : eng1AlphaImg, 0, 0);
         }
         return;
       }
