@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include <psp2/audioout.h>
 #include <psp2/ctrl.h>
@@ -917,6 +918,61 @@ static void render_vita_scene_gxm(const uint8_t *mem, int scene_mode, uint32_t s
         return;
     }
 
+    if (!g_single_swapped && (g_fe.gs == 4 || g_fe.gs == 5 || g_fe.gs == 6)) {
+        /* Single-Screen Multi-Play / Online Lobby (ov013 GS=4, ov009 GS=5/6):
+         * Full-bleed icy-blue PSZ studio backdrop + Left panel (touchable Engine B menu/PictChat)
+         * + Right panel (Engine A 4-player party booths + live native 3D avatars). */
+        const int rx = 488, ry = 78, rw = 456, rh = 342;
+        ensure_studio_bg_tex(slot, 0);
+        int any_b = 0, any_f = 0;
+        if (!has_3d) {
+            render_ds_screen_ex(mem, 0, g_tmp_behind, 4u);
+            memcpy(g_gxm.e0_beh_px[slot], g_tmp_behind, DS_W * DS_H * sizeof(uint32_t));
+            any_b = 1;
+        } else {
+            int seen_3d = 0;
+            for (int prio = 3; prio >= 0; prio--) {
+                for (int bg = 3; bg >= 0; bg--) {
+                    if (!(dispcnt & (1u << (8 + bg)))) continue;
+                    uint16_t bgcnt = rd16(mem, DS_IO_BASE + 0x08u + (uint32_t)bg * 2u);
+                    if ((bgcnt & 3u) != (uint32_t)prio) continue;
+                    if (bg == 0 && (dispcnt & 8u)) { seen_3d = 1; continue; }
+                    uint32_t *dst2d = seen_3d ? g_tmp_front : g_tmp_behind;
+                    if (seen_3d) { if (!any_f) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_f = 1; } }
+                    else         { if (!any_b) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_b = 1; } }
+                    render_ds_bg_fast(mem, 0, bg, dispcnt, dst2d);
+                }
+                if (dispcnt & (1u << 12)) {
+                    uint32_t *dst2d = seen_3d ? g_tmp_front : g_tmp_behind;
+                    if (seen_3d) { if (!any_f) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_f = 1; } }
+                    else         { if (!any_b) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_b = 1; } }
+                    render_ds_oam_prio(mem, 0, dispcnt, prio, dst2d);
+                }
+            }
+            if (any_b) memcpy(g_gxm.e0_beh_px[slot], g_tmp_behind, DS_W * DS_H * sizeof(uint32_t));
+            if (any_f) memcpy(g_gxm.e0_frt_px[slot], g_tmp_front,  DS_W * DS_H * sizeof(uint32_t));
+        }
+        gxm_begin_frame(0.75f, 0.85f, 0.93f, 1.0f);
+        gxm_push_2d_quad(&g_gxm.bg_tex[slot], 0, 0, 0, (float)VITA_W, (float)VITA_H,
+                         0.0f, 0.0f, 340.0f / 344.0f, 1.0f, 0xffffffffu);
+        /* Right panel frame (Party Roster + 3D Characters) */
+        fb_fill_rect(NULL, rx + 4, ry + 5, rw, rh, 6, 12, 24, 110);
+        fb_fill_rect(NULL, rx - 3, ry - 3, rw + 6, rh + 6, 42, 56, 80, 255);
+        fb_fill_rect(NULL, rx - 1, ry - 1, rw + 2, rh + 2, 224, 240, 252, 255);
+        if (any_b) {
+            gxm_blit_256(&g_gxm.e0_beh_tex[slot], has_3d ? 1 : 0, 0, 0, DS_W, DS_H, rx, ry, rw, rh);
+        }
+        if (has_3d) {
+            gxm_draw_3d_scene((float)rx + (float)rw * 0.5f, ((float)rw * 0.5f) * (340.0f / 256.0f),
+                              (float)ry + (float)rh * 0.5f, -(float)rh * 0.5f,
+                              1, (uint32_t)rx, (uint32_t)ry, (uint32_t)(rx + rw - 1), (uint32_t)(ry + rh - 1));
+        }
+        if (any_f) {
+            gxm_blit_256(&g_gxm.e0_frt_tex[slot], 1, 0, 0, DS_W, DS_H, rx, ry, rw, rh);
+        }
+        return;
+    }
+
     /* NORMAL / VN / SPLASH */
     uint32_t bd_argb = rgb555_to_argb8888(rd16(mem, DS_PAL_BASE));
     if (scene_mode == PSZ_SCENE_SPLASH && (psz_is_ds_magenta_key(bd_argb) || disp_mode == 0)) bd_argb = 0xffffffffu;
@@ -1387,6 +1443,26 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
         }
     }
 
+    if (fe->gs == 4 || fe->gs == 5 || fe->gs == 6) {
+        /* Single-Screen Multi-Play / Online Lobby: top banner + left interactive Engine B panel */
+        const char *title = (fe->gs == 4) ? "MULTI-PLAY LOBBY" : "ONLINE / WIRELESS";
+        int tw = fb_text_width(title, 2);
+        int bw = tw + 48;
+        int bx = (VITA_W - bw) / 2;
+        fb_fill_rect(fb, bx + 3, 25, bw, 36, 6, 12, 24, 110);
+        fb_fill_rect(fb, bx, 22, bw, 36, 42, 52, 72, 242);
+        fb_draw_rect(fb, bx, 22, bw, 36, 168, 212, 246, 255);
+        fb_draw_text(fb, bx + 24, 33, 2, 255, 255, 255, 255, title);
+
+        const int lx = 16, ly = 78, lw = 456, lh = 342;
+        fb_fill_rect(fb, lx + 4, ly + 5, lw, lh, 6, 12, 24, 110);
+        fb_fill_rect(fb, lx - 3, ly - 3, lw + 6, lh + 6, 42, 56, 80, 255);
+        fb_fill_rect(fb, lx - 1, ly - 1, lw + 2, lh + 2, 224, 240, 252, 255);
+        gxm_blit_256(&g_gxm.e1_tex[slot], 0, 0, 0, DS_W, DS_H, lx, ly, lw, lh);
+        draw_hint_bar(fb, "D-PAD: MOVE   X: SELECT   O: BACK   START: LAUNCH   TOUCH MENU");
+        return;
+    }
+
     if (fe->gs == 10) {
         draw_psz_win(fb, 24, 28, 460, 258, "OPTIONS");
         const char *xo_val   = g_swap_xo  ? "< O / X >" : "< X / O >";
@@ -1485,7 +1561,9 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
             }
             draw_pso_info_panel(fb, fe, 0);
             fb_draw_text(fb, 236, VITA_H - 18, 1, 200, 222, 248, 220,
-                         "UP/DOWN: NAVIGATE   X: SELECT   O/START: CLOSE   L/R: INFO PAGE");
+                         g_swap_xo
+                             ? "UP/DOWN: NAVIGATE   O: SELECT   X/START: CLOSE   L/R: INFO PAGE"
+                             : "UP/DOWN: NAVIGATE   X: SELECT   O/START: CLOSE   L/R: INFO PAGE");
             return;
         }
         if (fe->hud_id >= 2) {
@@ -1864,6 +1942,13 @@ static void poll_vita_input(struct w2c_env *env) {
                     break;
                 }
             }
+        } else if (g_fe.gs == 4 || g_fe.gs == 5 || g_fe.gs == 6) {
+            const int lx = 16, ly = 78, lw = 456, lh = 342;
+            if (vx >= lx && vx < lx + lw && vy >= ly && vy < ly + lh) {
+                env->touch_x = (uint16_t)(((vx - lx) * DS_W) / lw);
+                env->touch_y = (uint16_t)(((vy - ly) * DS_H) / lh);
+                env->touch_down = 1;
+            }
         } else if (g_fe.gs == 9 && g_fe.page_id == 2) {
             int dw = 480, dh = 360, dx = (VITA_W - dw) / 2, dy = (VITA_H - dh) / 2 - 12;
             if (vx >= dx && vx < dx + dw && vy >= dy && vy < dy + dh) {
@@ -1904,15 +1989,19 @@ static void present_vita_frame_ex(struct w2c_env *env, int is_midpoint) {
     uint32_t slot = g_gxm.back_idx;
     uint32_t e1_slot = is_midpoint ? g_last_2d_slot : slot;
     if (!is_midpoint) {
-        int want_hud0 = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id <= 0);
-        int want_sub  = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id >= 2 && g_fe.hud_id != 14 && g_fe.hud_id != 15);
-        int want_name = (!g_single_swapped && g_fe.gs == 9 && g_fe.page_id == 2);
-        int need_e1   = (g_single_swapped || want_hud0 || want_sub || want_name ||
-                         (g_fe.gs == 1 && (g_fe.hud_id == 14 || g_fe.hud_id == 15)));
+        int want_hud0  = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id <= 0);
+        int want_sub   = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id >= 2 && g_fe.hud_id != 14 && g_fe.hud_id != 15);
+        int want_name  = (!g_single_swapped && g_fe.gs == 9 && g_fe.page_id == 2);
+        int want_lobby = (!g_single_swapped && (g_fe.gs == 4 || g_fe.gs == 5 || g_fe.gs == 6));
+        int need_e1    = (g_single_swapped || want_hud0 || want_sub || want_name || want_lobby ||
+                          (g_fe.gs == 1 && (g_fe.hud_id == 14 || g_fe.hud_id == 15)));
         if (need_e1) {
             static uint32_t s_e1_tmp[DS_W * DS_H];
             if (want_name) {
                 render_ds_screen_layers(m->data, 1, s_e1_tmp, 0x0fu, 1, 0, 4u);
+                memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
+            } else if (want_lobby) {
+                render_ds_screen_ex(m->data, 1, s_e1_tmp, 4u);
                 memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
             } else if (want_hud0) {
                 /* Extract ONLY the 3 HUD corner widgets via cached RAM -> sequential write-combined burst! */
@@ -2034,6 +2123,11 @@ void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) { (void)env; (
 static uint64_t g_tick_t0_us = 0;
 
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    if (!g_autotest_active) {
+        wasm_rt_memory_t *em = w2c_psz__game_memory(env->game);
+        psz_ds_update_entropy(em->data, (uint64_t)time(NULL), sceKernelGetProcessTimeWide(),
+                              (uint32_t)env->frame_count, 0);
+    }
     if (env->vblank_pumped_this_frame == 0) {
         poll_vita_input(env);
         present_vita_frame_ex(env, 0);
@@ -2434,6 +2528,11 @@ static int boot_psz_from_rom(SceUID rom_fd, uint32_t rom_size) {
 
     w2c_psz__game_psz_port_apply_relocs(&g_game_inst);
     g_arm9_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
+    /* Seed DS hardware entropy (SysWork RTC/MAC/VBlank + Timer0 + VCOUNT) BEFORE psz_boot_init
+     * so initial global RNG (FUN_020c1450) and every field run (FUN_02078158) randomize cleanly! */
+    if (!g_autotest_active) {
+        psz_ds_update_entropy(m->data, (uint64_t)time(NULL), sceKernelGetProcessTimeWide(), 0u, 1);
+    }
     psz_vita_log("[vita] Relocations applied; booting Phantasy Star Zero...\n");
     u32 ok = w2c_psz__game_psz_boot_init(&g_game_inst);
     return (ok == 1u) ? 1 : -10;

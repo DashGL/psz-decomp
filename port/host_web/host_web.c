@@ -1347,6 +1347,12 @@ void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) {
 }
 
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    {
+        wasm_rt_memory_t *em = w2c_psz__game_memory(env->game);
+        double ms = js_now_ms();
+        psz_ds_update_entropy(em->data, (uint64_t)(ms / 1000.0), (uint64_t)(ms * 1000.0),
+                              (uint32_t)env->frame_count, 0);
+    }
     /* PSZ's App_TickFrame waits 2 DS VBlanks per 30fps logic tick (FUN_0200d024(2)).
      * In 60 FPS mode, VBlank 0 captures state[N-1] into fb_*_v0 and VBlank 1 captures
      * the interpolated midpoint state[N-0.5] into fb_* so JS presents both at 60 Hz! */
@@ -1831,6 +1837,11 @@ int32_t psz_web_init(uint32_t rom_size) {
     /* 4. Apply all runtime data/vtable/dispatch relocations & boot! */
     w2c_psz__game_psz_port_apply_relocs(&g_game_inst);
     g_web_arm9_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
+    {
+        double ms = js_now_ms();
+        uint64_t us = (uint64_t)(ms * 1000.0);
+        psz_ds_update_entropy(m->data, (uint64_t)(ms / 1000.0), us, 0u, 1);
+    }
     web_log_str("[web] Runtime relocations applied; booting Phantasy Star Zero...");
     u32 ok = w2c_psz__game_psz_boot_init(&g_game_inst);
     g_booted = (ok == 1u);

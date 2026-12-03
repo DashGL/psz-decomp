@@ -1940,6 +1940,30 @@ static void pump_input_and_render(struct w2c_env *env) {
                         SDL_RenderCopy(env->ren, env->tex_eng1_alpha, NULL, &r_sub);
                     } else if (fe_mode == 1) {
                         env->rect_bot = r_main;
+                    } else if (cur_gs == 4 || cur_gs == 5 || cur_gs == 6) {
+                        /* Single-Screen Multi-Play / Online Lobby: side-by-side Left=Engine B Menu/PictChat, Right=Engine A Party+3D */
+                        SDL_SetRenderDrawColor(env->ren, 176, 204, 228, 255);
+                        SDL_Rect bg_r = { 0, 0, ww, wh };
+                        SDL_RenderFillRect(env->ren, &bg_r);
+                        int gap = (r_main.w * 16) / 960;
+                        if (gap < 8) gap = 8;
+                        int half_w = (r_main.w - gap * 3) / 2;
+                        int ph = (half_w * DS_H) / DS_W;
+                        if (ph > r_main.h - 64) { ph = r_main.h - 64; half_w = (ph * DS_W) / DS_H; }
+                        int total_w = half_w * 2 + gap;
+                        int x0 = r_main.x + (r_main.w - total_w) / 2;
+                        int y0 = r_main.y + (r_main.h - ph) / 2;
+                        SDL_Rect r_left  = { x0, y0, half_w, ph };
+                        SDL_Rect r_right = { x0 + half_w + gap, y0, half_w, ph };
+                        SDL_SetRenderDrawColor(env->ren, 42, 56, 80, 255);
+                        SDL_Rect fl = { r_left.x - 3, r_left.y - 3, r_left.w + 6, r_left.h + 6 };
+                        SDL_Rect fr = { r_right.x - 3, r_right.y - 3, r_right.w + 6, r_right.h + 6 };
+                        SDL_RenderFillRect(env->ren, &fl);
+                        SDL_RenderFillRect(env->ren, &fr);
+                        SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_left);
+                        SDL_Rect src_e0 = { (bw - DS_W) * sc / 2, 0, DS_W * sc, DS_H * sc };
+                        SDL_RenderCopy(env->ren, env->tex_eng0, &src_e0, &r_right);
+                        env->rect_bot = r_left;
                     } else if (cur_gs != 1 && cur_gs != 12 && cur_gs != 14 && swap_lcd && env->tex_eng1_alpha) {
                         /* Facilities / Multi-Play lobby: transparent centered DS sub-screen */
                         SDL_Rect r_sub = fit_aspect_rect(ww, wh, DS_W, DS_H);
@@ -2093,6 +2117,11 @@ void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) {
 }
 
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    if (!env->verify_mode) {
+        wasm_rt_memory_t *em = w2c_psz__game_memory(env->game);
+        psz_ds_update_entropy(em->data, (uint64_t)time(NULL), (uint64_t)SDL_GetPerformanceCounter(),
+                              (uint32_t)env->frame_count, 0);
+    }
     pump_input_and_render(env);
     env->vblank_pumped_this_frame = 1;
 
@@ -3649,6 +3678,10 @@ int psz_app_main(int argc, char **argv) {
 
     HOST_LOG("[host] Booting native compiled Phantasy Star Zero (%dx 3D, %d FPS, audio=%s)...\n",
              env.res_scale, env.fps_mode, env.audio_dev ? "ON" : "SILENT");
+    if (!env.verify_mode) {
+        wasm_rt_memory_t *em = w2c_psz__game_memory(game);
+        psz_ds_update_entropy(em->data, (uint64_t)time(NULL), (uint64_t)SDL_GetPerformanceCounter(), 0u, 1);
+    }
     u32 ok = w2c_psz__game_psz_boot_init(game);
     HOST_LOG("[host] psz_boot_init returned %u\n", ok);
 

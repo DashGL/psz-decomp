@@ -33,9 +33,10 @@
 #define GXM_MAX_VERTS_FRAME   65536u
 #define GXM_MAX_3D_VERTS      36000u
 #define GXM_MAX_3D_BATCHES    4096u
+#define GXM_MAX_TRANS_TRIS    8192u
 
-#define GXM_TEX_CACHE_SLOTS   512
-#define GXM_TEX_LUT_SIZE      1024
+#define GXM_TEX_CACHE_SLOTS   1024
+#define GXM_TEX_LUT_SIZE      2048
 #define GXM_TEX_POOL_BYTES    (16u * 1024u * 1024u)
 #define GXM_2D_POOL_BYTES     (6u * 1024u * 1024u)
 #define GXM_TEX_PAGE_ALIGN    16384u
@@ -75,6 +76,9 @@ typedef struct {
     float          inv_tw, inv_th;
     uint8_t        has_alpha_holes;
     uint8_t        has_semi_alpha;
+    uint8_t        rep_s;
+    uint8_t        rep_t;
+    uint64_t       alpha_cell_mask; /* 8x8 UV cell mask: bit (cy*8+cx)=1 if cell contains any texel with alpha < 250 */
     uint32_t       pool_off;
     SceGxmTexture  tex;
 } GxmTexEntry;
@@ -165,7 +169,7 @@ typedef struct {
     GxmBatch    batches_build[GXM_MAX_3D_BATCHES];
     uint32_t    build_v_cnt;
     uint32_t    build_b_cnt;
-    GxmTransTri trans_build[4096];
+    GxmTransTri trans_build[GXM_MAX_TRANS_TRIS];
     uint32_t    build_t_cnt;
 
     GxmVert     tri_verts_front[GXM_MAX_3D_VERTS];
@@ -561,14 +565,14 @@ static uint32_t gxm_hash_ds_tex(const GxTexCtx *ctx) {
     else if (ctx->fmt == 3) byte_len = total_px >> 1;
     else if (ctx->fmt == 5) byte_len = total_px >> 2;
     else if (ctx->fmt == 7) byte_len = total_px << 1;
-    uint32_t step = (byte_len > 32u) ? (byte_len >> 4) : 4u;
+    uint32_t step = (byte_len > 64u) ? (byte_len >> 5) : 4u;
     if (step < 4u) step = 4u;
     for (uint32_t o = 0; o < byte_len; o += step) {
         h = (h ^ gx_ctx_tex_u32(ctx, ctx->vram_off + o)) * 16777619u;
     }
     if (ctx->fmt != 7) {
         uint32_t plen = (ctx->fmt == 4) ? 512u : ((ctx->fmt == 1) ? 64u : 32u);
-        uint32_t pstep = (plen > 16u) ? (plen >> 3) : 2u;
+        uint32_t pstep = (plen > 64u) ? (plen >> 4) : 2u;
         for (uint32_t o = 0; o < plen; o += pstep) {
             h = (h ^ (uint32_t)gx_ctx_pltt_u16(ctx, ctx->pbase + o)) * 16777619u;
         }
@@ -605,8 +609,10 @@ static int gxm_get_or_upload_ds_tex(const uint8_t *ram, uint32_t texparam, uint3
     /* Fast O(1) LUT probe: if already verified in this frame, skip VRAM hashing completely! */
     uint32_t lut_i = gxm_tex_lut_hash(texparam, pltt_base);
     int matched_slot = -1;
+    int matched_lut_idx = -1;
     for (uint32_t probe = 0; probe < GXM_TEX_LUT_SIZE; probe++) {
-        int16_t si = g_gxm.tex_lut[(lut_i + probe) & (GXM_TEX_LUT_SIZE - 1u)];
+        uint32_t idx_l = (lut_i + probe) & (GXM_TEX_LUT_SIZE - 1u);
+        int16_t si = g_gxm.tex_lut[idx_l];
         if (si < 0) break;
         GxmTexEntry *e = &g_gxm.tex_cache[si];
         if (e->used && e->texparam == texparam && e->pltt_base == pltt_base) {
@@ -619,6 +625,7 @@ static int gxm_get_or_upload_ds_tex(const uint8_t *ram, uint32_t texparam, uint3
                 return si;
             }
             matched_slot = si;
+            matched_lut_idx = (int)idx_l;
             break;
         }
     }
@@ -654,9 +661,10 @@ static int gxm_get_or_upload_ds_tex(const uint8_t *ram, uint32_t texparam, uint3
         *has_holes_out = 0; *has_semi_out = 0;
         return -1;
     }
-    if (matched_slot >= 0 && (uint32_t)(g_gxm.tex_cache[matched_slot].tw * g_gxm.tex_cache[matched_slot].th) * 4u == bytes) {
-        /* Same (texparam, pltt_base) with updated VRAM bytes: allocate fresh GPU page so in-flight frame is untouched */
+    if (matched_slot >= 0) {
+        /* Same (texparam, pltt_base) with updated VRAM bytes: reuse slot & allocate fresh GPU page so in-flight frame is untouched */
         free_slot = matched_slot;
+        (void)matched_lut_idx;
     } else {
         g_gxm.tex_used_cnt = free_slot + 1;
         for (uint32_t probe = 0; probe < GXM_TEX_LUT_SIZE; probe++) {
@@ -672,10 +680,15 @@ static int gxm_get_or_upload_ds_tex(const uint8_t *ram, uint32_t texparam, uint3
     }
     uint32_t *dst = (uint32_t *)(g_gxm.tex_pool + pool_off);
     uint8_t has_holes = 0, has_semi = 0;
+    uint64_t alpha_cell_mask = 0ULL;
 
     int tw = ctx.tw, th = ctx.th;
+    uint32_t cx_sh = 0, cy_sh = 0;
+    while ((8 << cx_sh) < tw) cx_sh++;
+    while ((8 << cy_sh) < th) cy_sh++;
     for (int ty = 0; ty < th; ty++) {
         uint32_t *row = s_tex_linear + ty * tw;
+        uint32_t cy_bit_row = (uint32_t)(ty >> cy_sh) * 8u;
         for (int tx = 0; tx < tw; tx++) {
             uint32_t idx = (uint32_t)(ty * tw + tx);
             uint32_t argb = 0xffffffffu;
@@ -754,8 +767,11 @@ static int gxm_get_or_upload_ds_tex(const uint8_t *ram, uint32_t texparam, uint3
             }
             }
             uint32_t a = argb >> 24;
-            if (a == 0u) has_holes = 1;
-            else if (a < 250u) has_semi = 1;
+            if (a < 250u) {
+                if (a == 0u) has_holes = 1;
+                else has_semi = 1;
+                alpha_cell_mask |= (1ULL << (cy_bit_row + (uint32_t)(tx >> cx_sh)));
+            }
             row[tx] = gxm_argb_to_abgr(argb);
         }
     }
@@ -797,6 +813,9 @@ static int gxm_get_or_upload_ds_tex(const uint8_t *ram, uint32_t texparam, uint3
     e->inv_th          = 1.0f / (float)th;
     e->has_alpha_holes = has_holes;
     e->has_semi_alpha  = has_semi;
+    e->rep_s           = (uint8_t)ctx.rep_s;
+    e->rep_t           = (uint8_t)ctx.rep_t;
+    e->alpha_cell_mask = alpha_cell_mask;
     e->pool_off        = pool_off;
 
     sceGxmTextureInitSwizzled(&e->tex, dst, SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ABGR, (uint32_t)tw, (uint32_t)th, 0);
@@ -829,11 +848,67 @@ static inline uint32_t gxm_pack_rgba_f(float r, float g, float b, uint32_t a) {
     return (a << 24) | (bi << 16) | (gi << 8) | ri;
 }
 
+static inline int gxm_tri_uv_touches_alpha(const GxmTexEntry *e,
+                                           float u0, float v0, float u1, float v1, float u2, float v2) {
+    if (e->alpha_cell_mask == 0ULL) return 0;
+    if (e->alpha_cell_mask == ~0ULL) return 1;
+    float umin = u0, umax = u0, vmin = v0, vmax = v0;
+    if (u1 < umin) umin = u1; else if (u1 > umax) umax = u1;
+    if (u2 < umin) umin = u2; else if (u2 > umax) umax = u2;
+    if (v1 < vmin) vmin = v1; else if (v1 > vmax) vmax = v1;
+    if (v2 < vmin) vmin = v2; else if (v2 > vmax) vmax = v2;
+
+    int cx0 = 0, cx1 = 7, cy0 = 0, cy1 = 7;
+    if (!e->rep_s) {
+        if (umin < 0.0f) umin = 0.0f; else if (umin > 0.9999f) umin = 0.9999f;
+        if (umax < 0.0f) umax = 0.0f; else if (umax > 0.9999f) umax = 0.9999f;
+        cx0 = (int)(umin * 8.0f); cx1 = (int)(umax * 8.0f);
+    } else if (umax - umin < 1.0f) {
+        float fu = floorf(umin);
+        if (fu == floorf(umax)) {
+            cx0 = (int)((umin - fu) * 8.0f); cx1 = (int)((umax - fu) * 8.0f);
+        }
+    }
+    if (!e->rep_t) {
+        if (vmin < 0.0f) vmin = 0.0f; else if (vmin > 0.9999f) vmin = 0.9999f;
+        if (vmax < 0.0f) vmax = 0.0f; else if (vmax > 0.9999f) vmax = 0.9999f;
+        cy0 = (int)(vmin * 8.0f); cy1 = (int)(vmax * 8.0f);
+    } else if (vmax - vmin < 1.0f) {
+        float fv = floorf(vmin);
+        if (fv == floorf(vmax)) {
+            cy0 = (int)((vmin - fv) * 8.0f); cy1 = (int)((vmax - fv) * 8.0f);
+        }
+    }
+    if (cx0 < 0) cx0 = 0; if (cx1 > 7) cx1 = 7;
+    if (cy0 < 0) cy0 = 0; if (cy1 > 7) cy1 = 7;
+    uint64_t xbits = ((1ULL << (cx1 - cx0 + 1)) - 1ULL) << cx0;
+    for (int cy = cy0; cy <= cy1; cy++) {
+        if (e->alpha_cell_mask & (xbits << (cy * 8))) return 1;
+    }
+    return 0;
+}
+
 static void psz_gx_hw_submit_tri(const uint8_t *ram, const GxVert *v0, const GxVert *v1, const GxVert *v2,
                                  uint32_t poly_attr, uint32_t texparam, uint32_t pltt_base,
                                  int vp_x0, int vp_y0, int vp_x1, int vp_y1, float scene_shift_x) {
     if (!g_gxm.inited) return;
+    /* Safe inter-frame texture cache flush at the start of building a fresh 3D frame:
+     * previous frame has already been presented and batches_front will be replaced at swap_buffers(). */
+    if (g_gxm.need_tex_flush && g_gxm.build_v_cnt == 0u && g_gxm.build_t_cnt == 0u) {
+        sceGxmFinish(g_gxm.ctx);
+        memset(g_gxm.tex_cache, 0, sizeof(g_gxm.tex_cache));
+        for (int i = 0; i < GXM_TEX_LUT_SIZE; i++) g_gxm.tex_lut[i] = -1;
+        g_gxm.tex_pool_used  = 0;
+        g_gxm.tex_used_cnt   = 0;
+        g_gxm.last_tex_slot  = -2;
+        g_gxm.need_tex_flush = 0;
+    }
     if (g_gxm.build_v_cnt + 3u > GXM_MAX_3D_VERTS) return;
+
+    /* Skip Nintendo DS invisible shadow-mask stencil volumes (poly_mode==3, poly_id==0) */
+    uint32_t poly_mode = (poly_attr >> 4) & 3u;
+    uint32_t poly_id   = (poly_attr >> 24) & 63u;
+    if (poly_mode == 3u && poly_id == 0u) return;
 
     uint32_t poly_alpha5 = (poly_attr >> 16) & 31u;
     uint32_t poly_alpha  = (poly_alpha5 == 0) ? 255u : ((poly_alpha5 << 3) | (poly_alpha5 >> 2));
@@ -846,9 +921,26 @@ static void psz_gx_hw_submit_tri(const uint8_t *ram, const GxVert *v0, const GxV
         inv_th = g_gxm.tex_cache[tex_slot].inv_th;
     }
 
-    uint8_t is_trans = (poly_alpha < 250u || has_holes || has_semi) ? 1u : 0u;
-    uint8_t depth_write = (!is_trans) ? 1u
-                        : ((has_holes && !has_semi && poly_alpha >= 250u) ? 0u : (uint8_t)((poly_attr >> 11) & 1u));
+    float tu0 = (tex_slot >= 0) ? (v0->u * inv_tw) : 0.5f;
+    float tv0 = (tex_slot >= 0) ? (v0->v * inv_th) : 0.5f;
+    float tu1 = (tex_slot >= 0) ? (v1->u * inv_tw) : 0.5f;
+    float tv1 = (tex_slot >= 0) ? (v1->v * inv_th) : 0.5f;
+    float tu2 = (tex_slot >= 0) ? (v2->u * inv_tw) : 0.5f;
+    float tv2 = (tex_slot >= 0) ? (v2->v * inv_th) : 0.5f;
+
+    /* Per-triangle 8x8 UV cell opacity check: solid body/armor/wall triangles sharing a cutout
+     * texture atlas promote straight to Pass 0 (opaque, Z-write ON) so water behind them is Z-rejected! */
+    uint8_t is_trans = (poly_alpha < 250u) ? 1u : 0u;
+    if (!is_trans && (has_holes || has_semi) && tex_slot >= 0) {
+        if (gxm_tri_uv_touches_alpha(&g_gxm.tex_cache[tex_slot], tu0, tv0, tu1, tv1, tu2, tv2)) {
+            is_trans = 1u;
+        }
+    }
+    /* Never write depth from blended Pass 1 quads (prevents transparent shadow/cutout corners from punching Z-holes) */
+    uint8_t depth_write = is_trans ? 0u : 1u;
+    /* Subtle clip-space Z bias for DS equal-depth decals (bit 14) and ground blob shadows (trans + bit 11)
+     * so shadows never Z-fight or vanish against sloped 24-bit S8D24 terrain triangles! */
+    int need_decal_bias = (((poly_attr >> 14) & 1u) != 0u) || (is_trans && (((poly_attr >> 11) & 1u) != 0u));
 
     /* Cached DS clip-space -> 16:9 widescreen GXM homogeneous clip-space transform (0 divisions per tri!) */
     int bw_i = (g_gx.base_w > 0) ? g_gx.base_w : 340;
@@ -872,10 +964,12 @@ static void psz_gx_hw_submit_tri(const uint8_t *ram, const GxVert *v0, const GxV
     float ax = g_gxm.vp_ax, bx = g_gxm.vp_bx, ay = g_gxm.vp_ay, by = g_gxm.vp_by;
 
     const GxVert *vs[3] = { v0, v1, v2 };
+    const float us[3] = { tu0, tu1, tu2 };
+    const float vts[3] = { tv0, tv1, tv2 };
     GxmVert tv[3];
     for (int k = 0; k < 3; k++) {
         const GxVert *sv = vs[k];
-        float oz = sv->z;
+        float oz = need_decal_bias ? (sv->z - 0.0006f * sv->w) : sv->z;
         float zlim = sv->w * 0.9999f;
         if (oz < -zlim) oz = -zlim;
         else if (oz > zlim) oz = zlim;
@@ -883,19 +977,21 @@ static void psz_gx_hw_submit_tri(const uint8_t *ram, const GxVert *v0, const GxV
         tv[k].y = ay * sv->y + by * sv->w;
         tv[k].z = oz;
         tv[k].w = sv->w;
-        tv[k].u = (tex_slot >= 0) ? (sv->u * inv_tw) : 0.5f;
-        tv[k].v = (tex_slot >= 0) ? (sv->v * inv_th) : 0.5f;
+        tv[k].u = us[k];
+        tv[k].v = vts[k];
         tv[k].col = gxm_pack_rgba_f(sv->r, sv->g, sv->b, poly_alpha);
     }
 
     if (is_trans) {
-        if (g_gxm.build_t_cnt < 4096u) {
+        if (g_gxm.build_t_cnt < GXM_MAX_TRANS_TRIS) {
             GxmTransTri *tt = &g_gxm.trans_build[g_gxm.build_t_cnt++];
             tt->v[0] = tv[0]; tt->v[1] = tv[1]; tt->v[2] = tv[2];
             tt->tex_slot    = (int16_t)tex_slot;
             tt->depth_write = depth_write;
             tt->pad         = 0;
-            tt->depth_key   = (tv[0].z / tv[0].w) + (tv[1].z / tv[1].w) + (tv[2].z / tv[2].w);
+            /* Linear view-space depth sum (w0+w1+w2): eliminates hyperbolic near-plane z/w inversion
+             * so huge Gurhacia Valley water quads always sort cleanly behind nearby characters & cutouts! */
+            tt->depth_key   = tv[0].w + tv[1].w + tv[2].w;
         }
         return;
     }
@@ -939,7 +1035,7 @@ static void psz_gx_hw_swap_buffers(uint32_t clear_argb) {
     /* Sort Pass 1 (cutout + translucent) triangles back-to-front via fast index Shellsort! */
     uint32_t tc = g_gxm.build_t_cnt;
     if (tc > 0) {
-        static uint16_t s_ord[4096];
+        static uint16_t s_ord[GXM_MAX_TRANS_TRIS];
         for (uint32_t i = 0; i < tc; i++) s_ord[i] = (uint16_t)i;
         for (uint32_t gap = tc >> 1; gap > 0; gap >>= 1) {
             for (uint32_t i = gap; i < tc; i++) {
@@ -989,14 +1085,6 @@ static void psz_gx_hw_swap_buffers(uint32_t clear_argb) {
     g_gxm.build_t_cnt      = 0;
     g_gxm.tex_frame_id++;
     g_gxm.last_tex_slot    = -2;
-    if (g_gxm.need_tex_flush) {
-        sceGxmFinish(g_gxm.ctx);
-        memset(g_gxm.tex_cache, 0, sizeof(g_gxm.tex_cache));
-        for (int i = 0; i < GXM_TEX_LUT_SIZE; i++) g_gxm.tex_lut[i] = -1;
-        g_gxm.tex_pool_used  = 0;
-        g_gxm.tex_used_cnt   = 0;
-        g_gxm.need_tex_flush = 0;
-    }
 }
 
 /* ---- Scene Begin / 3D Draw / 2D Quad Batching / Scene End ---- */

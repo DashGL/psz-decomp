@@ -392,39 +392,48 @@ static inline void psz_extract_eng1_hud_widgets(const psz_u32_t *src256x192, psz
  * (GS 1 HUD[2..13, 17..18]: Items, Equip, Palette, Mags, Techniques, Quest, Save, Party, Event).
  * Strips:
  *   - y=0..35: redundant mini-HP badge + duplicate title ribbon
- *   - x=0..121, y=171..191: redundant DS '[START] Close [Y] Info' corner tab
+ *   - x=0..123, y=170..191: redundant DS '[START] Close [Y] Info' corner tab
  *   - outer light-blue hexagonal grid wallpaper (4-connected flood-fill stopping at dark card borders)
+ *   - connected-component despeckle (<120 px islands) + 1px outer-spur trim (eliminates stray matrix dots!)
  * Leaves every notched PSZ card 100% opaque with transparent alpha everywhere around it! */
 static inline void psz_extract_eng1_start_submenu(const psz_u32_t *src256x192,
                                                   psz_u32_t *dst256x192,
                                                   int is_rgba) {
     static unsigned char bg_mask[256 * 192];
+    static unsigned char vis_mask[256 * 192];
     static unsigned short q[256 * 192];
     int qh = 0, qt = 0;
     int x, y, i;
 
     for (i = 0; i < 256 * 192; i++) bg_mask[i] = 0;
-    /* Clear top header strip y=0..35 and bottom-left DS '[START] Close' corner tab (x<84 && y>=172) */
+    /* Clear top header strip y=0..35 and full bottom-left DS '[START] Close [Y] Info' tab (x<124 && y>=170) */
     for (y = 0; y < 36; y++) {
         for (x = 0; x < 256; x++) bg_mask[y * 256 + x] = 1;
     }
-    for (y = 172; y < 192; y++) {
-        for (x = 0; x < 84; x++) bg_mask[y * 256 + x] = 1;
+    for (y = 170; y < 192; y++) {
+        for (x = 0; x < 124; x++) bg_mask[y * 256 + x] = 1;
     }
 
-    /* Seed 4-connected flood-fill ONLY along the outer perimeter of the content zone (y=36..191) */
+    /* Seed 4-connected flood-fill along outer perimeter of the content zone (y=36..191)
+     * plus the top/right boundary of the cleared bottom-left tab so wallpaper behind it clears cleanly */
     for (x = 0; x < 256; x++) {
         int idx_t = 36 * 256 + x;
         if (!bg_mask[idx_t]) { bg_mask[idx_t] = 1; q[qt++] = (unsigned short)idx_t; }
-        if (x >= 84) {
+        if (x >= 124) {
             int idx_b = 191 * 256 + x;
             if (!bg_mask[idx_b]) { bg_mask[idx_b] = 1; q[qt++] = (unsigned short)idx_b; }
+        } else {
+            int idx_bt = 169 * 256 + x;
+            if (!bg_mask[idx_bt]) { bg_mask[idx_bt] = 1; q[qt++] = (unsigned short)idx_bt; }
         }
     }
     for (y = 37; y < 191; y++) {
-        if (y < 172) {
+        if (y < 170) {
             int idx_l = y * 256 + 0;
             if (!bg_mask[idx_l]) { bg_mask[idx_l] = 1; q[qt++] = (unsigned short)idx_l; }
+        } else {
+            int idx_tr = y * 256 + 124;
+            if (!bg_mask[idx_tr]) { bg_mask[idx_tr] = 1; q[qt++] = (unsigned short)idx_tr; }
         }
         int idx_r = y * 256 + 255;
         if (!bg_mask[idx_r]) { bg_mask[idx_r] = 1; q[qt++] = (unsigned short)idx_r; }
@@ -475,9 +484,110 @@ static inline void psz_extract_eng1_start_submenu(const psz_u32_t *src256x192,
         }
     }
 
+    /* Despeckle pass: remove isolated foreground islands < 120 px (trapped digital-matrix wallpaper dots) */
+    for (i = 36 * 256; i < 256 * 192; i++) vis_mask[i] = 0;
+    for (i = 36 * 256; i < 256 * 192; i++) {
+        if (bg_mask[i] || vis_mask[i]) continue;
+        int ch = 0, ct = 0;
+        vis_mask[i] = 1;
+        q[ct++] = (unsigned short)i;
+        while (ch < ct) {
+            int cur = (int)q[ch++];
+            int cx = cur & 255, cy = cur >> 8;
+            if (cx > 0 && !bg_mask[cur - 1] && !vis_mask[cur - 1]) {
+                vis_mask[cur - 1] = 1; q[ct++] = (unsigned short)(cur - 1);
+            }
+            if (cx < 255 && !bg_mask[cur + 1] && !vis_mask[cur + 1]) {
+                vis_mask[cur + 1] = 1; q[ct++] = (unsigned short)(cur + 1);
+            }
+            if (cy > 36 && !bg_mask[cur - 256] && !vis_mask[cur - 256]) {
+                vis_mask[cur - 256] = 1; q[ct++] = (unsigned short)(cur - 256);
+            }
+            if (cy < 191 && !bg_mask[cur + 256] && !vis_mask[cur + 256]) {
+                vis_mask[cur + 256] = 1; q[ct++] = (unsigned short)(cur + 256);
+            }
+        }
+        if (ct < 120) {
+            int j;
+            for (j = 0; j < ct; j++) bg_mask[q[j]] = 1;
+        }
+    }
+
+    /* Two passes of 1px outer-spur trim: drops 1-2px wallpaper dots that barely touch a card outline
+     * without affecting straight edges (>=3 fg neighbors) or 45-degree notched corners (2 fg neighbors). */
+    for (y = 0; y < 2; y++) {
+        int trim_cnt = 0;
+        for (i = 36 * 256; i < 256 * 192; i++) {
+            if (bg_mask[i]) continue;
+            int cx = i & 255, cy = i >> 8;
+            int fg_n = 0;
+            if (cx > 0   && !bg_mask[i - 1])   fg_n++;
+            if (cx < 255 && !bg_mask[i + 1])   fg_n++;
+            if (cy > 36  && !bg_mask[i - 256]) fg_n++;
+            if (cy < 191 && !bg_mask[i + 256]) fg_n++;
+            if (fg_n <= 1) q[trim_cnt++] = (unsigned short)i;
+        }
+        for (i = 0; i < trim_cnt; i++) bg_mask[q[i]] = 1;
+    }
+
     for (i = 0; i < 256 * 192; i++) {
         dst256x192[i] = bg_mask[i] ? 0u : src256x192[i];
     }
 }
+
+#ifndef PSZ_PORT_HOST_API_H
+/* Feed authentic Nintendo DS hardware entropy registers read by OS_GetLowEntropyData (FUN_02068658)
+ * -> SHA-1 seed (FUN_020c3e90) -> global RNG init (FUN_020c1450) & per-field map seed (FUN_02078158).
+ * Keeps 0x027fffa8 (EXTKEYIN X/Y buttons) untouched. */
+static inline void psz_ds_update_entropy(uint8_t *ram, uint64_t wall_sec,
+                                         uint64_t hi_res_us, uint32_t frame_cnt, int is_boot) {
+    if (!ram) return;
+    uint32_t lo32 = (uint32_t)(hi_res_us & 0xffffffffULL);
+    uint32_t hi32 = (uint32_t)(hi_res_us >> 32);
+    uint32_t mix  = lo32 ^ (hi32 * 2654435761u) ^ ((uint32_t)wall_sec * 2246822519u);
+
+    /* 0x04000006 REG_VCOUNT (0..262) & 0x04000100 REG_TM0CNT_L (read directly by FUN_02067eac) */
+    uint16_t vcnt = (uint16_t)((hi_res_us ^ ((uint64_t)frame_cnt * 73ULL)) % 263ULL);
+    uint16_t tm0  = (uint16_t)((hi_res_us ^ (hi_res_us >> 16) ^ ((uint64_t)frame_cnt * 131ULL)) & 0xffffu);
+    ram[0x04000006u] = (uint8_t)(vcnt & 0xffu);
+    ram[0x04000007u] = (uint8_t)(vcnt >> 8);
+    ram[0x04000100u] = (uint8_t)(tm0 & 0xffu);
+    ram[0x04000101u] = (uint8_t)(tm0 >> 8);
+
+    /* 0x027ffc3c OS VBlank counter: seed non-zero at boot, increment smoothly by 1 every VBlank */
+    uint32_t vbc;
+    if (is_boot) {
+        vbc = mix | 1u;
+        /* 0x027ffcf4..0x027ffcf9 DS Wi-Fi MAC address (6 bytes) */
+        ram[0x027ffcf4u] = 0x00u;
+        ram[0x027ffcf5u] = 0x1bu;
+        ram[0x027ffcf6u] = (uint8_t)((mix >> 0) & 0xffu);
+        ram[0x027ffcf7u] = (uint8_t)((mix >> 8) & 0xffu);
+        ram[0x027ffcf8u] = (uint8_t)((mix >> 16) & 0xffu);
+        ram[0x027ffcf9u] = (uint8_t)((mix >> 24) & 0xffu);
+    } else {
+        vbc = (uint32_t)ram[0x027ffc3cu] | ((uint32_t)ram[0x027ffc3du] << 8) |
+              ((uint32_t)ram[0x027ffc3eu] << 16) | ((uint32_t)ram[0x027ffc3fu] << 24);
+        vbc += 1u;
+    }
+    ram[0x027ffc3cu] = (uint8_t)(vbc & 0xffu);
+    ram[0x027ffc3du] = (uint8_t)((vbc >> 8) & 0xffu);
+    ram[0x027ffc3eu] = (uint8_t)((vbc >> 16) & 0xffu);
+    ram[0x027ffc3fu] = (uint8_t)((vbc >> 24) & 0xffu);
+
+    /* 0x027ffde8..0x027ffdef RTC raw entropy words & 0x027fff90..0x027fff95 ARM7 tick words */
+    uint32_t w0 = (uint32_t)wall_sec;
+    uint32_t w1 = lo32 ^ (frame_cnt * 0x9e3779b1u);
+    uint32_t w2 = mix ^ (frame_cnt * 0x85ebca6bu);
+    uint16_t w3 = (uint16_t)((w2 >> 16) ^ tm0);
+    ram[0x027ffde8u] = (uint8_t)(w0 & 0xffu);       ram[0x027ffde9u] = (uint8_t)((w0 >> 8) & 0xffu);
+    ram[0x027ffdeau] = (uint8_t)((w0 >> 16) & 0xffu); ram[0x027ffdebu] = (uint8_t)((w0 >> 24) & 0xffu);
+    ram[0x027ffdecu] = (uint8_t)(w1 & 0xffu);       ram[0x027ffdedu] = (uint8_t)((w1 >> 8) & 0xffu);
+    ram[0x027ffdeeu] = (uint8_t)((w1 >> 16) & 0xffu); ram[0x027ffdefu] = (uint8_t)((w1 >> 24) & 0xffu);
+    ram[0x027fff90u] = (uint8_t)(w2 & 0xffu);       ram[0x027fff91u] = (uint8_t)((w2 >> 8) & 0xffu);
+    ram[0x027fff92u] = (uint8_t)((w2 >> 16) & 0xffu); ram[0x027fff93u] = (uint8_t)((w2 >> 24) & 0xffu);
+    ram[0x027fff94u] = (uint8_t)(w3 & 0xffu);       ram[0x027fff95u] = (uint8_t)(w3 >> 8);
+}
+#endif
 
 #endif /* PSZ_FRONTEND_STATE_H */
