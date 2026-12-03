@@ -1954,8 +1954,9 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
             present_vita_frame_ex(env, 1);
         }
         uint64_t tw0 = sceKernelGetProcessTimeWide();
-        if (g_tick_t0_us != 0) {
-            while (sceKernelGetProcessTimeWide() - g_tick_t0_us < 31500ULL) {
+        if (g_tick_t0_us != 0 && (tw0 - g_tick_t0_us) < 30000ULL) {
+            sceDisplayWaitVblankStart();
+            if (sceKernelGetProcessTimeWide() - g_tick_t0_us < 30000ULL) {
                 sceDisplayWaitVblankStart();
             }
         }
@@ -1963,10 +1964,11 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
         g_tick_t0_us = tw_end;
         g_pres_us_frame += (uint32_t)(tw_end - tw0);
     } else {
-        /* Lock authentic 30.0 Hz pacing (exact 2 VBlanks = 33.33ms -> rock-solid 30.0 FPS!) */
+        /* Lock authentic 30.0 Hz pacing (max 2 VBlanks = 33.33ms, 30ms threshold avoids both 34fps & 20fps!) */
         uint64_t tw0 = sceKernelGetProcessTimeWide();
-        if (g_tick_t0_us != 0) {
-            while (sceKernelGetProcessTimeWide() - g_tick_t0_us < 31500ULL) {
+        if (g_tick_t0_us != 0 && (tw0 - g_tick_t0_us) < 30000ULL) {
+            sceDisplayWaitVblankStart();
+            if (sceKernelGetProcessTimeWide() - g_tick_t0_us < 30000ULL) {
                 sceDisplayWaitVblankStart();
             }
         }
