@@ -330,4 +330,61 @@ static inline psz_u32_t psz_studio_bg_pixel(int hx, int hy, int w, int h, int st
     return 0xff000000u | ((psz_u32_t)r << 16) | ((psz_u32_t)g << 8) | (psz_u32_t)b;
 }
 
+/* Pixel-exact silhouette test for DS Engine B (256x192) live Field HUD[0] widgets:
+ *  - Widget 1 (HP/PP/Lv/PB plate):  x=0..127,   y=2..59  (128x58)
+ *  - Widget 2 (Action Palette + R): x=128..255, y=2..59  (128x58, with exact right V-notch)
+ *  - Widget 3 (Minimap Radar):      x=128..218, y=98..191 (91x94)
+ * Strips the light blue hexagon wallpaper outside every 45-deg notched metallic bevel cleanly. */
+static inline int psz_eng1_hud_pixel_inside(int x, int y) {
+    if (y >= 2 && y <= 59) {
+        int ly = y - 2; /* 0..57 */
+        if (x < 128) {
+            if (x < 1 || x > 126) return 0;
+            if (x + ly < 9) return 0;
+            if (ly < 8 && x > 78 + ly) return 0;
+            if (x + (57 - ly) < 8) return 0;
+            if ((127 - x) + (57 - ly) < 8) return 0;
+            return 1;
+        } else {
+            int lx = x - 128; /* 0..127 */
+            if (lx < 1) return 0;
+            if (ly < 8 && lx < 49 - ly) return 0;
+            if ((127 - lx) + ly < 9) return 0;
+            if (ly >= 19 && ly <= 37) {
+                int max_x = (ly <= 28) ? (127 - (ly - 18)) : (117 + (ly - 28));
+                if (lx > max_x) return 0;
+            }
+            if (lx + (57 - ly) < 8) return 0;
+            if ((127 - lx) + (57 - ly) < 8) return 0;
+            return 1;
+        }
+    }
+    if (y >= 98 && y <= 191 && x >= 128 && x <= 218) {
+        int lx = x - 128; /* 0..90 */
+        int ly = y - 98;  /* 0..93 */
+        if (lx < 1 || lx > 89) return 0;
+        if (lx + ly < 8) return 0;
+        if ((90 - lx) + ly < 6) return 0;
+        if (lx + (93 - ly) < 8) return 0;
+        if ((90 - lx) + (93 - ly) < 6) return 0;
+        return 1;
+    }
+    return 0;
+}
+
+static inline void psz_extract_eng1_hud_widgets(const psz_u32_t *src256x192, psz_u32_t *dst256x192) {
+    int x, y;
+    for (y = 0; y < 192; y++) {
+        psz_u32_t *drow = dst256x192 + y * 256;
+        const psz_u32_t *srow = src256x192 + y * 256;
+        if ((y >= 2 && y <= 59) || (y >= 98 && y <= 191)) {
+            for (x = 0; x < 256; x++) {
+                drow[x] = psz_eng1_hud_pixel_inside(x, y) ? srow[x] : 0u;
+            }
+        } else {
+            for (x = 0; x < 256; x++) drow[x] = 0u;
+        }
+    }
+}
+
 #endif /* PSZ_FRONTEND_STATE_H */

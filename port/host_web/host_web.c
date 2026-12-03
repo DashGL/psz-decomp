@@ -1112,12 +1112,22 @@ static void pump_input_and_render(struct w2c_env *env) {
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
     render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w, scene_mode);
     /* Only render Engine B (bottom screen) when actually visible:
-     * In Single-Screen mode, GS0/GS3/GS8/GS9(studio)/GS12 and GS1 HUD[0..1] (Gameplay & native PSO Start Menu)
-     * never display raw eng1, so skipping it eliminates wasted 2D tilemap/OAM CPU work! */
+     * - In Single-Screen GS1 HUD[0] (live Gameplay), render eng1 ONCE per logic tick (VBlank 0)
+     *   and extract the 3 pixel-exact official PSZ HUD widgets (HP/PP, Action Palette, Radar)
+     *   into g_fb_eng1_alpha_rgba with transparent notched corners (< 0.4ms total)!
+     * - In GS1 HUD[2..18] (deep submenus), render full eng1 for PSO L-frame docking.
+     * - In GS0/GS3/GS8/GS9(studio)/GS12 and GS1 HUD[1] (PSO Start Menu), skip eng1 completely! */
+    int want_hud0_widgets = (g_web_single_mode && !g_web_single_swapped &&
+                             g_web_gamestate == 1 && g_web_frontend_ui.hud_id <= 0 &&
+                             env->vblank_pumped_this_frame == 0);
     int need_eng1 = (!g_web_single_mode || g_web_single_swapped ||
-                     (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2));
+                     (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2) ||
+                     want_hud0_widgets);
     if (need_eng1) {
         render_ds_screen(m->data, 1, g_fb_eng1_rgba);
+        if (want_hud0_widgets) {
+            psz_extract_eng1_hud_widgets(g_fb_eng1_rgba, g_fb_eng1_alpha_rgba);
+        }
     }
     if (g_web_single_mode && !g_web_single_swapped && scene_mode == PSZ_SCENE_NORMAL &&
         g_web_gamestate != 1 && g_web_gamestate != 8 && g_web_gamestate != 12 &&

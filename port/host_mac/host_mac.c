@@ -1745,9 +1745,27 @@ static void pump_input_and_render(struct w2c_env *env) {
                         SDL_RenderCopy(env->ren, env->tex_eng1_alpha, NULL, &r_sub);
                     } else {
                         env->rect_bot = r_main;
-                        if (cur_gs == 1) {
-                            draw_single_screen_play_status(env, r_main, &fe);
-                            draw_single_screen_hud(env, r_main, keyinput);
+                        if (cur_gs == 1 && env->hud_prompts && env->tex_eng1_alpha) {
+                            /* Adapt official live DS Engine B HUD[0] widgets (HP/PP/PB, Action Palette, Radar)
+                             * with pixel-exact 45-deg notched polygon masks onto the 16:9 corners! */
+                            static uint32_t hud_masked[DS_W * DS_H];
+                            psz_extract_eng1_hud_widgets(env->fb_bot, hud_masked);
+                            SDL_UpdateTexture(env->tex_eng1_alpha, NULL, hud_masked, DS_W * (int)sizeof(uint32_t));
+                            int pad = (r_main.w * 12) / 960;
+                            if (pad < 8) pad = 8;
+                            int bw_w = (r_main.w * 256) / 960;
+                            int bw_h = (bw_w * 58) / 128;
+                            SDL_Rect src_hp  = { 0, 2, 128, 58 };
+                            SDL_Rect dst_hp  = { r_main.x + pad, r_main.y + pad, bw_w, bw_h };
+                            SDL_Rect src_pal = { 128, 2, 128, 58 };
+                            SDL_Rect dst_pal = { r_main.x + r_main.w - bw_w - pad, r_main.y + r_main.h - bw_h - pad, bw_w, bw_h };
+                            int rw = (r_main.w * 138) / 960;
+                            int rh = (rw * 94) / 91;
+                            SDL_Rect src_rad = { 128, 98, 91, 94 };
+                            SDL_Rect dst_rad = { r_main.x + r_main.w - rw - pad, r_main.y + pad, rw, rh };
+                            SDL_RenderCopy(env->ren, env->tex_eng1_alpha, &src_hp,  &dst_hp);
+                            SDL_RenderCopy(env->ren, env->tex_eng1_alpha, &src_pal, &dst_pal);
+                            SDL_RenderCopy(env->ren, env->tex_eng1_alpha, &src_rad, &dst_rad);
                         }
                     }
                 }
