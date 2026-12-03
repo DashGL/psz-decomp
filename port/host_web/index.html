@@ -136,7 +136,7 @@
     max-height: calc(100% - 36px);
   }
   #stage.single.vita-fixed .psz-win {
-    left: 18px; top: 18px; bottom: 50px;
+    left: 18px; top: 28px; bottom: auto; max-height: calc(100% - 76px);
     width: 382px; padding: 0 8px 8px; gap: 5px;
   }
   #stage.single.vita-fixed .psz-win.modal {
@@ -230,7 +230,7 @@
   }
   #stage.single.fe-active #frontendUi { display: block; }
   .psz-win {
-    position: absolute; left: 24px; top: 24px; bottom: 56px;
+    position: absolute; left: 24px; top: 28px; bottom: auto; max-height: calc(100% - 82px);
     width: clamp(300px, 40%, 440px);
     background: rgba(168, 204, 232, 0.93);
     background-image: repeating-linear-gradient(
@@ -261,7 +261,7 @@
     border: 1px solid rgba(150, 180, 210, 0.55);
     border-radius: 3px; padding: 8px 11px; color: #1a1a2a; font-size: 12px; line-height: 1.45;
   }
-  .psz-list { display: flex; flex-direction: column; gap: 4px; flex: 1; justify-content: center; }
+  .psz-list { display: flex; flex-direction: column; gap: 5px; flex: 0 1 auto; justify-content: flex-start; }
   .psz-pill {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 7px 12px; border-radius: 3px;
@@ -302,10 +302,16 @@
   }
   .psz-pill.sel .psz-arr { background: rgba(255, 255, 255, 0.45); border-color: #b06808; color: #1a1a2a; }
   .psz-title-emblem {
-    position: absolute; left: 50%; top: 7%; transform: translateX(-50%);
+    position: absolute; left: 50%; top: 8%; transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; text-align: center;
     pointer-events: none; user-select: none;
   }
+  .psz-title-logo {
+    max-width: 520px; max-height: 245px; width: auto; height: auto;
+    display: block;
+    filter: drop-shadow(0 6px 24px rgba(4, 12, 34, 0.85));
+  }
+  #stage.single.vita-fixed .psz-title-logo { max-width: 490px; max-height: 235px; }
   .psz-title-main {
     font-size: clamp(30px, 5.2vw, 60px); font-weight: 900; letter-spacing: 0.16em;
     background: linear-gradient(180deg, #ffffff 0%, #dbeafe 45%, #7dd3fc 100%);
@@ -787,6 +793,29 @@
       lastFeSig = "";
       return;
     }
+    const optRow = e.target.closest("[data-opt-row]");
+    if (optRow) {
+      const r = parseInt(optRow.dataset.optRow, 10);
+      if (r === 0) $("btnRes").click();
+      else if (r === 1) $("btnFps").click();
+      else if (r === 2) $("btnMute").click();
+      else if (r === 3) {
+        const order = ["playstation", "xbox", "switch"];
+        promptStyle = order[(order.indexOf(promptStyle) + 1) % order.length];
+        localStorage.setItem("psz_web_prompt_style", promptStyle);
+        $("selPrompts").value = promptStyle;
+        renderPromptStrip();
+      } else if (r === 4) {
+        confirmSouth = !confirmSouth;
+        localStorage.setItem("psz_web_confirm", confirmSouth ? "south" : "east");
+        $("selCtrl").value = confirmSouth ? "south" : "east";
+        renderPromptStrip();
+      } else if (r === 5) {
+        uiPulseQueue.length = 0; pushUiKey(1, false, 3, 4);
+      }
+      lastFeSig = "";
+      return;
+    }
     const smRow = e.target.closest("[data-sm-row]");
     if (smRow) {
       const idx = parseInt(smRow.dataset.smRow, 10);
@@ -1155,6 +1184,15 @@
       } else if (e.code === "ArrowRight" || e.code === "KeyE") {
         psoInfoPage = (psoInfoPage + 1) % 4;
         lastFeSig = "";
+      }
+    }
+    if (running && screenMode === "single" && lastFeSnap && lastFeSnap.gs === 10) {
+      if (e.code === "KeyZ" || e.code === "ArrowLeft" || e.code === "ArrowRight" || e.code === "Enter") {
+        const cur = lastFeSnap.cursor;
+        if (cur >= 0 && cur <= 4) {
+          const el = frontendUi.querySelector(`[data-opt-row="${cur}"]`);
+          if (el) el.click();
+        }
       }
     }
     if (e.code === "F11") {
@@ -1904,7 +1942,7 @@
         return { active: false, subMode: "" };
       }
 
-      if (fe.gs !== 0 && fe.gs !== 3 && fe.gs !== 9) {
+      if (fe.gs !== 0 && fe.gs !== 3 && fe.gs !== 9 && fe.gs !== 10) {
         if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
         return { active: false, subMode: "" };
       }
@@ -1912,15 +1950,47 @@
       const backIc = confirmSouth ? "east" : "south";
       const blink = ((fe.frame_tick >> 5) & 1) === 0 ? 1 : 0;
 
+      if (fe.gs === 10) {
+        const sig = `10:${fe.cursor}:${resScale}:${fpsMode}:${audioMuted}:${promptStyle}:${confirmSouth}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          const optRows = [
+            ["3D Resolution", resScale > 1 ? `${resScale}x HD` : "1x DS", "Click to cycle 1x–4x internal rendering"],
+            ["Frame Rate", `${fpsMode} FPS`, "30 FPS native (fastest) or 60 FPS interpolated"],
+            ["Audio Output", audioMuted ? "Muted" : "Sound ON", "Toggle live BGM & SE synthesizer"],
+            ["Button Prompts", promptStyle.toUpperCase(), "PlayStation / Xbox / Switch prompt icons"],
+            ["Confirm Button", confirmSouth ? "South (× / A)" : "East (○ / A)", "Swap menu confirm & cancel buttons"],
+            ["Return to Select File", "Back", "Save preferences and return to character select"],
+          ];
+          const listHtml = optRows.map(([t, tag, sub], i) => `
+            <div class="psz-pill${fe.cursor === i ? " sel" : ""}" data-opt-row="${i}">
+              <span class="pip"></span>
+              <div class="main"><div>${escHtml(t)}</div><div class="sub">${escHtml(sub)}</div></div>
+              <span class="tag">${escHtml(tag)}</span>
+            </div>`).join("");
+          frontendUi.innerHTML = `
+            <div class="psz-win">
+              <div class="psz-ribbon">OPTIONS</div>
+              <div class="psz-list">${listHtml}</div>
+            </div>
+            ${hintBarHtml([[okIc, "TOGGLE / SELECT"], [backIc, "BACK"]])}`;
+        }
+        return { active: true, subMode: "" };
+      }
+
       if (fe.gs === 0) {
         const sig = `0:${blink}:${promptStyle}`;
         if (sig !== lastFeSig) {
           lastFeSig = sig;
           frontendUi.innerHTML = `
             <div class="psz-title-emblem">
-              <div class="psz-title-main">PHANTASY STAR</div>
-              <div class="psz-title-rule"></div>
-              <div class="psz-title-zero"><span class="psz-title-orb"></span>ZERO</div>
+              <img class="psz-title-logo" src="https://raw.githubusercontent.com/kion-dgl/psz-godot/main/logo.png" alt="Phantasy Star Zero"
+                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+              <div style="display:none;flex-direction:column;align-items:center">
+                <div class="psz-title-main">PHANTASY STAR</div>
+                <div class="psz-title-rule"></div>
+                <div class="psz-title-zero"><span class="psz-title-orb"></span>ZERO</div>
+              </div>
             </div>
             <div class="psz-title-prompt">
               <div class="psz-start-pill${blink ? "" : " dim"}">

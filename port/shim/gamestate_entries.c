@@ -113,6 +113,83 @@ void FUN_overlay_8__0211ebc4(void) {
     psz_host_log((u32)(unsigned long)"[GameState 6: ov008 Disconnect] EXIT");
 }
 
+/* ---- State 10: ov010 (Options / Visual Chat -> Native Port Options menu, B returns to Select File GS[3]) ---- */
+extern int  FUN_020bbf6c(u32);
+extern int  FUN_020bbf94(u32);
+extern void FUN_020c193c(int, int, int, int, int);
+extern void FUN_020c2d94(int, int, int);
+extern int  FUN_020c2e38(void);
+static s32  g_ov10_opt_cursor = 0;
+static s32  g_ov10_exiting = 0;
+
+void FUN_overlay_10__02121154(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 10: ov010 Options] ENTER");
+    g_ov10_opt_cursor = 0;
+    g_ov10_exiting = 0;
+    FUN_020c2d94(0, 1, 2);
+}
+
+void FUN_overlay_10__0212120c(void) {
+    if (g_ov10_exiting) {
+        if (FUN_020c2e38() == 0) {
+            FUN_0200d3a4(FUN_0200d16c(), 3, 0);
+        }
+        return;
+    }
+    if (FUN_020c2e38() != 0) return;
+    if (FUN_020bbf94(64u)) { /* UP */
+        g_ov10_opt_cursor = (g_ov10_opt_cursor + 5) % 6;
+        FUN_020c193c(0, 2, 0, 0, -1);
+    } else if (FUN_020bbf94(128u)) { /* DOWN */
+        g_ov10_opt_cursor = (g_ov10_opt_cursor + 1) % 6;
+        FUN_020c193c(0, 2, 0, 0, -1);
+    } else if (FUN_020bbf6c(2u) || (FUN_020bbf6c(1u) && g_ov10_opt_cursor == 5)) { /* B or Return to Select File */
+        FUN_020c193c(0, 1, 0, 0, -1);
+        g_ov10_exiting = 1;
+        FUN_020c2d94(0, 2, 2);
+    }
+}
+
+void FUN_overlay_10__021211f0(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 10: ov010 Options] EXIT");
+}
+
+/* ---- Safe no-crash redirects for unshimmed DS-only Wi-Fi / Download Play GameStates ---- */
+void FUN_overlay_15__021374a4(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 2: ov015 WFC Setup] ENTER -> redirecting to Select File GS[3]");
+    FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+}
+void FUN_overlay_15__021374fc(void) {}
+void FUN_overlay_15__02137528(void) {}
+
+void FUN_overlay_9__0211e974(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 5: ov009 FreePlay/WFC] ENTER -> redirecting to Select File GS[3]");
+    FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+}
+void FUN_overlay_9__0211ec58(void) {}
+void FUN_overlay_9__0211ebb8(void) {}
+
+void FUN_overlay_7__0211e7c8(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 11: ov007 FriendRoster] ENTER -> redirecting to Select File GS[3]");
+    FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+}
+void FUN_overlay_7__0211e890(void) {}
+void FUN_overlay_7__0211e860(void) {}
+
+void FUN_overlay_3__0211e640(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 16: ov003 DownloadPlay] ENTER -> redirecting to Title GS[0]");
+    FUN_0200d3a4(FUN_0200d16c(), 0, 1);
+}
+void FUN_overlay_3__0211e670(void) {}
+void FUN_overlay_3__0211e660(void) {}
+
+void FUN_overlay_18__0211f2b8(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 17: ov018 WFC] ENTER -> redirecting to Select File GS[3]");
+    FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+}
+void FUN_overlay_18__0211f4a4(void) {}
+void FUN_overlay_18__0211f44c(void) {}
+
 /* ---- State 0: ov000 (Title Screen) ---- */
 extern void FUN_02090ba8(void);
 extern void FUN_020c1aac(int, int);
@@ -1442,6 +1519,11 @@ u32 psz_port_query_frontend_ui(void) {
                 fe_decode_psz_name(sl->name, (int)sizeof(sl->name), src);
             }
         }
+    } else if (gs == 10) {
+        st->page_id = 0;
+        st->cursor = g_ov10_opt_cursor;
+        st->item_count = 6;
+        st->can_input = g_ov10_exiting ? 0 : 1;
     } else if (gs == 3) {
         u8 *g = DAT_overlay_14__0212218c;
         s32 pid = *(s32 *)(g + 12);
