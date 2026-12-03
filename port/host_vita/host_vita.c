@@ -138,9 +138,6 @@ static void vita_cfg_load(void) {
     buf[n] = '\0';
     int v;
     const char *p;
-    if ((p = strstr(buf, "fps=")) != NULL && sscanf(p + 4, "%d", &v) == 1) {
-        g_fps_mode = (v == 60) ? 60u : 30u;
-    }
     if ((p = strstr(buf, "swap_xo=")) != NULL && sscanf(p + 8, "%d", &v) == 1) {
         g_swap_xo = v ? 1 : 0;
     }
@@ -153,8 +150,8 @@ static void vita_cfg_save(void) {
     SceUID fd = sceIoOpen(PSZ_CFG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
     if (fd < 0) return;
     char buf[128];
-    int n = snprintf(buf, sizeof(buf), "fps=%u\nswap_xo=%d\nshow_fps=%d\n",
-                     g_fps_mode, g_swap_xo, g_show_fps);
+    int n = snprintf(buf, sizeof(buf), "swap_xo=%d\nshow_fps=%d\n",
+                     g_swap_xo, g_show_fps);
     if (n > 0) sceIoWrite(fd, buf, (SceSize)n);
     sceIoClose(fd);
 }
@@ -1315,7 +1312,7 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
             }
             draw_psz_pill(fb, 34, 252, 392, 42, fe->cursor == 3, "OPTIONS", "", "");
             draw_psz_pill(fb, 34, 302, 392, 42, fe->cursor == 4, "RETURN TO TITLE", "", "");
-            draw_hint_bar(fb, "X: SELECT   O: TITLE   L/R: ROTATE   SELECT+L: 30/60 FPS");
+            draw_hint_bar(fb, "X: SELECT   O: TITLE   L/R: ROTATE");
             return;
         }
         if (fe->page_id == 2) {
@@ -1391,16 +1388,13 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
     }
 
     if (fe->gs == 10) {
-        draw_psz_win(fb, 24, 28, 460, 314, "OPTIONS");
-        char fbuf[32];
-        snprintf(fbuf, sizeof(fbuf), "< %u FPS >", g_fps_mode);
-        const char *xo_val  = g_swap_xo  ? "< O / X >" : "< X / O >";
-        const char *fps_val = g_show_fps ? "< SHOW >"  : "< HIDE >";
-        const char *back_lbl = g_swap_xo ? "X: BACK"   : "O: BACK";
-        draw_psz_pill(fb, 34, 78,  440, 46, g_vita_opt_cur == 0, "FRAME RATE",            fbuf,     "");
-        draw_psz_pill(fb, 34, 134, 440, 46, g_vita_opt_cur == 1, "ACCEPT / CANCEL",       xo_val,   "");
-        draw_psz_pill(fb, 34, 190, 440, 46, g_vita_opt_cur == 2, "FPS COUNTER",           fps_val,  "");
-        draw_psz_pill(fb, 34, 246, 440, 46, g_vita_opt_cur == 3, "RETURN TO SELECT FILE", back_lbl, "");
+        draw_psz_win(fb, 24, 28, 460, 258, "OPTIONS");
+        const char *xo_val   = g_swap_xo  ? "< O / X >" : "< X / O >";
+        const char *fps_val  = g_show_fps ? "< SHOW >"  : "< HIDE >";
+        const char *back_lbl = g_swap_xo  ? "X: BACK"   : "O: BACK";
+        draw_psz_pill(fb, 34, 78,  440, 46, g_vita_opt_cur == 0, "ACCEPT / CANCEL",       xo_val,   "");
+        draw_psz_pill(fb, 34, 134, 440, 46, g_vita_opt_cur == 1, "FPS COUNTER",           fps_val,  "");
+        draw_psz_pill(fb, 34, 190, 440, 46, g_vita_opt_cur == 2, "RETURN TO SELECT FILE", back_lbl, "");
         draw_hint_bar(fb, "UP/DOWN: MOVE   LEFT/RIGHT/X: CHANGE   O: BACK");
         return;
     }
@@ -1547,18 +1541,9 @@ static void poll_vita_input(struct w2c_env *env) {
     g_prev_btns = b;
     g_single_swapped = 0u; /* PS Vita is strictly Single-Screen mode! */
 
-    /* System hotkeys: SELECT+START quits, SELECT+L (either order!) toggles 30/60 FPS, SELECT+UP toggles FPS HUD */
+    /* System hotkeys: SELECT+START quits, SELECT+UP toggles FPS counter */
     if ((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_START)) {
         g_running = 0;
-        return;
-    }
-    if (((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_LTRIGGER)) ||
-        ((b & SCE_CTRL_LTRIGGER) && (newly & SCE_CTRL_SELECT))) {
-        g_fps_mode = (g_fps_mode == 30u) ? 60u : 30u;
-        vita_cfg_save();
-        snprintf(g_toast_msg, sizeof(g_toast_msg), "FRAME RATE: %u FPS%s",
-                 g_fps_mode, g_fps_mode == 60u ? " (FIELD INTERP)" : " (NATIVE)");
-        g_toast_frames = 75;
         return;
     }
     if (((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_UP)) ||
@@ -1570,7 +1555,7 @@ static void poll_vita_input(struct w2c_env *env) {
         return;
     }
 
-    /* Native PS Vita Options menu (GS 10): 4 rows (FPS, Accept/Cancel X<->O, FPS Counter, Return) */
+    /* Native PS Vita Options menu (GS 10): 3 rows (Accept/Cancel X<->O, FPS Counter, Return) */
     static int s_opt_stick_prev = 0;
     static int s_opt_exit_frames = 0;
     if (g_fe.gs == 10 && g_prev_gs_for_opt != 10) {
@@ -1589,28 +1574,22 @@ static void poll_vita_input(struct w2c_env *env) {
 
         uint32_t btn_accept = g_swap_xo ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS;
         uint32_t btn_cancel = g_swap_xo ? SCE_CTRL_CROSS  : SCE_CTRL_CIRCLE;
-        if ((newly & SCE_CTRL_UP)   || (snew & 1)) g_vita_opt_cur = (g_vita_opt_cur + 3) & 3;
-        if ((newly & SCE_CTRL_DOWN) || (snew & 2)) g_vita_opt_cur = (g_vita_opt_cur + 1) & 3;
+        if ((newly & SCE_CTRL_UP)   || (snew & 1)) g_vita_opt_cur = (g_vita_opt_cur + 2) % 3;
+        if ((newly & SCE_CTRL_DOWN) || (snew & 2)) g_vita_opt_cur = (g_vita_opt_cur + 1) % 3;
         int do_toggle = ((newly & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT | btn_accept)) != 0u) || ((snew & (4 | 8)) != 0);
         if (do_toggle) {
             if (g_vita_opt_cur == 0) {
-                g_fps_mode = (g_fps_mode == 30u) ? 60u : 30u;
-                vita_cfg_save();
-                snprintf(g_toast_msg, sizeof(g_toast_msg), "FRAME RATE: %u FPS%s",
-                         g_fps_mode, g_fps_mode == 60u ? " (FIELD INTERP)" : " (NATIVE)");
-                g_toast_frames = 75;
-            } else if (g_vita_opt_cur == 1) {
                 g_swap_xo = !g_swap_xo;
                 vita_cfg_save();
                 snprintf(g_toast_msg, sizeof(g_toast_msg), "ACCEPT: %s   CANCEL: %s",
                          g_swap_xo ? "O" : "X", g_swap_xo ? "X" : "O");
                 g_toast_frames = 75;
-            } else if (g_vita_opt_cur == 2) {
+            } else if (g_vita_opt_cur == 1) {
                 g_show_fps = !g_show_fps;
                 vita_cfg_save();
                 snprintf(g_toast_msg, sizeof(g_toast_msg), "FPS COUNTER: %s", g_show_fps ? "SHOW" : "HIDE");
                 g_toast_frames = 60;
-            } else if (g_vita_opt_cur == 3 && (newly & btn_accept)) {
+            } else if (g_vita_opt_cur == 2 && (newly & btn_accept)) {
                 s_opt_exit_frames = 5;
             }
         }
@@ -1975,8 +1954,8 @@ static void present_vita_frame_ex(struct w2c_env *env, int is_midpoint) {
         }
         if (g_show_fps) {
             char ftxt[96];
-            snprintf(ftxt, sizeof(ftxt), "%u.%u FPS %uF GXM  GM %u  GX %u  RN %u  AU %u.%uMS",
-                     g_fps_tenths / 10u, g_fps_tenths % 10u, g_fps_mode,
+            snprintf(ftxt, sizeof(ftxt), "%u.%u FPS GXM  GM %u  GX %u  RN %u  AU %u.%uMS",
+                     g_fps_tenths / 10u, g_fps_tenths % 10u,
                      g_game_us_avg / 1000u, g_gx_us_avg / 1000u,
                      g_render_us_avg / 1000u,
                      g_aud_mix_us_avg / 1000u, (g_aud_mix_us_avg % 1000u) / 100u);
@@ -2236,12 +2215,7 @@ u32  w2c_env_psz_host_snd_var(struct w2c_env *e, u32 h, u32 v, u32 w, u32 x) {
     aud_unlock();
     return r;
 }
-static int g_fps60_skip_next = 0;
-u32  w2c_env_psz_host_fps_mode(struct w2c_env *e) {
-    (void)e;
-    if (g_fps_mode != 60u || g_fps60_skip_next) return 30u;
-    return 60u;
-}
+u32  w2c_env_psz_host_fps_mode(struct w2c_env *e) { (void)e; return 30u; }
 
 static int vita_audio_thread(SceSize args, void *argp) {
     (void)args; (void)argp;
@@ -2550,17 +2524,6 @@ int main(int argc, char *argv[]) {
         uint32_t gmu = (tot > non_game) ? (tot - non_game) : 0u;
         g_game_us_avg = g_game_us_avg ? ((g_game_us_avg * 7u + gmu) >> 3) : gmu;
         g_gx_us_avg   = g_gx_us_avg   ? ((g_gx_us_avg * 7u + g_gx_us_frame) >> 3) : g_gx_us_frame;
-        /* Adaptive slow-motion guard for 60 FPS mode: if a 60 FPS interpolated tick exceeded 33.5ms
-         * total CPU work, skip interpolation on the next tick so movement speed stays 100% real-time! */
-        if (g_fps_mode == 60u && g_gamestate == 1) {
-            if (g_fps60_skip_next) {
-                g_fps60_skip_next = 0;
-            } else if (g_game_us_avg + g_gx_us_avg + g_render_us_avg > 33500u) {
-                g_fps60_skip_next = 1;
-            }
-        } else {
-            g_fps60_skip_next = 0;
-        }
         if (!cont) break;
     }
 
