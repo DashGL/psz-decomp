@@ -886,7 +886,6 @@
       if (frontendActive && lastSubMode !== "opaque") cls.push("fe-active");
       const inGameplay = lastFeSnap && lastFeSnap.gs === 1 && lastFeSnap.hud_id <= 0;
       if (!lastSubMode && showHud && inGameplay && !singleSwapped) cls.push("hud-native");
-      if (!lastSubMode && showHud && !inGameplay && !frontendActive) cls.push("hud-visible");
     }
     stage.className = cls.join(" ");
     if (wasmInst && wasmInst.exports.psz_web_set_single_mode) {
