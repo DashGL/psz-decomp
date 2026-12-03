@@ -1,0 +1,2235 @@
+/* Native PS Vita (arm-vita-eabi) Host for Phantasy Star Zero — Single-Screen Edition (BYO ROM).
+ *
+ * Renders directly into double-buffered 960x544 CDRAM framebuffers (SceDisplay A8B8G8R8 = RGBA8888),
+ * streams the retail USA .nds ROM (C24E) from ux0:data/psz/ without loading 128 MiB into RAM,
+ * synthesizes 44.1 kHz stereo BGM + SE via SceAudioOut on a dedicated thread, and presents
+ * the complete v0.6.0 Single-Screen UI (Title, Select File, Char Create, Native Field HUD[0],
+ * PSO L-Frame Start Menu + Submenus, Unified Seamless Shops, and Widescreen Visual Novel).
+ */
+#include <ctype.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <psp2/audioout.h>
+#include <psp2/ctrl.h>
+#include <psp2/display.h>
+#include <psp2/io/dirent.h>
+#include <psp2/io/fcntl.h>
+#include <psp2/io/stat.h>
+#include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/sysmem.h>
+#include <psp2/kernel/threadmgr.h>
+#include <psp2/power.h>
+#include <psp2/touch.h>
+
+#include "wasm-rt.h"
+#include "psz_game.h"
+#define GX_MAX_SCALE 2
+#include "psz_gx3d.h"
+#include "psz_audio.h"
+#include "psz_frontend_state.h"
+
+#define VITA_W      960
+#define VITA_H      544
+#define VITA_STRIDE 1024
+
+#define DS_W 256
+#define DS_H 192
+#define DS_IO_BASE       0x04000000u
+#define DS_PAL_BASE      0x05000000u
+#define DS_VRAM_BASE     0x06000000u
+#define DS_OAM_BASE      0x07000000u
+#define DS_HEADER_BASE   0x027ffe00u
+#define DS_KEYXY_ADDR    0x027fffa8u
+#define DS_KEYINPUT_ADDR 0x04000130u
+
+#define MAX_FNT_BYTES (256u * 1024u)
+#define MAX_FAT_BYTES (256u * 1024u)
+#define MAX_OPEN_FILES 64
+#define SAVE_BYTES    65536u
+#define AUDIO_SAMPLES 1024
+
+#define PSZ_DATA_DIR  "ux0:data/psz"
+#define PSZ_SAVE_PATH "ux0:data/psz/psz_save.sav"
+#define PSZ_LOG_PATH  "ux0:data/psz/psz_vita.log"
+
+typedef struct {
+    int in_use;
+    uint32_t rom_off;
+    uint32_t size;
+    uint32_t pos;
+} OpenFile;
+
+struct w2c_env {
+    w2c_psz__game *game;
+    SceUID rom_fd;
+    uint32_t rom_size;
+    uint32_t fnt_off, fnt_sz;
+    uint32_t fat_off, fat_sz;
+    uint32_t rom_seek_pos;
+    uint64_t frame_count;
+    uint64_t t0_us;
+    int vblank_pumped_this_frame;
+    uint16_t cur_keyinput;
+    uint16_t cur_keyxy;
+    uint16_t touch_x, touch_y, touch_down;
+};
+
+static struct w2c_env g_env;
+static w2c_psz__game  g_game_inst;
+static uint8_t  g_fnt_buf[MAX_FNT_BYTES];
+static uint8_t  g_fat_buf[MAX_FAT_BYTES];
+static uint8_t  g_save_buf[SAVE_BYTES];
+static int      g_save_dirty = 0;
+
+static uint32_t g_fb_eng0_hd[GX_MAX_W * GX_MAX_H];
+static uint32_t g_fb_eng1_rgba[DS_W * DS_H];
+static uint32_t g_fb_eng1_alpha_rgba[DS_W * DS_H];
+static uint32_t g_tmp_behind[DS_W * DS_H];
+static uint32_t g_tmp_front[DS_W * DS_H];
+
+static uint32_t g_res_scale = 1u; /* 1x (340x192) default for smooth speed on real Vita; SELECT+R -> 2x HD */
+static uint32_t g_base_w    = 340u;
+static uint32_t g_fps_mode  = 30u;
+static uint32_t g_swap_lcd  = 1u;
+static uint32_t g_single_swapped = 0u;
+static uint32_t g_arm9_ptr  = 0u;
+static int32_t  g_gamestate = -1;
+static int      g_pso_info_page = 0;
+static PszFrontendUiState g_fe;
+
+/* Double-buffered CDRAM 960x544 display */
+static SceUID    g_cdram_uid = -1;
+static uint32_t *g_disp_buf[2] = { NULL, NULL };
+static int       g_disp_idx = 0;
+
+/* Audio thread state */
+static volatile int g_running = 1;
+static SceUID g_aud_thread = -1;
+static SceUID g_aud_mtx = -1;
+static int16_t g_aud_pcm[2][AUDIO_SAMPLES * 2];
+
+/* Logging to ux0:data/psz/psz_vita.log */
+void psz_vita_log(const char *msg) {
+    if (!msg) return;
+    SceUID fd = sceIoOpen(PSZ_LOG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
+    if (fd >= 0) {
+        sceIoWrite(fd, msg, (SceSize)strlen(msg));
+        sceIoClose(fd);
+    }
+}
+
+void psz_log_call_indirect_fail(unsigned int idx, unsigned int table_size) {
+    char buf[96];
+    snprintf(buf, sizeof(buf), "[CALL_INDIRECT FAIL] idx=%u table=%u\n", idx, table_size);
+    psz_vita_log(buf);
+}
+
+static inline uint32_t vita_rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    return ((uint32_t)a << 24) | ((uint32_t)b << 16) | ((uint32_t)g << 8) | (uint32_t)r;
+}
+
+static inline uint32_t argb_to_rgba(uint32_t p) {
+    return (p & 0xff00ff00u) | ((p & 0xffu) << 16) | ((p >> 16) & 0xffu);
+}
+
+static inline uint32_t rgb555_to_argb8888(uint16_t c) {
+    uint32_t r = ((c >> 0) & 31) * 255 / 31;
+    uint32_t g = ((c >> 5) & 31) * 255 / 31;
+    uint32_t b = ((c >> 10) & 31) * 255 / 31;
+    return 0xff000000u | (r << 16) | (g << 8) | b;
+}
+
+static inline uint16_t rd16(const uint8_t *m, uint32_t addr) {
+    return (uint16_t)m[addr] | ((uint16_t)m[addr + 1] << 8);
+}
+
+static inline uint32_t rd32(const uint8_t *m, uint32_t addr) {
+    return (uint32_t)m[addr] | ((uint32_t)m[addr + 1] << 8) |
+           ((uint32_t)m[addr + 2] << 16) | ((uint32_t)m[addr + 3] << 24);
+}
+
+static inline uint8_t *mem_ptr(struct w2c_env *env, uint32_t addr) {
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    if (addr >= m->size) return NULL;
+    return m->data + addr;
+}
+
+static int vita_rom_read(struct w2c_env *env, uint32_t off, void *dst, uint32_t len) {
+    if (env->rom_fd < 0 || off >= env->rom_size || len == 0) return 0;
+    if (off + len > env->rom_size) len = env->rom_size - off;
+    int got = sceIoPread(env->rom_fd, dst, (SceSize)len, (SceOff)off);
+    return got > 0 ? got : 0;
+}
+
+static void vita_save_load(void) {
+    memset(g_save_buf, 0xff, sizeof(g_save_buf));
+    SceUID fd = sceIoOpen(PSZ_SAVE_PATH, SCE_O_RDONLY, 0);
+    if (fd >= 0) {
+        sceIoRead(fd, g_save_buf, sizeof(g_save_buf));
+        sceIoClose(fd);
+    }
+}
+
+static void vita_save_flush(void) {
+    if (!g_save_dirty) return;
+    SceUID fd = sceIoOpen(PSZ_SAVE_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+    if (fd >= 0) {
+        sceIoWrite(fd, g_save_buf, sizeof(g_save_buf));
+        sceIoClose(fd);
+        g_save_dirty = 0;
+    }
+}
+
+/* ---- Compact 5x7 uppercase/symbol bitmap font (ASCII 32..95) ---- */
+static const uint8_t k_font5x7[64][7] = {
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, {0x04,0x04,0x04,0x04,0x04,0x00,0x04},
+    {0x0A,0x0A,0x00,0x00,0x00,0x00,0x00}, {0x0A,0x1F,0x0A,0x0A,0x1F,0x0A,0x00},
+    {0x04,0x0F,0x14,0x0E,0x05,0x1E,0x04}, {0x18,0x19,0x02,0x04,0x08,0x13,0x03},
+    {0x0C,0x12,0x14,0x08,0x15,0x12,0x0D}, {0x04,0x04,0x00,0x00,0x00,0x00,0x00},
+    {0x02,0x04,0x08,0x08,0x08,0x04,0x02}, {0x08,0x04,0x02,0x02,0x02,0x04,0x08},
+    {0x00,0x0A,0x04,0x1F,0x04,0x0A,0x00}, {0x00,0x04,0x04,0x1F,0x04,0x04,0x00},
+    {0x00,0x00,0x00,0x00,0x04,0x04,0x08}, {0x00,0x00,0x00,0x1F,0x00,0x00,0x00},
+    {0x00,0x00,0x00,0x00,0x00,0x0C,0x0C}, {0x01,0x02,0x02,0x04,0x08,0x08,0x10},
+    {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}, {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E},
+    {0x0E,0x11,0x01,0x06,0x08,0x10,0x1F}, {0x1F,0x02,0x04,0x06,0x01,0x11,0x0E},
+    {0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}, {0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E},
+    {0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}, {0x1F,0x01,0x02,0x04,0x08,0x08,0x08},
+    {0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}, {0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C},
+    {0x00,0x0C,0x0C,0x00,0x0C,0x0C,0x00}, {0x00,0x0C,0x0C,0x00,0x0C,0x04,0x08},
+    {0x02,0x04,0x08,0x10,0x08,0x04,0x02}, {0x00,0x00,0x1F,0x00,0x1F,0x00,0x00},
+    {0x08,0x04,0x02,0x01,0x02,0x04,0x08}, {0x0E,0x11,0x01,0x06,0x04,0x00,0x04},
+    {0x0E,0x11,0x17,0x15,0x17,0x10,0x0E}, {0x0E,0x11,0x11,0x1F,0x11,0x11,0x11},
+    {0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E}, {0x0E,0x11,0x10,0x10,0x10,0x11,0x0E},
+    {0x1C,0x12,0x11,0x11,0x11,0x12,0x1C}, {0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F},
+    {0x1F,0x10,0x10,0x1E,0x10,0x10,0x10}, {0x0E,0x11,0x10,0x17,0x11,0x11,0x0F},
+    {0x11,0x11,0x11,0x1F,0x11,0x11,0x11}, {0x0E,0x04,0x04,0x04,0x04,0x04,0x0E},
+    {0x07,0x02,0x02,0x02,0x02,0x12,0x0C}, {0x11,0x12,0x14,0x18,0x14,0x12,0x11},
+    {0x10,0x10,0x10,0x10,0x10,0x10,0x1F}, {0x11,0x1B,0x15,0x15,0x11,0x11,0x11},
+    {0x11,0x19,0x15,0x13,0x11,0x11,0x11}, {0x0E,0x11,0x11,0x11,0x11,0x11,0x0E},
+    {0x1E,0x11,0x11,0x1E,0x10,0x10,0x10}, {0x0E,0x11,0x11,0x11,0x15,0x12,0x0D},
+    {0x1E,0x11,0x11,0x1E,0x14,0x12,0x11}, {0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E},
+    {0x1F,0x04,0x04,0x04,0x04,0x04,0x04}, {0x11,0x11,0x11,0x11,0x11,0x11,0x0E},
+    {0x11,0x11,0x11,0x11,0x11,0x0A,0x04}, {0x11,0x11,0x11,0x15,0x15,0x1B,0x11},
+    {0x11,0x11,0x0A,0x04,0x0A,0x11,0x11}, {0x11,0x11,0x0A,0x04,0x04,0x04,0x04},
+    {0x1F,0x01,0x02,0x04,0x08,0x10,0x1F}, {0x0E,0x08,0x08,0x08,0x08,0x08,0x0E},
+    {0x10,0x08,0x08,0x04,0x02,0x02,0x01}, {0x0E,0x02,0x02,0x02,0x02,0x02,0x0E},
+    {0x04,0x0A,0x11,0x00,0x00,0x00,0x00}, {0x00,0x00,0x00,0x00,0x00,0x00,0x1F}
+};
+
+/* ---- Fast 960x544 CDRAM Software Drawing Primitives ---- */
+static void fb_fill_rect(uint32_t *fb, int x, int y, int w, int h,
+                         uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    if (a == 0 || w <= 0 || h <= 0) return;
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
+    int x1 = x + w > VITA_W ? VITA_W : x + w;
+    int y1 = y + h > VITA_H ? VITA_H : y + h;
+    if (a == 255) {
+        uint32_t col = vita_rgba(r, g, b, 255);
+        for (int py = y0; py < y1; py++) {
+            uint32_t *row = fb + py * VITA_STRIDE;
+            for (int px = x0; px < x1; px++) row[px] = col;
+        }
+    } else {
+        uint32_t ia = 255u - (uint32_t)a;
+        uint32_t ra = (uint32_t)r * a, ga = (uint32_t)g * a, ba = (uint32_t)b * a;
+        for (int py = y0; py < y1; py++) {
+            uint32_t *row = fb + py * VITA_STRIDE;
+            for (int px = x0; px < x1; px++) {
+                uint32_t d = row[px];
+                uint32_t dr = d & 0xffu, dg = (d >> 8) & 0xffu, db = (d >> 16) & 0xffu;
+                uint32_t nr = (ra + dr * ia) >> 8;
+                uint32_t ng = (ga + dg * ia) >> 8;
+                uint32_t nb = (ba + db * ia) >> 8;
+                row[px] = 0xff000000u | (nb << 16) | (ng << 8) | nr;
+            }
+        }
+    }
+}
+
+static void fb_draw_rect(uint32_t *fb, int x, int y, int w, int h,
+                         uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    fb_fill_rect(fb, x, y, w, 1, r, g, b, a);
+    fb_fill_rect(fb, x, y + h - 1, w, 1, r, g, b, a);
+    fb_fill_rect(fb, x, y, 1, h, r, g, b, a);
+    fb_fill_rect(fb, x + w - 1, y, 1, h, r, g, b, a);
+}
+
+static int fb_text_width(const char *s, int scale) {
+    if (!s || !s[0]) return 0;
+    return (int)strlen(s) * 6 * scale - scale;
+}
+
+static void fb_draw_text(uint32_t *fb, int x, int y, int scale,
+                         uint8_t r, uint8_t g, uint8_t b, uint8_t a, const char *s) {
+    if (!s || scale <= 0) return;
+    int cx = x;
+    for (const char *p = s; *p; p++) {
+        int ch = toupper((unsigned char)*p);
+        if (ch < 32 || ch > 95) ch = 32;
+        const uint8_t *gl = k_font5x7[ch - 32];
+        for (int row = 0; row < 7; row++) {
+            uint8_t bits = gl[row];
+            for (int col = 0; col < 5; col++) {
+                if (bits & (1u << (4 - col))) {
+                    fb_fill_rect(fb, cx + col * scale, y + row * scale, scale, scale, r, g, b, a);
+                }
+            }
+        }
+        cx += 6 * scale;
+    }
+}
+
+static void fb_blit_rgba_alpha(uint32_t *fb, const uint32_t *src, int src_stride,
+                               int sx0, int sy0, int sw, int sh,
+                               int dx0, int dy0, int dw, int dh) {
+    if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return;
+    for (int dy = 0; dy < dh; dy++) {
+        int y = dy0 + dy;
+        if (y < 0 || y >= VITA_H) continue;
+        int sy = sy0 + (dy * sh) / dh;
+        const uint32_t *srow = src + sy * src_stride;
+        uint32_t *drow = fb + y * VITA_STRIDE;
+        for (int dx = 0; dx < dw; dx++) {
+            int x = dx0 + dx;
+            if (x < 0 || x >= VITA_W) continue;
+            int sx = sx0 + (dx * sw) / dw;
+            uint32_t p = srow[sx];
+            if ((p >> 24) == 0u) continue;
+            drow[x] = p;
+        }
+    }
+}
+
+static void fb_blit_rgba_opaque(uint32_t *fb, const uint32_t *src, int sw, int sh,
+                                int dx0, int dy0, int dw, int dh) {
+    if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return;
+    for (int dy = 0; dy < dh; dy++) {
+        int y = dy0 + dy;
+        if (y < 0 || y >= VITA_H) continue;
+        int sy = (dy * sh) / dh;
+        const uint32_t *srow = src + sy * sw;
+        uint32_t *drow = fb + y * VITA_STRIDE;
+        for (int dx = 0; dx < dw; dx++) {
+            int x = dx0 + dx;
+            if (x < 0 || x >= VITA_W) continue;
+            int sx = (dx * sw) / dw;
+            drow[x] = srow[sx];
+        }
+    }
+}
+
+/* ---- BLZ Decompressor + NitroFS ---- */
+static uint8_t *blz_decompress(const uint8_t *src_buf, size_t src_len, size_t *out_len) {
+    if (src_len < 8) {
+        uint8_t *copy = (uint8_t *)malloc(src_len);
+        if (copy) memcpy(copy, src_buf, src_len);
+        *out_len = src_len;
+        return copy;
+    }
+    uint32_t extra_sz = rd32(src_buf, (uint32_t)(src_len - 4));
+    uint32_t info = rd32(src_buf, (uint32_t)(src_len - 8));
+    uint32_t top_len = info & 0xffffffu;
+    uint32_t hdr_len = (info >> 24) & 0xffu;
+    if (hdr_len < 8 || top_len > src_len || top_len < hdr_len) {
+        uint8_t *copy = (uint8_t *)malloc(src_len);
+        if (copy) memcpy(copy, src_buf, src_len);
+        *out_len = src_len;
+        return copy;
+    }
+    size_t total = src_len + extra_sz;
+    uint8_t *out = (uint8_t *)calloc(1, total);
+    if (!out) return NULL;
+    size_t base_len = src_len - top_len;
+    memcpy(out, src_buf, base_len);
+    size_t src = src_len - hdr_len;
+    size_t dst = total;
+    while (dst > base_len && src > base_len) {
+        uint8_t flags = src_buf[--src];
+        for (int bit = 0; bit < 8; bit++) {
+            if (dst <= base_len || src <= base_len) break;
+            if (flags & (0x80u >> bit)) {
+                if (src < 2) break;
+                src -= 2;
+                uint16_t v = (uint16_t)src_buf[src] | ((uint16_t)src_buf[src + 1] << 8);
+                uint32_t len = ((v >> 12) & 0xfu) + 3u;
+                uint32_t disp = (v & 0xfffu) + 3u;
+                for (uint32_t k = 0; k < len && dst > base_len; k++) {
+                    dst--;
+                    out[dst] = (dst + disp < total) ? out[dst + disp] : 0;
+                }
+            } else {
+                out[--dst] = src_buf[--src];
+            }
+        }
+    }
+    *out_len = total;
+    return out;
+}
+
+static int nds_ci_eq(const char *a, const char *b, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return 0;
+    }
+    return 1;
+}
+
+static int nds_fnt_find_file_id(const struct w2c_env *env, const char *rel) {
+    if (env->fnt_sz < 8) return -1;
+    while (*rel == '/') rel++;
+    uint16_t dir_id = 0xf000u;
+    const uint8_t *fnt = g_fnt_buf;
+    for (;;) {
+        const char *slash = strchr(rel, '/');
+        size_t comp_len = slash ? (size_t)(slash - rel) : strlen(rel);
+        if (comp_len == 0) return -1;
+        uint32_t dir_idx = (uint32_t)(dir_id & 0x0fffu);
+        if ((dir_idx + 1u) * 8u > env->fnt_sz) return -1;
+        uint32_t sub_off = rd32(fnt, dir_idx * 8u);
+        uint16_t cur_fid = rd16(fnt, dir_idx * 8u + 4u);
+        if (sub_off >= env->fnt_sz) return -1;
+        uint32_t p = sub_off;
+        int found = 0;
+        while (p < env->fnt_sz) {
+            uint8_t tag = fnt[p++];
+            if (tag == 0) break;
+            int is_dir = (tag & 0x80u) != 0;
+            size_t nlen = (size_t)(tag & 0x7fu);
+            if (p + nlen + (is_dir ? 2u : 0u) > env->fnt_sz) return -1;
+            const char *name = (const char *)(fnt + p);
+            p += (uint32_t)nlen;
+            if (is_dir) {
+                uint16_t child_dir = rd16(fnt, p);
+                p += 2;
+                if (slash && nlen == comp_len && nds_ci_eq(name, rel, comp_len)) {
+                    dir_id = child_dir;
+                    rel = slash + 1;
+                    while (*rel == '/') rel++;
+                    found = 1;
+                    break;
+                }
+            } else {
+                if (!slash && nlen == comp_len && nds_ci_eq(name, rel, comp_len)) {
+                    return (int)cur_fid;
+                }
+                cur_fid++;
+            }
+        }
+        if (!found) return -1;
+    }
+}
+
+static int rom_fid_bounds(const struct w2c_env *env, uint32_t fid, uint32_t *off_out, uint32_t *len_out) {
+    if ((fid + 1u) * 8u > env->fat_sz) return 0;
+    uint32_t start = rd32(g_fat_buf, fid * 8u);
+    uint32_t end   = rd32(g_fat_buf, fid * 8u + 4u);
+    if (end < start || end > env->rom_size) return 0;
+    *off_out = start;
+    *len_out = end - start;
+    return 1;
+}
+
+/* ---- DS 2D PPU + OAM + Layer-Separated Compositor (RGBA8888) ---- */
+static uint32_t find_bg_ext_pltt_base(const uint8_t *mem, int eng, int bg) {
+    uint8_t vE = mem[DS_IO_BASE + 0x244];
+    uint8_t vF = mem[DS_IO_BASE + 0x245];
+    uint8_t vG = mem[DS_IO_BASE + 0x246];
+    uint8_t vH = mem[DS_IO_BASE + 0x248];
+    if (eng == 0) {
+        if ((vE & 0x87) == 0x84) return 0x06880000u + (uint32_t)bg * 0x2000u;
+        if ((vF & 0x87) == 0x84) {
+            int ofs = (vF >> 3) & 1;
+            if ((ofs == 0 && bg < 2) || (ofs == 1 && bg >= 2))
+                return 0x06890000u + (uint32_t)(bg & 1) * 0x2000u;
+        }
+        if ((vG & 0x87) == 0x84) {
+            int ofs = (vG >> 3) & 1;
+            if ((ofs == 0 && bg < 2) || (ofs == 1 && bg >= 2))
+                return 0x06894000u + (uint32_t)(bg & 1) * 0x2000u;
+        }
+    } else {
+        if ((vH & 0x87) == 0x82) return 0x06898000u + (uint32_t)bg * 0x2000u;
+    }
+    return 0;
+}
+
+static uint32_t find_obj_ext_pltt_base(const uint8_t *mem, int eng) {
+    uint8_t vF = mem[DS_IO_BASE + 0x245];
+    uint8_t vG = mem[DS_IO_BASE + 0x246];
+    uint8_t vI = mem[DS_IO_BASE + 0x249];
+    if (eng == 0) {
+        if ((vF & 0x87) == 0x85) return 0x06890000u;
+        if ((vG & 0x87) == 0x85) return 0x06894000u;
+    } else {
+        if ((vI & 0x87) == 0x83) return 0x068a0000u;
+    }
+    return 0;
+}
+
+static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, int target_prio, uint32_t *out) {
+    static const uint8_t kObjW[3][4] = { {8,16,32,64}, {16,32,32,64}, {8,8,16,32} };
+    static const uint8_t kObjH[3][4] = { {8,16,32,64}, {8,8,16,32},   {16,32,32,64} };
+    uint32_t oam_base = DS_OAM_BASE + (eng ? 0x0400u : 0x0000u);
+    uint32_t obj_vram = eng ? 0x06600000u : 0x06400000u;
+    uint32_t obj_pal  = DS_PAL_BASE + (eng ? 0x0600u : 0x0200u);
+    int obj_1d = (dispcnt >> 4) & 1;
+    uint32_t tile_step = 32u << ((dispcnt >> 20) & 3u);
+    uint32_t obj_ext_base = ((dispcnt >> 31) & 1u) ? find_obj_ext_pltt_base(mem, eng) : 0u;
+
+    for (int i = 127; i >= 0; i--) {
+        uint16_t a0 = rd16(mem, oam_base + (uint32_t)i * 8u + 0u);
+        uint16_t a1 = rd16(mem, oam_base + (uint32_t)i * 8u + 2u);
+        uint16_t a2 = rd16(mem, oam_base + (uint32_t)i * 8u + 4u);
+        int affine = (a0 >> 8) & 1;
+        int dbl_or_dis = (a0 >> 9) & 1;
+        if (!affine && dbl_or_dis) continue;
+        int mode = (a0 >> 10) & 3;
+        if (mode == 2 || mode == 3) continue;
+        if (((a2 >> 10) & 3) != target_prio) continue;
+        int shape = (a0 >> 14) & 3, size = (a1 >> 14) & 3;
+        if (shape >= 3) continue;
+        int w = kObjW[shape][size], h = kObjH[shape][size];
+        int bw = (affine && dbl_or_dis) ? (w * 2) : w;
+        int bh = (affine && dbl_or_dis) ? (h * 2) : h;
+        int oy = (int)(a0 & 0xffu); if (oy >= 192) oy -= 256;
+        int ox = (int)(a1 & 0x1ffu); if (ox >= 256) ox -= 512;
+        int is_8bpp = (a0 >> 13) & 1;
+        uint32_t tile0 = a2 & 0x3ffu, pbank = (a2 >> 12) & 0xfu;
+        int hflip = (!affine) && ((a1 >> 12) & 1);
+        int vflip = (!affine) && ((a1 >> 13) & 1);
+        int16_t pa = 256, pb = 0, pc = 0, pd = 256;
+        if (affine) {
+            uint32_t mat = (a1 >> 9) & 31u;
+            pa = (int16_t)rd16(mem, oam_base + mat * 32u + 6u);
+            pb = (int16_t)rd16(mem, oam_base + mat * 32u + 14u);
+            pc = (int16_t)rd16(mem, oam_base + mat * 32u + 22u);
+            pd = (int16_t)rd16(mem, oam_base + mat * 32u + 30u);
+        }
+        int tpr = w >> 3;
+        for (int dy = 0; dy < bh; dy++) {
+            int sy = oy + dy;
+            if (sy < 0 || sy >= DS_H) continue;
+            for (int dx = 0; dx < bw; dx++) {
+                int sx = ox + dx;
+                if (sx < 0 || sx >= DS_W) continue;
+                int tx_p, ty_p;
+                if (affine) {
+                    int rx = dx - (bw >> 1), ry = dy - (bh >> 1);
+                    tx_p = ((pa * rx + pb * ry) >> 8) + (w >> 1);
+                    ty_p = ((pc * rx + pd * ry) >> 8) + (h >> 1);
+                    if (tx_p < 0 || tx_p >= w || ty_p < 0 || ty_p >= h) continue;
+                } else {
+                    tx_p = hflip ? (w - 1 - dx) : dx;
+                    ty_p = vflip ? (h - 1 - dy) : dy;
+                }
+                int tx = tx_p >> 3, ty = ty_p >> 3, px = tx_p & 7, py = ty_p & 7;
+                if (is_8bpp) {
+                    uint32_t addr = obj_1d
+                        ? (obj_vram + tile0 * tile_step + (uint32_t)(ty * tpr + tx) * 64u + (uint32_t)py * 8u + (uint32_t)px)
+                        : (obj_vram + ((tile0 & ~1u) + (uint32_t)ty * 32u + (uint32_t)tx * 2u) * 32u + (uint32_t)py * 8u + (uint32_t)px);
+                    uint32_t cidx = mem[addr];
+                    if (cidx == 0) continue;
+                    uint16_t col = obj_ext_base
+                        ? rd16(mem, obj_ext_base + (pbank * 256u + cidx) * 2u)
+                        : rd16(mem, obj_pal + cidx * 2u);
+                    out[sy * DS_W + sx] = rgb555_to_argb8888(col);
+                } else {
+                    uint32_t addr = obj_1d
+                        ? (obj_vram + tile0 * tile_step + (uint32_t)(ty * tpr + tx) * 32u + (uint32_t)py * 4u + (uint32_t)(px >> 1))
+                        : (obj_vram + (tile0 + (uint32_t)ty * 32u + (uint32_t)tx) * 32u + (uint32_t)py * 4u + (uint32_t)(px >> 1));
+                    uint8_t b = mem[addr];
+                    uint32_t cidx = (px & 1) ? (b >> 4) : (b & 0xfu);
+                    if (cidx == 0) continue;
+                    out[sy * DS_W + sx] = rgb555_to_argb8888(rd16(mem, obj_pal + (pbank * 16u + cidx) * 2u));
+                }
+            }
+        }
+    }
+}
+
+static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
+                                    uint32_t bg_mask, int with_oam, int opaque_backdrop,
+                                    uint32_t max_white_evy) {
+    uint32_t io = DS_IO_BASE + (eng ? 0x1000u : 0x0000u);
+    uint32_t pal = DS_PAL_BASE + (eng ? 0x0400u : 0x0000u);
+    uint32_t bg_vram_base = eng ? 0x06200000u : 0x06000000u;
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+
+    uint32_t backdrop = 0u;
+    if (opaque_backdrop) {
+        backdrop = rgb555_to_argb8888(rd16(mem, pal));
+        if (disp_mode == 0) backdrop = 0xff101420u;
+    }
+    for (int i = 0; i < DS_W * DS_H; i++) out[i] = backdrop;
+
+    if (eng == 0 && disp_mode == 2) {
+        if (opaque_backdrop) {
+            uint32_t bank = (dispcnt >> 18) & 3u;
+            uint32_t vbase = 0x06800000u + bank * 0x20000u;
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                out[i] = rgb555_to_argb8888(rd16(mem, vbase + (uint32_t)i * 2u));
+            }
+        }
+    } else if (disp_mode == 1) {
+        uint32_t char_step = eng ? 0u : ((dispcnt >> 24) & 7u) * 0x10000u;
+        uint32_t scr_step  = eng ? 0u : ((dispcnt >> 27) & 7u) * 0x10000u;
+        for (int prio = 3; prio >= 0; prio--) {
+            for (int bg = 3; bg >= 0; bg--) {
+                if (!(bg_mask & (1u << bg))) continue;
+                if (!(dispcnt & (1u << (8 + bg)))) continue;
+                uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+                if ((bgcnt & 3u) != (uint32_t)prio) continue;
+                if (eng == 0 && bg == 0 && (dispcnt & 8u)) continue;
+                uint32_t char_base = bg_vram_base + char_step + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+                uint32_t scr_base  = bg_vram_base + scr_step  + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+                int is_8bpp = (bgcnt >> 7) & 1;
+                uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, eng, bg) : 0u;
+                uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+                uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+                uint32_t sz = (bgcnt >> 14) & 3u;
+                uint32_t w_mask = (sz & 1) ? 511u : 255u;
+                uint32_t h_mask = (sz & 2) ? 511u : 255u;
+                for (int y = 0; y < DS_H; y++) {
+                    uint32_t sy = ((uint32_t)y + vofs) & h_mask;
+                    uint32_t ty = sy >> 3, py = sy & 7u;
+                    for (int x = 0; x < DS_W; x++) {
+                        uint32_t sx = ((uint32_t)x + hofs) & w_mask;
+                        uint32_t tx = sx >> 3, px = sx & 7u;
+                        uint32_t sb = 0;
+                        if (tx >= 32) sb += 1;
+                        if (ty >= 32) sb += (sz & 1) ? 2 : 1;
+                        uint32_t map_addr = scr_base + sb * 0x800u + (((ty & 31u) * 32u + (tx & 31u)) * 2u);
+                        uint16_t entry = rd16(mem, map_addr);
+                        uint32_t tile = entry & 0x3ffu;
+                        uint32_t fx = (entry & 0x400u) ? (7u - px) : px;
+                        uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+                        if (is_8bpp) {
+                            uint32_t cidx = mem[char_base + tile * 64u + fy * 8u + fx];
+                            if (cidx == 0) continue;
+                            if (ext_pal_base) {
+                                uint32_t pslot = (entry >> 12) & 0xfu;
+                                out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, ext_pal_base + (pslot * 256u + cidx) * 2u));
+                            } else {
+                                out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + cidx * 2u));
+                            }
+                        } else {
+                            uint8_t b = mem[char_base + tile * 32u + fy * 4u + (fx >> 1)];
+                            uint32_t cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                            if (cidx == 0) continue;
+                            uint32_t pbank = (entry >> 12) & 0xfu;
+                            out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + (pbank * 16u + cidx) * 2u));
+                        }
+                    }
+                }
+            }
+            if (with_oam && (dispcnt & (1u << 12))) {
+                render_ds_oam_prio(mem, eng, dispcnt, prio, out);
+            }
+        }
+    }
+
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+    if (mb_mode == 1 && evy > max_white_evy) evy = max_white_evy;
+    if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+        for (int i = 0; i < DS_W * DS_H; i++) {
+            uint32_t p = out[i];
+            if ((p >> 24) == 0u) continue;
+            uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+            if (mb_mode == 1) {
+                r += ((255u - r) * evy) >> 4;
+                g += ((255u - g) * evy) >> 4;
+                b += ((255u - b) * evy) >> 4;
+            } else {
+                r -= (r * evy) >> 4;
+                g -= (g * evy) >> 4;
+                b -= (b * evy) >> 4;
+            }
+            out[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+        }
+    }
+    for (int i = 0; i < DS_W * DS_H; i++) out[i] = argb_to_rgba(out[i]);
+}
+
+static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint32_t max_white_evy) {
+    render_ds_screen_layers(mem, eng, out, 0x0fu, 1, 1, max_white_evy);
+}
+
+static uint32_t g_studio_cache_argb[GX_MAX_W * GX_MAX_H];
+static uint32_t g_studio_cache_rgba[GX_MAX_W * GX_MAX_H];
+static int g_studio_cache_w = 0, g_studio_cache_h = 0, g_studio_cache_starry = -1;
+
+static void ensure_studio_cache(int hd_w, int hd_h, int starry) {
+    if (g_studio_cache_w == hd_w && g_studio_cache_h == hd_h && g_studio_cache_starry == starry) return;
+    for (int hy = 0; hy < hd_h; hy++) {
+        uint32_t *dst_a = g_studio_cache_argb + hy * hd_w;
+        uint32_t *dst_r = g_studio_cache_rgba + hy * hd_w;
+        for (int hx = 0; hx < hd_w; hx++) {
+            uint32_t p = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, starry);
+            dst_a[hx] = p;
+            dst_r[hx] = argb_to_rgba(p);
+        }
+    }
+    g_studio_cache_w = hd_w;
+    g_studio_cache_h = hd_h;
+    g_studio_cache_starry = starry;
+}
+
+static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, int base_w, int scene_mode) {
+    base_w = gx_clamp_base_w(base_w);
+    const int hd_w = base_w * scale;
+    const int hd_h = DS_H * scale;
+    const int x_off = (hd_w - DS_W * scale) / 2;
+    uint32_t io  = DS_IO_BASE;
+    uint32_t pal = DS_PAL_BASE;
+    uint32_t bg_vram_base = 0x06000000u;
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+
+    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) &&
+                  g_gx.has_front && g_gx.scale == scale && g_gx.w == hd_w && g_gx.h == hd_h);
+
+    if (scene_mode == PSZ_SCENE_TITLE || scene_mode == PSZ_SCENE_STUDIO_3D) {
+        int starry = (scene_mode == PSZ_SCENE_TITLE) ? 1 : 0;
+        int cover_title = (starry && has_3d && x_off > 0) ? 1 : 0;
+        int title_src_w = DS_W * scale;
+        int title_src_h = (hd_h * 90) / 100;
+        uint32_t use_evy = evy;
+        if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
+        ensure_studio_cache(hd_w, hd_h, starry);
+        int do_fade = ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u);
+        for (int hy = 0; hy < hd_h; hy++) {
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *bg_a = g_studio_cache_argb + hy * hd_w;
+            const uint32_t *bg_r = g_studio_cache_rgba + hy * hd_w;
+            int sy3 = cover_title ? ((hy * title_src_h) / hd_h) : hy;
+            const uint32_t *gxr = has_3d ? (g_gx.fb_front + sy3 * hd_w) : NULL;
+            for (int hx = 0; hx < hd_w; hx++) {
+                uint32_t p = bg_a[hx];
+                int touched = 0;
+                if (gxr) {
+                    int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
+                    uint32_t px3 = gxr[sx3];
+                    uint32_t a = px3 >> 24;
+                    if (a >= 250u) { p = 0xff000000u | (px3 & 0x00ffffffu); touched = 1; }
+                    else if (a > 0u) {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((p >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((p >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (p & 0xffu) * ia) / 255u;
+                        p = 0xff000000u | (r << 16) | (g << 8) | b;
+                        touched = 1;
+                    }
+                }
+                if (do_fade) {
+                    uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+                    if (mb_mode == 1) { r += ((255u - r) * use_evy) >> 4; g += ((255u - g) * use_evy) >> 4; b += ((255u - b) * use_evy) >> 4; }
+                    else              { r -= (r * use_evy) >> 4; g -= (g * use_evy) >> 4; b -= (b * use_evy) >> 4; }
+                    dst[hx] = argb_to_rgba(0xff000000u | (r << 16) | (g << 8) | b);
+                } else {
+                    dst[hx] = touched ? argb_to_rgba(p) : bg_r[hx];
+                }
+            }
+        }
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_FACILITY) {
+        /* Unified Seamless Single-Screen City Shop / Facility (GS 8) */
+        static uint32_t tmp_shop_fg[DS_W * DS_H];
+        static uint32_t tmp_shop_e0full[DS_W * DS_H];
+        static uint8_t  tmp_shop_sky[DS_W * DS_H];
+        static uint16_t tmp_shop_q[DS_W * DS_H];
+        render_ds_screen_layers(mem, 1, g_tmp_front,     0x08u, 0, 1, 4u);
+        render_ds_screen_layers(mem, 1, tmp_shop_fg,     0x07u, 1, 0, 4u);
+        render_ds_screen_layers(mem, 0, g_tmp_behind,    0x07u, 1, 0, 4u);
+        render_ds_screen_ex    (mem, 0, tmp_shop_e0full,              4u);
+
+        memset(tmp_shop_sky, 0, sizeof(tmp_shop_sky));
+        {
+            int qh = 0, qt = 0;
+            for (int y = 26; y <= 170; y++) {
+                int lx = y * DS_W + 0, rx = y * DS_W + (DS_W - 1);
+                tmp_shop_sky[lx] = 1; tmp_shop_q[qt++] = (uint16_t)lx;
+                tmp_shop_sky[rx] = 1; tmp_shop_q[qt++] = (uint16_t)rx;
+            }
+            for (int x = 1; x < DS_W - 1; x++) {
+                int ty = 26 * DS_W + x, by = 170 * DS_W + x;
+                tmp_shop_sky[ty] = 1; tmp_shop_q[qt++] = (uint16_t)ty;
+                tmp_shop_sky[by] = 1; tmp_shop_q[qt++] = (uint16_t)by;
+            }
+            while (qh < qt) {
+                int idx = tmp_shop_q[qh++];
+                int cx = idx % DS_W, cy = idx / DS_W;
+                uint32_t fg = g_tmp_behind[idx], p = tmp_shop_e0full[idx];
+                int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                int is_dark = (r < 142 && g < 142 && b < 142);
+                int is_pill = (cy >= 27 && cy <= 47 && cx >= 6 && cx <= 140 && r >= 220 && (b - r) <= 32);
+                if ((fg >> 24) != 0u || is_dark || is_pill) { tmp_shop_sky[idx] = 0; continue; }
+                static const int dx4[4] = { -1, 1, 0, 0 }, dy4[4] = { 0, 0, -1, 1 };
+                for (int k = 0; k < 4; k++) {
+                    int nx = cx + dx4[k], ny = cy + dy4[k];
+                    if (nx < 0 || nx >= DS_W || ny < 26 || ny > 170) continue;
+                    int ni = ny * DS_W + nx;
+                    if (tmp_shop_sky[ni] || (g_tmp_behind[ni] >> 24) != 0u) continue;
+                    uint32_t np = tmp_shop_e0full[ni];
+                    int nr = (int)(np & 0xffu), ng = (int)((np >> 8) & 0xffu), nb = (int)((np >> 16) & 0xffu);
+                    if (nr < 142 && ng < 142 && nb < 142) continue;
+                    if (ny >= 27 && ny <= 47 && nx >= 6 && nx <= 140 && nr >= 220 && (nb - nr) <= 32) continue;
+                    tmp_shop_sky[ni] = 1; tmp_shop_q[qt++] = (uint16_t)ni;
+                }
+            }
+            for (int y = 171; y < DS_H; y++) {
+                for (int x = 0; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((g_tmp_behind[idx] >> 24) != 0u) continue;
+                    int outside = (x < 10 || x > 245 || y > 190);
+                    if (!outside) {
+                        int dxl = x - 10, dxr = 245 - x, dyt = y - 171, dyb = 190 - y;
+                        if ((dxl + dyt < 4) || (dxr + dyt < 4) || (dxl + dyb < 4) || (dxr + dyb < 4)) outside = 1;
+                    }
+                    if (outside) tmp_shop_sky[idx] = 1;
+                }
+            }
+            for (int y = 0; y < 17; y++) {
+                for (int x = 156; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((g_tmp_behind[idx] >> 24) != 0u) continue;
+                    uint32_t p = tmp_shop_e0full[idx];
+                    int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                    if (r >= 175 && g >= 195 && b >= 215) tmp_shop_sky[idx] = 1;
+                }
+            }
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                g_tmp_behind[i] = tmp_shop_sky[i] ? 0u : tmp_shop_e0full[i];
+            }
+        }
+
+        const int bg_src_x0 = 34, bg_src_w = DS_W - bg_src_x0, bg_src_h = 168;
+        const int scrim_x0 = (hd_w * 30) / 100, scrim_span = hd_w - scrim_x0 + 1;
+        for (int hy = 0; hy < hd_h; hy++) {
+            int sy = (hy * bg_src_h) / hd_h;
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *src_row = g_tmp_front + sy * DS_W;
+            for (int hx = 0; hx < hd_w; hx++) {
+                int sx = bg_src_x0 + (hx * bg_src_w) / hd_w;
+                if (sx >= DS_W) sx = DS_W - 1;
+                uint32_t p = src_row[sx];
+                if (hx > scrim_x0) {
+                    uint32_t t = (uint32_t)(((hx - scrim_x0) * 64) / scrim_span);
+                    if (t > 64u) t = 64u;
+                    uint32_t it = 255u - t;
+                    uint32_t r = ((p & 0xffu) * it + 12u * t) / 255u;
+                    uint32_t g = (((p >> 8) & 0xffu) * it + 22u * t) / 255u;
+                    uint32_t b = (((p >> 16) & 0xffu) * it + 42u * t) / 255u;
+                    p = 0xff000000u | (b << 16) | (g << 8) | r;
+                }
+                dst[hx] = p;
+            }
+        }
+
+        /* Center Shop Menu (31.2..79.6% X, 8..86% Y) */
+        {
+            int bx0 = (hd_w * 312) / 1000, bx1 = (hd_w * 796) / 1000;
+            int by0 = (hd_h * 80)  / 1000, by1 = (hd_h * 860) / 1000;
+            int bw = bx1 - bx0, bh = by1 - by0;
+            int aw = bw, ah = (aw * DS_H) / DS_W;
+            if (ah > bh) { ah = bh; aw = (ah * DS_W) / DS_H; }
+            int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+            for (int dy = 0; dy < ah; dy++) {
+                int hy = ay0 + dy; if (hy < 0 || hy >= hd_h) continue;
+                int sy = (dy * DS_H) / ah;
+                uint32_t *dst = out_hd + hy * hd_w;
+                const uint32_t *srow = g_tmp_behind + sy * DS_W;
+                for (int dx = 0; dx < aw; dx++) {
+                    int hx = ax0 + dx; if (hx < 0 || hx >= hd_w) continue;
+                    uint32_t p = srow[(dx * DS_W) / aw];
+                    if ((p >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p))) continue;
+                    dst[hx] = p;
+                }
+            }
+        }
+        /* Bottom-Left Item Description Card */
+        {
+            const int sx0 = 4, sy0 = 104, sw = 158, sh = 67;
+            int bx0 = (hd_w * 10) / 1000, bx1 = (hd_w * 292) / 1000;
+            int by0 = (hd_h * 700) / 1000, by1 = (hd_h * 975) / 1000;
+            int bw = bx1 - bx0, bh = by1 - by0;
+            int aw = bw, ah = (aw * sh) / sw;
+            if (ah > bh) { ah = bh; aw = (ah * sw) / sh; }
+            int ax0 = bx0 + (bw - aw) / 2, ay0 = by1 - ah;
+            for (int dy = 0; dy < ah; dy++) {
+                int hy = ay0 + dy; if (hy < 0 || hy >= hd_h) continue;
+                int sy = sy0 + (dy * sh) / ah;
+                uint32_t *dst = out_hd + hy * hd_w;
+                const uint32_t *srow = tmp_shop_fg + sy * DS_W;
+                for (int dx = 0; dx < aw; dx++) {
+                    int hx = ax0 + dx; if (hx < 0 || hx >= hd_w) continue;
+                    uint32_t p = srow[sx0 + (dx * sw) / aw];
+                    if ((p >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p))) continue;
+                    dst[hx] = p;
+                }
+            }
+        }
+        /* Right L/R Stats, Capacity & Rarity Card */
+        {
+            const int sx0 = 164, sy0 = 24, sw = 92, sh = 167;
+            int bx0 = (hd_w * 805) / 1000, bx1 = (hd_w * 990) / 1000;
+            int by0 = (hd_h * 110) / 1000, by1 = (hd_h * 810) / 1000;
+            int bw = bx1 - bx0, bh = by1 - by0;
+            int aw = bw, ah = (aw * sh) / sw;
+            if (ah > bh) { ah = bh; aw = (ah * sw) / sh; }
+            int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+            for (int dy = 0; dy < ah; dy++) {
+                int hy = ay0 + dy; if (hy < 0 || hy >= hd_h) continue;
+                int sy = sy0 + (dy * sh) / ah;
+                uint32_t *dst = out_hd + hy * hd_w;
+                const uint32_t *srow = tmp_shop_fg + sy * DS_W;
+                for (int dx = 0; dx < aw; dx++) {
+                    int hx = ax0 + dx; if (hx < 0 || hx >= hd_w) continue;
+                    uint32_t p = srow[sx0 + (dx * sw) / aw];
+                    if ((p >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p))) continue;
+                    dst[hx] = p;
+                }
+            }
+        }
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
+        render_ds_screen_ex(mem, 0, g_tmp_behind, 4u);
+        ensure_studio_cache(hd_w, hd_h, 0);
+        memcpy(out_hd, g_studio_cache_rgba, (size_t)hd_w * (size_t)hd_h * sizeof(uint32_t));
+        const int src_y0 = 24, src_h = DS_H - src_y0;
+        int bx0 = (hd_w * 45) / 100, bx1 = (hd_w * 96) / 100;
+        int by0 = (hd_h * 7)  / 100, by1 = (hd_h * 87) / 100;
+        int bw = bx1 - bx0, bh = by1 - by0;
+        int aw = bw, ah = (aw * src_h) / DS_W;
+        if (ah > bh) { ah = bh; aw = (ah * DS_W) / src_h; }
+        int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+        for (int dy = 0; dy < ah; dy++) {
+            int hy = ay0 + dy; if (hy < 0 || hy >= hd_h) continue;
+            uint32_t *dst = out_hd + hy * hd_w;
+            int sy = src_y0 + (dy * src_h) / ah;
+            for (int dx = 0; dx < aw; dx++) {
+                int hx = ax0 + dx; if (hx < 0 || hx >= hd_w) continue;
+                uint32_t p = g_tmp_behind[sy * DS_W + (dx * DS_W) / aw];
+                if (!psz_is_ds_magenta_key(argb_to_rgba(p))) dst[hx] = p;
+            }
+        }
+        return;
+    }
+
+    if (!has_3d) {
+        render_ds_screen_ex(mem, 0, g_tmp_behind, 16u);
+        uint32_t white_rgba = argb_to_rgba(0xffffffffu);
+        if (x_off > 0) {
+            if (scene_mode == PSZ_SCENE_SPLASH && mb_mode == 2 && evy > 0u) {
+                uint32_t c = 255u - ((255u * evy) >> 4);
+                white_rgba = argb_to_rgba(0xff000000u | (c << 16) | (c << 8) | c);
+            }
+            for (int hy = 0; hy < hd_h; hy++) {
+                int sy = hy / scale;
+                uint32_t *dst = out_hd + hy * hd_w;
+                uint32_t cl = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : g_tmp_behind[sy * DS_W];
+                uint32_t cr = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : g_tmp_behind[sy * DS_W + DS_W - 1];
+                if (psz_is_ds_magenta_key(argb_to_rgba(cl))) cl = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : argb_to_rgba(0xff0a1020u);
+                if (psz_is_ds_magenta_key(argb_to_rgba(cr))) cr = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : argb_to_rgba(0xff0a1020u);
+                for (int hx = 0; hx < x_off; hx++) dst[hx] = cl;
+                for (int hx = x_off + DS_W * scale; hx < hd_w; hx++) dst[hx] = cr;
+            }
+        }
+        for (int sy = 0; sy < DS_H; sy++) {
+            for (int sx = 0; sx < DS_W; sx++) {
+                uint32_t px = g_tmp_behind[sy * DS_W + sx];
+                if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(argb_to_rgba(px))) px = white_rgba;
+                for (int dy = 0; dy < scale; dy++) {
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
+                    for (int dx = 0; dx < scale; dx++) row[dx] = px;
+                }
+            }
+        }
+        return;
+    }
+
+    uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
+    if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(backdrop)) backdrop = 0xffffffffu;
+    /* Pure-3D fast path (no 2D BGs & no OAM on Engine A) */
+    if ((dispcnt & 0x0e00u) == 0u && (dispcnt & (1u << 12)) == 0u) {
+        uint32_t bg = (scene_mode == PSZ_SCENE_SPLASH) ? 0xffffffffu
+                    : (psz_is_ds_magenta_key(backdrop) ? 0xff0a1020u : backdrop);
+        uint32_t bg_rgba = argb_to_rgba(bg);
+        int do_fade = ((mb_mode == 1 || mb_mode == 2) && evy > 0u);
+        int npix = hd_w * hd_h;
+        const uint32_t *gxp = g_gx.fb_front;
+        for (int i = 0; i < npix; i++) {
+            uint32_t px3 = gxp[i];
+            uint32_t a = px3 >> 24;
+            uint32_t p;
+            if (a == 0u) { if (!do_fade) { out_hd[i] = bg_rgba; continue; } p = bg; }
+            else if (a >= 250u) p = 0xff000000u | (px3 & 0x00ffffffu);
+            else {
+                uint32_t ia = 255u - a;
+                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
+                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
+                uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
+                p = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            if (do_fade) {
+                uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+                if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+                else              { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+                p = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            out_hd[i] = argb_to_rgba(p);
+        }
+        return;
+    }
+
+    for (int i = 0; i < DS_W * DS_H; i++) { g_tmp_behind[i] = backdrop; g_tmp_front[i] = 0u; }
+    uint32_t char_step = ((dispcnt >> 24) & 7u) * 0x10000u;
+    uint32_t scr_step  = ((dispcnt >> 27) & 7u) * 0x10000u;
+    int seen_3d = 0;
+    for (int prio = 3; prio >= 0; prio--) {
+        for (int bg = 3; bg >= 0; bg--) {
+            if (!(dispcnt & (1u << (8 + bg)))) continue;
+            uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+            if ((bgcnt & 3u) != (uint32_t)prio) continue;
+            if (bg == 0 && (dispcnt & 8u)) { seen_3d = 1; continue; }
+            uint32_t *dst2d = seen_3d ? g_tmp_front : g_tmp_behind;
+            uint32_t char_base = bg_vram_base + char_step + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+            uint32_t scr_base  = bg_vram_base + scr_step  + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+            int is_8bpp = (bgcnt >> 7) & 1;
+            uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, 0, bg) : 0u;
+            uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t sz = (bgcnt >> 14) & 3u;
+            uint32_t w_mask = (sz & 1) ? 511u : 255u, h_mask = (sz & 2) ? 511u : 255u;
+            for (int y = 0; y < DS_H; y++) {
+                uint32_t sy = ((uint32_t)y + vofs) & h_mask, ty = sy >> 3, py = sy & 7u;
+                for (int x = 0; x < DS_W; x++) {
+                    uint32_t sx = ((uint32_t)x + hofs) & w_mask, tx = sx >> 3, px = sx & 7u;
+                    uint32_t sb = (tx >= 32 ? 1u : 0u) + (ty >= 32 ? ((sz & 1) ? 2u : 1u) : 0u);
+                    uint16_t entry = rd16(mem, scr_base + sb * 0x800u + (((ty & 31u) * 32u + (tx & 31u)) * 2u));
+                    uint32_t tile = entry & 0x3ffu;
+                    uint32_t fx = (entry & 0x400u) ? (7u - px) : px;
+                    uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+                    if (is_8bpp) {
+                        uint32_t cidx = mem[char_base + tile * 64u + fy * 8u + fx];
+                        if (cidx == 0) continue;
+                        dst2d[y * DS_W + x] = rgb555_to_argb8888(ext_pal_base
+                            ? rd16(mem, ext_pal_base + ((((entry >> 12) & 0xfu) * 256u) + cidx) * 2u)
+                            : rd16(mem, pal + cidx * 2u));
+                    } else {
+                        uint8_t b = mem[char_base + tile * 32u + fy * 4u + (fx >> 1)];
+                        uint32_t cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                        if (cidx == 0) continue;
+                        dst2d[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + ((((entry >> 12) & 0xfu) * 16u) + cidx) * 2u));
+                    }
+                }
+            }
+        }
+        if (dispcnt & (1u << 12)) {
+            render_ds_oam_prio(mem, 0, dispcnt, prio, seen_3d ? g_tmp_front : g_tmp_behind);
+        }
+    }
+
+    if (x_off > 0) {
+        int bad_bg = psz_is_ds_magenta_key(backdrop);
+        for (int hy = 0; hy < hd_h; hy++) {
+            int sy = hy / scale;
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *gxr = g_gx.fb_front + hy * hd_w;
+            for (int side = 0; side < 2; side++) {
+                int x0 = side == 0 ? 0 : (x_off + DS_W * scale);
+                int x1 = side == 0 ? x_off : hd_w;
+                uint32_t wbg = backdrop;
+                if (scene_mode == PSZ_SCENE_SPLASH) wbg = 0xffffffffu;
+                else if (bad_bg) {
+                    uint32_t edge = g_tmp_behind[sy * DS_W + (side == 0 ? 0 : (DS_W - 1))];
+                    wbg = psz_is_ds_magenta_key(edge) ? 0xff0a1020u : edge;
+                }
+                for (int hx = x0; hx < x1; hx++) {
+                    uint32_t p = wbg, px3 = gxr[hx], a = px3 >> 24;
+                    if (a >= 250u) p = 0xff000000u | (px3 & 0x00ffffffu);
+                    else if (a > 0u) {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((p >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((p >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (p & 0xffu) * ia) / 255u;
+                        p = 0xff000000u | (r << 16) | (g << 8) | b;
+                    }
+                    dst[hx] = p;
+                }
+            }
+        }
+    }
+
+    for (int sy = 0; sy < DS_H; sy++) {
+        for (int sx = 0; sx < DS_W; sx++) {
+            uint32_t beh = g_tmp_behind[sy * DS_W + sx];
+            uint32_t frt = g_tmp_front[sy * DS_W + sx];
+            if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(beh)) beh = 0xffffffffu;
+            for (int dy = 0; dy < scale; dy++) {
+                int hy = sy * scale + dy;
+                uint32_t *dst = out_hd + hy * hd_w + x_off + sx * scale;
+                const uint32_t *gxr = g_gx.fb_front + hy * hd_w + x_off + sx * scale;
+                for (int dx = 0; dx < scale; dx++) {
+                    uint32_t p = beh;
+                    uint32_t px3 = gxr[dx], a = px3 >> 24;
+                    if (a >= 250u) p = 0xff000000u | (px3 & 0x00ffffffu);
+                    else if (a > 0u) {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((p >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((p >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (p & 0xffu) * ia) / 255u;
+                        p = 0xff000000u | (r << 16) | (g << 8) | b;
+                    }
+                    if (frt) p = frt;
+                    dst[dx] = p;
+                }
+            }
+        }
+    }
+
+    /* Full-width letterbox bar extension for City pan / cutscenes */
+    if (x_off > 0 && scene_mode != PSZ_SCENE_VN && scene_mode != PSZ_SCENE_SPLASH) {
+        for (int sy = 0; sy < DS_H; sy++) {
+            uint32_t fL = g_tmp_front[sy * DS_W + 2], fM = g_tmp_front[sy * DS_W + DS_W / 2], fR = g_tmp_front[sy * DS_W + DS_W - 3];
+            if (fL && fM && fR && (fL & 0xffffffu) == 0u && (fM & 0xffffffu) == 0u && (fR & 0xffffffu) == 0u) {
+                for (int dy = 0; dy < scale; dy++) {
+                    uint32_t *dst = out_hd + (sy * scale + dy) * hd_w;
+                    for (int hx = 0; hx < x_off; hx++) dst[hx] = 0xff000000u;
+                    for (int hx = x_off + DS_W * scale; hx < hd_w; hx++) dst[hx] = 0xff000000u;
+                }
+            }
+        }
+    }
+
+    if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+        int npix = hd_w * hd_h;
+        for (int i = 0; i < npix; i++) {
+            uint32_t p = out_hd[i];
+            uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+            if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+            else              { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+            out_hd[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+        }
+    }
+    int npix = hd_w * hd_h;
+    for (int i = 0; i < npix; i++) out_hd[i] = argb_to_rgba(out_hd[i]);
+}
+
+/* ---- Native 960x544 PS Vita Single-Screen UI Overlays ---- */
+static const char *kClassNames[14] = {
+    "HUMAR","HUMARL","RAMAR","RAMARL","FOMAR","FOMARL",
+    "HUNEWM","HUNEWEARL","FONEWM","FONEWEARL","HUCAST","HUCASEAL","RACAST","RACASEAL"
+};
+static const char *kRaceNames[3] = { "HUMAN", "CAST", "NEWMAN" };
+static const int   kRaceClasses[3][6] = {
+    {0,1,2,3,4,5}, {10,11,12,13,-1,-1}, {6,7,8,9,-1,-1}
+};
+
+static void draw_psz_win(uint32_t *fb, int x, int y, int w, int h, const char *title) {
+    fb_fill_rect(fb, x + 4, y + 5, w, h, 6, 12, 24, 120);
+    fb_fill_rect(fb, x, y, w, h, 168, 204, 232, 236);
+    for (int sy = y + 2; sy < y + h - 2; sy += 4) {
+        fb_fill_rect(fb, x + 2, sy, w - 4, 1, 118, 160, 198, 42);
+    }
+    fb_draw_rect(fb, x, y, w, h, 96, 134, 168, 255);
+    fb_draw_rect(fb, x + 1, y + 1, w - 2, h - 2, 224, 240, 252, 210);
+    int rib_h = 34;
+    int cut_w = (w * 80) / 100;
+    fb_fill_rect(fb, x + 2, y + 2, cut_w, rib_h, 42, 52, 72, 255);
+    fb_fill_rect(fb, x + 2 + cut_w, y + 2, 12, rib_h, 30, 40, 56, 255);
+    fb_fill_rect(fb, x + 2, y + 2 + rib_h, w - 4, 2, 42, 52, 72, 255);
+    if (title && title[0]) {
+        fb_draw_text(fb, x + 15, y + 13, 2, 0, 0, 0, 160, title);
+        fb_draw_text(fb, x + 14, y + 12, 2, 255, 255, 255, 255, title);
+    }
+}
+
+static void draw_psz_pill(uint32_t *fb, int x, int y, int w, int h, int sel,
+                          const char *left, const char *right, const char *sub) {
+    if (sel) {
+        fb_fill_rect(fb, x, y, w, h, 244, 178, 44, 255);
+        fb_fill_rect(fb, x + 2, y + 2, w - 4, h / 3, 248, 204, 72, 180);
+        fb_draw_rect(fb, x, y, w, h, 208, 128, 16, 255);
+        fb_fill_rect(fb, x + 8, y + h / 2 - 4, 8, 8, 26, 26, 42, 255);
+    } else {
+        fb_fill_rect(fb, x, y, w, h, 255, 255, 255, 226);
+        fb_draw_rect(fb, x, y, w, h, 150, 180, 210, 210);
+    }
+    int tx = x + (sel ? 24 : 12);
+    int my = (sub && sub[0]) ? (y + 7) : (y + (h - 14) / 2);
+    fb_draw_text(fb, tx, my, 2, 26, 26, 42, 255, left);
+    if (right && right[0]) {
+        int rw = fb_text_width(right, 2);
+        fb_draw_text(fb, x + w - rw - 10, my, 2, 42, 52, 72, 255, right);
+    }
+    if (sub && sub[0]) {
+        fb_draw_text(fb, tx, my + 18, 1, 52, 68, 88, 255, sub);
+    }
+}
+
+static void draw_hint_bar(uint32_t *fb, const char *txt) {
+    int tw = fb_text_width(txt, 1);
+    int bw = tw + 30;
+    int bx = (VITA_W - bw) / 2;
+    int by = VITA_H - 30;
+    fb_fill_rect(fb, bx, by, bw, 22, 168, 204, 232, 224);
+    fb_fill_rect(fb, bx, by, bw, 2, 42, 52, 72, 255);
+    fb_draw_rect(fb, bx, by, bw, 22, 112, 152, 188, 255);
+    fb_draw_text(fb, bx + 15, by + 8, 1, 26, 26, 42, 255, txt);
+}
+
+static void draw_pso_status_card(uint32_t *fb, const PszFrontendUiState *fe) {
+    const char *pname = "HUNTER";
+    if (fe->active_slot >= 0 && fe->active_slot < 3 && fe->slots[fe->active_slot].name[0]) {
+        pname = fe->slots[fe->active_slot].name;
+    }
+    int x = 10, y = 10, w = 204, h = 84;
+    fb_fill_rect(fb, x, y, w, h, 200, 215, 235, 238);
+    fb_draw_rect(fb, x, y, w, h, 120, 160, 210, 255);
+    fb_fill_rect(fb, x + 10, y + 11, 10, 10, 212, 48, 48, 255);
+    fb_draw_text(fb, x + 26, y + 10, 2, 26, 37, 64, 255, pname);
+    char lvbuf[16];
+    snprintf(lvbuf, sizeof(lvbuf), "LV%d", fe->play_lv > 0 ? fe->play_lv : 1);
+    fb_draw_text(fb, x + w - fb_text_width(lvbuf, 1) - 10, y + 14, 1, 43, 74, 120, 255, lvbuf);
+
+    int hp = fe->play_hp < 0 ? 0 : (fe->play_hp > fe->play_max_hp ? fe->play_max_hp : fe->play_hp);
+    int pp = fe->play_pp < 0 ? 0 : (fe->play_pp > fe->play_max_pp ? fe->play_max_pp : fe->play_pp);
+    int hp_w = fe->play_max_hp > 0 ? (hp * 116) / fe->play_max_hp : 116;
+    int pp_w = fe->play_max_pp > 0 ? (pp * 116) / fe->play_max_pp : 116;
+    char vb[24];
+    fb_draw_text(fb, x + 10, y + 38, 1, 74, 90, 120, 255, "HP");
+    fb_fill_rect(fb, x + 28, y + 37, 116, 10, 160, 174, 194, 255);
+    fb_fill_rect(fb, x + 28, y + 37, hp_w, 10, 40, 184, 72, 255);
+    snprintf(vb, sizeof(vb), "%d/%d", hp, fe->play_max_hp);
+    fb_draw_text(fb, x + w - fb_text_width(vb, 1) - 8, y + 38, 1, 26, 37, 64, 255, vb);
+
+    fb_draw_text(fb, x + 10, y + 58, 1, 74, 90, 120, 255, "PP");
+    fb_fill_rect(fb, x + 28, y + 57, 116, 10, 160, 174, 194, 255);
+    fb_fill_rect(fb, x + 28, y + 57, pp_w, 10, 40, 120, 216, 255);
+    snprintf(vb, sizeof(vb), "%d/%d", pp, fe->play_max_pp);
+    fb_draw_text(fb, x + w - fb_text_width(vb, 1) - 8, y + 58, 1, 26, 37, 64, 255, vb);
+}
+
+static void draw_pso_info_panel(uint32_t *fb, const PszFrontendUiState *fe, int compact) {
+    int x = compact ? 700 : 586;
+    int y = compact ? 264 : 278;
+    int w = compact ? 248 : 356;
+    int h = compact ? 254 : 234;
+    fb_fill_rect(fb, x, y, w, h, 200, 215, 235, 238);
+    fb_draw_rect(fb, x, y, w, h, 120, 160, 210, 255);
+    fb_fill_rect(fb, x + 2, y + 2, w - 4, 28, 50, 80, 130, 210);
+    char hdr[32];
+    snprintf(hdr, sizeof(hdr), "< L %d/4 R >", (g_pso_info_page & 3) + 1);
+    fb_draw_text(fb, x + (w - fb_text_width(hdr, 2)) / 2, y + 9, 2, 232, 238, 248, 255, hdr);
+
+    const char *pcls = "HUNTER";
+    if (fe->active_slot >= 0 && fe->active_slot < 3) {
+        int cid = fe->slots[fe->active_slot].class_id;
+        if (cid >= 0 && cid < 14) pcls = kClassNames[cid];
+    }
+    const char *keys[5];
+    char vals[5][32];
+    int pg = g_pso_info_page & 3;
+    if (pg == 0) {
+        keys[0]="LV";      snprintf(vals[0],32,"%d", fe->play_lv);
+        keys[1]="TYPE";    snprintf(vals[1],32,"%s", pcls);
+        keys[2]="EXP";     snprintf(vals[2],32,"%d", fe->play_exp);
+        keys[3]="NEXT LV"; snprintf(vals[3],32,"%d", fe->play_next_exp);
+        keys[4]="MESETA";  snprintf(vals[4],32,"%d", fe->play_meseta);
+    } else if (pg == 1) {
+        keys[0]="ATP";     snprintf(vals[0],32,"%d", fe->play_atp);
+        keys[1]="ATA";     snprintf(vals[1],32,"%d", fe->play_ata);
+        keys[2]="HP";      snprintf(vals[2],32,"%d/%d", fe->play_hp, fe->play_max_hp);
+        keys[3]="PP";      snprintf(vals[3],32,"%d/%d", fe->play_pp, fe->play_max_pp);
+        keys[4]="PB";      snprintf(vals[4],32,"%d%%", fe->play_pb);
+    } else if (pg == 2) {
+        keys[0]="DFP";     snprintf(vals[0],32,"%d", fe->play_dfp);
+        keys[1]="EVP";     snprintf(vals[1],32,"%d", fe->play_evp);
+        keys[2]="MST";     snprintf(vals[2],32,"%d", fe->play_mst);
+        keys[3]="CLASS";   snprintf(vals[3],32,"%s", pcls);
+        keys[4]="STATUS";  snprintf(vals[4],32,"%s", fe->play_hp > 0 ? "NORMAL" : "KO");
+    } else {
+        keys[0]="RES";     snprintf(vals[0],32,"%uX HD", g_res_scale);
+        keys[1]="FPS";     snprintf(vals[1],32,"%u FPS", g_fps_mode);
+        keys[2]="MESETA";  snprintf(vals[2],32,"%d", fe->play_meseta);
+        keys[3]="PB";      snprintf(vals[3],32,"%d%%", fe->play_pb);
+        keys[4]="PALETTE"; snprintf(vals[4],32,"PAGE %d", fe->pal_page == 1 ? 2 : 1);
+    }
+    int sc = compact ? 1 : 2;
+    int rh = compact ? 36 : 36;
+    for (int i = 0; i < 5; i++) {
+        int ry = y + 42 + i * rh;
+        fb_draw_text(fb, x + 14, ry, sc, 74, 90, 120, 255, keys[i]);
+        fb_draw_text(fb, x + w - fb_text_width(vals[i], sc) - 14, ry, sc, 26, 37, 64, 255, vals[i]);
+        if (i < 4) fb_fill_rect(fb, x + 12, ry + rh - 10, w - 24, 1, 100, 140, 190, 60);
+    }
+}
+
+static int get_start_submenu_blits(int hud_id, int out[3][8]) {
+    if (hud_id == 4 || hud_id == 5 || hud_id == 6) {
+        int b0[8] = { 0, 37, 166, 134,  234, 276, 286, 231 };
+        int b1[8] = { 166, 37, 90, 154, 532, 260, 155, 265 };
+        memcpy(out[0], b0, sizeof(b0)); memcpy(out[1], b1, sizeof(b1)); return 2;
+    }
+    if (hud_id == 3) {
+        int b0[8] = { 0, 37, 121, 134,   12, 156, 200, 222 };
+        int b1[8] = { 121, 37, 135, 86, 240, 290, 338, 215 };
+        int b2[8] = { 121, 123, 135, 68, 596, 312, 344, 173 };
+        memcpy(out[0], b0, sizeof(b0)); memcpy(out[1], b1, sizeof(b1)); memcpy(out[2], b2, sizeof(b2)); return 3;
+    }
+    if (hud_id == 11) {
+        int b0[8] = { 0, 37, 85, 114,   236, 282, 162, 217 };
+        int b1[8] = { 85, 37, 171, 154, 410, 262, 280, 252 };
+        memcpy(out[0], b0, sizeof(b0)); memcpy(out[1], b1, sizeof(b1)); return 2;
+    }
+    int b0[8] = { 0, 37, 256, 154,  238, 262, 444, 267 };
+    memcpy(out[0], b0, sizeof(b0)); return 1;
+}
+
+static const char *sm_item_name(int id) {
+    switch (id) {
+        case 0: return "EQUIP";
+        case 1: return "ITEMS";
+        case 2: return "PALETTE";
+        case 3: return "MAGS";
+        case 4: return "TECHS";
+        case 5: return "QUEST";
+        case 6: return "QUEST INFO";
+        case 7: return "ABANDON";
+        case 8: return "EVENT";
+        case 9: return "PARTY";
+        case 10: return "SYSTEM";
+        case 11: return "SAVE";
+        case 12: return "TITLE";
+        default: return "MENU";
+    }
+}
+
+static const char *hud_sub_label(int hud) {
+    switch (hud) {
+        case 3: return "PALETTE";
+        case 4: return "ITEMS";
+        case 5: return "EQUIP";
+        case 6: return "MAGS";
+        case 8: return "QUEST INFO";
+        case 9: return "QUEST";
+        case 11: return "TECHNIQUES";
+        case 12: return "SAVE";
+        case 13: return "SYSTEM";
+        case 17: return "PARTY";
+        case 18: return "EVENT";
+        default: return "MENU";
+    }
+}
+
+static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe) {
+    if (g_single_swapped) {
+        fb_fill_rect(fb, 0, 0, VITA_W, VITA_H, 4, 8, 18, 175);
+        int dw = (VITA_H * DS_W) / DS_H, dh = VITA_H;
+        int dx = (VITA_W - dw) / 2;
+        fb_blit_rgba_opaque(fb, g_fb_eng1_rgba, DS_W, DS_H, dx, 0, dw, dh);
+        draw_hint_bar(fb, "SELECT: RETURN TO SINGLE-SCREEN");
+        return;
+    }
+
+    if (fe->gs == 0) {
+        /* Title Screen emblem + blinking PRESS START */
+        const char *t1 = "PHANTASY STAR";
+        const char *t2 = "ZERO";
+        int w1 = fb_text_width(t1, 5);
+        int w2 = fb_text_width(t2, 6);
+        fb_draw_text(fb, (VITA_W - w1) / 2 + 3, 98, 5, 6, 12, 28, 200, t1);
+        fb_draw_text(fb, (VITA_W - w1) / 2, 95, 5, 240, 247, 255, 255, t1);
+        fb_fill_rect(fb, (VITA_W - 420) / 2, 144, 420, 3, 148, 210, 255, 220);
+        fb_draw_text(fb, (VITA_W - w2) / 2 + 3, 160, 6, 6, 12, 28, 200, t2);
+        fb_draw_text(fb, (VITA_W - w2) / 2, 157, 6, 152, 214, 255, 255, t2);
+        if (((fe->frame_tick >> 5) & 1) == 0) {
+            const char *ps = "PRESS START";
+            int pw = fb_text_width(ps, 3) + 44;
+            int px = (VITA_W - pw) / 2, py = 434;
+            fb_fill_rect(fb, px, py, pw, 42, 18, 34, 62, 215);
+            fb_draw_rect(fb, px, py, pw, 42, 132, 198, 246, 255);
+            fb_draw_text(fb, px + 22, py + 11, 3, 255, 255, 255, 255, ps);
+        }
+        return;
+    }
+
+    if (fe->gs == 3) {
+        if (fe->page_id == 0) {
+            draw_psz_win(fb, 24, 28, 412, 376, "SELECT FILE");
+            for (int i = 0; i < 3; i++) {
+                char l[48], r[24], s[48];
+                if (fe->slots[i].occupied) {
+                    const char *cn = (fe->slots[i].class_id >= 0 && fe->slots[i].class_id < 14) ? kClassNames[fe->slots[i].class_id] : "HUNTER";
+                    snprintf(l, sizeof(l), "%d. %s", i + 1, fe->slots[i].name[0] ? fe->slots[i].name : "HUNTER");
+                    snprintf(r, sizeof(r), "LV %d", fe->slots[i].level > 0 ? fe->slots[i].level : 1);
+                    snprintf(s, sizeof(s), "%s  %d MST", cn, fe->slots[i].meseta);
+                    draw_psz_pill(fb, 34, 74 + i * 58, 392, 50, fe->cursor == i, l, r, s);
+                } else {
+                    snprintf(l, sizeof(l), "%d. NEW CHARACTER", i + 1);
+                    draw_psz_pill(fb, 34, 74 + i * 58, 392, 50, fe->cursor == i, l, "", "EMPTY SAVE SLOT");
+                }
+            }
+            draw_psz_pill(fb, 34, 252, 392, 42, fe->cursor == 3, "OPTIONS", "", "");
+            draw_psz_pill(fb, 34, 302, 392, 42, fe->cursor == 4, "RETURN TO TITLE", "", "");
+            draw_hint_bar(fb, "X: SELECT   O: TITLE   L/R: ROTATE   SELECT+R: 1X/2X HD");
+            return;
+        }
+        if (fe->page_id == 2) {
+            draw_psz_win(fb, 24, 28, 412, 388, "SELECT MODE");
+            const char *modes[5] = { "STORY MODE", "MULTI-PLAY", "PLAY ALONE / WFC", "DRESSING ROOM", "DELETE CHARACTER" };
+            for (int i = 0; i < 5; i++) {
+                draw_psz_pill(fb, 34, 74 + i * 54, 392, 46, fe->cursor == i, modes[i], "", "");
+            }
+            draw_hint_bar(fb, "X: CONFIRM   O: CHANGE FILE   L/R: ROTATE");
+            return;
+        }
+        if (fe->page_id == 1) {
+            draw_psz_win(fb, 280, 170, 400, 196, "DELETE CHARACTER?");
+            draw_psz_pill(fb, 294, 224, 372, 46, fe->cursor == 0, "YES - DELETE", "", "");
+            draw_psz_pill(fb, 294, 282, 372, 46, fe->cursor != 0, "NO - CANCEL", "", "");
+            draw_hint_bar(fb, "X: CONFIRM   O: CANCEL");
+            return;
+        }
+    }
+
+    if (fe->gs == 9) {
+        if (fe->page_id == 0) {
+            if (fe->sub_cursor == 0) {
+                draw_psz_win(fb, 24, 28, 400, 260, "SELECT RACE");
+                for (int r = 0; r < 3; r++) {
+                    draw_psz_pill(fb, 34, 76 + r * 58, 380, 48, fe->cursor == r, kRaceNames[r], "", "");
+                }
+                draw_hint_bar(fb, "X: NEXT CLASS   O: FILE SELECT");
+            } else {
+                int ri = fe->sub_cursor - 1;
+                if (ri < 0) ri = 0; else if (ri > 2) ri = 2;
+                int cnt = (ri == 0) ? 6 : 4;
+                draw_psz_win(fb, 24, 28, 400, 74 + cnt * 52, "SELECT CLASS");
+                for (int i = 0; i < cnt; i++) {
+                    int cid = kRaceClasses[ri][i];
+                    draw_psz_pill(fb, 34, 74 + i * 50, 380, 44, fe->cursor == i, kClassNames[cid], "", "");
+                }
+                draw_hint_bar(fb, "X: CUSTOMIZE   O: RACE SELECT");
+            }
+            return;
+        }
+        if (fe->page_id == 1) {
+            const char *lbls[7] = { "HEAD STYLE", "HAIR COLOR", "COSTUME", "SKIN COLOR", "VOICE TYPE", "MAG COLOR", "NEXT: NAME >" };
+            int vals[6] = { fe->cc_head, fe->cc_hair_col, fe->cc_costume, fe->cc_skin, fe->cc_voice, fe->cc_mag_col };
+            int maxv[6] = { 3, 2, 4, 2, 8, 4 };
+            int nrows = fe->dressing_room ? 6 : 7;
+            draw_psz_win(fb, 24, 24, 400, 74 + nrows * 48, fe->dressing_room ? "DRESSING ROOM" : "CUSTOMIZE");
+            for (int i = 0; i < nrows; i++) {
+                int is_act = (i == 6 || (fe->dressing_room && i == 5));
+                char tag[16] = "";
+                if (!is_act) snprintf(tag, sizeof(tag), "< %d/%d >", (vals[i] % maxv[i]) + 1, maxv[i]);
+                draw_psz_pill(fb, 34, 70 + i * 46, 380, 40, fe->cursor == i,
+                              (fe->dressing_room && i == 5) ? "SAVE CHANGES >" : lbls[i], tag, "");
+            }
+            draw_hint_bar(fb, "LEFT/RIGHT: CHANGE   X: NEXT   SQ: VOICE   L/R: ROTATE   O: BACK");
+            return;
+        }
+        if (fe->page_id == 2) {
+            /* Touchable Name Entry keyboard */
+            int dw = 480, dh = 360;
+            int dx = (VITA_W - dw) / 2, dy = (VITA_H - dh) / 2 - 12;
+            fb_fill_rect(fb, dx - 3, dy - 3, dw + 6, dh + 6, 20, 36, 64, 220);
+            fb_blit_rgba_opaque(fb, g_fb_eng1_rgba, DS_W, DS_H, dx, dy, dw, dh);
+            draw_hint_bar(fb, "TOUCH OR D-PAD+X: TYPE   O: BACKSPACE   START: FINISH");
+            return;
+        }
+        if (fe->page_id == 3) {
+            draw_psz_win(fb, 24, 28, 412, 260, "CONFIRM CHARACTER");
+            draw_psz_pill(fb, 34, 80, 392, 48, fe->cursor == 0, "YES - BEGIN ADVENTURE", "", fe->cc_name[0] ? fe->cc_name : "HUNTER");
+            draw_psz_pill(fb, 34, 142, 392, 48, fe->cursor != 0, "NO - EDIT NAME", "", "");
+            draw_hint_bar(fb, "X: CONFIRM   O: BACK");
+            return;
+        }
+    }
+
+    if (fe->gs == 10) {
+        draw_psz_win(fb, 24, 28, 440, 260, "OPTIONS");
+        char rbuf[32], fbuf[32];
+        snprintf(rbuf, sizeof(rbuf), "%uX HD", g_res_scale);
+        snprintf(fbuf, sizeof(fbuf), "%u FPS", g_fps_mode);
+        draw_psz_pill(fb, 34, 78, 420, 46, fe->cursor == 0, "3D RESOLUTION (SELECT+R)", rbuf, "");
+        draw_psz_pill(fb, 34, 134, 420, 46, fe->cursor == 1, "FRAME RATE (SELECT+L)", fbuf, "");
+        draw_psz_pill(fb, 34, 190, 420, 46, fe->cursor >= 2, "RETURN TO SELECT FILE", "O: BACK", "");
+        draw_hint_bar(fb, "SELECT+R: TOGGLE 1X/2X   SELECT+L: 30/60 FPS   O: BACK");
+        return;
+    }
+
+    if (fe->gs == 8) {
+        draw_hint_bar(fb, "X: SELECT   O: BACK   L/R: TAB   TOUCH CENTER MENU");
+        return;
+    }
+
+    if (fe->gs == 12) {
+        fb_fill_rect(fb, VITA_W - 186, 12, 172, 28, 18, 30, 52, 200);
+        fb_draw_rect(fb, VITA_W - 186, 12, 172, 28, 124, 178, 224, 230);
+        fb_draw_text(fb, VITA_W - 174, 22, 1, 236, 246, 255, 255, "TRI: SKIP   SQ: LOG");
+        return;
+    }
+
+    if (fe->gs == 1) {
+        if (fe->hud_id == 14 || fe->hud_id == 15) {
+            int dw = 460, dh = 345;
+            int dx = (VITA_W - dw) / 2, dy = VITA_H - dh - 18;
+            fb_fill_rect(fb, dx - 2, dy - 2, dw + 4, dh + 4, 104, 200, 255, 200);
+            fb_blit_rgba_opaque(fb, g_fb_eng1_rgba, DS_W, DS_H, dx, dy, dw, dh);
+            return;
+        }
+        if (fe->hud_id == 1) {
+            /* PSO L-Shaped Start Menu (psz-godot StartMenu.tsx) */
+            fb_fill_rect(fb, 0, 0, 224, 256, 40, 60, 100, 210);
+            fb_fill_rect(fb, 0, 256, VITA_W, VITA_H - 256, 40, 60, 100, 210);
+            fb_fill_rect(fb, 224, 0, 2, 256, 100, 150, 210, 185);
+            fb_fill_rect(fb, 224, 256, VITA_W - 224, 2, 100, 150, 210, 185);
+            draw_pso_status_card(fb, fe);
+
+            int is_main = (fe->sm_state == 2);
+            int cur = is_main ? fe->sm_cursor : fe->sm_sub_cursor;
+            int cnt = fe->sm_count;
+            if (cnt < 0) cnt = 0; else if (cnt > 9) cnt = 9;
+            int ly = 104;
+            if (fe->sm_state == 5 || fe->sm_state == 9 || fe->sm_state == 10) {
+                fb_fill_rect(fb, 10, ly, 204, 28, 50, 75, 120, 236);
+                fb_draw_rect(fb, 10, ly, 204, 28, 100, 150, 210, 255);
+                fb_draw_text(fb, 20, ly + 7, 2, 232, 238, 248, 255, fe->sm_state == 5 ? "QUEST" : "SYSTEM");
+                ly += 34;
+            }
+            int list_h = cnt * 32 + 8;
+            if (list_h < 40) list_h = 40;
+            fb_fill_rect(fb, 10, ly, 204, list_h, 200, 215, 235, 238);
+            fb_draw_rect(fb, 10, ly, 204, list_h, 120, 160, 210, 255);
+            for (int i = 0; i < cnt; i++) {
+                int ry = ly + 4 + i * 32;
+                int sel = (i == cur);
+                int en = (fe->sm_enabled[i] != 0);
+                if (sel) fb_fill_rect(fb, 12, ry, 200, 30, 224, 136, 32, 255);
+                uint8_t tr = sel ? 255 : (en ? 26 : 112);
+                uint8_t tg = sel ? 255 : (en ? 37 : 124);
+                uint8_t tb = sel ? 255 : (en ? 64 : 144);
+                fb_draw_text(fb, 22, ry + 8, 2, tr, tg, tb, 255, sm_item_name(fe->sm_ids[i]));
+            }
+            draw_pso_info_panel(fb, fe, 0);
+            fb_draw_text(fb, 236, VITA_H - 18, 1, 200, 222, 248, 220,
+                         "UP/DOWN: NAVIGATE   X: SELECT   O/START: CLOSE   L/R: INFO PAGE");
+            return;
+        }
+        if (fe->hud_id >= 2) {
+            /* PSO L-Shaped Start Menu Submenus: ZERO PiP! Extracted wallpaper-free DS cards */
+            fb_fill_rect(fb, 0, 0, 224, 256, 40, 60, 100, 210);
+            fb_fill_rect(fb, 0, 256, VITA_W, VITA_H - 256, 40, 60, 100, 210);
+            fb_fill_rect(fb, 224, 0, 2, 256, 100, 150, 210, 185);
+            fb_fill_rect(fb, 224, 256, VITA_W - 224, 2, 100, 150, 210, 185);
+            draw_pso_status_card(fb, fe);
+            fb_fill_rect(fb, 10, 104, 204, 30, 50, 75, 120, 236);
+            fb_draw_rect(fb, 10, 104, 204, 30, 100, 150, 210, 255);
+            fb_draw_text(fb, 20, 112, 2, 232, 238, 248, 255, hud_sub_label(fe->hud_id));
+            if (fe->hud_id != 3) draw_pso_info_panel(fb, fe, 1);
+
+            int blits[3][8];
+            int nb = get_start_submenu_blits(fe->hud_id, blits);
+            for (int i = 0; i < nb; i++) {
+                fb_blit_rgba_alpha(fb, g_fb_eng1_alpha_rgba, DS_W,
+                                   blits[i][0], blits[i][1], blits[i][2], blits[i][3],
+                                   blits[i][4], blits[i][5], blits[i][6], blits[i][7]);
+            }
+            fb_draw_text(fb, 236, VITA_H - 18, 1, 200, 222, 248, 220,
+                         "D-PAD: NAVIGATE   X: SELECT   O: BACK   L/R: DETAIL   START: CLOSE");
+            return;
+        }
+        /* Live Field Gameplay (HUD[0]): Official DS Engine B HUD[0] widgets on the 3 corners! */
+        fb_blit_rgba_alpha(fb, g_fb_eng1_alpha_rgba, DS_W, 0, 2, 128, 58, 12, 10, 256, 116);
+        fb_blit_rgba_alpha(fb, g_fb_eng1_alpha_rgba, DS_W, 128, 98, 91, 94, VITA_W - 136 - 12, 10, 136, 141);
+        fb_blit_rgba_alpha(fb, g_fb_eng1_alpha_rgba, DS_W, 128, 2, 128, 58, VITA_W - 256 - 12, VITA_H - 116 - 12, 256, 116);
+        const char *pname = (fe->active_slot >= 0 && fe->active_slot < 3 && fe->slots[fe->active_slot].name[0])
+                          ? fe->slots[fe->active_slot].name : "HUNTER";
+        char shelf[48];
+        snprintf(shelf, sizeof(shelf), "%s %d MST", pname, fe->play_meseta);
+        int sw = fb_text_width(shelf, 1) + 14;
+        fb_fill_rect(fb, 174, 9, sw, 16, 24, 42, 72, 226);
+        fb_draw_rect(fb, 174, 9, sw, 16, 132, 188, 232, 200);
+        fb_draw_text(fb, 181, 14, 1, 240, 248, 255, 255, shelf);
+    }
+}
+
+/* ---- Input + Frame Presentation ---- */
+static uint32_t g_prev_btns = 0;
+
+static void poll_vita_input(struct w2c_env *env) {
+    SceCtrlData pad;
+    memset(&pad, 0, sizeof(pad));
+    sceCtrlPeekBufferPositive(0, &pad, 1);
+
+    uint32_t b = pad.buttons;
+    uint32_t newly = b & ~g_prev_btns;
+    g_prev_btns = b;
+
+    /* System hotkeys when holding SELECT */
+    if (b & SCE_CTRL_SELECT) {
+        if (newly & SCE_CTRL_START) {
+            g_running = 0;
+            return;
+        }
+        if (newly & SCE_CTRL_RTRIGGER) {
+            g_res_scale = (g_res_scale == 1u) ? 2u : 1u;
+            gx_set_viewport_mode((int)g_res_scale, (int)g_base_w);
+            return;
+        }
+        if (newly & SCE_CTRL_LTRIGGER) {
+            g_fps_mode = (g_fps_mode == 30u) ? 60u : 30u;
+            return;
+        }
+    }
+    if ((newly & SCE_CTRL_SELECT) && !(b & (SCE_CTRL_RTRIGGER | SCE_CTRL_LTRIGGER | SCE_CTRL_START))) {
+        g_single_swapped = !g_single_swapped;
+    }
+
+    /* InfoPanel page toggle on PSO Start Menu (GS 1 HUD[1]) */
+    if (g_fe.gs == 1 && g_fe.hud_id == 1) {
+        if (newly & SCE_CTRL_LTRIGGER) g_pso_info_page = (g_pso_info_page + 3) & 3;
+        if (newly & SCE_CTRL_RTRIGGER) g_pso_info_page = (g_pso_info_page + 1) & 3;
+    }
+
+    /* Map Vita buttons + Left/Right analog sticks -> DS active-low KEYINPUT + KEYXY */
+    uint16_t ki = 0x03ffu;
+    uint16_t kxy = 0x2c00u;
+    if (b & SCE_CTRL_CROSS)    ki &= ~(1u << 0); /* A */
+    if (b & SCE_CTRL_CIRCLE)   ki &= ~(1u << 1); /* B */
+    if (b & SCE_CTRL_START)    ki &= ~(1u << 3); /* START */
+    if (b & SCE_CTRL_RIGHT)    ki &= ~(1u << 4);
+    if (b & SCE_CTRL_LEFT)     ki &= ~(1u << 5);
+    if (b & SCE_CTRL_UP)       ki &= ~(1u << 6);
+    if (b & SCE_CTRL_DOWN)     ki &= ~(1u << 7);
+    if (b & SCE_CTRL_RTRIGGER) ki &= ~(1u << 8); /* R */
+    if (b & SCE_CTRL_LTRIGGER) ki &= ~(1u << 9); /* L */
+    if (b & SCE_CTRL_TRIANGLE) kxy |= (1u << 0); /* X (active-high? check DS KEYXY: active-low bits 0,1!) */
+    /* Wait: DS EXTKEYIN (0x027fffa8) is active-LOW for X (bit 0) and Y (bit 1); 0x2c00 has bits 0,1 = 0 -> pressed?
+     * Check host_web.c: default idle is 0x2c00u, wait — let's match index.html's exact KEYXY encoding!
+     * In index.html: keyxy = 0x2c00 | (X?0:1) | (Y?0:2) -> Wait: let's check index.html!
+     * Idle: kxy = 0x2c03 (bits 0 and 1 = 1 when released, 0 when pressed!) */
+    kxy = 0x2c03u;
+    if (b & SCE_CTRL_TRIANGLE) kxy &= ~(1u << 0); /* X */
+    if (b & SCE_CTRL_SQUARE)   kxy &= ~(1u << 1); /* Y */
+
+    /* Left Analog Stick -> DS D-Pad */
+    int lx = (int)pad.lx - 128;
+    int ly = (int)pad.ly - 128;
+    if (lx > 42)  ki &= ~(1u << 4);
+    if (lx < -42) ki &= ~(1u << 5);
+    if (ly < -42) ki &= ~(1u << 6);
+    if (ly > 42)  ki &= ~(1u << 7);
+
+    /* Right Analog Stick -> L/R Camera Rotate */
+    int rx = (int)pad.rx - 128;
+    if (rx < -48) ki &= ~(1u << 9);
+    if (rx > 48)  ki &= ~(1u << 8);
+
+    env->cur_keyinput = ki;
+    env->cur_keyxy    = kxy;
+
+    /* Front capacitive touchscreen (1920x1088 -> 960x544 -> DS 256x192 hitboxes) */
+    SceTouchData td;
+    memset(&td, 0, sizeof(td));
+    env->touch_down = 0;
+    if (sceTouchPeek(SCE_TOUCH_PORT_FRONT, &td, 1) > 0 && td.reportNum > 0) {
+        int vx = td.report[0].x / 2;
+        int vy = td.report[0].y / 2;
+        if (g_single_swapped) {
+            int dw = (VITA_H * DS_W) / DS_H;
+            int dx0 = (VITA_W - dw) / 2;
+            if (vx >= dx0 && vx < dx0 + dw) {
+                env->touch_x = (uint16_t)(((vx - dx0) * DS_W) / dw);
+                env->touch_y = (uint16_t)((vy * DS_H) / VITA_H);
+                env->touch_down = 1;
+            }
+        } else if (g_fe.gs == 8) {
+            int bx0 = (VITA_W * 312) / 1000, bx1 = (VITA_W * 796) / 1000;
+            int by0 = (VITA_H * 80) / 1000,  by1 = (VITA_H * 860) / 1000;
+            int bw = bx1 - bx0, bh = by1 - by0;
+            int aw = bw, ah = (aw * DS_H) / DS_W;
+            if (ah > bh) { ah = bh; aw = (ah * DS_W) / DS_H; }
+            int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+            if (vx >= ax0 && vx < ax0 + aw && vy >= ay0 && vy < ay0 + ah) {
+                env->touch_x = (uint16_t)(((vx - ax0) * DS_W) / aw);
+                env->touch_y = (uint16_t)(((vy - ay0) * DS_H) / ah);
+                env->touch_down = 1;
+            }
+        } else if (g_fe.gs == 1 && g_fe.hud_id >= 2 && g_fe.hud_id != 14 && g_fe.hud_id != 15) {
+            int blits[3][8];
+            int nb = get_start_submenu_blits(g_fe.hud_id, blits);
+            for (int i = 0; i < nb; i++) {
+                int dx = blits[i][4], dy = blits[i][5], dw = blits[i][6], dh = blits[i][7];
+                if (vx >= dx && vx < dx + dw && vy >= dy && vy < dy + dh) {
+                    env->touch_x = (uint16_t)(blits[i][0] + ((vx - dx) * blits[i][2]) / dw);
+                    env->touch_y = (uint16_t)(blits[i][1] + ((vy - dy) * blits[i][3]) / dh);
+                    env->touch_down = 1;
+                    break;
+                }
+            }
+        } else if (g_fe.gs == 9 && g_fe.page_id == 2) {
+            int dw = 480, dh = 360, dx = (VITA_W - dw) / 2, dy = (VITA_H - dh) / 2 - 12;
+            if (vx >= dx && vx < dx + dw && vy >= dy && vy < dy + dh) {
+                env->touch_x = (uint16_t)(((vx - dx) * DS_W) / dw);
+                env->touch_y = (uint16_t)(((vy - dy) * DS_H) / dh);
+                env->touch_down = 1;
+            }
+        }
+    }
+
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(env->cur_keyinput & 0xffu);
+    m->data[DS_KEYINPUT_ADDR + 1] = (uint8_t)(env->cur_keyinput >> 8);
+    m->data[DS_KEYXY_ADDR + 0]    = (uint8_t)(env->cur_keyxy & 0xffu);
+    m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(env->cur_keyxy >> 8);
+}
+
+static void present_vita_frame(struct w2c_env *env) {
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    g_swap_lcd = (rd16(m->data, DS_IO_BASE + 0x304) >> 15) & 1u;
+
+    u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+    if (fe_ptr && (uint64_t)fe_ptr + sizeof(PszFrontendUiState) <= m->size) {
+        memcpy(&g_fe, m->data + fe_ptr, sizeof(PszFrontendUiState));
+    } else {
+        memset(&g_fe, 0, sizeof(g_fe));
+        g_fe.gs = -1;
+    }
+    g_gamestate = g_fe.gs;
+
+    int scene_mode = psz_select_single_scene_mode(1, g_single_swapped != 0u, g_fe.gs, g_fe.page_id);
+    gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode, g_fe.gs));
+    gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
+
+    int sc = (g_res_scale >= 1u && g_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_res_scale : 1;
+    int bw = gx_clamp_base_w((int)g_base_w);
+    render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, bw, scene_mode);
+
+    int want_hud0 = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id <= 0);
+    int want_sub  = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id >= 2 && g_fe.hud_id != 14 && g_fe.hud_id != 15);
+    int need_e1   = (g_single_swapped || want_hud0 || want_sub ||
+                     (g_fe.gs == 1 && (g_fe.hud_id == 14 || g_fe.hud_id == 15)) ||
+                     (g_fe.gs == 9 && g_fe.page_id == 2));
+    if (need_e1) {
+        render_ds_screen_ex(m->data, 1, g_fb_eng1_rgba, 16u);
+        if (want_hud0) psz_extract_eng1_hud_widgets(g_fb_eng1_rgba, g_fb_eng1_alpha_rgba);
+        else if (want_sub) psz_extract_eng1_start_submenu(g_fb_eng1_rgba, g_fb_eng1_alpha_rgba, 1);
+    }
+
+    uint32_t *fb = g_disp_buf[g_disp_idx];
+    fb_blit_rgba_opaque(fb, g_fb_eng0_hd, bw * sc, DS_H * sc, 0, 0, VITA_W, VITA_H);
+    render_vita_overlays(fb, &g_fe);
+
+    SceDisplayFrameBuf dfb;
+    memset(&dfb, 0, sizeof(dfb));
+    dfb.size = sizeof(dfb);
+    dfb.base = fb;
+    dfb.pitch = VITA_STRIDE;
+    dfb.pixelformat = SCE_DISPLAY_PIXELFORMAT_A8B8G8R8;
+    dfb.width = VITA_W;
+    dfb.height = VITA_H;
+    sceDisplaySetFrameBuf(&dfb, SCE_DISPLAY_SETBUF_NEXTFRAME);
+    sceDisplayWaitVblankStart();
+    g_disp_idx ^= 1;
+    env->frame_count++;
+}
+
+/* ---- 3D GX MMIO + FIFO Hooks ---- */
+void psz_gx_mmio_write32(uint8_t *ram, uint32_t addr, uint32_t val) {
+    gx_process_mmio_write32(ram, addr, val);
+}
+
+void w2c_env_psz_host_gx_fifo(struct w2c_env *env, u32 src_ptr, u32 byte_len) {
+    if (!env || !env->game || !src_ptr || byte_len < 4) return;
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    uint32_t words = byte_len >> 2;
+    if ((uint64_t)src_ptr + (uint64_t)words * 4u > m->size) return;
+    for (uint32_t i = 0; i < words; i++) {
+        psz_gx_mmio_write32(m->data, 0x04000400u, rd32(m->data, src_ptr + i * 4u));
+    }
+}
+
+/* ---- wasm2c Host Import Implementations (env module) ---- */
+void w2c_env_psz_host_log(struct w2c_env *env, u32 msg_ptr) { (void)env; (void)msg_ptr; }
+void w2c_env_psz_host_log_hex(struct w2c_env *env, u32 tag_ptr, u32 a, u32 b) { (void)env; (void)tag_ptr; (void)a; (void)b; }
+void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) { (void)env; (void)name_ptr; }
+
+void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    if (env->vblank_pumped_this_frame == 0) {
+        poll_vita_input(env);
+        present_vita_frame(env);
+    } else if (env->vblank_pumped_this_frame == 1 && g_fps_mode == 60u && g_gamestate == 1) {
+        poll_vita_input(env);
+        present_vita_frame(env);
+    } else {
+        sceDisplayWaitVblankStart();
+        env->frame_count++;
+    }
+    env->vblank_pumped_this_frame++;
+}
+
+static uint64_t ds_ticks(struct w2c_env *env) {
+    uint64_t now_us = sceKernelGetProcessTimeWide();
+    uint64_t elapsed = (now_us >= env->t0_us) ? (now_us - env->t0_us) : 0ULL;
+    return (elapsed * 523656ULL) / 1000000ULL;
+}
+
+u32 w2c_env_psz_host_get_ticks_lo(struct w2c_env *env) { return (u32)(ds_ticks(env) & 0xffffffffULL); }
+u32 w2c_env_psz_host_get_ticks_hi(struct w2c_env *env) { return (u32)(ds_ticks(env) >> 32); }
+
+u32 w2c_env_psz_host_fs_open(struct w2c_env *env, u32 path_ptr) {
+    const char *rel = (const char *)mem_ptr(env, path_ptr);
+    if (!rel) return (u32)-1;
+    while (*rel == '/') rel++;
+    int fid = nds_fnt_find_file_id(env, rel);
+    if (fid < 0) return (u32)-1;
+    uint32_t fs = 0, fsz = 0;
+    if (!rom_fid_bounds(env, (uint32_t)fid, &fs, &fsz)) return (u32)-1;
+    env->rom_seek_pos = 0;
+    return 0x40000000u | (uint32_t)fid;
+}
+u32 w2c_env_psz_host_fs_open_by_id(struct w2c_env *env, u32 file_id) {
+    uint32_t fs = 0, fsz = 0;
+    if (!rom_fid_bounds(env, file_id, &fs, &fsz)) return (u32)-1;
+    env->rom_seek_pos = 0;
+    return 0x40000000u | file_id;
+}
+u32 w2c_env_psz_host_fs_close(struct w2c_env *env, u32 handle) {
+    (void)env;
+    return (handle & 0x40000000u) ? 1u : 0u;
+}
+u32 w2c_env_psz_host_fs_read(struct w2c_env *env, u32 handle, u32 dst_ptr, u32 len) {
+    uint8_t *dst = mem_ptr(env, dst_ptr);
+    if (!dst || !(handle & 0x40000000u)) return (u32)-1;
+    uint32_t fstart = 0, fsize = 0;
+    if (!rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize)) return (u32)-1;
+    if (env->rom_seek_pos >= fsize) return 0;
+    uint32_t avail = fsize - env->rom_seek_pos;
+    uint32_t to_read = (len < avail) ? len : avail;
+    int got = vita_rom_read(env, fstart + env->rom_seek_pos, dst, to_read);
+    env->rom_seek_pos += (uint32_t)got;
+    return (u32)got;
+}
+u32 w2c_env_psz_host_fs_seek(struct w2c_env *env, u32 handle, u32 off, u32 mode) {
+    int32_t soff = (int32_t)off;
+    if (!(handle & 0x40000000u)) return 0;
+    uint32_t fstart = 0, fsize = 0;
+    if (!rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize)) return 0;
+    int64_t np = env->rom_seek_pos;
+    if (mode == 0) np = soff;
+    else if (mode == 1) np += soff;
+    else if (mode == 2) np = (int64_t)fsize + soff;
+    if (np < 0) np = 0;
+    if (np > (int64_t)fsize) np = fsize;
+    env->rom_seek_pos = (uint32_t)np;
+    return 1;
+}
+u32 w2c_env_psz_host_fs_size(struct w2c_env *env, u32 handle) {
+    if (!(handle & 0x40000000u)) return 0;
+    uint32_t fstart = 0, fsize = 0;
+    return rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize) ? fsize : 0u;
+}
+u32 w2c_env_psz_host_fs_tell(struct w2c_env *env, u32 handle) {
+    return (handle & 0x40000000u) ? env->rom_seek_pos : 0u;
+}
+u32 w2c_env_psz_host_debug_flags(struct w2c_env *env) { (void)env; return 0; }
+u32 w2c_env_psz_host_overlay_load(struct w2c_env *env, u32 ov_id) { (void)env; (void)ov_id; return 1; }
+
+u32 w2c_env_psz_host_save_read(struct w2c_env *env, u32 off, u32 dst_ptr, u32 len) {
+    if (off >= SAVE_BYTES) return 0;
+    if (off + len > SAVE_BYTES) len = SAVE_BYTES - off;
+    uint8_t *dst = mem_ptr(env, dst_ptr);
+    if (!dst) return 0;
+    memcpy(dst, g_save_buf + off, len);
+    return len;
+}
+u32 w2c_env_psz_host_save_write(struct w2c_env *env, u32 off, u32 src_ptr, u32 len) {
+    if (off >= SAVE_BYTES) return 0;
+    if (off + len > SAVE_BYTES) len = SAVE_BYTES - off;
+    const uint8_t *src = mem_ptr(env, src_ptr);
+    if (!src) return 0;
+    memcpy(g_save_buf + off, src, len);
+    g_save_dirty = 1;
+    vita_save_flush();
+    return len;
+}
+u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
+    uint8_t *p = mem_ptr(env, out_ptr);
+    if (!p) return 0;
+    uint16_t vals[4] = { env->touch_x, env->touch_y, env->touch_down, 0 };
+    memcpy(p, vals, sizeof(vals));
+    return env->touch_down;
+}
+
+/* Netplay stubs (offline-first Vita build) */
+u32  w2c_env_psz_host_net_host(struct w2c_env *e, u32 a, u32 b) { (void)e;(void)a;(void)b; return 0; }
+u32  w2c_env_psz_host_net_scan(struct w2c_env *e) { (void)e; return 0; }
+u32  w2c_env_psz_host_net_join(struct w2c_env *e, u32 a) { (void)e;(void)a; return 0; }
+void w2c_env_psz_host_net_disconnect(struct w2c_env *e) { (void)e; }
+void w2c_env_psz_host_net_set_entry(struct w2c_env *e, u32 a) { (void)e;(void)a; }
+u32  w2c_env_psz_host_net_send(struct w2c_env *e, u32 a, u32 b) { (void)e;(void)a;(void)b; return 0; }
+u32  w2c_env_psz_host_net_poll(struct w2c_env *e, u32 a, u32 b) { (void)e;(void)a;(void)b; return 0; }
+
+/* ---- Audio Host Imports (mutex-guarded with Vita SceAudioOut thread) ---- */
+static void aud_lock(void)   { if (g_aud_mtx >= 0) sceKernelLockMutex(g_aud_mtx, 1, NULL); }
+static void aud_unlock(void) { if (g_aud_mtx >= 0) sceKernelUnlockMutex(g_aud_mtx, 1); }
+
+void w2c_env_psz_host_snd_init(struct w2c_env *env) { (void)env; aud_lock(); psz_audio_init_state(); aud_unlock(); }
+
+u32 w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 slot, u32 path_ptr) {
+    const char *raw = (const char *)mem_ptr(env, path_ptr);
+    if (!raw || slot >= PSZ_AUDIO_MAX_SDATS) return 0;
+    const char *path = raw;
+    if (path[0] == 'r' && path[1] == 'o' && path[2] == 'm' && path[3] == ':') path += 4;
+    while (*path == '/') path++;
+    int fid = nds_fnt_find_file_id(env, path);
+    uint32_t fo = 0, fl = 0;
+    if (fid < 0 || !rom_fid_bounds(env, (uint32_t)fid, &fo, &fl) || fl < 64) return 0;
+    uint8_t *buf = (uint8_t *)malloc(fl);
+    if (!buf) return 0;
+    vita_rom_read(env, fo, buf, fl);
+    aud_lock();
+    int ok = psz_audio_load_sdat_mem((int)slot, path, buf, fl, 1);
+    aud_unlock();
+    if (!ok) free(buf);
+    return ok ? 1u : 0u;
+}
+void w2c_env_psz_host_snd_select_sdat(struct w2c_env *e, u32 s) { (void)e; aud_lock(); if (s < PSZ_AUDIO_MAX_SDATS) g_audio.cur_sdat = (int)s; aud_unlock(); }
+u32  w2c_env_psz_host_snd_play_seq(struct w2c_env *e, u32 h, u32 n) { (void)e; aud_lock(); int r = psz_audio_start_seq(h, n); aud_unlock(); return (u32)r; }
+u32  w2c_env_psz_host_snd_play_seqarc(struct w2c_env *e, u32 h, u32 a, u32 i) { (void)e; aud_lock(); int r = psz_audio_start_seqarc(h, a, i); aud_unlock(); return (u32)r; }
+u32  w2c_env_psz_host_snd_play_strm(struct w2c_env *e, u32 h, u32 n, u32 p) { (void)e; aud_lock(); int r = psz_audio_start_strm(h, n, p); aud_unlock(); return (u32)r; }
+void w2c_env_psz_host_snd_stop(struct w2c_env *e, u32 h, u32 f) { (void)e; aud_lock(); psz_audio_stop_handle(h, (int)f); aud_unlock(); }
+void w2c_env_psz_host_snd_stop_all(struct w2c_env *e, u32 f) { (void)e; aud_lock(); psz_audio_stop_all((int)f); aud_unlock(); }
+void w2c_env_psz_host_snd_set_vol(struct w2c_env *e, u32 h, u32 v, u32 f) { (void)e; aud_lock(); if ((int)f > 0) psz_audio_move_vol(h, (int)v, (int)f); else psz_audio_set_vol(h, (int)v); aud_unlock(); }
+void w2c_env_psz_host_snd_set_pan(struct w2c_env *e, u32 h, u32 m, u32 p) { (void)e; aud_lock(); psz_audio_set_pan(h, m, (int)(int32_t)p); aud_unlock(); }
+void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *e, u32 v) { (void)e; aud_lock(); int iv = (int)v; if (iv < 0) iv = 0; if (iv > 127) iv = 127; g_audio.master_vol = (float)iv / 127.0f; aud_unlock(); }
+u32  w2c_env_psz_host_snd_is_active(struct w2c_env *e, u32 h) { (void)e; aud_lock(); u32 r = (u32)psz_audio_is_active(h); aud_unlock(); return r; }
+u32  w2c_env_psz_host_snd_var(struct w2c_env *e, u32 h, u32 v, u32 w, u32 x) {
+    (void)e;
+    aud_lock();
+    u32 r = 0u;
+    if (w) psz_audio_write_var(h, (int)v, (int16_t)x);
+    else   r = (u32)(int32_t)psz_audio_read_var(h, (int)v);
+    aud_unlock();
+    return r;
+}
+u32  w2c_env_psz_host_fps_mode(struct w2c_env *e) { (void)e; return g_fps_mode; }
+
+static int vita_audio_thread(SceSize args, void *argp) {
+    (void)args; (void)argp;
+    int port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_BGM, AUDIO_SAMPLES, 44100, SCE_AUDIO_OUT_MODE_STEREO);
+    if (port < 0) return 0;
+    int vols[2] = { SCE_AUDIO_VOLUME_0DB, SCE_AUDIO_VOLUME_0DB };
+    sceAudioOutSetVolume(port, SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH, vols);
+    int bi = 0;
+    while (g_running) {
+        aud_lock();
+        psz_audio_mix_s16(g_aud_pcm[bi], AUDIO_SAMPLES);
+        aud_unlock();
+        sceAudioOutOutput(port, g_aud_pcm[bi]);
+        bi ^= 1;
+    }
+    sceAudioOutReleasePort(port);
+    return 0;
+}
+
+/* ---- ROM Auto-Discovery + Setup Screen ---- */
+static int check_rom_path(const char *path, SceUID *fd_out, uint32_t *sz_out) {
+    SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+    if (fd < 0) return 0;
+    uint8_t hdr[0x20];
+    int got = sceIoRead(fd, hdr, sizeof(hdr));
+    if (got < 0x10 || memcmp(hdr + 0x0c, "C24E", 4) != 0) {
+        sceIoClose(fd);
+        return 0;
+    }
+    SceOff sz = sceIoLseek(fd, 0, SCE_SEEK_END);
+    sceIoLseek(fd, 0, SCE_SEEK_SET);
+    if (sz < 0x100000) { sceIoClose(fd); return 0; }
+    *fd_out = fd;
+    *sz_out = (uint32_t)sz;
+    return 1;
+}
+
+static int find_rom_on_vita(SceUID *fd_out, uint32_t *sz_out, char *found_path, size_t path_cap) {
+    static const char *kCands[] = {
+        "ux0:data/psz/psz-us.nds",
+        "ux0:data/psz/Phantasy Star 0 (USA).nds",
+        "ux0:data/psz/psz.nds",
+        "app0:psz-us.nds"
+    };
+    for (int i = 0; i < 4; i++) {
+        if (check_rom_path(kCands[i], fd_out, sz_out)) {
+            snprintf(found_path, path_cap, "%s", kCands[i]);
+            return 1;
+        }
+    }
+    SceUID dfd = sceIoDopen(PSZ_DATA_DIR);
+    if (dfd >= 0) {
+        SceIoDirent ent;
+        memset(&ent, 0, sizeof(ent));
+        while (sceIoDread(dfd, &ent) > 0) {
+            size_t nl = strlen(ent.d_name);
+            if (nl > 4 && nds_ci_eq(ent.d_name + nl - 4, ".nds", 4)) {
+                char full[512];
+                snprintf(full, sizeof(full), "%s/%s", PSZ_DATA_DIR, ent.d_name);
+                if (check_rom_path(full, fd_out, sz_out)) {
+                    sceIoDclose(dfd);
+                    snprintf(found_path, path_cap, "%s", full);
+                    return 1;
+                }
+            }
+            memset(&ent, 0, sizeof(ent));
+        }
+        sceIoDclose(dfd);
+    }
+    return 0;
+}
+
+static void show_status_screen(const char *title, const char *l1, const char *l2, const char *l3, const char *hint) {
+    uint32_t *fb = g_disp_buf[g_disp_idx];
+    for (int y = 0; y < VITA_H; y++) {
+        uint32_t *row = fb + y * VITA_STRIDE;
+        for (int x = 0; x < VITA_W; x++) row[x] = argb_to_rgba(psz_studio_bg_pixel(x, y, VITA_W, VITA_H, 0));
+    }
+    draw_psz_win(fb, 140, 120, 680, 290, title);
+    fb_fill_rect(fb, 158, 174, 644, 172, 255, 255, 255, 224);
+    fb_draw_rect(fb, 158, 174, 644, 172, 150, 180, 210, 220);
+    if (l1) fb_draw_text(fb, 176, 198, 2, 20, 36, 62, 255, l1);
+    if (l2) fb_draw_text(fb, 176, 240, 2, 42, 82, 130, 255, l2);
+    if (l3) fb_draw_text(fb, 176, 286, 2, 58, 74, 96, 255, l3);
+    if (hint) draw_hint_bar(fb, hint);
+
+    SceDisplayFrameBuf dfb;
+    memset(&dfb, 0, sizeof(dfb));
+    dfb.size = sizeof(dfb);
+    dfb.base = fb;
+    dfb.pitch = VITA_STRIDE;
+    dfb.pixelformat = SCE_DISPLAY_PIXELFORMAT_A8B8G8R8;
+    dfb.width = VITA_W;
+    dfb.height = VITA_H;
+    sceDisplaySetFrameBuf(&dfb, SCE_DISPLAY_SETBUF_NEXTFRAME);
+    sceDisplayWaitVblankStart();
+    g_disp_idx ^= 1;
+}
+
+static int boot_psz_from_rom(SceUID rom_fd, uint32_t rom_size) {
+    memset(&g_env, 0, sizeof(g_env));
+    memset(&g_game_inst, 0, sizeof(g_game_inst));
+    g_env.game = &g_game_inst;
+    g_env.rom_fd = rom_fd;
+    g_env.rom_size = rom_size;
+    g_env.cur_keyinput = 0x03ffu;
+    g_env.cur_keyxy = 0x2c03u;
+    g_env.t0_us = sceKernelGetProcessTimeWide();
+
+    vita_save_load();
+    wasm_rt_init();
+    gx_init();
+    gx_set_viewport_mode((int)g_res_scale, (int)g_base_w);
+    wasm2c_psz__game_instantiate(&g_game_inst, &g_env);
+    wasm_rt_memory_t *m = w2c_psz__game_memory(&g_game_inst);
+
+    uint8_t hdr[0x170];
+    vita_rom_read(&g_env, 0u, hdr, sizeof(hdr));
+    if (memcmp(hdr + 0x0c, "C24E", 4) != 0) return -2;
+    memcpy(m->data + DS_HEADER_BASE, hdr, sizeof(hdr));
+
+    uint32_t arm9_off  = rd32(hdr, 0x20);
+    uint32_t arm9_ram  = rd32(hdr, 0x28);
+    uint32_t arm9_size = rd32(hdr, 0x2c);
+    g_env.fnt_off      = rd32(hdr, 0x40);
+    g_env.fnt_sz       = rd32(hdr, 0x44);
+    g_env.fat_off      = rd32(hdr, 0x48);
+    g_env.fat_sz       = rd32(hdr, 0x4c);
+    uint32_t ov9_off   = rd32(hdr, 0x50);
+    uint32_t ov9_sz    = rd32(hdr, 0x54);
+    uint32_t num_ov    = ov9_sz / 32u;
+
+    if (g_env.fnt_sz > MAX_FNT_BYTES || g_env.fat_sz > MAX_FAT_BYTES) return -3;
+    vita_rom_read(&g_env, g_env.fnt_off, g_fnt_buf, g_env.fnt_sz);
+    vita_rom_read(&g_env, g_env.fat_off, g_fat_buf, g_env.fat_sz);
+
+    /* BLZ-decompress ARM9 into arena 0 */
+    u32 a0_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
+    u32 a0_rsz = w2c_psz__game_psz_port_arena_rom_size(&g_game_inst, 0);
+    u32 a0_tsz = w2c_psz__game_psz_port_arena_total_size(&g_game_inst, 0);
+    memset(m->data + a0_ptr, 0, a0_tsz);
+    uint8_t *raw_arm9 = (uint8_t *)malloc(arm9_size);
+    if (!raw_arm9) return -4;
+    vita_rom_read(&g_env, arm9_off, raw_arm9, arm9_size);
+    uint32_t comp_end = 0;
+    for (uint32_t k = 0x20; k + 0x20 < arm9_size && k < 0x4000; k += 4) {
+        if (rd32(raw_arm9, k) == 0xdec00621u) { comp_end = rd32(raw_arm9, k - 0x10); break; }
+    }
+    size_t dec_len = arm9_size;
+    uint8_t *dec_arm9 = raw_arm9;
+    if (comp_end > arm9_ram) {
+        size_t clen = ((comp_end - arm9_ram) <= arm9_size) ? (size_t)(comp_end - arm9_ram) : (size_t)arm9_size;
+        dec_arm9 = blz_decompress(raw_arm9, clen, &dec_len);
+    }
+    if (!dec_arm9 || dec_len < a0_rsz || a0_rsz > a0_tsz) {
+        if (dec_arm9 && dec_arm9 != raw_arm9) free(dec_arm9);
+        free(raw_arm9);
+        return -5;
+    }
+    memcpy(m->data + a0_ptr, dec_arm9, a0_rsz);
+    if (dec_arm9 != raw_arm9) free(dec_arm9);
+    free(raw_arm9);
+    w2c_psz__game_psz_port_set_arena_meta(&g_game_inst, 0u, a0_rsz, a0_tsz - a0_rsz, 0u, 0u);
+
+    /* BLZ-decompress all 32 overlays -> arenas 1..32 */
+    uint8_t ov_tbl[32 * 32];
+    if (num_ov > 32) num_ov = 32;
+    vita_rom_read(&g_env, ov9_off, ov_tbl, num_ov * 32u);
+    u32 count = w2c_psz__game_psz_port_arena_count(&g_game_inst);
+    for (uint32_t i = 0; i < num_ov && (i + 1u) < count; i++) {
+        uint32_t oid    = rd32(ov_tbl, i * 32u + 0);
+        uint32_t rsz    = rd32(ov_tbl, i * 32u + 8);
+        uint32_t bsz    = rd32(ov_tbl, i * 32u + 12);
+        uint32_t ctor_s = rd32(ov_tbl, i * 32u + 16);
+        uint32_t ctor_e = rd32(ov_tbl, i * 32u + 20);
+        uint32_t fid    = rd32(ov_tbl, i * 32u + 24);
+        uint32_t flags  = rd32(ov_tbl, i * 32u + 28);
+        if (oid + 1u >= count) continue;
+        u32 ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, oid + 1u);
+        u32 tsz = w2c_psz__game_psz_port_arena_total_size(&g_game_inst, oid + 1u);
+        if ((uint64_t)rsz + bsz > tsz) return -6;
+        memset(m->data + ptr, 0, tsz);
+        uint32_t fo = 0, raw_len = 0;
+        if (!rom_fid_bounds(&g_env, fid, &fo, &raw_len)) return -7;
+        uint8_t *raw_ov = (uint8_t *)malloc(raw_len);
+        if (!raw_ov) return -8;
+        vita_rom_read(&g_env, fo, raw_ov, raw_len);
+        if (flags & 0x01000000u) {
+            uint32_t csz = flags & 0x00ffffffu;
+            size_t dlen = 0;
+            uint8_t *dec = blz_decompress(raw_ov, csz <= raw_len ? csz : raw_len, &dlen);
+            if (!dec || dlen < rsz) { if (dec) free(dec); free(raw_ov); return -9; }
+            memcpy(m->data + ptr, dec, rsz);
+            free(dec);
+        } else {
+            memcpy(m->data + ptr, raw_ov, rsz <= raw_len ? rsz : raw_len);
+        }
+        free(raw_ov);
+        w2c_psz__game_psz_port_set_arena_meta(&g_game_inst, oid + 1u, rsz, bsz, ctor_s, ctor_e);
+    }
+
+    m->data[DS_IO_BASE + 0x304 + 0] = 0x0f;
+    m->data[DS_IO_BASE + 0x304 + 1] = 0x82;
+    m->data[DS_KEYINPUT_ADDR + 0] = 0xff;
+    m->data[DS_KEYINPUT_ADDR + 1] = 0x03;
+    m->data[DS_KEYXY_ADDR + 0] = 0x03;
+    m->data[DS_KEYXY_ADDR + 1] = 0x2c;
+
+    w2c_psz__game_psz_port_apply_relocs(&g_game_inst);
+    g_arm9_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
+    psz_vita_log("[vita] Relocations applied; booting Phantasy Star Zero...\n");
+    u32 ok = w2c_psz__game_psz_boot_init(&g_game_inst);
+    return (ok == 1u) ? 1 : -10;
+}
+
+int main(int argc, char *argv[]) {
+    (void)argc; (void)argv;
+    scePowerSetArmClockFrequency(444);
+    scePowerSetBusClockFrequency(222);
+    scePowerSetGpuClockFrequency(222);
+    scePowerSetGpuXbarClockFrequency(166);
+    sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
+    sceIoMkdir("ux0:data", 0777);
+    sceIoMkdir(PSZ_DATA_DIR, 0777);
+
+    /* Allocate double-buffered 960x544 display in dedicated CDRAM (256 KiB aligned) */
+    uint32_t fb_bytes = VITA_STRIDE * VITA_H * 4u;
+    uint32_t total_cdram = ((fb_bytes * 2u) + 0x3ffffu) & ~0x3ffffu;
+    void *cdram_base = NULL;
+    g_cdram_uid = sceKernelAllocMemBlock("psz_disp_cdram", SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, total_cdram, NULL);
+    if (g_cdram_uid < 0 || sceKernelGetMemBlockBase(g_cdram_uid, &cdram_base) < 0 || !cdram_base) {
+        psz_vita_log("[ERROR] Failed to allocate CDRAM display buffer\n");
+        sceKernelExitProcess(1);
+    }
+    memset(cdram_base, 0, total_cdram);
+    g_disp_buf[0] = (uint32_t *)cdram_base;
+    g_disp_buf[1] = (uint32_t *)((uint8_t *)cdram_base + fb_bytes);
+
+    SceUID rom_fd = -1;
+    uint32_t rom_size = 0;
+    char rom_path[512] = "";
+    while (!find_rom_on_vita(&rom_fd, &rom_size, rom_path, sizeof(rom_path))) {
+        show_status_screen("PHANTASY STAR ZERO - BYO ROM REQUIRED",
+                           "COPY PHANTASY STAR 0 (USA).NDS TO:",
+                           "UX0:DATA/PSZ/PSZ-US.NDS",
+                           "REQUIRES USA RETAIL DUMP (GAME CODE C24E)",
+                           "X: RETRY SCAN     O: EXIT TO LIVEAREA");
+        SceCtrlData pad;
+        memset(&pad, 0, sizeof(pad));
+        sceCtrlPeekBufferPositive(0, &pad, 1);
+        if (pad.buttons & SCE_CTRL_CIRCLE) sceKernelExitProcess(0);
+        if (pad.buttons & SCE_CTRL_CROSS) sceKernelDelayThread(250000);
+    }
+
+    show_status_screen("PHANTASY STAR ZERO - LOADING",
+                       "DECOMPRESSING ARM9 + 32 OVERLAYS...",
+                       rom_path,
+                       "SINGLE-SCREEN PS VITA EDITION V0.6.0",
+                       "PLEASE WAIT...");
+
+    g_aud_mtx = sceKernelCreateMutex("psz_aud_mtx", 0, 0, NULL);
+    int boot_rc = boot_psz_from_rom(rom_fd, rom_size);
+    if (boot_rc != 1) {
+        char err[64];
+        snprintf(err, sizeof(err), "BOOT FAILED (ERROR CODE %d)", boot_rc);
+        psz_vita_log(err);
+        for (int i = 0; i < 240; i++) {
+            show_status_screen("BOOT ERROR", err, rom_path, "CHECK UX0:DATA/PSZ/PSZ_VITA.LOG", "O: EXIT");
+            SceCtrlData pad;
+            sceCtrlPeekBufferPositive(0, &pad, 1);
+            if (pad.buttons & SCE_CTRL_CIRCLE) break;
+        }
+        sceKernelExitProcess(2);
+    }
+
+    /* Start 44.1 kHz stereo audio synthesizer thread */
+    g_aud_thread = sceKernelCreateThread("psz_audio", vita_audio_thread, 0x10000100, 0x20000, 0, 0, NULL);
+    if (g_aud_thread >= 0) sceKernelStartThread(g_aud_thread, 0, NULL);
+
+    while (g_running) {
+        g_env.vblank_pumped_this_frame = 0;
+        u32 cont = w2c_psz__game_psz_boot_frame(&g_game_inst);
+        if (!g_env.vblank_pumped_this_frame) {
+            poll_vita_input(&g_env);
+            present_vita_frame(&g_env);
+        }
+        if (!cont) break;
+    }
+
+    g_running = 0;
+    vita_save_flush();
+    if (g_aud_thread >= 0) sceKernelWaitThreadEnd(g_aud_thread, NULL, NULL);
+    if (rom_fd >= 0) sceIoClose(rom_fd);
+    if (g_cdram_uid >= 0) sceKernelFreeMemBlock(g_cdram_uid);
+    sceKernelExitProcess(0);
+    return 0;
+}
