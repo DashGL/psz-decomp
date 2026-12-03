@@ -1493,8 +1493,8 @@
     }
     function readFrontendUi() {
       if (!feUiPtr) return null;
-      const dv = new DataView(wasmMem.buffer, feUiPtr, 220);
-      const u8 = new Uint8Array(wasmMem.buffer, feUiPtr, 220);
+      const dv = new DataView(wasmMem.buffer, feUiPtr, 376);
+      const u8 = new Uint8Array(wasmMem.buffer, feUiPtr, 376);
       const slots = [];
       for (let i = 0; i < 3; i++) {
         const o = 80 + i * 36;
