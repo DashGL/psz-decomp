@@ -736,7 +736,13 @@ static void gxm_draw_fade_quad(uint32_t mb_mode, uint32_t evy) {
 }
 
 /* Hardware SceGxm Scene Compositor (3D at full native 960x544 + GPU-scaled 2D layers) */
-static void render_vita_scene_gxm(const uint8_t *mem, int scene_mode, uint32_t slot) {
+static int g_last_2d_any_behind = 0;
+static int g_last_2d_any_front  = 0;
+static int g_last_2d_bar_top    = 0;
+static int g_last_2d_bar_bot    = 0;
+static uint32_t g_last_2d_slot  = 0;
+
+static void render_vita_scene_gxm(const uint8_t *mem, int scene_mode, uint32_t slot, int is_midpoint) {
     uint32_t dispcnt = rd32(mem, DS_IO_BASE + 0x00u);
     uint32_t disp_mode = (dispcnt >> 16) & 3u;
     uint16_t master_bright = rd16(mem, DS_IO_BASE + 0x6cu);
@@ -891,7 +897,7 @@ static void render_vita_scene_gxm(const uint8_t *mem, int scene_mode, uint32_t s
     const int x2d = (VITA_W - w2d) / 2;    /* 119px wings */
 
     if (!has_3d) {
-        render_ds_screen_ex(mem, 0, g_gxm.e0_beh_px[slot], 16u);
+        render_ds_screen_ex(mem, 0, g_tmp_behind, 16u);
         if (scene_mode == PSZ_SCENE_SPLASH) {
             uint32_t wpx = 0xffffffffu;
             if (mb_mode == 2 && evy > 0u) {
@@ -902,83 +908,100 @@ static void render_vita_scene_gxm(const uint8_t *mem, int scene_mode, uint32_t s
                 cr = cg = cb = 1.0f;
             }
             for (int i = 0; i < DS_W * DS_H; i++) {
-                if (psz_is_ds_magenta_key(argb_to_rgba(g_gxm.e0_beh_px[slot][i]))) g_gxm.e0_beh_px[slot][i] = wpx;
+                if (psz_is_ds_magenta_key(argb_to_rgba(g_tmp_behind[i]))) g_tmp_behind[i] = wpx;
             }
         }
+        memcpy(g_gxm.e0_beh_px[slot], g_tmp_behind, DS_W * DS_H * sizeof(uint32_t));
         gxm_begin_frame(cr, cg, cb, 1.0f);
         gxm_blit_256(&g_gxm.e0_beh_tex[slot], 0, 0, 0, DS_W, DS_H, x2d, 0, w2d, VITA_H);
         return;
     }
 
-    /* Has 3D! Check if Engine A also has 2D BGs or OAM — lazily clear only layers actually drawn! */
-    int has_2d = ((dispcnt & 0x0e00u) != 0u || (dispcnt & (1u << 12)) != 0u);
-    int any_behind = 0, any_front = 0;
-    if (has_2d) {
-        int seen_3d = 0;
-        for (int prio = 3; prio >= 0; prio--) {
-            for (int bg = 3; bg >= 0; bg--) {
-                if (!(dispcnt & (1u << (8 + bg)))) continue;
-                uint16_t bgcnt = rd16(mem, DS_IO_BASE + 0x08u + (uint32_t)bg * 2u);
-                if ((bgcnt & 3u) != (uint32_t)prio) continue;
-                if (bg == 0 && (dispcnt & 8u)) { seen_3d = 1; continue; }
-                uint32_t *dst2d;
-                if (seen_3d) {
-                    dst2d = g_gxm.e0_frt_px[slot];
-                    if (!any_front) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_front = 1; }
-                } else {
-                    dst2d = g_gxm.e0_beh_px[slot];
-                    if (!any_behind) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_behind = 1; }
+    /* Has 3D! Render Engine A 2D into L1/L2 CACHED buffers (g_tmp_behind/g_tmp_front), then single
+     * sequential memcpy to uncached GPU texture! Skip completely on 60 FPS interpolated midpoints! */
+    int any_behind = g_last_2d_any_behind;
+    int any_front  = g_last_2d_any_front;
+    int bar_top    = g_last_2d_bar_top;
+    int bar_bot    = g_last_2d_bar_bot;
+    uint32_t tex_slot = is_midpoint ? g_last_2d_slot : slot;
+
+    if (!is_midpoint) {
+        int has_2d = ((dispcnt & 0x0e00u) != 0u || (dispcnt & (1u << 12)) != 0u);
+        any_behind = 0; any_front = 0; bar_top = 0; bar_bot = 0;
+        if (has_2d) {
+            int seen_3d = 0;
+            for (int prio = 3; prio >= 0; prio--) {
+                for (int bg = 3; bg >= 0; bg--) {
+                    if (!(dispcnt & (1u << (8 + bg)))) continue;
+                    uint16_t bgcnt = rd16(mem, DS_IO_BASE + 0x08u + (uint32_t)bg * 2u);
+                    if ((bgcnt & 3u) != (uint32_t)prio) continue;
+                    if (bg == 0 && (dispcnt & 8u)) { seen_3d = 1; continue; }
+                    uint32_t *dst2d;
+                    if (seen_3d) {
+                        dst2d = g_tmp_front;
+                        if (!any_front) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_front = 1; }
+                    } else {
+                        dst2d = g_tmp_behind;
+                        if (!any_behind) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_behind = 1; }
+                    }
+                    render_ds_bg_fast(mem, 0, bg, dispcnt, dst2d);
                 }
-                render_ds_bg_fast(mem, 0, bg, dispcnt, dst2d);
+                if (dispcnt & (1u << 12)) {
+                    uint32_t *dst2d;
+                    if (seen_3d) {
+                        dst2d = g_tmp_front;
+                        if (!any_front) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_front = 1; }
+                    } else {
+                        dst2d = g_tmp_behind;
+                        if (!any_behind) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_behind = 1; }
+                    }
+                    render_ds_oam_prio(mem, 0, dispcnt, prio, dst2d);
+                }
             }
-            if (dispcnt & (1u << 12)) {
-                uint32_t *dst2d;
-                if (seen_3d) {
-                    dst2d = g_gxm.e0_frt_px[slot];
-                    if (!any_front) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_front = 1; }
-                } else {
-                    dst2d = g_gxm.e0_beh_px[slot];
-                    if (!any_behind) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_behind = 1; }
+            if (any_behind) memcpy(g_gxm.e0_beh_px[slot], g_tmp_behind, DS_W * DS_H * sizeof(uint32_t));
+            if (any_front) {
+                memcpy(g_gxm.e0_frt_px[slot], g_tmp_front, DS_W * DS_H * sizeof(uint32_t));
+                if (scene_mode != PSZ_SCENE_VN && scene_mode != PSZ_SCENE_SPLASH) {
+                    const uint32_t *frt = g_tmp_front;
+                    for (int sy = 0; sy < 48; sy++) {
+                        uint32_t fL = frt[sy * DS_W + 2], fM = frt[sy * DS_W + 128], fR = frt[sy * DS_W + 253];
+                        if (fL && fM && fR && (fL & 0xffffffu) == 0u && (fM & 0xffffffu) == 0u && (fR & 0xffffffu) == 0u) bar_top = sy + 1;
+                        else break;
+                    }
+                    for (int sy = DS_H - 1; sy >= DS_H - 48; sy--) {
+                        uint32_t fL = frt[sy * DS_W + 2], fM = frt[sy * DS_W + 128], fR = frt[sy * DS_W + 253];
+                        if (fL && fM && fR && (fL & 0xffffffu) == 0u && (fM & 0xffffffu) == 0u && (fR & 0xffffffu) == 0u) bar_bot = DS_H - sy;
+                        else break;
+                    }
                 }
-                render_ds_oam_prio(mem, 0, dispcnt, prio, dst2d);
             }
         }
+        g_last_2d_any_behind = any_behind;
+        g_last_2d_any_front  = any_front;
+        g_last_2d_bar_top    = bar_top;
+        g_last_2d_bar_bot    = bar_bot;
+        g_last_2d_slot       = slot;
     }
 
     gxm_begin_frame(cr, cg, cb, 1.0f);
     if (any_behind) {
-        gxm_blit_256(&g_gxm.e0_beh_tex[slot], 1, 0, 0, DS_W, DS_H, x2d, 0, w2d, VITA_H);
+        gxm_blit_256(&g_gxm.e0_beh_tex[tex_slot], 1, 0, 0, DS_W, DS_H, x2d, 0, w2d, VITA_H);
     }
     /* Render 3D scene directly at FULL NATIVE 960x544 hardware resolution! */
     gxm_draw_3d_scene((float)VITA_W * 0.5f, (float)VITA_W * 0.5f,
                       (float)VITA_H * 0.5f, -(float)VITA_H * 0.5f,
                       0, 0, 0, 0, 0);
     if (any_front) {
-        gxm_blit_256(&g_gxm.e0_frt_tex[slot], 1, 0, 0, DS_W, DS_H, x2d, 0, w2d, VITA_H);
-        /* Extend pure-black cinematic letterbox bars across left/right wings */
-        if (scene_mode != PSZ_SCENE_VN && scene_mode != PSZ_SCENE_SPLASH) {
-            const uint32_t *frt = g_gxm.e0_frt_px[slot];
-            int bar_top = 0, bar_bot = 0;
-            for (int sy = 0; sy < 48; sy++) {
-                uint32_t fL = frt[sy * DS_W + 2], fM = frt[sy * DS_W + 128], fR = frt[sy * DS_W + 253];
-                if (fL && fM && fR && (fL & 0xffffffu) == 0u && (fM & 0xffffffu) == 0u && (fR & 0xffffffu) == 0u) bar_top = sy + 1;
-                else break;
-            }
-            for (int sy = DS_H - 1; sy >= DS_H - 48; sy--) {
-                uint32_t fL = frt[sy * DS_W + 2], fM = frt[sy * DS_W + 128], fR = frt[sy * DS_W + 253];
-                if (fL && fM && fR && (fL & 0xffffffu) == 0u && (fM & 0xffffffu) == 0u && (fR & 0xffffffu) == 0u) bar_bot = DS_H - sy;
-                else break;
-            }
-            if (bar_top > 0) {
-                int bh = (bar_top * VITA_H) / DS_H;
-                fb_fill_rect(NULL, 0, 0, x2d, bh, 0, 0, 0, 255);
-                fb_fill_rect(NULL, x2d + w2d, 0, VITA_W - (x2d + w2d), bh, 0, 0, 0, 255);
-            }
-            if (bar_bot > 0) {
-                int bh = (bar_bot * VITA_H) / DS_H;
-                fb_fill_rect(NULL, 0, VITA_H - bh, x2d, bh, 0, 0, 0, 255);
-                fb_fill_rect(NULL, x2d + w2d, VITA_H - bh, VITA_W - (x2d + w2d), bh, 0, 0, 0, 255);
-            }
+        gxm_blit_256(&g_gxm.e0_frt_tex[tex_slot], 1, 0, 0, DS_W, DS_H, x2d, 0, w2d, VITA_H);
+        if (bar_top > 0) {
+            int bh = (bar_top * VITA_H) / DS_H;
+            fb_fill_rect(NULL, 0, 0, x2d, bh, 0, 0, 0, 255);
+            fb_fill_rect(NULL, x2d + w2d, 0, VITA_W - (x2d + w2d), bh, 0, 0, 0, 255);
+        }
+        if (bar_bot > 0) {
+            int bh = (bar_bot * VITA_H) / DS_H;
+            fb_fill_rect(NULL, 0, VITA_H - bh, x2d, bh, 0, 0, 0, 255);
+            fb_fill_rect(NULL, x2d + w2d, VITA_H - bh, VITA_W - (x2d + w2d), bh, 0, 0, 0, 255);
         }
     }
     gxm_draw_fade_quad(mb_mode, evy);
@@ -1767,55 +1790,63 @@ static void poll_vita_input(struct w2c_env *env) {
     m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(env->cur_keyxy >> 8);
 }
 
-static void present_vita_frame(struct w2c_env *env) {
+static void present_vita_frame_ex(struct w2c_env *env, int is_midpoint) {
     uint64_t t_ren0 = sceKernelGetProcessTimeWide();
     wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
     g_swap_lcd = (rd16(m->data, DS_IO_BASE + 0x304) >> 15) & 1u;
 
-    u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
-    if (fe_ptr && (uint64_t)fe_ptr + sizeof(PszFrontendUiState) <= m->size) {
-        memcpy(&g_fe, m->data + fe_ptr, sizeof(PszFrontendUiState));
-    } else {
-        memset(&g_fe, 0, sizeof(g_fe));
-        g_fe.gs = -1;
+    if (!is_midpoint) {
+        u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+        if (fe_ptr && (uint64_t)fe_ptr + sizeof(PszFrontendUiState) <= m->size) {
+            memcpy(&g_fe, m->data + fe_ptr, sizeof(PszFrontendUiState));
+        } else {
+            memset(&g_fe, 0, sizeof(g_fe));
+            g_fe.gs = -1;
+        }
+        g_gamestate = g_fe.gs;
     }
-    g_gamestate = g_fe.gs;
 
     int scene_mode = psz_select_single_scene_mode(1, g_single_swapped != 0u, g_fe.gs, g_fe.page_id);
     gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode, g_fe.gs));
     gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
 
     uint32_t slot = g_gxm.back_idx;
-    int want_hud0 = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id <= 0);
-    int want_sub  = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id >= 2 && g_fe.hud_id != 14 && g_fe.hud_id != 15);
-    int want_name = (!g_single_swapped && g_fe.gs == 9 && g_fe.page_id == 2);
-    int need_e1   = (g_single_swapped || want_hud0 || want_sub || want_name ||
-                     (g_fe.gs == 1 && (g_fe.hud_id == 14 || g_fe.hud_id == 15)));
-    if (need_e1) {
-        if (want_name) {
-            render_ds_screen_layers(m->data, 1, g_gxm.e1_px[slot], 0x0fu, 1, 0, 4u);
-        } else if (want_hud0) {
-            /* Extract ONLY the 3 HUD corner widgets directly into uncached GPU texture (saves 70% uncached writes!) */
-            static uint32_t s_hud_tmp[DS_W * DS_H];
-            render_ds_screen_ex(m->data, 1, g_fb_eng1_rgba, 16u);
-            psz_extract_eng1_hud_widgets(g_fb_eng1_rgba, s_hud_tmp);
-            uint32_t *dst = g_gxm.e1_px[slot];
-            for (int y = 2; y < 60; y++) {
-                memcpy(dst + y * DS_W, s_hud_tmp + y * DS_W, 256u * sizeof(uint32_t));
+    uint32_t e1_slot = is_midpoint ? g_last_2d_slot : slot;
+    if (!is_midpoint) {
+        int want_hud0 = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id <= 0);
+        int want_sub  = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id >= 2 && g_fe.hud_id != 14 && g_fe.hud_id != 15);
+        int want_name = (!g_single_swapped && g_fe.gs == 9 && g_fe.page_id == 2);
+        int need_e1   = (g_single_swapped || want_hud0 || want_sub || want_name ||
+                         (g_fe.gs == 1 && (g_fe.hud_id == 14 || g_fe.hud_id == 15)));
+        if (need_e1) {
+            static uint32_t s_e1_tmp[DS_W * DS_H];
+            if (want_name) {
+                render_ds_screen_layers(m->data, 1, s_e1_tmp, 0x0fu, 1, 0, 4u);
+                memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
+            } else if (want_hud0) {
+                /* Extract ONLY the 3 HUD corner widgets via cached RAM -> sequential write-combined burst! */
+                render_ds_screen_ex(m->data, 1, g_fb_eng1_rgba, 16u);
+                psz_extract_eng1_hud_widgets(g_fb_eng1_rgba, s_e1_tmp);
+                uint32_t *dst = g_gxm.e1_px[slot];
+                for (int y = 2; y < 60; y++) {
+                    memcpy(dst + y * DS_W, s_e1_tmp + y * DS_W, 256u * sizeof(uint32_t));
+                }
+                for (int y = 98; y < 192; y++) {
+                    memcpy(dst + y * DS_W + 128, s_e1_tmp + y * DS_W + 128, 91u * sizeof(uint32_t));
+                }
+            } else if (want_sub) {
+                render_ds_screen_ex(m->data, 1, g_fb_eng1_rgba, 4u);
+                psz_extract_eng1_start_submenu(g_fb_eng1_rgba, s_e1_tmp, 1);
+                memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
+            } else {
+                render_ds_screen_ex(m->data, 1, s_e1_tmp, 16u);
+                memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
             }
-            for (int y = 98; y < 192; y++) {
-                memcpy(dst + y * DS_W + 128, s_hud_tmp + y * DS_W + 128, 91u * sizeof(uint32_t));
-            }
-        } else if (want_sub) {
-            render_ds_screen_ex(m->data, 1, g_fb_eng1_rgba, 4u);
-            psz_extract_eng1_start_submenu(g_fb_eng1_rgba, g_gxm.e1_px[slot], 1);
-        } else {
-            render_ds_screen_ex(m->data, 1, g_gxm.e1_px[slot], 16u);
         }
     }
 
-    render_vita_scene_gxm(m->data, scene_mode, slot);
-    render_vita_overlays(NULL, &g_fe, slot);
+    render_vita_scene_gxm(m->data, scene_mode, slot, is_midpoint);
+    render_vita_overlays(NULL, &g_fe, e1_slot);
 
     {
         uint64_t now_us = sceKernelGetProcessTimeWide();
@@ -1881,6 +1912,10 @@ static void present_vita_frame(struct w2c_env *env) {
     env->frame_count++;
 }
 
+static void present_vita_frame(struct w2c_env *env) {
+    present_vita_frame_ex(env, 0);
+}
+
 /* ---- 3D GX MMIO + FIFO Hooks ---- */
 void psz_gx_mmio_write32(uint8_t *ram, uint32_t addr, uint32_t val) {
     /* CRITICAL: Do NOT call sceKernelGetProcessTimeWide() per 32-bit MMIO write!
@@ -1905,29 +1940,38 @@ void w2c_env_psz_host_log(struct w2c_env *env, u32 msg_ptr) { (void)env; (void)m
 void w2c_env_psz_host_log_hex(struct w2c_env *env, u32 tag_ptr, u32 a, u32 b) { (void)env; (void)tag_ptr; (void)a; (void)b; }
 void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) { (void)env; (void)name_ptr; }
 
+static uint64_t g_tick_t0_us = 0;
+
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
     if (env->vblank_pumped_this_frame == 0) {
         poll_vita_input(env);
-        present_vita_frame(env);
+        present_vita_frame_ex(env, 0);
     } else if (env->vblank_pumped_this_frame == 1 && g_fps_mode == 60u && g_gamestate == 1) {
-        poll_vita_input(env);
-        present_vita_frame(env);
-    } else {
-        /* Pace authentic 30.0 Hz logic cleanly (2 VBlanks = 33.33ms; skip sleep if already near budget) */
-        static uint64_t s_prev_tick_us = 0;
+        /* Interpolated 60 FPS midpoint frame (reuses primary 2D textures for ~0.4ms RN!) */
+        uint64_t now = sceKernelGetProcessTimeWide();
+        if (g_tick_t0_us == 0 || (now - g_tick_t0_us) < 28000ULL) {
+            poll_vita_input(env);
+            present_vita_frame_ex(env, 1);
+        }
         uint64_t tw0 = sceKernelGetProcessTimeWide();
-        if (s_prev_tick_us != 0) {
-            uint64_t elapsed = tw0 - s_prev_tick_us;
-            if (elapsed < 28000ULL) {
+        if (g_tick_t0_us != 0) {
+            while (sceKernelGetProcessTimeWide() - g_tick_t0_us < 31500ULL) {
                 sceDisplayWaitVblankStart();
-                uint64_t tw1 = sceKernelGetProcessTimeWide();
-                if (tw1 - s_prev_tick_us < 28000ULL) {
-                    sceDisplayWaitVblankStart();
-                }
             }
         }
         uint64_t tw_end = sceKernelGetProcessTimeWide();
-        s_prev_tick_us = tw_end;
+        g_tick_t0_us = tw_end;
+        g_pres_us_frame += (uint32_t)(tw_end - tw0);
+    } else {
+        /* Lock authentic 30.0 Hz pacing (exact 2 VBlanks = 33.33ms -> rock-solid 30.0 FPS!) */
+        uint64_t tw0 = sceKernelGetProcessTimeWide();
+        if (g_tick_t0_us != 0) {
+            while (sceKernelGetProcessTimeWide() - g_tick_t0_us < 31500ULL) {
+                sceDisplayWaitVblankStart();
+            }
+        }
+        uint64_t tw_end = sceKernelGetProcessTimeWide();
+        g_tick_t0_us = tw_end;
         g_pres_us_frame += (uint32_t)(tw_end - tw0);
         env->frame_count++;
     }
@@ -2078,7 +2122,12 @@ u32  w2c_env_psz_host_snd_var(struct w2c_env *e, u32 h, u32 v, u32 w, u32 x) {
     aud_unlock();
     return r;
 }
-u32  w2c_env_psz_host_fps_mode(struct w2c_env *e) { (void)e; return g_fps_mode; }
+static int g_fps60_skip_next = 0;
+u32  w2c_env_psz_host_fps_mode(struct w2c_env *e) {
+    (void)e;
+    if (g_fps_mode != 60u || g_fps60_skip_next) return 30u;
+    return 60u;
+}
 
 static int vita_audio_thread(SceSize args, void *argp) {
     (void)args; (void)argp;
@@ -2386,6 +2435,17 @@ int main(int argc, char *argv[]) {
         uint32_t gmu = (tot > non_game) ? (tot - non_game) : 0u;
         g_game_us_avg = g_game_us_avg ? ((g_game_us_avg * 7u + gmu) >> 3) : gmu;
         g_gx_us_avg   = g_gx_us_avg   ? ((g_gx_us_avg * 7u + g_gx_us_frame) >> 3) : g_gx_us_frame;
+        /* Adaptive slow-motion guard for 60 FPS mode: if a 60 FPS interpolated tick exceeded 33.5ms
+         * total CPU work, skip interpolation on the next tick so movement speed stays 100% real-time! */
+        if (g_fps_mode == 60u && g_gamestate == 1) {
+            if (g_fps60_skip_next) {
+                g_fps60_skip_next = 0;
+            } else if (g_game_us_avg + g_gx_us_avg + g_render_us_avg > 33500u) {
+                g_fps60_skip_next = 1;
+            }
+        } else {
+            g_fps60_skip_next = 0;
+        }
         if (!cont) break;
     }
 
