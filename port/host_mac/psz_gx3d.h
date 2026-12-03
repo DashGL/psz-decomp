@@ -717,13 +717,22 @@ static inline void gx_expand_widescreen_quad(GxVert q[4]) {
         int is_vn_bg_z = (mz > 0.110f && mz < 0.135f);
         int is_full_bg = (min_nx <= -0.94f && max_nx >= 0.94f && min_ny <= -0.94f && max_ny >= 0.94f);
         if (is_vn_bg_z || is_full_bg) {
-            int top_anchor = (min_ny > -0.68f && max_ny >= 0.85f);
+            int top_anchor = (min_ny > -0.90f && max_ny >= 0.85f);
+            float scale = wide_ratio;
+            if (top_anchor) {
+                float span_y = 1.0f - min_ny;
+                if (span_y > 0.40f) {
+                    float need = 2.0f / span_y;
+                    if (need > 1.65f) need = 1.65f;
+                    if (need > scale) scale = need;
+                }
+            }
             for (int i = 0; i < 4; i++) {
-                q[i].x *= wide_ratio;
+                q[i].x *= scale;
                 if (top_anchor) {
-                    q[i].y = q[i].w - (q[i].w - q[i].y) * wide_ratio;
+                    q[i].y = q[i].w - (q[i].w - q[i].y) * scale;
                 } else {
-                    q[i].y *= wide_ratio;
+                    q[i].y *= scale;
                 }
             }
             return;
