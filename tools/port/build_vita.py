@@ -282,11 +282,14 @@ def main():
     run([str(sdk_bin / "vita-make-fself"), "-s", str(velf_path), str(eboot_path)], env=env)
     print(f"[OK] Built safe SELF eboot.bin ({eboot_path.stat().st_size / (1024*1024):.2f} MiB)")
 
-    # ATTRIBUTE2=12 enables PS Vita extended high-memory mode (+100 MiB User RW RAM)
+    # ATTRIBUTE2=12 enables PS Vita extended high-memory mode (+100 MiB User RW RAM).
+    # ScePromoterUtil strictly requires APP_VER in exact NN.NN format (else error 0x80101104!).
+    vparts = [int(p) for p in version.split(".") if p.isdigit()]
+    app_ver = f"{vparts[0] if len(vparts) >= 1 else 0:02d}.{vparts[1] if len(vparts) >= 2 else 0:02d}"
     run([
         str(sdk_bin / "vita-mksfoex"),
         "-s", f"TITLE_ID={args.title_id}",
-        "-s", f"APP_VER=0{version[0]}.{version[2:4] if len(version) >= 4 else '60'}",
+        "-s", f"APP_VER={app_ver}",
         "-d", "ATTRIBUTE2=12",
         "Phantasy Star Zero",
         str(sfo_path),
