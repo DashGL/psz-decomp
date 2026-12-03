@@ -94,7 +94,9 @@ static inline void aud_copy_str(char *dst, size_t cap, const char *src) {
 }
 #endif
 
+#ifndef PSZ_AUDIO_RATE
 #define PSZ_AUDIO_RATE       44100
+#endif
 #define PSZ_AUDIO_MAX_SDATS  8
 #define PSZ_AUDIO_MAX_PLAYERS 16
 #define PSZ_AUDIO_MAX_TRACKS 16
@@ -165,11 +167,22 @@ static inline int ds_db_sq(int v) {
     return k_ds_db_sq[v];
 }
 
-/* Convert 0.1 dB attenuation (-723..0) to linear gain: 10^(db/200) = 2^(db / 60.20599913) */
+/* Convert 0.1 dB attenuation (-723..0) to linear gain: 10^(db/200) = 2^(db / 60.20599913).
+ * Precomputed 724-entry L1-cached LUT eliminates ~700k libm pow() calls/sec in the mixer loop! */
+static float g_ds_db_lut[724];
+static int   g_ds_db_lut_ready = 0;
+
 static inline float ds_db_to_gain(int db_01) {
     if (db_01 <= -723) return 0.0f;
     if (db_01 >= 0)    return 1.0f;
-    return (float)aud_pow2((double)db_01 * (1.0 / 60.20599913279624));
+    if (!g_ds_db_lut_ready) {
+        g_ds_db_lut[0] = 1.0f;
+        for (int i = 1; i < 724; i++) {
+            g_ds_db_lut[i] = (float)aud_pow2((double)(-i) * (1.0 / 60.20599913279624));
+        }
+        g_ds_db_lut_ready = 1;
+    }
+    return g_ds_db_lut[-db_01];
 }
 
 static inline float ds_vol_to_gain(int v) {
@@ -1444,11 +1457,11 @@ static void psz_audio_tick_192hz(void) {
                 vc->lfo_pan = (int)(lfo_amp * 63.0f);
             }
         }
-        vc->step = vc->base_step * aud_pow2(bend_semi / 12.0);
+        vc->step = (bend_semi == 0.0) ? vc->base_step : (vc->base_step * aud_pow2(bend_semi / 12.0));
     }
 }
 
-/* ---- Stereo 44.1 kHz S16 Mixer Callback ---- */
+/* ---- Stereo S16 Block-Based Mixer Callback (exact 192 Hz sub-blocks, fixed-point PCM inner loop) ---- */
 static void psz_audio_mix_s16(int16_t *out_stereo, int num_frames) {
     if (!g_audio.inited || g_audio.muted || g_audio.user_muted) {
         memset(out_stereo, 0, (size_t)num_frames * 2u * sizeof(int16_t));
@@ -1457,65 +1470,37 @@ static void psz_audio_mix_s16(int16_t *out_stereo, int num_frames) {
 
     const double samples_per_tick = (double)PSZ_AUDIO_RATE / 192.0;
     const float global_gain = g_audio.master_vol * g_audio.user_vol * 0.42f;
+    float buf_l[256];
+    float buf_r[256];
 
-    for (int f = 0; f < num_frames; f++) {
-        g_audio.tick_accum += 1.0;
-        if (g_audio.tick_accum >= samples_per_tick) {
-            g_audio.tick_accum -= samples_per_tick;
+    int f = 0;
+    while (f < num_frames) {
+        int rem = num_frames - f;
+        int chunk;
+        if (g_audio.tick_accum + 1.0 >= samples_per_tick) {
+            g_audio.tick_accum = g_audio.tick_accum + 1.0 - samples_per_tick;
             psz_audio_tick_192hz();
+            int more = (int)(samples_per_tick - g_audio.tick_accum - 1e-9);
+            if (more < 0) more = 0;
+            chunk = 1 + more;
+            if (chunk > 256) chunk = 256;
+            if (chunk > rem) chunk = rem;
+            g_audio.tick_accum += (double)(chunk - 1);
+        } else {
+            chunk = (int)(samples_per_tick - g_audio.tick_accum - 1e-9);
+            if (chunk < 1) chunk = 1;
+            if (chunk > 256) chunk = 256;
+            if (chunk > rem) chunk = rem;
+            g_audio.tick_accum += (double)chunk;
         }
 
-        float mix_l = 0.0f;
-        float mix_r = 0.0f;
+        memset(buf_l, 0, (size_t)chunk * sizeof(float));
+        memset(buf_r, 0, (size_t)chunk * sizeof(float));
 
-        /* 1. Mix active SSEQ / SSAR voices */
+        /* 1. Mix active SSEQ / SSAR voices across this constant-gain 192 Hz sub-block */
         for (int v = 0; v < PSZ_AUDIO_MAX_VOICES; v++) {
             PszVoice *vc = &g_audio.voices[v];
             if (!vc->active) continue;
-
-            float smp = 0.0f;
-            if (vc->type == 1 && vc->wave && vc->wave->pcm && vc->wave->num_samples > 0) {
-                const PszWave *wv = vc->wave;
-                uint32_t i0 = (uint32_t)vc->pos;
-                if (i0 >= wv->num_samples) {
-                    if (wv->loop_flag && wv->loop_len > 0 && wv->loop_start < wv->num_samples) {
-                        vc->pos = (double)wv->loop_start + aud_fmod(vc->pos - (double)wv->loop_start, (double)wv->loop_len);
-                        i0 = (uint32_t)vc->pos;
-                        if (i0 >= wv->num_samples) i0 = wv->loop_start;
-                    } else {
-                        vc->active = 0;
-                        continue;
-                    }
-                }
-                uint32_t i1 = i0 + 1u;
-                if (i1 >= wv->num_samples) {
-                    i1 = (wv->loop_flag && wv->loop_len > 0 && wv->loop_start < wv->num_samples) ? wv->loop_start : (wv->num_samples - 1u);
-                }
-                float frac = (float)(vc->pos - (double)i0);
-                smp = ((float)wv->pcm[i0] * (1.0f - frac) + (float)wv->pcm[i1] * frac) * (1.0f / 32768.0f);
-                vc->pos += vc->step;
-                if (vc->pos >= (double)wv->num_samples) {
-                    if (wv->loop_flag && wv->loop_len > 0) {
-                        vc->pos = (double)wv->loop_start + aud_fmod(vc->pos - (double)wv->loop_start, (double)wv->loop_len);
-                    } else {
-                        vc->active = 0;
-                    }
-                }
-            } else if (vc->type == 2) { /* PSG Pulse (DS SPU full-scale square wave) */
-                int phase8 = ((int)vc->pos) & 7;
-                int thresh = (vc->duty < 7) ? (vc->duty + 1) : 7;
-                smp = (phase8 < thresh) ? 0.85f : -0.85f;
-                vc->pos += vc->step;
-                if (vc->pos >= 8.0) vc->pos = aud_fmod(vc->pos, 8.0);
-            } else if (vc->type == 3) { /* PSG Noise (15-bit DS LFSR) */
-                double prev = vc->pos;
-                vc->pos += vc->step;
-                if ((int)vc->pos != (int)prev) {
-                    uint16_t b = (vc->lfsr & 1u) ^ ((vc->lfsr >> 1) & 1u);
-                    vc->lfsr = (uint16_t)((vc->lfsr >> 1) | (b << 14));
-                }
-                smp = (vc->lfsr & 1u) ? 0.75f : -0.75f;
-            }
 
             PszSeqPlayer *pl = &g_audio.players[vc->player_idx];
             PszTrack *tr = &pl->tracks[vc->track_idx];
@@ -1528,56 +1513,144 @@ static void psz_audio_mix_s16(int16_t *out_stereo, int num_frames) {
                          + ds_db_sq((int)pl->player_vol)
                          + vc->lfo_vol_db;
             float gain = ds_db_to_gain(total_db);
-
             int pan = (int)tr->pan + ((int)vc->inst_pan - 64) + (int)pl->ext_pan[vc->track_idx] + vc->lfo_pan;
             if (pan < 0) pan = 0;
             if (pan > 127) pan = 127;
-            float p = (float)pan / 127.0f;
-            mix_l += smp * gain * (1.0f - p) * 1.414f;
-            mix_r += smp * gain * p * 1.414f;
+            float p = (float)pan * (1.0f / 127.0f);
+            float gl = gain * (1.0f - p) * 1.414f;
+            float gr = gain * p * 1.414f;
+
+            if (vc->type == 1 && vc->wave && vc->wave->pcm && vc->wave->num_samples > 0) {
+                const PszWave *wv = vc->wave;
+                const int16_t *pcm = wv->pcm;
+                uint32_t n_samp = wv->num_samples;
+                int loop_ok = (wv->loop_flag && wv->loop_len > 0 && wv->loop_start < n_samp);
+                uint32_t l_start = wv->loop_start;
+                uint64_t end_fp  = (uint64_t)n_samp << 16;
+                uint64_t ls_fp   = (uint64_t)l_start << 16;
+                uint64_t ll_fp   = (uint64_t)wv->loop_len << 16;
+                double pos_d = vc->pos;
+                if (pos_d < 0.0) pos_d = 0.0;
+                uint64_t pos_fp  = (uint64_t)(pos_d * 65536.0);
+                uint64_t step_fp = (vc->step > 0.0) ? (uint64_t)(vc->step * 65536.0 + 0.5) : 0ULL;
+                if (pos_fp >= end_fp) {
+                    if (loop_ok) {
+                        pos_fp = ls_fp + ((pos_fp - ls_fp) % ll_fp);
+                    } else {
+                        vc->active = 0;
+                        continue;
+                    }
+                }
+                if (gain <= 0.0f) {
+                    pos_fp += step_fp * (uint64_t)chunk;
+                    if (pos_fp >= end_fp) {
+                        if (loop_ok) pos_fp = ls_fp + ((pos_fp - ls_fp) % ll_fp);
+                        else vc->active = 0;
+                    }
+                    vc->pos = (double)pos_fp * (1.0 / 65536.0);
+                    continue;
+                }
+                float gl_pcm = gl * (1.0f / 32768.0f);
+                float gr_pcm = gr * (1.0f / 32768.0f);
+                for (int i = 0; i < chunk; i++) {
+                    uint32_t i0 = (uint32_t)(pos_fp >> 16);
+                    uint32_t i1 = i0 + 1u;
+                    if (i1 >= n_samp) i1 = loop_ok ? l_start : (n_samp - 1u);
+                    int32_t p0 = pcm[i0];
+                    int32_t s = p0 + (((pcm[i1] - p0) * (int32_t)(pos_fp & 0xffffu)) >> 16);
+                    float fs = (float)s;
+                    buf_l[i] += fs * gl_pcm;
+                    buf_r[i] += fs * gr_pcm;
+                    pos_fp += step_fp;
+                    if (pos_fp >= end_fp) {
+                        if (loop_ok) {
+                            pos_fp -= ll_fp;
+                            if (pos_fp >= end_fp) pos_fp = ls_fp + ((pos_fp - ls_fp) % ll_fp);
+                        } else {
+                            vc->active = 0;
+                            break;
+                        }
+                    }
+                }
+                vc->pos = (double)pos_fp * (1.0 / 65536.0);
+            } else if (vc->type == 2) { /* PSG Pulse (DS SPU full-scale square wave) */
+                int thresh = (vc->duty < 7) ? (vc->duty + 1) : 7;
+                float pl_hi = 0.85f * gl, pr_hi = 0.85f * gr;
+                uint32_t pos_fp  = (uint32_t)((vc->pos >= 0.0 ? vc->pos : 0.0) * 65536.0) & 0x7ffffu;
+                uint32_t step_fp = (vc->step > 0.0) ? (uint32_t)(vc->step * 65536.0 + 0.5) : 0u;
+                for (int i = 0; i < chunk; i++) {
+                    int phase8 = (int)(pos_fp >> 16) & 7;
+                    if (phase8 < thresh) { buf_l[i] += pl_hi; buf_r[i] += pr_hi; }
+                    else                 { buf_l[i] -= pl_hi; buf_r[i] -= pr_hi; }
+                    pos_fp = (pos_fp + step_fp) & 0x7ffffu;
+                }
+                vc->pos = (double)pos_fp * (1.0 / 65536.0);
+            } else if (vc->type == 3) { /* PSG Noise (15-bit DS LFSR) */
+                float nl_hi = 0.75f * gl, nr_hi = 0.75f * gr;
+                uint16_t lfsr = vc->lfsr;
+                uint64_t pos_fp  = (uint64_t)((vc->pos >= 0.0 ? vc->pos : 0.0) * 65536.0);
+                uint64_t step_fp = (vc->step > 0.0) ? (uint64_t)(vc->step * 65536.0 + 0.5) : 0ULL;
+                for (int i = 0; i < chunk; i++) {
+                    uint64_t prev_int = pos_fp >> 16;
+                    pos_fp += step_fp;
+                    if ((pos_fp >> 16) != prev_int) {
+                        uint16_t b = (lfsr & 1u) ^ ((lfsr >> 1) & 1u);
+                        lfsr = (uint16_t)((lfsr >> 1) | (b << 14));
+                    }
+                    if (lfsr & 1u) { buf_l[i] += nl_hi; buf_r[i] += nr_hi; }
+                    else           { buf_l[i] -= nl_hi; buf_r[i] -= nr_hi; }
+                }
+                vc->lfsr = lfsr;
+                vc->pos = (double)(pos_fp & 0xffffu) * (1.0 / 65536.0);
+            }
         }
 
         /* 2. Mix active STRM stream (Opening / Ending) */
         if (g_audio.strm.active && g_audio.strm.block_samples > 0) {
             PszStrmPlayer *st = &g_audio.strm;
-            uint32_t sidx = (uint32_t)st->sample_pos;
-            if (sidx >= st->num_samples) {
-                if (st->loop_flag) {
-                    st->sample_pos = (double)st->loop_start;
-                    sidx = st->loop_start;
-                } else {
-                    st->active = 0;
+            float sg = ds_vol_to_gain((int)st->vol) * (1.5f / 32768.0f);
+            double sstep = (double)st->sample_rate / (double)PSZ_AUDIO_RATE;
+            for (int i = 0; i < chunk && st->active; i++) {
+                uint32_t sidx = (uint32_t)st->sample_pos;
+                if (sidx >= st->num_samples) {
+                    if (st->loop_flag) {
+                        st->sample_pos = (double)st->loop_start;
+                        sidx = st->loop_start;
+                    } else {
+                        st->active = 0;
+                        break;
+                    }
                 }
-            }
-            if (st->active) {
                 uint32_t bidx = sidx / st->block_samples;
                 uint32_t in_b = sidx % st->block_samples;
                 if ((int32_t)bidx != st->cached_block) {
-                    if (!strm_decode_block(st, bidx)) st->active = 0;
+                    if (!strm_decode_block(st, bidx)) { st->active = 0; break; }
                 }
-                if (st->active && in_b < st->blk_count) {
-                    float sg = ds_vol_to_gain((int)st->vol) * 1.5f;
-                    mix_l += ((float)st->blk_l[in_b] * (1.0f / 32768.0f)) * sg;
-                    mix_r += ((float)st->blk_r[in_b] * (1.0f / 32768.0f)) * sg;
+                if (in_b < st->blk_count) {
+                    buf_l[i] += (float)st->blk_l[in_b] * sg;
+                    buf_r[i] += (float)st->blk_r[in_b] * sg;
                 }
-                st->sample_pos += (double)st->sample_rate / (double)PSZ_AUDIO_RATE;
+                st->sample_pos += sstep;
             }
         }
 
-        /* Soft-clip limiter + S16 conversion */
-        mix_l *= global_gain;
-        mix_r *= global_gain;
-        if (mix_l >  0.95f) mix_l =  0.95f + 0.05f * aud_tanhf((mix_l - 0.95f) * 4.0f);
-        if (mix_l < -0.95f) mix_l = -0.95f + 0.05f * aud_tanhf((mix_l + 0.95f) * 4.0f);
-        if (mix_r >  0.95f) mix_r =  0.95f + 0.05f * aud_tanhf((mix_r - 0.95f) * 4.0f);
-        if (mix_r < -0.95f) mix_r = -0.95f + 0.05f * aud_tanhf((mix_r + 0.95f) * 4.0f);
-        if (mix_l >  1.0f) mix_l =  1.0f;
-        if (mix_l < -1.0f) mix_l = -1.0f;
-        if (mix_r >  1.0f) mix_r =  1.0f;
-        if (mix_r < -1.0f) mix_r = -1.0f;
-
-        out_stereo[f * 2 + 0] = (int16_t)(mix_l * 32767.0f);
-        out_stereo[f * 2 + 1] = (int16_t)(mix_r * 32767.0f);
+        /* 3. Soft-clip limiter + S16 conversion */
+        int16_t *dst = out_stereo + f * 2;
+        for (int i = 0; i < chunk; i++) {
+            float ml = buf_l[i] * global_gain;
+            float mr = buf_r[i] * global_gain;
+            if (ml >  0.95f) ml =  0.95f + 0.05f * aud_tanhf((ml - 0.95f) * 4.0f);
+            if (ml < -0.95f) ml = -0.95f + 0.05f * aud_tanhf((ml + 0.95f) * 4.0f);
+            if (mr >  0.95f) mr =  0.95f + 0.05f * aud_tanhf((mr - 0.95f) * 4.0f);
+            if (mr < -0.95f) mr = -0.95f + 0.05f * aud_tanhf((mr + 0.95f) * 4.0f);
+            if (ml >  1.0f) ml =  1.0f;
+            if (ml < -1.0f) ml = -1.0f;
+            if (mr >  1.0f) mr =  1.0f;
+            if (mr < -1.0f) mr = -1.0f;
+            dst[i * 2 + 0] = (int16_t)(ml * 32767.0f);
+            dst[i * 2 + 1] = (int16_t)(mr * 32767.0f);
+        }
+        f += chunk;
     }
     g_audio.mix_samples += (uint64_t)num_frames;
 }

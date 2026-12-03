@@ -12,6 +12,7 @@ import argparse
 import concurrent.futures
 import os
 import pathlib
+import shutil
 import struct
 import subprocess
 import sys
@@ -94,77 +95,36 @@ def write_indexed8_png(path: pathlib.Path, w: int, h: int, palette_rgb, indices:
 
 
 def generate_cleanroom_livearea(sys_dir: pathlib.Path):
-    """Generate clean-room 8-bit indexed LiveArea assets (zero copyrighted assets)."""
-    # Shared cosmic + icy-blue + amber PSZ-inspired palette (32 colors)
-    pal = []
-    # 0..15: deep cosmos navy -> bright cyan-blue gradient
-    for i in range(16):
-        r = int(8 + (i * 42) // 15)
-        g = int(14 + (i * 96) // 15)
-        b = int(34 + (i * 158) // 15)
-        pal.append((r, g, b))
-    # 16..23: icy silver-blue panel tones
-    for i in range(8):
-        r = int(140 + (i * 110) // 7)
-        g = int(176 + (i * 74) // 7)
-        b = int(214 + (i * 41) // 7)
-        pal.append((r, g, b))
-    # 24..31: warm amber-gold accents
-    for i in range(8):
-        r = int(208 + (i * 47) // 7)
-        g = int(124 + (i * 96) // 7)
-        b = int(18 + (i * 78) // 7)
-        pal.append((r, g, b))
-
-    # 1. icon0.png (128x128) — cosmic crescent orb + golden orbital ring
-    iw, ih = 128, 128
-    ibuf = bytearray(iw * ih)
-    for y in range(ih):
-        for x in range(iw):
-            dx, dy = x - 64, y - 64
-            d2 = dx * dx + dy * dy
-            c = min(11, (y * 12) // ih)
-            if 1850 <= d2 <= 2400:
-                c = 28  # golden orbital ring
-            elif d2 < 1600:
-                # Shadowed moon orb with luminous lower-right crescent
-                if (dx + 8) * (dx + 8) + (dy + 8) * (dy + 8) > 1250:
-                    c = 22
-                else:
-                    c = 4
-            elif ((x * 37 + y * 91) ^ (x * 13)) & 127 == 0:
-                c = 23
-            ibuf[y * iw + x] = c
-    write_indexed8_png(sys_dir / "icon0.png", iw, ih, pal, bytes(ibuf))
-
-    # 2. livearea/contents/bg.png (840x500) — cosmic starfield + subtle horizon glow
-    bw, bh = 840, 500
-    bbuf = bytearray(bw * bh)
-    for y in range(bh):
-        base = min(14, (y * 15) // bh)
-        row_off = y * bw
-        for x in range(bw):
-            c = base
-            if y < 380 and (((x * 131 + y * 257) ^ (x * 17 - y * 31)) & 511) == 0:
-                c = 22
-            bbuf[row_off + x] = c
-    write_indexed8_png(sys_dir / "livearea" / "contents" / "bg.png", bw, bh, pal, bytes(bbuf))
-
-    # 3. livearea/contents/startup.png (280x158) — sleek PSZ icy-blue chamfered start plate
-    sw, sh = 280, 158
-    sbuf = bytearray(sw * sh)
-    for y in range(sh):
-        for x in range(sw):
-            if y < 6 or y >= sh - 6 or x < 6 or x >= sw - 6:
-                c = 26  # amber outer rim
-            elif y < 36:
-                c = 3   # navy header bar
-            elif y < 40:
-                c = 28  # gold divider
-            else:
-                c = 18 if (y & 3) == 0 else 19
-            sbuf[y * sw + x] = c
-    write_indexed8_png(sys_dir / "livearea" / "contents" / "startup.png", sw, sh, pal, bytes(sbuf))
+    """Install clean-room 8-bit indexed LiveArea assets from port/host_vita/livearea/ (procedural fallback if absent)."""
+    assets_dir = HOST_VITA / "livearea"
+    live_dir = sys_dir / "livearea" / "contents"
+    live_dir.mkdir(parents=True, exist_ok=True)
+    asset_map = [
+        (assets_dir / "icon0.png", sys_dir / "icon0.png"),
+        (assets_dir / "bg.png", live_dir / "bg.png"),
+        (assets_dir / "startup.png", live_dir / "startup.png"),
+    ]
+    if all(src.is_file() for src, _ in asset_map):
+        for src, dst in asset_map:
+            shutil.copy2(src, dst)
+    else:
+        # Procedural fallback (32-color 8-bit indexed PNGs)
+        pal = []
+        for i in range(16):
+            pal.append((int(8 + (i * 42) // 15), int(14 + (i * 96) // 15), int(34 + (i * 158) // 15)))
+        for i in range(8):
+            pal.append((int(140 + (i * 110) // 7), int(176 + (i * 74) // 7), int(214 + (i * 41) // 7)))
+        for i in range(8):
+            pal.append((int(208 + (i * 47) // 7), int(124 + (i * 96) // 7), int(18 + (i * 78) // 7)))
+        iw, ih = 128, 128
+        ibuf = bytearray(min(11, (y * 12) // ih) for y in range(ih) for _ in range(iw))
+        write_indexed8_png(sys_dir / "icon0.png", iw, ih, pal, bytes(ibuf))
+        bw, bh = 840, 500
+        bbuf = bytearray(min(14, (y * 15) // bh) for y in range(bh) for _ in range(bw))
+        write_indexed8_png(live_dir / "bg.png", bw, bh, pal, bytes(bbuf))
+        sw, sh = 280, 158
+        sbuf = bytearray(19 for _ in range(sw * sh))
+        write_indexed8_png(live_dir / "startup.png", sw, sh, pal, bytes(sbuf))
 
     # 4. livearea/contents/template.xml
     tpl = (
@@ -178,7 +138,7 @@ def generate_cleanroom_livearea(sys_dir: pathlib.Path):
         '  </gate>\n'
         '</livearea>\n'
     )
-    (sys_dir / "livearea" / "contents" / "template.xml").write_text(tpl, encoding="utf-8")
+    (live_dir / "template.xml").write_text(tpl, encoding="utf-8")
 
 
 def run(cmd, env=None):
@@ -223,7 +183,9 @@ def main():
         "-mcpu=cortex-a9", "-mfpu=neon", "-mfloat-abi=softfp", "-mthumb",
         "-DWASM_RT_USE_MMAP=0",
         "-DWASM_RT_MEMCHECK_BOUNDS_CHECK=1",
+        "-DWASM_RT_NONCONFORMING_ALLOW_OOB_READ_ELIMINATION=1",
         "-DWASM_RT_USE_STACK_DEPTH_COUNT=0",
+        f"-I{HOST_VITA / 'inc'}",
         f"-I{wabt_inc}",
         f"-I{W2C_DIR}",
         f"-I{REPO / 'port' / 'host_mac'}",
@@ -235,9 +197,9 @@ def main():
         is_game = cf.name.startswith("psz_game")
         if args.host_only and is_game and co.is_file() and co.stat().st_mtime >= cf.stat().st_mtime:
             return (cf.name, 0, co, "")
-        opt = "-O1" if is_game else "-O2"
+        extra = ["-O2"] if is_game else ["-O3", "-ffast-math"]
         r = subprocess.run(
-            [cc, "-c", opt, *common_flags, str(cf), "-o", str(co)],
+            [cc, "-c", *extra, *common_flags, str(cf), "-o", str(co)],
             capture_output=True, text=True, env=env,
         )
         return (cf.name, r.returncode, co, r.stderr.strip()[-1500:])
@@ -263,6 +225,7 @@ def main():
     run([
         cc, "-Wl,-q", "-mcpu=cortex-a9", "-mfpu=neon", "-mfloat-abi=softfp", "-mthumb",
         *objs,
+        "-lSceGxm_stub",
         "-lSceDisplay_stub",
         "-lSceCtrl_stub",
         "-lSceTouch_stub",
