@@ -417,7 +417,9 @@ static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, in
     }
 }
 
-static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint32_t max_white_evy) {
+static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
+                                    uint32_t bg_mask, int with_oam, int opaque_backdrop,
+                                    uint32_t max_white_evy) {
     uint32_t io = DS_IO_BASE + (eng ? 0x1000u : 0x0000u);
     uint32_t pal = DS_PAL_BASE + (eng ? 0x0400u : 0x0000u);
     uint32_t bg_vram_base = eng ? 0x06200000u : 0x06000000u;
@@ -426,21 +428,27 @@ static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint
     uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
     uint16_t master_bright = rd16(mem, io + 0x6c);
 
-    uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
-    if (disp_mode == 0) backdrop = 0xff101420u;
+    uint32_t backdrop = 0u;
+    if (opaque_backdrop) {
+        backdrop = rgb555_to_argb8888(rd16(mem, pal));
+        if (disp_mode == 0) backdrop = 0xff101420u;
+    }
     for (int i = 0; i < DS_W * DS_H; i++) out[i] = backdrop;
 
     if (eng == 0 && disp_mode == 2) {
-        uint32_t bank = (dispcnt >> 18) & 3u;
-        uint32_t vbase = 0x06800000u + bank * 0x20000u;
-        for (int i = 0; i < DS_W * DS_H; i++) {
-            out[i] = rgb555_to_argb8888(rd16(mem, vbase + (uint32_t)i * 2u));
+        if (opaque_backdrop) {
+            uint32_t bank = (dispcnt >> 18) & 3u;
+            uint32_t vbase = 0x06800000u + bank * 0x20000u;
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                out[i] = rgb555_to_argb8888(rd16(mem, vbase + (uint32_t)i * 2u));
+            }
         }
     } else if (disp_mode == 1) {
         uint32_t char_step = eng ? 0u : ((dispcnt >> 24) & 7u) * 0x10000u;
         uint32_t scr_step  = eng ? 0u : ((dispcnt >> 27) & 7u) * 0x10000u;
         for (int prio = 3; prio >= 0; prio--) {
             for (int bg = 3; bg >= 0; bg--) {
+                if (!(bg_mask & (1u << bg))) continue;
                 if (!(dispcnt & (1u << (8 + bg)))) continue;
                 uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
                 if ((bgcnt & 3u) != (uint32_t)prio) continue;
@@ -459,7 +467,7 @@ static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint
                                 uint32_t a = px3 >> 24;
                                 if (a == 0) continue;
                                 int idx = y * DS_W + x;
-                                if (a >= 250u) {
+                                if (a >= 250u || (out[idx] >> 24) == 0u) {
                                     out[idx] = 0xff000000u | (px3 & 0x00ffffffu);
                                 } else {
                                     uint32_t dst = out[idx];
@@ -520,7 +528,7 @@ static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint
                     }
                 }
             }
-            if (dispcnt & (1u << 12)) {
+            if (with_oam && (dispcnt & (1u << 12))) {
                 render_ds_oam_prio(mem, eng, dispcnt, prio, out);
             }
         }
@@ -533,6 +541,7 @@ static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint
     if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
         for (int i = 0; i < DS_W * DS_H; i++) {
             uint32_t p = out[i];
+            if ((p >> 24) == 0u) continue;
             uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
             if (mb_mode == 1) {
                 r += ((255u - r) * evy) >> 4;
@@ -551,6 +560,10 @@ static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint
     for (int i = 0; i < DS_W * DS_H; i++) {
         out[i] = argb_to_rgba(out[i]);
     }
+}
+
+static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint32_t max_white_evy) {
+    render_ds_screen_layers(mem, eng, out, 0x0fu, 1, 1, max_white_evy);
 }
 
 static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
@@ -658,61 +671,208 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
     }
 
     if (scene_mode == PSZ_SCENE_FACILITY) {
-        /* Full-Bleed Single-Screen City Shop / Facility (GS 8):
-         * Shopkeeper portrait & stall (eng1, cropped y=0..166 to remove DS '(B) Back' corner tab)
-         * fills the ENTIRE widescreen canvas edge-to-edge (Shopkeeper stands left facing right!),
-         * and the interactive Shop Menu (eng0) floats cleanly on the RIGHT — zero Picture-in-Picture! */
-        render_ds_screen_ex(mem, 1, g_tmp_front, 4u);  /* eng1 = Shopkeeper + Stall (RGBA) */
-        render_ds_screen_ex(mem, 0, g_tmp_behind, 4u); /* eng0 = Interactive Shop Menu (RGBA) */
-        const int bg_src_h = 166; /* crop bottom 26px DS '(B) Back' tab */
+        /* Unified Seamless Single-Screen City Shop / Facility (GS 8):
+         * Separate DS PPU hardware layers (BG3 vs BG0..2 + OAM) on BOTH engines so every
+         * native PSZ panel floats seamlessly on one screen with ZERO PiP and ZERO overlap:
+         *   - Full-bleed BG: eng1 BG3 ONLY (pure Shopkeeper Portrait + Stall, no overlaid boxes)
+         *   - Center (30..79.5% X): eng0 BG0..2 + OAM cutout (Shop Header, Buy/Sell, Item List, Qty, Meseta, Prompt)
+         *   - Bottom-Left (1..29.2% X, 70..97.5% Y): eng1 fg Item Description card (auto-hidden when empty)
+         *   - Right (80.5..99% X, 11..81% Y): eng1 fg L/R Stats, Capacity & Rarity card (auto-hidden when empty) */
+        static uint32_t g_tmp_shop_fg[DS_W * DS_H];
+        static uint32_t g_tmp_shop_e0full[DS_W * DS_H];
+        static uint8_t  g_tmp_shop_sky[DS_W * DS_H];
+        static uint16_t g_tmp_shop_q[DS_W * DS_H];
+        render_ds_screen_layers(mem, 1, g_tmp_front,       0x08u, 0, 1, 4u); /* eng1 BG3 = pure Shopkeeper + Stall */
+        render_ds_screen_layers(mem, 1, g_tmp_shop_fg,     0x07u, 1, 0, 4u); /* eng1 fg  = Description + Stats/Capacity */
+        render_ds_screen_layers(mem, 0, g_tmp_behind,      0x07u, 1, 0, 4u); /* eng0 fg  = text, icons, OAM buttons */
+        render_ds_screen_ex    (mem, 0, g_tmp_shop_e0full,              4u); /* eng0 full (includes BG3 window frames) */
+
+        /* Extract seamless transparent cutout of eng0 Shop Menu:
+         * ov012 draws the snowy sky AND the crisp dark-bordered window panels on eng0 BG3.
+         * Flood-fill from the outer perimeter of y=26..170 stopping at dark window borders,
+         * foreground OAM/text, and the Buy/Sell white pill so ONLY the snowy wallpaper is keyed out! */
+        memset(g_tmp_shop_sky, 0, sizeof(g_tmp_shop_sky));
+        {
+            int qh = 0, qt = 0;
+            /* Seed perimeter of middle zone y=26..170 */
+            for (int y = 26; y <= 170; y++) {
+                int lx = y * DS_W + 0, rx = y * DS_W + (DS_W - 1);
+                g_tmp_shop_sky[lx] = 1; g_tmp_shop_q[qt++] = (uint16_t)lx;
+                g_tmp_shop_sky[rx] = 1; g_tmp_shop_q[qt++] = (uint16_t)rx;
+            }
+            for (int x = 1; x < DS_W - 1; x++) {
+                int ty = 26 * DS_W + x, by = 170 * DS_W + x;
+                g_tmp_shop_sky[ty] = 1; g_tmp_shop_q[qt++] = (uint16_t)ty;
+                g_tmp_shop_sky[by] = 1; g_tmp_shop_q[qt++] = (uint16_t)by;
+            }
+            while (qh < qt) {
+                int idx = g_tmp_shop_q[qh++];
+                int cx = idx % DS_W, cy = idx / DS_W;
+                /* Check whether current pixel is actually a barrier (if seeded on border) */
+                uint32_t fg = g_tmp_behind[idx];
+                uint32_t p  = g_tmp_shop_e0full[idx]; /* RGBA */
+                int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                int is_dark = (r < 142 && g < 142 && b < 142);
+                int is_pill = (cy >= 27 && cy <= 47 && cx >= 6 && cx <= 140 && r >= 220 && (b - r) <= 32);
+                if ((fg >> 24) != 0u || is_dark || is_pill) {
+                    g_tmp_shop_sky[idx] = 0;
+                    continue;
+                }
+                static const int dx4[4] = { -1, 1, 0, 0 };
+                static const int dy4[4] = { 0, 0, -1, 1 };
+                for (int k = 0; k < 4; k++) {
+                    int nx = cx + dx4[k], ny = cy + dy4[k];
+                    if (nx < 0 || nx >= DS_W || ny < 26 || ny > 170) continue;
+                    int ni = ny * DS_W + nx;
+                    if (g_tmp_shop_sky[ni]) continue;
+                    uint32_t nfg = g_tmp_behind[ni];
+                    if ((nfg >> 24) != 0u) continue;
+                    uint32_t np = g_tmp_shop_e0full[ni];
+                    int nr = (int)(np & 0xffu), ng = (int)((np >> 8) & 0xffu), nb = (int)((np >> 16) & 0xffu);
+                    if (nr < 142 && ng < 142 && nb < 142) continue;
+                    if (ny >= 27 && ny <= 47 && nx >= 6 && nx <= 140 && nr >= 220 && (nb - nr) <= 32) continue;
+                    g_tmp_shop_sky[ni] = 1;
+                    g_tmp_shop_q[qt++] = (uint16_t)ni;
+                }
+            }
+            /* Also trim the snowy sky margin around the notched Bottom Prompt Pill (y=171..191) */
+            for (int y = 171; y < DS_H; y++) {
+                for (int x = 0; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((g_tmp_behind[idx] >> 24) != 0u) continue;
+                    int outside = (x < 10 || x > 245 || y > 190);
+                    if (!outside) {
+                        int dxl = x - 10, dxr = 245 - x, dyt = y - 171, dyb = 190 - y;
+                        if ((dxl + dyt < 4) || (dxr + dyt < 4) || (dxl + dyb < 4) || (dxr + dyb < 4)) outside = 1;
+                    }
+                    if (outside) g_tmp_shop_sky[idx] = 1;
+                }
+            }
+            /* Trim top-right open sky notch above the angled dark bevel on the header bar (y=0..16, x>156) */
+            for (int y = 0; y < 17; y++) {
+                for (int x = 156; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((g_tmp_behind[idx] >> 24) != 0u) continue;
+                    uint32_t p = g_tmp_shop_e0full[idx];
+                    int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                    if (r >= 175 && g >= 195 && b >= 215) g_tmp_shop_sky[idx] = 1;
+                }
+            }
+            /* Compose final eng0 transparent cutout into g_tmp_behind */
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                g_tmp_behind[i] = g_tmp_shop_sky[i] ? 0u : g_tmp_shop_e0full[i];
+            }
+        }
+
+        /* Layer 0: Full-bleed Shopkeeper + Stall background (pan left so Shopkeeper stands cleanly in left 29%) */
+        const int bg_src_x0 = 34, bg_src_w = DS_W - bg_src_x0;
+        const int bg_src_h  = 168;
+        const int scrim_x0  = (hd_w * 30) / 100;
+        const int scrim_span = hd_w - scrim_x0 + 1;
         for (int hy = 0; hy < hd_h; hy++) {
             int sy = (hy * bg_src_h) / hd_h;
             uint32_t *dst = out_hd + hy * hd_w;
             const uint32_t *src_row = g_tmp_front + sy * DS_W;
             for (int hx = 0; hx < hd_w; hx++) {
-                int sx = (hx * DS_W) / hd_w;
+                int sx = bg_src_x0 + (hx * bg_src_w) / hd_w;
+                if (sx >= DS_W) sx = DS_W - 1;
                 uint32_t p = src_row[sx];
-                /* Subtle right-side atmospheric tint behind the floating Shop Menu (SideStage contrast) */
-                if (hx > (hd_w * 38) / 100) {
-                    uint32_t t = (uint32_t)(((hx - (hd_w * 38) / 100) * 84) / ((hd_w * 62) / 100 + 1));
-                    if (t > 84u) t = 84u;
+                if (hx > scrim_x0) {
+                    uint32_t t = (uint32_t)(((hx - scrim_x0) * 64) / scrim_span);
+                    if (t > 64u) t = 64u;
                     uint32_t it = 255u - t;
-                    uint32_t r = ((p & 0xffu) * it + 14u * t) / 255u;
-                    uint32_t g = (((p >> 8) & 0xffu) * it + 24u * t) / 255u;
-                    uint32_t b = (((p >> 16) & 0xffu) * it + 44u * t) / 255u;
+                    uint32_t r = ((p & 0xffu) * it + 12u * t) / 255u;
+                    uint32_t g = (((p >> 8) & 0xffu) * it + 22u * t) / 255u;
+                    uint32_t b = (((p >> 16) & 0xffu) * it + 42u * t) / 255u;
                     p = 0xff000000u | (b << 16) | (g << 8) | r;
                 }
                 dst[hx] = p;
             }
         }
-        /* Float crisp interactive Shop Menu (eng0) cleanly on the RIGHT (45..98% X, 8..87% Y) */
-        int box_x0 = (hd_w * 45) / 100, box_x1 = (hd_w * 98) / 100;
-        int box_y0 = (hd_h * 8) / 100,  box_y1 = (hd_h * 87) / 100;
-        int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
-        if (bw_box > 16 && bh_box > 16) {
-            int aw = bw_box, ah = (aw * DS_H) / DS_W;
-            if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
-            int ax0 = box_x0 + (bw_box - aw) / 2;
-            int ay0 = box_y0 + (bh_box - ah) / 2;
-            uint32_t outer_rgba = argb_to_rgba(0xff2a3448u);
-            uint32_t rim_rgba   = argb_to_rgba(0xff92c8ecu);
-            for (int dy = -3; dy < ah + 3; dy++) {
-                int hy = ay0 + dy;
-                if (hy < 0 || hy >= hd_h) continue;
-                uint32_t *dst = out_hd + hy * hd_w;
-                for (int dx = -3; dx < aw + 3; dx++) {
-                    int hx = ax0 + dx;
-                    if (hx < 0 || hx >= hd_w) continue;
-                    if (dx < 0 || dx >= aw || dy < 0 || dy >= ah) {
-                        int is_inner = (dx >= -1 && dx <= aw && dy >= -1 && dy <= ah);
-                        dst[hx] = is_inner ? rim_rgba : outer_rgba;
-                        continue;
-                    }
-                    int sx = (dx * DS_W) / aw;
+
+        /* Layer 1: Seamless Center Shop Menu (eng0 cutout, 4:3 inside 31.2..79.6% X, 8..86% Y) */
+        {
+            int box_x0 = (hd_w * 312) / 1000, box_x1 = (hd_w * 796) / 1000;
+            int box_y0 = (hd_h * 80)  / 1000, box_y1 = (hd_h * 860) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * DS_H) / DS_W;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+                int ax0 = box_x0 + (bw_box - aw) / 2;
+                int ay0 = box_y0 + (bh_box - ah) / 2;
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
                     int sy = (dy * DS_H) / ah;
-                    uint32_t p_rgba = g_tmp_behind[sy * DS_W + sx];
-                    uint32_t p_argb = argb_to_rgba(p_rgba);
-                    if (!psz_is_ds_magenta_key(p_argb)) {
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = g_tmp_behind + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        int sx = (dx * DS_W) / aw;
+                        uint32_t p_rgba = srow[sx];
+                        if ((p_rgba >> 24) == 0u) continue;
+                        if (psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+
+        /* Layer 2: Bottom-Left Item Description Card (eng1 fg, src x=4..161, y=104..170 -> 158x67) */
+        {
+            const int sx0 = 4, sy0 = 104, sw = 158, sh = 67;
+            int box_x0 = (hd_w * 10)  / 1000, box_x1 = (hd_w * 292) / 1000;
+            int box_y0 = (hd_h * 700) / 1000, box_y1 = (hd_h * 975) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * sh) / sw;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
+                int ax0 = box_x0 + (bw_box - aw) / 2;
+                int ay0 = box_y1 - ah; /* anchor cleanly near bottom-left */
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
+                    int sy = sy0 + (dy * sh) / ah;
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = g_tmp_shop_fg + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        int sx = sx0 + (dx * sw) / aw;
+                        uint32_t p_rgba = srow[sx];
+                        if ((p_rgba >> 24) == 0u) continue;
+                        if (psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+
+        /* Layer 3: Right L/R Stats, Capacity & Rarity Card (eng1 fg, src x=164..255, y=24..190 -> 92x167) */
+        {
+            const int sx0 = 164, sy0 = 24, sw = 92, sh = 167;
+            int box_x0 = (hd_w * 805) / 1000, box_x1 = (hd_w * 990) / 1000;
+            int box_y0 = (hd_h * 110) / 1000, box_y1 = (hd_h * 810) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * sh) / sw;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
+                int ax0 = box_x0 + (bw_box - aw) / 2;
+                int ay0 = box_y0 + (bh_box - ah) / 2;
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
+                    int sy = sy0 + (dy * sh) / ah;
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = g_tmp_shop_fg + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        int sx = sx0 + (dx * sw) / aw;
+                        uint32_t p_rgba = srow[sx];
+                        if ((p_rgba >> 24) == 0u) continue;
+                        if (psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
                         dst[hx] = p_rgba;
                     }
                 }
@@ -1120,6 +1280,9 @@ static void pump_input_and_render(struct w2c_env *env) {
     int want_hud0_widgets = (g_web_single_mode && !g_web_single_swapped &&
                              g_web_gamestate == 1 && g_web_frontend_ui.hud_id <= 0 &&
                              env->vblank_pumped_this_frame == 0);
+    int want_start_sub_cards = (g_web_single_mode && !g_web_single_swapped &&
+                                g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2 &&
+                                g_web_frontend_ui.hud_id != 14 && g_web_frontend_ui.hud_id != 15);
     int need_eng1 = (!g_web_single_mode || g_web_single_swapped ||
                      (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2) ||
                      want_hud0_widgets);
@@ -1127,6 +1290,8 @@ static void pump_input_and_render(struct w2c_env *env) {
         render_ds_screen(m->data, 1, g_fb_eng1_rgba);
         if (want_hud0_widgets) {
             psz_extract_eng1_hud_widgets(g_fb_eng1_rgba, g_fb_eng1_alpha_rgba);
+        } else if (want_start_sub_cards) {
+            psz_extract_eng1_start_submenu(g_fb_eng1_rgba, g_fb_eng1_alpha_rgba, 1);
         }
     }
     if (g_web_single_mode && !g_web_single_swapped && scene_mode == PSZ_SCENE_NORMAL &&

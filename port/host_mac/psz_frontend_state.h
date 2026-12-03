@@ -388,4 +388,96 @@ static inline void psz_extract_eng1_hud_widgets(const psz_u32_t *src256x192, psz
     }
 }
 
+/* Extract ONLY the crisp notched UI cards from DS Engine B (256x192) during Start Menu submenus
+ * (GS 1 HUD[2..13, 17..18]: Items, Equip, Palette, Mags, Techniques, Quest, Save, Party, Event).
+ * Strips:
+ *   - y=0..35: redundant mini-HP badge + duplicate title ribbon
+ *   - x=0..121, y=171..191: redundant DS '[START] Close [Y] Info' corner tab
+ *   - outer light-blue hexagonal grid wallpaper (4-connected flood-fill stopping at dark card borders)
+ * Leaves every notched PSZ card 100% opaque with transparent alpha everywhere around it! */
+static inline void psz_extract_eng1_start_submenu(const psz_u32_t *src256x192,
+                                                  psz_u32_t *dst256x192,
+                                                  int is_rgba) {
+    static unsigned char bg_mask[256 * 192];
+    static unsigned short q[256 * 192];
+    int qh = 0, qt = 0;
+    int x, y, i;
+
+    for (i = 0; i < 256 * 192; i++) bg_mask[i] = 0;
+    /* Clear top header strip y=0..35 and bottom-left DS '[START] Close' corner tab (x<84 && y>=172) */
+    for (y = 0; y < 36; y++) {
+        for (x = 0; x < 256; x++) bg_mask[y * 256 + x] = 1;
+    }
+    for (y = 172; y < 192; y++) {
+        for (x = 0; x < 84; x++) bg_mask[y * 256 + x] = 1;
+    }
+
+    /* Seed 4-connected flood-fill ONLY along the outer perimeter of the content zone (y=36..191) */
+    for (x = 0; x < 256; x++) {
+        int idx_t = 36 * 256 + x;
+        if (!bg_mask[idx_t]) { bg_mask[idx_t] = 1; q[qt++] = (unsigned short)idx_t; }
+        if (x >= 84) {
+            int idx_b = 191 * 256 + x;
+            if (!bg_mask[idx_b]) { bg_mask[idx_b] = 1; q[qt++] = (unsigned short)idx_b; }
+        }
+    }
+    for (y = 37; y < 191; y++) {
+        if (y < 172) {
+            int idx_l = y * 256 + 0;
+            if (!bg_mask[idx_l]) { bg_mask[idx_l] = 1; q[qt++] = (unsigned short)idx_l; }
+        }
+        int idx_r = y * 256 + 255;
+        if (!bg_mask[idx_r]) { bg_mask[idx_r] = 1; q[qt++] = (unsigned short)idx_r; }
+    }
+
+    while (qh < qt) {
+        int idx = (int)q[qh++];
+        int cx = idx & 255, cy = idx >> 8;
+        psz_u32_t p = src256x192[idx];
+        int r, g, b;
+        if (is_rgba) {
+            r = (int)(p & 0xffu);
+            g = (int)((p >> 8) & 0xffu);
+            b = (int)((p >> 16) & 0xffu);
+        } else {
+            r = (int)((p >> 16) & 0xffu);
+            g = (int)((p >> 8) & 0xffu);
+            b = (int)(p & 0xffu);
+        }
+        /* Dark card outline (82,82,98), 45-deg corners (131,139,156), and saturated blue card bevels
+         * (B - R >= 48) stop the flood-fill; pale lavender-white hex wallpaper stays outside! */
+        if ((r < 155 && g < 160 && b < 175) || (b - r >= 48)) {
+            bg_mask[idx] = 0;
+            continue;
+        }
+        static const int dx4[4] = { -1, 1, 0, 0 };
+        static const int dy4[4] = { 0, 0, -1, 1 };
+        int k;
+        for (k = 0; k < 4; k++) {
+            int nx = cx + dx4[k], ny = cy + dy4[k];
+            if (nx < 0 || nx >= 256 || ny < 36 || ny >= 192) continue;
+            int ni = ny * 256 + nx;
+            if (bg_mask[ni]) continue;
+            psz_u32_t np = src256x192[ni];
+            int nr, ng, nb;
+            if (is_rgba) {
+                nr = (int)(np & 0xffu);
+                ng = (int)((np >> 8) & 0xffu);
+                nb = (int)((np >> 16) & 0xffu);
+            } else {
+                nr = (int)((np >> 16) & 0xffu);
+                ng = (int)((np >> 8) & 0xffu);
+                nb = (int)(np & 0xffu);
+            }
+            if ((nr < 155 && ng < 160 && nb < 175) || (nb - nr >= 48)) continue;
+            bg_mask[ni] = 1;
+            q[qt++] = (unsigned short)ni;
+        }
+    }
+
+    for (i = 0; i < 256 * 192; i++) {
+        dst256x192[i] = bg_mask[i] ? 0u : src256x192[i];
+    }
+}
+
 #endif /* PSZ_FRONTEND_STATE_H */
