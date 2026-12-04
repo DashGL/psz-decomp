@@ -11,10 +11,16 @@
 
 #define GX_W 256
 #define GX_H 192
+#define GX_WIDE_16_10_W 308 /* 16:10 (308x192 -> 616x384 -> 1232x768) */
+#define GX_WIDE_W       342 /* 16:9  (342x192 -> 684x384 -> 1368x768) */
+#define GX_WIDE_21_9_W  448 /* 21:9  (448x192 -> 896x384 -> 1792x768) */
+#ifndef GX_MAX_BASE_W
+#define GX_MAX_BASE_W GX_WIDE_21_9_W
+#endif
 #ifndef GX_MAX_SCALE
 #define GX_MAX_SCALE 1
 #endif
-#define GX_MAX_W (GX_W * GX_MAX_SCALE)
+#define GX_MAX_W (GX_MAX_BASE_W * GX_MAX_SCALE)
 #define GX_MAX_H (GX_H * GX_MAX_SCALE)
 
 typedef struct {
@@ -86,15 +92,20 @@ typedef struct {
     int    prim_cnt;
     int    strip_parity;
 
-    /* Internal 3D resolution scale (1..GX_MAX_SCALE: 256x192 up to 1024x768) */
+    /* Internal 3D resolution scale (1..GX_MAX_SCALE) + base width (256..GX_MAX_BASE_W for 4:3..21:9) */
     int      scale;
+    int      base_w;
+    int      widescreen;
     int      w;
     int      h;
+    float    scene_shift_x; /* Horizontal 3D showcase framing shift (fraction of gx_w; 0.0 = centered) */
 
     /* Framebuffers (ARGB8888; alpha=0 means transparent to 2D BGs behind BG0) */
+#ifndef PSZ_GX_HW_BACKEND
     uint32_t fb_draw[GX_MAX_W * GX_MAX_H];
     float    zbuf[GX_MAX_W * GX_MAX_H];
     uint32_t fb_front[GX_MAX_W * GX_MAX_H];
+#endif
     int      has_front;
     uint32_t tri_drawn_frame;
     uint32_t tri_drawn_last;
@@ -109,6 +120,7 @@ typedef struct {
 
     GxTransTri trans_tris[GX_MAX_TRANS_TRIS];
     int        trans_cnt;
+    int        vn_wide_bg; /* 1 during GS12 Visual Novel scenes: expand Z=500 VN backdrop to full widescreen */
 } GxState;
 
 static GxState g_gx;
@@ -161,17 +173,50 @@ static inline void gx_sync_clip_to_ram(uint8_t *ram) {
     }
 }
 
-static void gx_set_scale(int scale) {
+static inline int gx_clamp_base_w(int base_w) {
+    if (base_w < GX_W) base_w = GX_W;
+    if (base_w > GX_MAX_BASE_W) base_w = GX_MAX_BASE_W;
+    base_w &= ~1; /* keep even for symmetric horizontal centering */
+    if (base_w < GX_W) base_w = GX_W;
+    return base_w;
+}
+
+static void gx_set_viewport_mode(int scale, int base_w) {
     if (scale < 1) scale = 1;
     if (scale > GX_MAX_SCALE) scale = GX_MAX_SCALE;
+    int bw = gx_clamp_base_w(base_w);
+    int new_w = bw * scale;
+    int new_h = GX_H * scale;
+    int ws = (bw > GX_W) ? 1 : 0;
+    if (g_gx.scale == scale && g_gx.base_w == bw && g_gx.w == new_w && g_gx.h == new_h) return;
     g_gx.scale = scale;
-    g_gx.w = GX_W * scale;
-    g_gx.h = GX_H * scale;
+    g_gx.base_w = bw;
+    g_gx.widescreen = ws;
+    g_gx.w = new_w;
+    g_gx.h = new_h;
     g_gx.has_front = 0;
+#ifndef PSZ_GX_HW_BACKEND
     int npix = g_gx.w * g_gx.h;
     memset(g_gx.fb_draw, 0, (size_t)npix * sizeof(uint32_t));
     memset(g_gx.fb_front, 0, (size_t)npix * sizeof(uint32_t));
     for (int i = 0; i < npix; i++) g_gx.zbuf[i] = 1.0e9f;
+#endif
+}
+
+static void gx_set_mode(int scale, int widescreen) {
+    gx_set_viewport_mode(scale, widescreen ? GX_WIDE_W : GX_W);
+}
+
+static void gx_set_scale(int scale) {
+    gx_set_viewport_mode(scale, g_gx.base_w > 0 ? g_gx.base_w : GX_W);
+}
+
+static inline void gx_set_scene_shift_x(float frac) {
+    g_gx.scene_shift_x = frac;
+}
+
+static inline void gx_set_vn_wide_bg(int en) {
+    g_gx.vn_wide_bg = en ? 1 : 0;
 }
 
 static void gx_init(void) {
@@ -311,101 +356,190 @@ static inline int gx_wrap_coord(int c, int sz, int repeat, int flip) {
     return c & (sz - 1);
 }
 
+static inline uint32_t gx_div255(uint32_t x) {
+    return (x + 1u + (x >> 8)) >> 8;
+}
+
+static inline int gx_fast_floor(float x) {
+    int i = (int)x;
+    return i - (x < (float)i);
+}
+
 static inline uint32_t gx_bgr555_to_argb(uint16_t c, uint8_t a) {
-    uint32_t r = (uint32_t)((c & 0x1fu) * 255u / 31u);
-    uint32_t g = (uint32_t)(((c >> 5) & 0x1fu) * 255u / 31u);
-    uint32_t b = (uint32_t)(((c >> 10) & 0x1fu) * 255u / 31u);
+    uint32_t r5 = c & 0x1fu;
+    uint32_t g5 = (c >> 5) & 0x1fu;
+    uint32_t b5 = (c >> 10) & 0x1fu;
+    uint32_t r = (r5 << 3) | (r5 >> 2);
+    uint32_t g = (g5 << 3) | (g5 >> 2);
+    uint32_t b = (b5 << 3) | (b5 >> 2);
     return ((uint32_t)a << 24) | (r << 16) | (g << 8) | b;
 }
 
-static uint32_t gx_sample_tex(const uint8_t *ram, uint32_t texparam, uint32_t pltt_base, float fu, float fv) {
-    uint32_t fmt = (texparam >> 26) & 7u;
-    if (fmt == 0) return 0xffffffffu;
-    int tw = 8 << ((texparam >> 20) & 7u);
-    int th = 8 << ((texparam >> 23) & 7u);
-    int s = gx_wrap_coord((int)floorf(fu), tw, (int)((texparam >> 16) & 1u), (int)((texparam >> 18) & 1u));
-    int t = gx_wrap_coord((int)floorf(fv), th, (int)((texparam >> 17) & 1u), (int)((texparam >> 19) & 1u));
-    uint32_t vram_off = (texparam & 0xffffu) << 3;
-    int col0_trans = (int)((texparam >> 29) & 1u);
-    uint32_t pbase = (fmt == 2) ? ((pltt_base & 0x1fffu) << 3) : ((pltt_base & 0x1fffu) << 4);
-    uint32_t idx = (uint32_t)(t * tw + s);
+typedef struct {
+    const uint8_t *tex_slots[4];
+    const uint8_t *pltt_slots[8];
+    uint32_t fmt;
+    int tw, th;
+    int rep_s, rep_t, flip_s, flip_t;
+    uint32_t vram_off;
+    int col0_trans;
+    uint32_t pbase;
+} GxTexCtx;
 
-    switch (fmt) {
+static inline void gx_prepare_tex_ctx(GxTexCtx *ctx, const uint8_t *ram, uint32_t texparam, uint32_t pltt_base) {
+    ctx->fmt = (texparam >> 26) & 7u;
+    if (ctx->fmt == 0) return;
+    ctx->tw = 8 << ((texparam >> 20) & 7u);
+    ctx->th = 8 << ((texparam >> 23) & 7u);
+    ctx->rep_s  = (int)((texparam >> 16) & 1u);
+    ctx->rep_t  = (int)((texparam >> 17) & 1u);
+    ctx->flip_s = (int)((texparam >> 18) & 1u);
+    ctx->flip_t = (int)((texparam >> 19) & 1u);
+    ctx->vram_off = (texparam & 0xffffu) << 3;
+    ctx->col0_trans = (int)((texparam >> 29) & 1u);
+    ctx->pbase = (ctx->fmt == 2) ? ((pltt_base & 0x1fffu) << 3) : ((pltt_base & 0x1fffu) << 4);
+
+    ctx->tex_slots[0] = ctx->tex_slots[1] = ctx->tex_slots[2] = ctx->tex_slots[3] = NULL;
+    for (int b = 0; b < 4; b++) {
+        uint8_t cnt = ram[0x04000240u + (uint32_t)b];
+        if ((cnt & 0x83u) == 0x83u) {
+            uint32_t slot = (cnt >> 3) & 3u;
+            if (!ctx->tex_slots[slot]) ctx->tex_slots[slot] = ram + 0x06800000u + (uint32_t)b * 0x20000u;
+        }
+    }
+    for (int s = 0; s < 8; s++) ctx->pltt_slots[s] = NULL;
+    uint8_t vE = ram[0x04000244u];
+    if ((vE & 0x87u) == 0x83u) {
+        ctx->pltt_slots[0] = ram + 0x06880000u;
+        ctx->pltt_slots[1] = ram + 0x06884000u;
+        ctx->pltt_slots[2] = ram + 0x06888000u;
+        ctx->pltt_slots[3] = ram + 0x0688c000u;
+    }
+    uint8_t vF = ram[0x04000245u];
+    if ((vF & 0x87u) == 0x83u) {
+        uint32_t ofs = (vF >> 3) & 3u;
+        uint32_t fslot = (ofs & 1u) | ((ofs & 2u) << 1);
+        if (!ctx->pltt_slots[fslot]) ctx->pltt_slots[fslot] = ram + 0x06890000u;
+    }
+    uint8_t vG = ram[0x04000246u];
+    if ((vG & 0x87u) == 0x83u) {
+        uint32_t ofs = (vG >> 3) & 3u;
+        uint32_t gslot = (ofs & 1u) | ((ofs & 2u) << 1);
+        if (!ctx->pltt_slots[gslot]) ctx->pltt_slots[gslot] = ram + 0x06894000u;
+    }
+}
+
+static inline uint8_t gx_ctx_tex_u8(const GxTexCtx *ctx, uint32_t addr) {
+    const uint8_t *p = ctx->tex_slots[(addr >> 17) & 3u];
+    return p ? p[addr & 0x1ffffu] : 0;
+}
+
+static inline uint16_t gx_ctx_tex_u16(const GxTexCtx *ctx, uint32_t addr) {
+    const uint8_t *p = ctx->tex_slots[(addr >> 17) & 3u];
+    if (!p) return 0;
+    uint32_t off = addr & 0x1fffeu;
+    return (uint16_t)p[off] | ((uint16_t)p[off + 1u] << 8);
+}
+
+static inline uint32_t gx_ctx_tex_u32(const GxTexCtx *ctx, uint32_t addr) {
+    const uint8_t *p = ctx->tex_slots[(addr >> 17) & 3u];
+    if (!p) return 0;
+    uint32_t off = addr & 0x1fffcu;
+    return (uint32_t)p[off] | ((uint32_t)p[off + 1u] << 8) |
+           ((uint32_t)p[off + 2u] << 16) | ((uint32_t)p[off + 3u] << 24);
+}
+
+static inline uint16_t gx_ctx_pltt_u16(const GxTexCtx *ctx, uint32_t byte_addr) {
+    const uint8_t *p = ctx->pltt_slots[(byte_addr >> 14) & 7u];
+    if (!p) return 0;
+    uint32_t off = byte_addr & 0x3ffeu;
+    return (uint16_t)p[off] | ((uint16_t)p[off + 1u] << 8);
+}
+
+static inline uint32_t gx_sample_tex_fast(const GxTexCtx *ctx, float fu, float fv) {
+    int s = gx_wrap_coord(gx_fast_floor(fu), ctx->tw, ctx->rep_s, ctx->flip_s);
+    int t = gx_wrap_coord(gx_fast_floor(fv), ctx->th, ctx->rep_t, ctx->flip_t);
+    uint32_t idx = (uint32_t)(t * ctx->tw + s);
+
+    switch (ctx->fmt) {
     case 1: { /* A3I5 */
-        uint8_t b = gx_read_tex_u8(ram, vram_off + idx);
+        uint8_t b = gx_ctx_tex_u8(ctx, ctx->vram_off + idx);
         uint32_t ci = b & 31u;
-        uint8_t a = (uint8_t)((((b >> 5) & 7u) * 255u) / 7u);
-        uint16_t c = gx_read_pltt_u16(ram, pbase + ci * 2u);
+        uint32_t a3 = (b >> 5) & 7u;
+        uint8_t a = (uint8_t)((a3 << 5) | (a3 << 2) | (a3 >> 1));
+        uint16_t c = gx_ctx_pltt_u16(ctx, ctx->pbase + ci * 2u);
         return gx_bgr555_to_argb(c, a);
     }
     case 2: { /* 2bpp */
-        uint8_t b = gx_read_tex_u8(ram, vram_off + (idx >> 2));
+        uint8_t b = gx_ctx_tex_u8(ctx, ctx->vram_off + (idx >> 2));
         uint32_t ci = (b >> ((idx & 3u) * 2u)) & 3u;
-        if (ci == 0 && col0_trans) return 0;
-        uint16_t c = gx_read_pltt_u16(ram, pbase + ci * 2u);
+        if (ci == 0 && ctx->col0_trans) return 0;
+        uint16_t c = gx_ctx_pltt_u16(ctx, ctx->pbase + ci * 2u);
         return gx_bgr555_to_argb(c, 255);
     }
     case 3: { /* 4bpp */
-        uint8_t b = gx_read_tex_u8(ram, vram_off + (idx >> 1));
+        uint8_t b = gx_ctx_tex_u8(ctx, ctx->vram_off + (idx >> 1));
         uint32_t ci = (idx & 1u) ? (b >> 4) : (b & 15u);
-        if (ci == 0 && col0_trans) return 0;
-        uint16_t c = gx_read_pltt_u16(ram, pbase + ci * 2u);
+        if (ci == 0 && ctx->col0_trans) return 0;
+        uint16_t c = gx_ctx_pltt_u16(ctx, ctx->pbase + ci * 2u);
         return gx_bgr555_to_argb(c, 255);
     }
     case 4: { /* 8bpp */
-        uint8_t ci = gx_read_tex_u8(ram, vram_off + idx);
-        if (ci == 0 && col0_trans) return 0;
-        uint16_t c = gx_read_pltt_u16(ram, pbase + (uint32_t)ci * 2u);
+        uint8_t ci = gx_ctx_tex_u8(ctx, ctx->vram_off + idx);
+        if (ci == 0 && ctx->col0_trans) return 0;
+        uint16_t c = gx_ctx_pltt_u16(ctx, ctx->pbase + (uint32_t)ci * 2u);
         return gx_bgr555_to_argb(c, 255);
     }
     case 5: { /* 4x4 texel compressed (DS hardware format) */
         int bx = s >> 2, by = t >> 2;
         int lx = s & 3,  ly = t & 3;
-        uint32_t blk_idx = (uint32_t)(by * (tw >> 2) + bx);
-        uint32_t tex_addr = vram_off + blk_idx * 4u;
-        uint32_t texel_bits = gx_read_tex_u32(ram, tex_addr);
+        uint32_t blk_idx = (uint32_t)(by * (ctx->tw >> 2) + bx);
+        uint32_t tex_addr = ctx->vram_off + blk_idx * 4u;
+        uint32_t texel_bits = gx_ctx_tex_u32(ctx, tex_addr);
         uint32_t code = (texel_bits >> ((ly * 4 + lx) * 2)) & 3u;
-        /* Palette index table lives in Texture Slot 1 (0x20000..0x3ffff) */
         uint32_t pal_idx_addr = 0x20000u + ((tex_addr & 0x1ffffu) >> 1);
         if (tex_addr >= 0x40000u) pal_idx_addr += 0x10000u;
-        uint16_t pinfo = gx_read_tex_u16(ram, pal_idx_addr);
+        uint16_t pinfo = gx_ctx_tex_u16(ctx, pal_idx_addr);
         uint32_t pmode = (pinfo >> 14) & 3u;
-        uint32_t poffs = pbase + (uint32_t)(pinfo & 0x3fffu) * 4u;
-        uint16_t c0 = gx_read_pltt_u16(ram, poffs + 0);
-        uint16_t c1 = gx_read_pltt_u16(ram, poffs + 2);
-        if (code == 0) return gx_bgr555_to_argb(c0, 255);
-        if (code == 1) return gx_bgr555_to_argb(c1, 255);
+        uint32_t poffs = ctx->pbase + (uint32_t)(pinfo & 0x3fffu) * 4u;
+        if (code == 0) return gx_bgr555_to_argb(gx_ctx_pltt_u16(ctx, poffs + 0), 255);
+        if (code == 1) return gx_bgr555_to_argb(gx_ctx_pltt_u16(ctx, poffs + 2), 255);
         if (pmode == 0) {
-            if (code == 2) return gx_bgr555_to_argb(gx_read_pltt_u16(ram, poffs + 4), 255);
-            return 0; /* transparent */
+            if (code == 2) return gx_bgr555_to_argb(gx_ctx_pltt_u16(ctx, poffs + 4), 255);
+            return 0;
         } else if (pmode == 1) {
             if (code == 2) {
-                uint32_t r = (((c0 & 31u) + (c1 & 31u)) >> 1) * 255u / 31u;
-                uint32_t g = ((((c0 >> 5) & 31u) + ((c1 >> 5) & 31u)) >> 1) * 255u / 31u;
-                uint32_t b = ((((c0 >> 10) & 31u) + ((c1 >> 10) & 31u)) >> 1) * 255u / 31u;
-                return 0xff000000u | (r << 16) | (g << 8) | b;
+                uint16_t c0 = gx_ctx_pltt_u16(ctx, poffs + 0);
+                uint16_t c1 = gx_ctx_pltt_u16(ctx, poffs + 2);
+                uint32_t r5 = ((c0 & 31u) + (c1 & 31u)) >> 1;
+                uint32_t g5 = (((c0 >> 5) & 31u) + ((c1 >> 5) & 31u)) >> 1;
+                uint32_t b5 = (((c0 >> 10) & 31u) + ((c1 >> 10) & 31u)) >> 1;
+                return 0xff000000u | (((r5 << 3) | (r5 >> 2)) << 16) | (((g5 << 3) | (g5 >> 2)) << 8) | ((b5 << 3) | (b5 >> 2));
             }
-            return 0; /* transparent */
+            return 0;
         } else if (pmode == 2) {
-            return gx_bgr555_to_argb(gx_read_pltt_u16(ram, poffs + code * 2u), 255);
+            return gx_bgr555_to_argb(gx_ctx_pltt_u16(ctx, poffs + code * 2u), 255);
         } else {
+            uint16_t c0 = gx_ctx_pltt_u16(ctx, poffs + 0);
+            uint16_t c1 = gx_ctx_pltt_u16(ctx, poffs + 2);
             uint32_t w0 = (code == 2) ? 5u : 3u;
             uint32_t w1 = (code == 2) ? 3u : 5u;
-            uint32_t r = ((((c0 & 31u) * w0 + (c1 & 31u) * w1) >> 3) * 255u) / 31u;
-            uint32_t g = (((((c0 >> 5) & 31u) * w0 + ((c1 >> 5) & 31u) * w1) >> 3) * 255u) / 31u;
-            uint32_t b = (((((c0 >> 10) & 31u) * w0 + ((c1 >> 10) & 31u) * w1) >> 3) * 255u) / 31u;
-            return 0xff000000u | (r << 16) | (g << 8) | b;
+            uint32_t r5 = ((c0 & 31u) * w0 + (c1 & 31u) * w1) >> 3;
+            uint32_t g5 = (((c0 >> 5) & 31u) * w0 + ((c1 >> 5) & 31u) * w1) >> 3;
+            uint32_t b5 = (((c0 >> 10) & 31u) * w0 + ((c1 >> 10) & 31u) * w1) >> 3;
+            return 0xff000000u | (((r5 << 3) | (r5 >> 2)) << 16) | (((g5 << 3) | (g5 >> 2)) << 8) | ((b5 << 3) | (b5 >> 2));
         }
     }
     case 6: { /* A5I3 */
-        uint8_t b = gx_read_tex_u8(ram, vram_off + idx);
+        uint8_t b = gx_ctx_tex_u8(ctx, ctx->vram_off + idx);
         uint32_t ci = b & 7u;
-        uint8_t a = (uint8_t)((((b >> 3) & 31u) * 255u) / 31u);
-        uint16_t c = gx_read_pltt_u16(ram, pbase + ci * 2u);
+        uint32_t a5 = (b >> 3) & 31u;
+        uint8_t a = (uint8_t)((a5 << 3) | (a5 >> 2));
+        uint16_t c = gx_ctx_pltt_u16(ctx, ctx->pbase + ci * 2u);
         return gx_bgr555_to_argb(c, a);
     }
     case 7: { /* Direct 16-bit ABGR1555 */
-        uint16_t c = gx_read_tex_u16(ram, vram_off + idx * 2u);
+        uint16_t c = gx_ctx_tex_u16(ctx, ctx->vram_off + idx * 2u);
         if ((c & 0x8000u) == 0) return 0;
         return gx_bgr555_to_argb(c, 255);
     }
@@ -428,9 +562,33 @@ static inline GxVert gx_lerp_vert(const GxVert *a, const GxVert *b, float t) {
     return o;
 }
 
+#ifdef PSZ_GX_HW_BACKEND
+static void psz_gx_hw_submit_tri(const uint8_t *ram, const GxVert *v0, const GxVert *v1, const GxVert *v2,
+                                 uint32_t poly_attr, uint32_t texparam, uint32_t pltt_base,
+                                 int vp_x0, int vp_y0, int vp_x1, int vp_y1, float scene_shift_x);
+static void psz_gx_hw_swap_buffers(uint32_t clear_argb);
+#endif
+
 static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const GxVert *v1, const GxVert *v2) {
     if (v0->w <= 1e-5f || v1->w <= 1e-5f || v2->w <= 1e-5f) { g_gx.dbg_clipped_out++; return; }
 
+#ifdef PSZ_GX_HW_BACKEND
+    /* Division-free homogeneous 2D signed area check (identical sign to Y-down screen area since w0,w1,w2 > 0) */
+    float dx1 = v1->x * v0->w - v0->x * v1->w;
+    float dy1 = v1->y * v0->w - v0->y * v1->w;
+    float dx2 = v2->x * v0->w - v0->x * v2->w;
+    float dy2 = v2->y * v0->w - v0->y * v2->w;
+    float area = dy1 * dx2 - dx1 * dy2;
+    if (area == 0.0f) { g_gx.dbg_area0++; return; }
+    int render_back  = (int)((g_gx.poly_attr >> 6) & 1u);
+    int render_front = (int)((g_gx.poly_attr >> 7) & 1u);
+    if (area < 0.0f && !render_front) { g_gx.dbg_culled++; return; }
+    if (area > 0.0f && !render_back)  { g_gx.dbg_culled++; return; }
+    psz_gx_hw_submit_tri(ram, v0, v1, v2, g_gx.poly_attr, g_gx.teximage_param, g_gx.pltt_base,
+                         g_gx.vp_x0, g_gx.vp_y0, g_gx.vp_x1, g_gx.vp_y1, g_gx.scene_shift_x);
+    g_gx.tri_drawn_frame++;
+    return;
+#else
     int gx_w = g_gx.w > 0 ? g_gx.w : GX_W;
     int gx_h = g_gx.h > 0 ? g_gx.h : GX_H;
     float sf = (float)(g_gx.scale > 0 ? g_gx.scale : 1);
@@ -438,7 +596,11 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
     float invw0 = 1.0f / v0->w, invw1 = 1.0f / v1->w, invw2 = 1.0f / v2->w;
     float vw = (float)(g_gx.vp_x1 - g_gx.vp_x0 + 1) * sf;
     float vh = (float)(g_gx.vp_y1 - g_gx.vp_y0 + 1) * sf;
-    float vpx = (float)g_gx.vp_x0 * sf;
+    /* In 16:9 widescreen mode, center the 4:3 DS viewport horizontally inside the wider
+     * 16:9 framebuffer so perspective 3D world geometry extends naturally left/right
+     * without stretching, while 2D/ortho 3D UI stays pixel-aligned with the centered 2D layer! */
+    float x_off = (float)(gx_w - GX_W * (g_gx.scale > 0 ? g_gx.scale : 1)) * 0.5f;
+    float vpx = x_off + (float)g_gx.vp_x0 * sf + g_gx.scene_shift_x * (float)gx_w;
     float vpy_bot = (float)(192 - g_gx.vp_y0) * sf;
 
     /* DS viewport Y=0 is bottom of screen, Y=191 is top of screen! */
@@ -475,14 +637,28 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
 
     float inv_area = 1.0f / area;
     uint32_t poly_alpha5 = (g_gx.poly_attr >> 16) & 31u;
-    uint32_t poly_alpha = (poly_alpha5 == 0) ? 255u : (poly_alpha5 * 255u / 31u);
+    uint32_t poly_alpha = (poly_alpha5 == 0) ? 255u : ((poly_alpha5 << 3) | (poly_alpha5 >> 2));
     uint32_t poly_mode = (g_gx.poly_attr >> 4) & 3u;
     uint32_t tex_fmt = (g_gx.teximage_param >> 26) & 7u;
     int is_trans = ((poly_alpha5 > 0u && poly_alpha5 < 31u) || tex_fmt == 1u || tex_fmt == 6u);
     int depth_write = (!is_trans || ((g_gx.poly_attr >> 11) & 1u));
 
+    GxTexCtx tctx;
+    if (tex_fmt != 0) gx_prepare_tex_ctx(&tctx, ram, g_gx.teximage_param, g_gx.pltt_base);
+
     float u0w = v0->u * invw0, u1w = v1->u * invw1, u2w = v2->u * invw2;
     float v0w = v0->v * invw0, v1w = v1->v * invw1, v2w = v2->v * invw2;
+    int const_col = (v0->r == v1->r && v1->r == v2->r &&
+                     v0->g == v1->g && v1->g == v2->g &&
+                     v0->b == v1->b && v1->b == v2->b);
+    float cr_f = v0->r, cg_f = v0->g, cb_f = v0->b;
+    if (cr_f > 1.0f) cr_f = 1.0f; else if (cr_f < 0.0f) cr_f = 0.0f;
+    if (cg_f > 1.0f) cg_f = 1.0f; else if (cg_f < 0.0f) cg_f = 0.0f;
+    if (cb_f > 1.0f) cb_f = 1.0f; else if (cb_f < 0.0f) cb_f = 0.0f;
+    uint32_t cr_u = (uint32_t)(cr_f * 255.0f + 0.5f);
+    uint32_t cg_u = (uint32_t)(cg_f * 255.0f + 0.5f);
+    uint32_t cb_u = (uint32_t)(cb_f * 255.0f + 0.5f);
+    int col_white = (const_col && cr_u == 255u && cg_u == 255u && cb_u == 255u);
     float r0w = v0->r * invw0, r1w = v1->r * invw1, r2w = v2->r * invw2;
     float g0w = v0->g * invw0, g1w = v1->g * invw1, g2w = v2->g * invw2;
     float b0w = v0->b * invw0, b1w = v1->b * invw1, b2w = v2->b * invw2;
@@ -496,84 +672,107 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
     float e1_row = ((x2 - x1) * (sy0 - y1) - (y2 - y1) * (sx0 - x1)) * inv_area;
     float e2_row = ((x0 - x2) * (sy0 - y2) - (y0 - y2) * (sx0 - x2)) * inv_area;
 
+    /* Incremental screen-space attribute gradients */
+    float dz_dx  = de1_dx * z0    + de2_dx * z1    + de0_dx * z2;
+    float diw_dx = de1_dx * invw0 + de2_dx * invw1 + de0_dx * invw2;
+    float duw_dx = de1_dx * u0w   + de2_dx * u1w   + de0_dx * u2w;
+    float dvw_dx = de1_dx * v0w   + de2_dx * v1w   + de0_dx * v2w;
+
+    float *zbuf = g_gx.zbuf;
+    uint32_t *fb_draw = g_gx.fb_draw;
     g_gx.tri_drawn_frame++;
 
     for (int py = miny; py <= maxy; py++, e0_row += de0_dy, e1_row += de1_dy, e2_row += de2_dy) {
         float e0 = e0_row, e1 = e1_row, e2 = e2_row;
+        float z  = e1 * z0    + e2 * z1    + e0 * z2;
+        float iw = e1 * invw0 + e2 * invw1 + e0 * invw2;
+        float uw = e1 * u0w   + e2 * u1w   + e0 * u2w;
+        float vw = e1 * v0w   + e2 * v1w   + e0 * v2w;
         int row_off = py * gx_w;
-        for (int px = minx; px <= maxx; px++, e0 += de0_dx, e1 += de1_dx, e2 += de2_dx) {
-            if (e0 < -1e-4f || e1 < -1e-4f || e2 < -1e-4f) continue;
-
-            float w0 = e1, w1 = e2, w2 = e0;
-            float z = w0 * z0 + w1 * z1 + w2 * z2;
+        int in_tri = 0;
+        for (int px = minx; px <= maxx; px++, e0 += de0_dx, e1 += de1_dx, e2 += de2_dx,
+             z += dz_dx, iw += diw_dx, uw += duw_dx, vw += dvw_dx) {
+            if (e0 < -1e-4f || e1 < -1e-4f || e2 < -1e-4f) {
+                if (in_tri) break;
+                continue;
+            }
+            in_tri = 1;
             if (z < 0.0f || z > 1.0f) continue;
 
             int pidx = row_off + px;
-            if (z > g_gx.zbuf[pidx]) continue;
+            if (z > zbuf[pidx]) continue;
 
-            float iw = w0 * invw0 + w1 * invw1 + w2 * invw2;
             if (iw <= 1e-7f) continue;
             float rw = 1.0f / iw;
 
-            float vr = (w0 * r0w + w1 * r1w + w2 * r2w) * rw;
-            float vg = (w0 * g0w + w1 * g1w + w2 * g2w) * rw;
-            float vb = (w0 * b0w + w1 * b1w + w2 * b2w) * rw;
-            if (vr > 1.0f) vr = 1.0f; else if (vr < 0.0f) vr = 0.0f;
-            if (vg > 1.0f) vg = 1.0f; else if (vg < 0.0f) vg = 0.0f;
-            if (vb > 1.0f) vb = 1.0f; else if (vb < 0.0f) vb = 0.0f;
+            uint32_t vri, vgi, vbi;
+            if (const_col) {
+                vri = cr_u; vgi = cg_u; vbi = cb_u;
+            } else {
+                float vr = (e1 * r0w + e2 * r1w + e0 * r2w) * rw;
+                float vg = (e1 * g0w + e2 * g1w + e0 * g2w) * rw;
+                float vb = (e1 * b0w + e2 * b1w + e0 * b2w) * rw;
+                if (vr > 1.0f) vr = 1.0f; else if (vr < 0.0f) vr = 0.0f;
+                if (vg > 1.0f) vg = 1.0f; else if (vg < 0.0f) vg = 0.0f;
+                if (vb > 1.0f) vb = 1.0f; else if (vb < 0.0f) vb = 0.0f;
+                vri = (uint32_t)(vr * 255.0f);
+                vgi = (uint32_t)(vg * 255.0f);
+                vbi = (uint32_t)(vb * 255.0f);
+            }
 
             uint32_t fr, fg, fb, fa;
             if (tex_fmt != 0) {
-                float u = (w0 * u0w + w1 * u1w + w2 * u2w) * rw;
-                float v = (w0 * v0w + w1 * v1w + w2 * v2w) * rw;
-                uint32_t tc = gx_sample_tex(ram, g_gx.teximage_param, g_gx.pltt_base, u, v);
+                uint32_t tc = gx_sample_tex_fast(&tctx, uw * rw, vw * rw);
                 uint32_t ta = tc >> 24;
                 if (ta == 0) continue; /* alpha test */
                 uint32_t tr = (tc >> 16) & 0xffu;
                 uint32_t tg = (tc >> 8) & 0xffu;
                 uint32_t tb = tc & 0xffu;
                 if (poly_mode == 1) { /* Decal */
-                    fr = (tr * ta + (uint32_t)(vr * 255.0f) * (255u - ta)) / 255u;
-                    fg = (tg * ta + (uint32_t)(vg * 255.0f) * (255u - ta)) / 255u;
-                    fb = (tb * ta + (uint32_t)(vb * 255.0f) * (255u - ta)) / 255u;
+                    uint32_t ita = 255u - ta;
+                    fr = gx_div255(tr * ta + vri * ita);
+                    fg = gx_div255(tg * ta + vgi * ita);
+                    fb = gx_div255(tb * ta + vbi * ita);
                     fa = poly_alpha;
+                } else if (col_white) {
+                    fr = tr; fg = tg; fb = tb;
+                    fa = (poly_alpha == 255u) ? ta : gx_div255(ta * poly_alpha);
                 } else { /* Modulation (default) */
-                    fr = (uint32_t)((float)tr * vr);
-                    fg = (uint32_t)((float)tg * vg);
-                    fb = (uint32_t)((float)tb * vb);
-                    fa = (ta * poly_alpha) / 255u;
+                    fr = gx_div255(tr * vri);
+                    fg = gx_div255(tg * vgi);
+                    fb = gx_div255(tb * vbi);
+                    fa = (poly_alpha == 255u) ? ta : gx_div255(ta * poly_alpha);
                 }
             } else {
-                fr = (uint32_t)(vr * 255.0f);
-                fg = (uint32_t)(vg * 255.0f);
-                fb = (uint32_t)(vb * 255.0f);
+                fr = vri; fg = vgi; fb = vbi;
                 fa = poly_alpha;
             }
             if (fa == 0) continue;
 
             if (fa >= 250u) {
-                g_gx.fb_draw[pidx] = 0xff000000u | (fr << 16) | (fg << 8) | fb;
-                if (depth_write) g_gx.zbuf[pidx] = z;
+                fb_draw[pidx] = 0xff000000u | (fr << 16) | (fg << 8) | fb;
+                if (depth_write) zbuf[pidx] = z;
             } else {
-                uint32_t dst = g_gx.fb_draw[pidx];
+                uint32_t dst = fb_draw[pidx];
                 uint32_t da = dst >> 24;
                 if (da == 0) {
-                    g_gx.fb_draw[pidx] = (fa << 24) | (fr << 16) | (fg << 8) | fb;
+                    fb_draw[pidx] = (fa << 24) | (fr << 16) | (fg << 8) | fb;
                 } else {
                     uint32_t dr = (dst >> 16) & 0xffu;
                     uint32_t dg = (dst >> 8) & 0xffu;
                     uint32_t db = dst & 0xffu;
                     uint32_t ia = 255u - fa;
-                    uint32_t or_ = (fr * fa + dr * ia) / 255u;
-                    uint32_t og_ = (fg * fa + dg * ia) / 255u;
-                    uint32_t ob_ = (fb * fa + db * ia) / 255u;
-                    uint32_t oa_ = fa + (da * ia) / 255u;
-                    g_gx.fb_draw[pidx] = (oa_ << 24) | (or_ << 16) | (og_ << 8) | ob_;
+                    uint32_t or_ = gx_div255(fr * fa + dr * ia);
+                    uint32_t og_ = gx_div255(fg * fa + dg * ia);
+                    uint32_t ob_ = gx_div255(fb * fa + db * ia);
+                    uint32_t oa_ = fa + gx_div255(da * ia);
+                    fb_draw[pidx] = (oa_ << 24) | (or_ << 16) | (og_ << 8) | ob_;
                 }
-                if (depth_write) g_gx.zbuf[pidx] = z;
+                if (depth_write) zbuf[pidx] = z;
             }
         }
     }
+#endif /* PSZ_GX_HW_BACKEND */
 }
 
 static void gx_submit_tri(const uint8_t *ram, const GxVert *a, const GxVert *b, const GxVert *c) {
@@ -627,6 +826,84 @@ static void gx_submit_tri(const uint8_t *ram, const GxVert *a, const GxVert *b, 
     }
 }
 
+/* Expand widescreen screen-space ortho quads cleanly:
+ *  1) Visual Novel backdrops (GS12 Z=500, poly_id=0): aspect-preserving cover zoom edge-to-edge
+ *     so VN backgrounds fill 960x544 / 16:9 / 21:9 cleanly while portraits (Z=400/300) & dialog box stay crisp.
+ *  2) Cinematic letterbox bars & full-screen fades (Dairon City pan, area intros, boss intros):
+ *     expand horizontally across the full widescreen viewport instead of stopping at the center 4:3 edges. */
+static inline void gx_expand_widescreen_quad(GxVert q[4]) {
+    int sc = (g_gx.scale > 0) ? g_gx.scale : 1;
+    int ds_w_hd = GX_W * sc;
+    if (g_gx.w <= ds_w_hd) return;
+
+    float w_min = q[0].w, w_max = q[0].w;
+    for (int i = 1; i < 4; i++) {
+        if (q[i].w < w_min) w_min = q[i].w;
+        if (q[i].w > w_max) w_max = q[i].w;
+    }
+    if (w_min <= 1e-4f || fabsf(w_max - w_min) > 1e-3f * w_max) return; /* perspective 3D geometry */
+
+    float min_nx = 1e9f, max_nx = -1e9f, min_ny = 1e9f, max_ny = -1e9f;
+    float max_c = 0.0f;
+    for (int i = 0; i < 4; i++) {
+        float invw = 1.0f / q[i].w;
+        float nx = q[i].x * invw;
+        float ny = q[i].y * invw;
+        if (nx < min_nx) min_nx = nx;
+        if (nx > max_nx) max_nx = nx;
+        if (ny < min_ny) min_ny = ny;
+        if (ny > max_ny) max_ny = ny;
+        if (q[i].r > max_c) max_c = q[i].r;
+        if (q[i].g > max_c) max_c = q[i].g;
+        if (q[i].b > max_c) max_c = q[i].b;
+    }
+
+    float wide_ratio = (float)g_gx.w / (float)ds_w_hd;
+    uint32_t tex_fmt = (g_gx.teximage_param >> 26) & 7u;
+    uint32_t poly_id = (g_gx.poly_attr >> 24) & 63u;
+
+    /* 1) Visual Novel backdrop plane (ov017 Z=500 -> mtx_pos[14] ~= 0.122, poly_id=0):
+     *    uniform aspect-preserving cover zoom -> full edge-to-edge backdrop!
+     *    DS VN backdrops are 256x144 (above the dialog box); top-anchoring them at 4:3->16:9
+     *    scales 144 * 1.33 = 192px, filling 100% to the bottom corners behind the dialog box! */
+    if (g_gx.vn_wide_bg && poly_id == 0u) {
+        float mz = fabsf(g_gx.mtx_pos[14]);
+        int is_vn_bg_z = (mz > 0.110f && mz < 0.135f);
+        int is_full_bg = (min_nx <= -0.94f && max_nx >= 0.94f && min_ny <= -0.94f && max_ny >= 0.94f);
+        if (is_vn_bg_z || is_full_bg) {
+            int top_anchor = (min_ny > -0.90f && max_ny >= 0.85f);
+            float scale = wide_ratio;
+            if (top_anchor) {
+                float span_y = 1.0f - min_ny;
+                if (span_y > 0.40f) {
+                    float need = 2.0f / span_y;
+                    if (need > 1.65f) need = 1.65f;
+                    if (need > scale) scale = need;
+                }
+            }
+            for (int i = 0; i < 4; i++) {
+                q[i].x *= scale;
+                if (top_anchor) {
+                    q[i].y = q[i].w - (q[i].w - q[i].y) * scale;
+                } else {
+                    q[i].y *= scale;
+                }
+            }
+            return;
+        }
+    }
+
+    /* 2) Full-width cinematic letterbox bars & screen fades (untextured or dark top/bottom band) */
+    if (min_nx <= -0.94f && max_nx >= 0.94f) {
+        int is_top_bot_band = ((max_ny >= 0.94f || min_ny <= -0.94f) && (max_ny - min_ny) <= 0.48f);
+        if (tex_fmt == 0u || (max_c <= 0.15f && is_top_bot_band)) {
+            for (int i = 0; i < 4; i++) {
+                q[i].x *= wide_ratio;
+            }
+        }
+    }
+}
+
 static void gx_push_vertex(uint8_t *ram) {
     g_gx.dbg_verts++;
     gx_sync_clip_to_ram(ram);
@@ -670,8 +947,10 @@ static void gx_push_vertex(uint8_t *ram) {
     case 1: /* Quads */
         g_gx.prim_v[g_gx.prim_cnt++] = v;
         if (g_gx.prim_cnt == 4) {
-            gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[1], &g_gx.prim_v[2]);
-            gx_submit_tri(ram, &g_gx.prim_v[0], &g_gx.prim_v[2], &g_gx.prim_v[3]);
+            GxVert q[4] = { g_gx.prim_v[0], g_gx.prim_v[1], g_gx.prim_v[2], g_gx.prim_v[3] };
+            gx_expand_widescreen_quad(q);
+            gx_submit_tri(ram, &q[0], &q[1], &q[2]);
+            gx_submit_tri(ram, &q[0], &q[2], &q[3]);
             g_gx.prim_cnt = 0;
         }
         break;
@@ -1007,12 +1286,6 @@ static void gx_exec_cmd(uint8_t *ram, uint8_t cmd, const uint32_t *p) {
             g_gx.vp_x0 = sv_x0; g_gx.vp_y0 = sv_y0; g_gx.vp_x1 = sv_x1; g_gx.vp_y1 = sv_y1;
             g_gx.trans_cnt = 0;
         }
-        int npix = (g_gx.w > 0 && g_gx.h > 0) ? (g_gx.w * g_gx.h) : (GX_W * GX_H);
-        memcpy(g_gx.fb_front, g_gx.fb_draw, (size_t)npix * sizeof(uint32_t));
-        g_gx.has_front = 1;
-        g_gx.tri_drawn_last = g_gx.tri_drawn_frame;
-        g_gx.tri_drawn_frame = 0;
-        g_gx.swap_count++;
         /* Clear backbuffer according to CLEAR_COLOR (0x04000350) and CLEAR_DEPTH (0x04000354) */
         uint32_t cc = 0;
         if (ram) {
@@ -1020,11 +1293,25 @@ static void gx_exec_cmd(uint8_t *ram, uint8_t cmd, const uint32_t *p) {
                  ((uint32_t)ram[0x04000352u] << 16) | ((uint32_t)ram[0x04000353u] << 24);
         }
         uint32_t ca5 = (cc >> 16) & 31u;
-        uint32_t clear_px = (ca5 == 0) ? 0u : gx_bgr555_to_argb((uint16_t)(cc & 0x7fffu), (uint8_t)(ca5 * 255u / 31u));
+        uint32_t clear_px = (ca5 == 0) ? 0u : gx_bgr555_to_argb((uint16_t)(cc & 0x7fffu), (uint8_t)((ca5 << 3) | (ca5 >> 2)));
+#ifdef PSZ_GX_HW_BACKEND
+        g_gx.has_front = 1;
+        g_gx.tri_drawn_last = g_gx.tri_drawn_frame;
+        g_gx.tri_drawn_frame = 0;
+        g_gx.swap_count++;
+        psz_gx_hw_swap_buffers(clear_px);
+#else
+        int npix = (g_gx.w > 0 && g_gx.h > 0) ? (g_gx.w * g_gx.h) : (GX_W * GX_H);
+        memcpy(g_gx.fb_front, g_gx.fb_draw, (size_t)npix * sizeof(uint32_t));
+        g_gx.has_front = 1;
+        g_gx.tri_drawn_last = g_gx.tri_drawn_frame;
+        g_gx.tri_drawn_frame = 0;
+        g_gx.swap_count++;
         for (int i = 0; i < npix; i++) {
             g_gx.fb_draw[i] = clear_px;
             g_gx.zbuf[i] = 1.0f;
         }
+#endif
         break;
     }
     case 0x60: /* VIEWPORT */

@@ -15,6 +15,7 @@
 #include "psz_gx3d.h"
 #define PSZ_AUDIO_FREESTANDING
 #include "psz_audio.h"
+#include "psz_frontend_state.h"
 
 extern void psz_web_scratch_reset(void);
 
@@ -71,16 +72,23 @@ extern int32_t js_net_poll(uint32_t out_ptr, uint32_t max_len);
 
 static uint8_t  g_fnt_buf[MAX_FNT_BYTES];
 static uint8_t  g_fat_buf[MAX_FAT_BYTES];
-static uint32_t g_fb_eng0_hd[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
-static uint32_t g_fb_eng0_hd_v0[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
+static uint32_t g_fb_eng0_hd[GX_MAX_W * GX_MAX_H];
+static uint32_t g_fb_eng0_hd_v0[GX_MAX_W * GX_MAX_H];
 static uint32_t g_fb_eng1_rgba[DS_W * DS_H];
 static uint32_t g_fb_eng1_v0_rgba[DS_W * DS_H];
+static uint32_t g_fb_eng1_alpha_rgba[DS_W * DS_H];
 static uint32_t g_tmp_behind[DS_W * DS_H];
 static uint32_t g_tmp_front[DS_W * DS_H];
 static int16_t  g_web_audio_buf[4096 * 2];
 static uint32_t g_web_fps_mode = 60u;
-static uint32_t g_web_res_scale = 2u; /* Default 2x HD (512x384), supports 1..4 (up to 1024x768) */
-static uint32_t g_web_swap_lcd = 1u;  /* 1 = Main 3D on Top screen, 0 = Main 3D on Bottom screen */
+static uint32_t g_web_res_scale = 2u;       /* Default 2x HD, supports 1..4 */
+static uint32_t g_web_base_w = GX_WIDE_W;   /* 256 (4:3), 308 (16:10), 342 (16:9), 448 (21:9), or Fit-to-Device */
+static uint32_t g_web_swap_lcd = 1u;        /* 1 = Main 3D on Top screen, 0 = Main 3D on Bottom screen */
+static uint32_t g_web_single_mode = 1u;     /* 1 = Single-Screen controlled scene mode, 0 = Dual-Screen */
+static uint32_t g_web_single_swapped = 0u;  /* 1 = Tab/R3 full DS sub-screen view */
+static uint32_t g_web_arm9_ptr = 0u;
+static int32_t  g_web_gamestate = -1;
+static PszFrontendUiState g_web_frontend_ui;
 
 /* Cache SDAT ROM slices in g_aud_pool by NitroFS file_id so re-opening never grows RAM */
 #define WEB_MAX_SDAT_CACHE 16
@@ -409,7 +417,9 @@ static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, in
     }
 }
 
-static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
+static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
+                                    uint32_t bg_mask, int with_oam, int opaque_backdrop,
+                                    uint32_t max_white_evy) {
     uint32_t io = DS_IO_BASE + (eng ? 0x1000u : 0x0000u);
     uint32_t pal = DS_PAL_BASE + (eng ? 0x0400u : 0x0000u);
     uint32_t bg_vram_base = eng ? 0x06200000u : 0x06000000u;
@@ -418,39 +428,55 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
     uint16_t master_bright = rd16(mem, io + 0x6c);
 
-    uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
-    if (disp_mode == 0) backdrop = 0xff101420u;
+    uint32_t backdrop = 0u;
+    if (opaque_backdrop) {
+        backdrop = rgb555_to_argb8888(rd16(mem, pal));
+        if (disp_mode == 0) backdrop = 0xff101420u;
+    }
     for (int i = 0; i < DS_W * DS_H; i++) out[i] = backdrop;
 
     if (eng == 0 && disp_mode == 2) {
-        uint32_t bank = (dispcnt >> 18) & 3u;
-        uint32_t vbase = 0x06800000u + bank * 0x20000u;
-        for (int i = 0; i < DS_W * DS_H; i++) {
-            out[i] = rgb555_to_argb8888(rd16(mem, vbase + (uint32_t)i * 2u));
+        if (opaque_backdrop) {
+            uint32_t bank = (dispcnt >> 18) & 3u;
+            uint32_t vbase = 0x06800000u + bank * 0x20000u;
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                out[i] = rgb555_to_argb8888(rd16(mem, vbase + (uint32_t)i * 2u));
+            }
         }
     } else if (disp_mode == 1) {
         uint32_t char_step = eng ? 0u : ((dispcnt >> 24) & 7u) * 0x10000u;
         uint32_t scr_step  = eng ? 0u : ((dispcnt >> 27) & 7u) * 0x10000u;
         for (int prio = 3; prio >= 0; prio--) {
             for (int bg = 3; bg >= 0; bg--) {
+                if (!(bg_mask & (1u << bg))) continue;
                 if (!(dispcnt & (1u << (8 + bg)))) continue;
                 uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
                 if ((bgcnt & 3u) != (uint32_t)prio) continue;
                 if (eng == 0 && bg == 0 && (dispcnt & 8u)) {
-                    if (g_gx.has_front) {
-                        for (int i = 0; i < DS_W * DS_H; i++) {
-                            uint32_t px3 = g_gx.fb_front[i];
-                            uint32_t a = px3 >> 24;
-                            if (a == 0) continue;
-                            if (a >= 250u) {
-                                out[i] = 0xff000000u | (px3 & 0x00ffffffu);
-                            } else {
-                                uint32_t dst = out[i];
-                                uint32_t ia = 255u - a;
-                                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
-                                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
-                                uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
-                                out[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    if (g_gx.has_front && g_gx.w > 0 && g_gx.h > 0) {
+                        int gs_s = (g_gx.scale > 0) ? g_gx.scale : 1;
+                        int gx_x0 = (g_gx.w - DS_W * gs_s) / 2;
+                        for (int y = 0; y < DS_H; y++) {
+                            int gy = y * gs_s + (gs_s >> 1);
+                            if (gy < 0 || gy >= g_gx.h) continue;
+                            const uint32_t *gxr = g_gx.fb_front + gy * g_gx.w;
+                            for (int x = 0; x < DS_W; x++) {
+                                int gx = gx_x0 + x * gs_s + (gs_s >> 1);
+                                if (gx < 0 || gx >= g_gx.w) continue;
+                                uint32_t px3 = gxr[gx];
+                                uint32_t a = px3 >> 24;
+                                if (a == 0) continue;
+                                int idx = y * DS_W + x;
+                                if (a >= 250u || (out[idx] >> 24) == 0u) {
+                                    out[idx] = 0xff000000u | (px3 & 0x00ffffffu);
+                                } else {
+                                    uint32_t dst = out[idx];
+                                    uint32_t ia = 255u - a;
+                                    uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
+                                    uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
+                                    uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
+                                    out[idx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                                }
                             }
                         }
                     }
@@ -502,7 +528,7 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
                     }
                 }
             }
-            if (dispcnt & (1u << 12)) {
+            if (with_oam && (dispcnt & (1u << 12))) {
                 render_ds_oam_prio(mem, eng, dispcnt, prio, out);
             }
         }
@@ -511,9 +537,11 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     uint32_t mb_mode = (master_bright >> 14) & 3u;
     uint32_t evy = master_bright & 0x1fu;
     if (evy > 16) evy = 16;
+    if (mb_mode == 1 && evy > max_white_evy) evy = max_white_evy;
     if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
         for (int i = 0; i < DS_W * DS_H; i++) {
             uint32_t p = out[i];
+            if ((p >> 24) == 0u) continue;
             uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
             if (mb_mode == 1) {
                 r += ((255u - r) * evy) >> 4;
@@ -534,15 +562,46 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     }
 }
 
-/* Composite Main Engine (eng 0) at native HD 3D scale (256*S x 192*S) with crisp 2D layers
- * properly Z-ordered behind and in front of the 3D BG0 layer, swizzled to RGBA8888. */
-static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
-    if (scale <= 1) {
+static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint32_t max_white_evy) {
+    render_ds_screen_layers(mem, eng, out, 0x0fu, 1, 1, max_white_evy);
+}
+
+static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
+    render_ds_screen_ex(mem, eng, out, 16u);
+}
+
+/* Composite Main Engine (eng 0) at native HD 3D scale (base_w*S x 192*S, 4:3..21:9)
+ * with controlled Single-Screen scenes (Splash/Title/3D Studio/Race Art) & anti-magenta wing clamping,
+ * swizzled to RGBA8888 for zero-copy HTML5 Canvas ImageData. */
+static uint32_t g_studio_cache_argb[GX_MAX_W * GX_MAX_H];
+static uint32_t g_studio_cache_rgba[GX_MAX_W * GX_MAX_H];
+static int g_studio_cache_w = 0, g_studio_cache_h = 0, g_studio_cache_starry = -1;
+
+static void ensure_studio_cache(int hd_w, int hd_h, int starry) {
+    if (g_studio_cache_w == hd_w && g_studio_cache_h == hd_h && g_studio_cache_starry == starry) return;
+    for (int hy = 0; hy < hd_h; hy++) {
+        uint32_t *dst_a = g_studio_cache_argb + hy * hd_w;
+        uint32_t *dst_r = g_studio_cache_rgba + hy * hd_w;
+        for (int hx = 0; hx < hd_w; hx++) {
+            uint32_t p = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, starry);
+            dst_a[hx] = p;
+            dst_r[hx] = argb_to_rgba(p);
+        }
+    }
+    g_studio_cache_w = hd_w;
+    g_studio_cache_h = hd_h;
+    g_studio_cache_starry = starry;
+}
+
+static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, int base_w, int scene_mode) {
+    base_w = gx_clamp_base_w(base_w);
+    if (scale <= 1 && base_w == DS_W && scene_mode == PSZ_SCENE_NORMAL) {
         render_ds_screen(mem, 0, out_hd);
         return;
     }
-    const int hd_w = DS_W * scale;
+    const int hd_w = base_w * scale;
     const int hd_h = DS_H * scale;
+    const int x_off = (hd_w - DS_W * scale) / 2;
     uint32_t io  = DS_IO_BASE;
     uint32_t pal = DS_PAL_BASE;
     uint32_t bg_vram_base = 0x06000000u;
@@ -550,15 +609,347 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
     uint32_t disp_mode = (dispcnt >> 16) & 3u;
     uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
     uint16_t master_bright = rd16(mem, io + 0x6c);
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
 
-    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) && g_gx.has_front && g_gx.scale == scale);
+    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) &&
+                  g_gx.has_front && g_gx.scale == scale && g_gx.w == hd_w && g_gx.h == hd_h);
+
+    if (scene_mode == PSZ_SCENE_TITLE || scene_mode == PSZ_SCENE_STUDIO_3D) {
+        int starry = (scene_mode == PSZ_SCENE_TITLE) ? 1 : 0;
+        int cover_title = (starry && has_3d && x_off > 0) ? 1 : 0;
+        int title_src_w = DS_W * scale;
+        int title_src_h = (hd_h * 90) / 100;
+        uint32_t use_evy = evy;
+        if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
+        ensure_studio_cache(hd_w, hd_h, starry);
+        int do_fade = ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u);
+        for (int hy = 0; hy < hd_h; hy++) {
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *bg_a = g_studio_cache_argb + hy * hd_w;
+            const uint32_t *bg_r = g_studio_cache_rgba + hy * hd_w;
+            int sy3 = cover_title ? ((hy * title_src_h) / hd_h) : hy;
+            const uint32_t *gxr = has_3d ? (g_gx.fb_front + sy3 * hd_w) : NULL;
+            for (int hx = 0; hx < hd_w; hx++) {
+                uint32_t p = bg_a[hx];
+                int touched = 0;
+                if (gxr) {
+                    int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
+                    uint32_t px3 = gxr[sx3];
+                    uint32_t a = px3 >> 24;
+                    if (a >= 250u) {
+                        p = 0xff000000u | (px3 & 0x00ffffffu);
+                        touched = 1;
+                    } else if (a > 0u) {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((p >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((p >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (p & 0xffu) * ia) / 255u;
+                        p = 0xff000000u | (r << 16) | (g << 8) | b;
+                        touched = 1;
+                    }
+                }
+                if (do_fade) {
+                    uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+                    if (mb_mode == 1) {
+                        r += ((255u - r) * use_evy) >> 4;
+                        g += ((255u - g) * use_evy) >> 4;
+                        b += ((255u - b) * use_evy) >> 4;
+                    } else {
+                        r -= (r * use_evy) >> 4;
+                        g -= (g * use_evy) >> 4;
+                        b -= (b * use_evy) >> 4;
+                    }
+                    dst[hx] = argb_to_rgba(0xff000000u | (r << 16) | (g << 8) | b);
+                } else {
+                    dst[hx] = touched ? argb_to_rgba(p) : bg_r[hx];
+                }
+            }
+        }
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_FACILITY) {
+        /* Unified Seamless Single-Screen City Shop / Facility (GS 8):
+         * Separate DS PPU hardware layers (BG3 vs BG0..2 + OAM) on BOTH engines so every
+         * native PSZ panel floats seamlessly on one screen with ZERO PiP and ZERO overlap:
+         *   - Full-bleed BG: eng1 BG3 ONLY (pure Shopkeeper Portrait + Stall, no overlaid boxes)
+         *   - Center (30..79.5% X): eng0 BG0..2 + OAM cutout (Shop Header, Buy/Sell, Item List, Qty, Meseta, Prompt)
+         *   - Bottom-Left (1..29.2% X, 70..97.5% Y): eng1 fg Item Description card (auto-hidden when empty)
+         *   - Right (80.5..99% X, 11..81% Y): eng1 fg L/R Stats, Capacity & Rarity card (auto-hidden when empty) */
+        static uint32_t g_tmp_shop_fg[DS_W * DS_H];
+        static uint32_t g_tmp_shop_e0full[DS_W * DS_H];
+        static uint8_t  g_tmp_shop_sky[DS_W * DS_H];
+        static uint16_t g_tmp_shop_q[DS_W * DS_H];
+        render_ds_screen_layers(mem, 1, g_tmp_front,       0x08u, 0, 1, 4u); /* eng1 BG3 = pure Shopkeeper + Stall */
+        render_ds_screen_layers(mem, 1, g_tmp_shop_fg,     0x07u, 1, 0, 4u); /* eng1 fg  = Description + Stats/Capacity */
+        render_ds_screen_layers(mem, 0, g_tmp_behind,      0x07u, 1, 0, 4u); /* eng0 fg  = text, icons, OAM buttons */
+        render_ds_screen_ex    (mem, 0, g_tmp_shop_e0full,              4u); /* eng0 full (includes BG3 window frames) */
+
+        /* Extract seamless transparent cutout of eng0 Shop Menu:
+         * ov012 draws the snowy sky AND the crisp dark-bordered window panels on eng0 BG3.
+         * Flood-fill from the outer perimeter of y=26..170 stopping at dark window borders,
+         * foreground OAM/text, and the Buy/Sell white pill so ONLY the snowy wallpaper is keyed out! */
+        memset(g_tmp_shop_sky, 0, sizeof(g_tmp_shop_sky));
+        {
+            int qh = 0, qt = 0;
+            /* Seed perimeter of middle zone y=26..170 */
+            for (int y = 26; y <= 170; y++) {
+                int lx = y * DS_W + 0, rx = y * DS_W + (DS_W - 1);
+                g_tmp_shop_sky[lx] = 1; g_tmp_shop_q[qt++] = (uint16_t)lx;
+                g_tmp_shop_sky[rx] = 1; g_tmp_shop_q[qt++] = (uint16_t)rx;
+            }
+            for (int x = 1; x < DS_W - 1; x++) {
+                int ty = 26 * DS_W + x, by = 170 * DS_W + x;
+                g_tmp_shop_sky[ty] = 1; g_tmp_shop_q[qt++] = (uint16_t)ty;
+                g_tmp_shop_sky[by] = 1; g_tmp_shop_q[qt++] = (uint16_t)by;
+            }
+            while (qh < qt) {
+                int idx = g_tmp_shop_q[qh++];
+                int cx = idx % DS_W, cy = idx / DS_W;
+                /* Check whether current pixel is actually a barrier (if seeded on border) */
+                uint32_t fg = g_tmp_behind[idx];
+                uint32_t p  = g_tmp_shop_e0full[idx]; /* RGBA */
+                int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                int is_dark = (r < 142 && g < 142 && b < 142);
+                int is_pill = (cy >= 27 && cy <= 47 && cx >= 6 && cx <= 140 && r >= 220 && (b - r) <= 32);
+                if ((fg >> 24) != 0u || is_dark || is_pill) {
+                    g_tmp_shop_sky[idx] = 0;
+                    continue;
+                }
+                static const int dx4[4] = { -1, 1, 0, 0 };
+                static const int dy4[4] = { 0, 0, -1, 1 };
+                for (int k = 0; k < 4; k++) {
+                    int nx = cx + dx4[k], ny = cy + dy4[k];
+                    if (nx < 0 || nx >= DS_W || ny < 26 || ny > 170) continue;
+                    int ni = ny * DS_W + nx;
+                    if (g_tmp_shop_sky[ni]) continue;
+                    uint32_t nfg = g_tmp_behind[ni];
+                    if ((nfg >> 24) != 0u) continue;
+                    uint32_t np = g_tmp_shop_e0full[ni];
+                    int nr = (int)(np & 0xffu), ng = (int)((np >> 8) & 0xffu), nb = (int)((np >> 16) & 0xffu);
+                    if (nr < 142 && ng < 142 && nb < 142) continue;
+                    if (ny >= 27 && ny <= 47 && nx >= 6 && nx <= 140 && nr >= 220 && (nb - nr) <= 32) continue;
+                    g_tmp_shop_sky[ni] = 1;
+                    g_tmp_shop_q[qt++] = (uint16_t)ni;
+                }
+            }
+            /* Also trim the snowy sky margin around the notched Bottom Prompt Pill (y=171..191) */
+            for (int y = 171; y < DS_H; y++) {
+                for (int x = 0; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((g_tmp_behind[idx] >> 24) != 0u) continue;
+                    int outside = (x < 10 || x > 245 || y > 190);
+                    if (!outside) {
+                        int dxl = x - 10, dxr = 245 - x, dyt = y - 171, dyb = 190 - y;
+                        if ((dxl + dyt < 4) || (dxr + dyt < 4) || (dxl + dyb < 4) || (dxr + dyb < 4)) outside = 1;
+                    }
+                    if (outside) g_tmp_shop_sky[idx] = 1;
+                }
+            }
+            /* Trim top-right open sky notch above the angled dark bevel on the header bar (y=0..16, x>156) */
+            for (int y = 0; y < 17; y++) {
+                for (int x = 156; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((g_tmp_behind[idx] >> 24) != 0u) continue;
+                    uint32_t p = g_tmp_shop_e0full[idx];
+                    int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                    if (r >= 175 && g >= 195 && b >= 215) g_tmp_shop_sky[idx] = 1;
+                }
+            }
+            /* Compose final eng0 transparent cutout into g_tmp_behind */
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                g_tmp_behind[i] = g_tmp_shop_sky[i] ? 0u : g_tmp_shop_e0full[i];
+            }
+        }
+
+        /* Layer 0: Full-bleed Shopkeeper + Stall background (pan left so Shopkeeper stands cleanly in left 29%) */
+        const int bg_src_x0 = 34, bg_src_w = DS_W - bg_src_x0;
+        const int bg_src_h  = 168;
+        const int scrim_x0  = (hd_w * 30) / 100;
+        const int scrim_span = hd_w - scrim_x0 + 1;
+        for (int hy = 0; hy < hd_h; hy++) {
+            int sy = (hy * bg_src_h) / hd_h;
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *src_row = g_tmp_front + sy * DS_W;
+            for (int hx = 0; hx < hd_w; hx++) {
+                int sx = bg_src_x0 + (hx * bg_src_w) / hd_w;
+                if (sx >= DS_W) sx = DS_W - 1;
+                uint32_t p = src_row[sx];
+                if (hx > scrim_x0) {
+                    uint32_t t = (uint32_t)(((hx - scrim_x0) * 64) / scrim_span);
+                    if (t > 64u) t = 64u;
+                    uint32_t it = 255u - t;
+                    uint32_t r = ((p & 0xffu) * it + 12u * t) / 255u;
+                    uint32_t g = (((p >> 8) & 0xffu) * it + 22u * t) / 255u;
+                    uint32_t b = (((p >> 16) & 0xffu) * it + 42u * t) / 255u;
+                    p = 0xff000000u | (b << 16) | (g << 8) | r;
+                }
+                dst[hx] = p;
+            }
+        }
+
+        /* Layer 1: Seamless Center Shop Menu (eng0 cutout, 4:3 inside 31.2..79.6% X, 8..86% Y) */
+        {
+            int box_x0 = (hd_w * 312) / 1000, box_x1 = (hd_w * 796) / 1000;
+            int box_y0 = (hd_h * 80)  / 1000, box_y1 = (hd_h * 860) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * DS_H) / DS_W;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+                int ax0 = box_x0 + (bw_box - aw) / 2;
+                int ay0 = box_y0 + (bh_box - ah) / 2;
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
+                    int sy = (dy * DS_H) / ah;
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = g_tmp_behind + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        int sx = (dx * DS_W) / aw;
+                        uint32_t p_rgba = srow[sx];
+                        if ((p_rgba >> 24) == 0u) continue;
+                        if (psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+
+        /* Layer 2: Bottom-Left Item Description Card (eng1 fg, src x=4..161, y=104..170 -> 158x67) */
+        {
+            const int sx0 = 4, sy0 = 104, sw = 158, sh = 67;
+            int box_x0 = (hd_w * 10)  / 1000, box_x1 = (hd_w * 292) / 1000;
+            int box_y0 = (hd_h * 700) / 1000, box_y1 = (hd_h * 975) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * sh) / sw;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
+                int ax0 = box_x0 + (bw_box - aw) / 2;
+                int ay0 = box_y1 - ah; /* anchor cleanly near bottom-left */
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
+                    int sy = sy0 + (dy * sh) / ah;
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = g_tmp_shop_fg + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        int sx = sx0 + (dx * sw) / aw;
+                        uint32_t p_rgba = srow[sx];
+                        if ((p_rgba >> 24) == 0u) continue;
+                        if (psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+
+        /* Layer 3: Right L/R Stats, Capacity & Rarity Card (eng1 fg, src x=164..255, y=24..190 -> 92x167) */
+        {
+            const int sx0 = 164, sy0 = 24, sw = 92, sh = 167;
+            int box_x0 = (hd_w * 805) / 1000, box_x1 = (hd_w * 990) / 1000;
+            int box_y0 = (hd_h * 110) / 1000, box_y1 = (hd_h * 810) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * sh) / sw;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
+                int ax0 = box_x0 + (bw_box - aw) / 2;
+                int ay0 = box_y0 + (bh_box - ah) / 2;
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
+                    int sy = sy0 + (dy * sh) / ah;
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = g_tmp_shop_fg + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        int sx = sx0 + (dx * sw) / aw;
+                        uint32_t p_rgba = srow[sx];
+                        if ((p_rgba >> 24) == 0u) continue;
+                        if (psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
+        render_ds_screen_ex(mem, 0, g_tmp_behind, 4u); /* RGBA8888, capped white fade */
+        ensure_studio_cache(hd_w, hd_h, 0);
+        memcpy(out_hd, g_studio_cache_rgba, (size_t)hd_w * (size_t)hd_h * sizeof(uint32_t));
+        const int src_y0 = 24;
+        const int src_h  = DS_H - src_y0;
+        int box_x0 = (hd_w * 45) / 100;
+        int box_x1 = (hd_w * 96) / 100;
+        int box_y0 = (hd_h * 7) / 100;
+        int box_y1 = (hd_h * 87) / 100;
+        int bw_box = box_x1 - box_x0;
+        int bh_box = box_y1 - box_y0;
+        if (bw_box > 16 && bh_box > 16) {
+            int aw = bw_box;
+            int ah = (aw * src_h) / DS_W;
+            if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / src_h; }
+            int ax0 = box_x0 + (bw_box - aw) / 2;
+            int ay0 = box_y0 + (bh_box - ah) / 2;
+            uint32_t frame_rgba = argb_to_rgba(0xff5f87acu);
+            for (int dy = -2; dy < ah + 2; dy++) {
+                int hy = ay0 + dy;
+                if (hy < 0 || hy >= hd_h) continue;
+                uint32_t *dst = out_hd + hy * hd_w;
+                for (int dx = -2; dx < aw + 2; dx++) {
+                    int hx = ax0 + dx;
+                    if (hx < 0 || hx >= hd_w) continue;
+                    if (dx < 0 || dx >= aw || dy < 0 || dy >= ah) {
+                        dst[hx] = frame_rgba;
+                        continue;
+                    }
+                    int sx = (dx * DS_W) / aw;
+                    int sy = src_y0 + (dy * src_h) / ah;
+                    uint32_t p_rgba = g_tmp_behind[sy * DS_W + sx];
+                    uint32_t p_argb = argb_to_rgba(p_rgba);
+                    if (!psz_is_ds_magenta_key(p_argb)) {
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+        return;
+    }
+
     if (!has_3d) {
         render_ds_screen(mem, 0, g_tmp_behind); /* already RGBA8888 + master_bright */
+        if (x_off > 0) {
+            uint32_t white_rgba = argb_to_rgba(0xffffffffu);
+            if (scene_mode == PSZ_SCENE_SPLASH && mb_mode == 2 && evy > 0u) {
+                uint32_t c = 255u - ((255u * evy) >> 4);
+                white_rgba = argb_to_rgba(0xff000000u | (c << 16) | (c << 8) | c);
+            }
+            for (int hy = 0; hy < hd_h; hy++) {
+                int sy = hy / scale;
+                uint32_t *dst = out_hd + hy * hd_w;
+                uint32_t col_l = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : g_tmp_behind[sy * DS_W + 0];
+                uint32_t col_r = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : g_tmp_behind[sy * DS_W + (DS_W - 1)];
+                if (psz_is_ds_magenta_key(argb_to_rgba(col_l))) col_l = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : argb_to_rgba(0xff0a1020u);
+                if (psz_is_ds_magenta_key(argb_to_rgba(col_r))) col_r = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : argb_to_rgba(0xff0a1020u);
+                for (int hx = 0; hx < x_off; hx++) dst[hx] = col_l;
+                for (int hx = x_off + DS_W * scale; hx < hd_w; hx++) dst[hx] = col_r;
+            }
+        }
+        uint32_t white_rgba = argb_to_rgba(0xffffffffu);
         for (int sy = 0; sy < DS_H; sy++) {
             for (int sx = 0; sx < DS_W; sx++) {
                 uint32_t px = g_tmp_behind[sy * DS_W + sx];
+                if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(argb_to_rgba(px))) px = white_rgba;
                 for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = px;
                 }
             }
@@ -567,6 +958,42 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
     }
 
     uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
+    if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(backdrop)) backdrop = 0xffffffffu;
+    /* Pure-3D fast path (City/Field gameplay with no 2D BGs & no OAM on Engine A):
+     * skips 2D tilemap/OAM scan and fuses ARGB->RGBA + brightness fade into ONE linear pass! */
+    if ((dispcnt & 0x0e00u) == 0u && (dispcnt & (1u << 12)) == 0u) {
+        uint32_t bg = (scene_mode == PSZ_SCENE_SPLASH) ? 0xffffffffu
+                    : (psz_is_ds_magenta_key(backdrop) ? 0xff0a1020u : backdrop);
+        uint32_t bg_rgba = argb_to_rgba(bg);
+        int do_fade = ((mb_mode == 1 || mb_mode == 2) && evy > 0u);
+        int npix = hd_w * hd_h;
+        const uint32_t *gxp = g_gx.fb_front;
+        for (int i = 0; i < npix; i++) {
+            uint32_t px3 = gxp[i];
+            uint32_t a = px3 >> 24;
+            uint32_t p;
+            if (a == 0u) {
+                if (!do_fade) { out_hd[i] = bg_rgba; continue; }
+                p = bg;
+            } else if (a >= 250u) {
+                p = 0xff000000u | (px3 & 0x00ffffffu);
+            } else {
+                uint32_t ia = 255u - a;
+                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
+                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
+                uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
+                p = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            if (do_fade) {
+                uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+                if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+                else              { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+                p = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            out_hd[i] = argb_to_rgba(p);
+        }
+        return;
+    }
     for (int i = 0; i < DS_W * DS_H; i++) {
         g_tmp_behind[i] = backdrop;
         g_tmp_front[i] = 0u;
@@ -636,20 +1063,55 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
         }
     }
 
+    if (x_off > 0) {
+        int bad_bg = psz_is_ds_magenta_key(backdrop);
+        for (int hy = 0; hy < hd_h; hy++) {
+            int sy = hy / scale;
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *gxr = g_gx.fb_front + hy * hd_w;
+            for (int side = 0; side < 2; side++) {
+                int x0 = side == 0 ? 0 : (x_off + DS_W * scale);
+                int x1 = side == 0 ? x_off : hd_w;
+                uint32_t wbg = backdrop;
+                if (scene_mode == PSZ_SCENE_SPLASH) {
+                    wbg = 0xffffffffu;
+                } else if (bad_bg) {
+                    uint32_t edge = g_tmp_behind[sy * DS_W + (side == 0 ? 0 : (DS_W - 1))];
+                    wbg = psz_is_ds_magenta_key(edge) ? 0xff0a1020u : edge;
+                }
+                for (int hx = x0; hx < x1; hx++) {
+                    uint32_t px3 = gxr[hx];
+                    uint32_t a = px3 >> 24;
+                    if (a == 0u) {
+                        dst[hx] = wbg;
+                    } else if (a >= 250u) {
+                        dst[hx] = 0xff000000u | (px3 & 0x00ffffffu);
+                    } else {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((wbg >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((wbg >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (wbg & 0xffu) * ia) / 255u;
+                        dst[hx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    }
+                }
+            }
+        }
+    }
+
     for (int sy = 0; sy < DS_H; sy++) {
         for (int sx = 0; sx < DS_W; sx++) {
             uint32_t fg = g_tmp_front[sy * DS_W + sx];
             if (fg != 0u) {
                 for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = fg;
                 }
             } else {
                 uint32_t bg = g_tmp_behind[sy * DS_W + sx];
                 for (int dy = 0; dy < scale; dy++) {
                     int hy = sy * scale + dy;
-                    uint32_t *row = out_hd + hy * hd_w + sx * scale;
-                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + sx * scale;
+                    uint32_t *row = out_hd + hy * hd_w + x_off + sx * scale;
+                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) {
                         uint32_t px3 = gxr[dx];
                         uint32_t a = px3 >> 24;
@@ -670,9 +1132,6 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
         }
     }
 
-    uint32_t mb_mode = (master_bright >> 14) & 3u;
-    uint32_t evy = master_bright & 0x1fu;
-    if (evy > 16) evy = 16;
     int npix = hd_w * hd_h;
     if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
         for (int i = 0; i < npix; i++) {
@@ -694,6 +1153,88 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale) {
     }
 }
 
+/* Render Sub 2D engine (eng=1) with alpha=0 backdrop for transparent Single-Screen menu/title overlay */
+static void render_ds_sub_transparent_rgba(const uint8_t *mem, uint32_t *out) {
+    uint32_t io = DS_IO_BASE + 0x1000u;
+    uint32_t pal = DS_PAL_BASE + 0x0400u;
+    uint32_t bg_vram_base = 0x06200000u;
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+
+    memset(out, 0, DS_W * DS_H * sizeof(uint32_t));
+    if (disp_mode != 1) return;
+
+    for (int prio = 3; prio >= 0; prio--) {
+        for (int bg = 3; bg >= 0; bg--) {
+            if (!(dispcnt & (1u << (8 + bg)))) continue;
+            uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+            if ((bgcnt & 3u) != (uint32_t)prio) continue;
+            uint32_t char_base = bg_vram_base + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+            uint32_t scr_base  = bg_vram_base + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+            int is_8bpp = (bgcnt >> 7) & 1;
+            uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, 1, bg) : 0u;
+            uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+            uint32_t sz = (bgcnt >> 14) & 3u;
+            uint32_t w_mask = (sz & 1) ? 511u : 255u;
+            uint32_t h_mask = (sz & 2) ? 511u : 255u;
+            for (int y = 0; y < DS_H; y++) {
+                uint32_t sy = ((uint32_t)y + vofs) & h_mask;
+                uint32_t ty = sy >> 3, py = sy & 7u;
+                for (int x = 0; x < DS_W; x++) {
+                    uint32_t sx = ((uint32_t)x + hofs) & w_mask;
+                    uint32_t tx = sx >> 3, px = sx & 7u;
+                    uint32_t sb = 0;
+                    if (tx >= 32) sb += 1;
+                    if (ty >= 32) sb += (sz & 1) ? 2 : 1;
+                    uint32_t map_addr = scr_base + sb * 0x800u + (((ty & 31u) * 32u + (tx & 31u)) * 2u);
+                    uint16_t entry = rd16(mem, map_addr);
+                    uint32_t tile = entry & 0x3ffu;
+                    uint32_t fx = (entry & 0x400u) ? (7u - px) : px;
+                    uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+                    uint32_t cidx;
+                    if (is_8bpp) {
+                        cidx = mem[char_base + tile * 64u + fy * 8u + fx];
+                        if (cidx == 0) continue;
+                        if (ext_pal_base) {
+                            uint32_t pslot = (entry >> 12) & 0xfu;
+                            out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, ext_pal_base + (pslot * 256u + cidx) * 2u));
+                        } else {
+                            out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + cidx * 2u));
+                        }
+                    } else {
+                        uint8_t b = mem[char_base + tile * 32u + fy * 4u + (fx >> 1)];
+                        cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                        if (cidx == 0) continue;
+                        uint32_t pbank = (entry >> 12) & 0xfu;
+                        out[y * DS_W + x] = rgb555_to_argb8888(rd16(mem, pal + (pbank * 16u + cidx) * 2u));
+                    }
+                }
+            }
+        }
+        if (dispcnt & (1u << 12)) {
+            render_ds_oam_prio(mem, 1, dispcnt, prio, out);
+        }
+    }
+
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+    for (int i = 0; i < DS_W * DS_H; i++) {
+        uint32_t p = out[i];
+        if ((p >> 24) == 0u) continue;
+        if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+            uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+            if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+            else { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+            p = (p & 0xff000000u) | (r << 16) | (g << 8) | b;
+        }
+        out[i] = argb_to_rgba(p);
+    }
+}
+
 static void pump_input_and_render(struct w2c_env *env) {
     wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
     m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(env->cur_keyinput & 0xffu);
@@ -703,9 +1244,62 @@ static void pump_input_and_render(struct w2c_env *env) {
 
     uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
     g_web_swap_lcd = (powcnt >> 15) & 1u;
+    g_web_gamestate = -1;
+    memset(&g_web_frontend_ui, 0, sizeof(g_web_frontend_ui));
+    g_web_frontend_ui.gs = -1;
+    g_web_frontend_ui.page_id = -1;
+    {
+        u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+        if (fe_ptr && (size_t)fe_ptr + sizeof(g_web_frontend_ui) <= m->size) {
+            memcpy(&g_web_frontend_ui, m->data + fe_ptr, sizeof(g_web_frontend_ui));
+            g_web_gamestate = g_web_frontend_ui.gs;
+        }
+    }
+    if (g_web_gamestate < 0 && g_web_arm9_ptr && (size_t)g_web_arm9_ptr + 0x101dfcu <= m->size) {
+        uint32_t gsm = rd32(m->data, g_web_arm9_ptr + 0x101df8u);
+        if (gsm >= 0x10000u && (size_t)gsm + 16u <= m->size) {
+            g_web_gamestate = (int32_t)rd32(m->data, gsm + 12u);
+            g_web_frontend_ui.gs = g_web_gamestate;
+        }
+    }
+    int scene_mode = psz_select_single_scene_mode(g_web_single_mode != 0u,
+                                                  g_web_single_swapped != 0u,
+                                                  g_web_frontend_ui.gs,
+                                                  g_web_frontend_ui.page_id);
+    gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode, g_web_frontend_ui.gs));
+    gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
+
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
-    render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc);
-    render_ds_screen(m->data, 1, g_fb_eng1_rgba);
+    render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w, scene_mode);
+    /* Only render Engine B (bottom screen) when actually visible:
+     * - In Single-Screen GS1 HUD[0] (live Gameplay), render eng1 ONCE per logic tick (VBlank 0)
+     *   and extract the 3 pixel-exact official PSZ HUD widgets (HP/PP, Action Palette, Radar)
+     *   into g_fb_eng1_alpha_rgba with transparent notched corners (< 0.4ms total)!
+     * - In GS1 HUD[2..18] (deep submenus), render full eng1 for PSO L-frame docking.
+     * - In GS0/GS3/GS8/GS9(studio)/GS12 and GS1 HUD[1] (PSO Start Menu), skip eng1 completely! */
+    int want_hud0_widgets = (g_web_single_mode && !g_web_single_swapped &&
+                             g_web_gamestate == 1 && g_web_frontend_ui.hud_id <= 0 &&
+                             env->vblank_pumped_this_frame == 0);
+    int want_start_sub_cards = (g_web_single_mode && !g_web_single_swapped &&
+                                g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2 &&
+                                g_web_frontend_ui.hud_id != 14 && g_web_frontend_ui.hud_id != 15);
+    int need_eng1 = (!g_web_single_mode || g_web_single_swapped ||
+                     (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2) ||
+                     g_web_gamestate == 4 || g_web_gamestate == 5 || g_web_gamestate == 6 ||
+                     want_hud0_widgets);
+    if (need_eng1) {
+        render_ds_screen(m->data, 1, g_fb_eng1_rgba);
+        if (want_hud0_widgets) {
+            psz_extract_eng1_hud_widgets(g_fb_eng1_rgba, g_fb_eng1_alpha_rgba);
+        } else if (want_start_sub_cards) {
+            psz_extract_eng1_start_submenu(g_fb_eng1_rgba, g_fb_eng1_alpha_rgba, 1);
+        }
+    }
+    if (g_web_single_mode && !g_web_single_swapped && scene_mode == PSZ_SCENE_NORMAL &&
+        g_web_gamestate != 1 && g_web_gamestate != 8 && g_web_gamestate != 12 &&
+        g_web_gamestate != 14 && g_web_swap_lcd) {
+        render_ds_sub_transparent_rgba(m->data, g_fb_eng1_alpha_rgba);
+    }
     env->frame_count++;
 }
 
@@ -754,15 +1348,26 @@ void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) {
 }
 
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    {
+        wasm_rt_memory_t *em = w2c_psz__game_memory(env->game);
+        double ms = js_now_ms();
+        psz_ds_update_entropy(em->data, (uint64_t)(ms / 1000.0), (uint64_t)(ms * 1000.0),
+                              (uint32_t)env->frame_count, 0);
+    }
     /* PSZ's App_TickFrame waits 2 DS VBlanks per 30fps logic tick (FUN_0200d024(2)).
      * In 60 FPS mode, VBlank 0 captures state[N-1] into fb_*_v0 and VBlank 1 captures
      * the interpolated midpoint state[N-0.5] into fb_* so JS presents both at 60 Hz! */
     if (env->vblank_pumped_this_frame == 0) {
         pump_input_and_render(env);
-        size_t hd_bytes = (size_t)(DS_W * g_web_res_scale) * (size_t)(DS_H * g_web_res_scale) * sizeof(uint32_t);
+        uint32_t bw = (uint32_t)gx_clamp_base_w((int)g_web_base_w);
+        size_t hd_bytes = (size_t)(bw * g_web_res_scale) * (size_t)(DS_H * g_web_res_scale) * sizeof(uint32_t);
         memcpy(g_fb_eng0_hd_v0, g_fb_eng0_hd, hd_bytes);
-        memcpy(g_fb_eng1_v0_rgba, g_fb_eng1_rgba, sizeof(g_fb_eng1_rgba));
-    } else if (env->vblank_pumped_this_frame == 1 && g_web_fps_mode == 60u) {
+        if (!g_web_single_mode || g_web_single_swapped ||
+            (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2) ||
+            g_web_gamestate == 4 || g_web_gamestate == 5 || g_web_gamestate == 6) {
+            memcpy(g_fb_eng1_v0_rgba, g_fb_eng1_rgba, sizeof(g_fb_eng1_rgba));
+        }
+    } else if (env->vblank_pumped_this_frame == 1 && g_web_fps_mode == 60u && g_web_gamestate == 1) {
         pump_input_and_render(env);
     } else {
         env->frame_count++;
@@ -1035,6 +1640,15 @@ uint32_t psz_web_fb_eng1_ptr(void) { return (uint32_t)(uintptr_t)g_fb_eng1_rgba;
 __attribute__((export_name("psz_web_fb_eng1_v0_ptr")))
 uint32_t psz_web_fb_eng1_v0_ptr(void) { return (uint32_t)(uintptr_t)g_fb_eng1_v0_rgba; }
 
+__attribute__((export_name("psz_web_fb_eng1_alpha_ptr")))
+uint32_t psz_web_fb_eng1_alpha_ptr(void) { return (uint32_t)(uintptr_t)g_fb_eng1_alpha_rgba; }
+
+__attribute__((export_name("psz_web_gamestate")))
+int32_t psz_web_gamestate(void) { return g_web_gamestate; }
+
+__attribute__((export_name("psz_web_frontend_ui_ptr")))
+uint32_t psz_web_frontend_ui_ptr(void) { return (uint32_t)(uintptr_t)&g_web_frontend_ui; }
+
 __attribute__((export_name("psz_web_swap_lcd")))
 uint32_t psz_web_swap_lcd(void) { return g_web_swap_lcd; }
 
@@ -1046,7 +1660,37 @@ void psz_web_set_scale(uint32_t scale) {
     if (scale < 1u) scale = 1u;
     if (scale > (uint32_t)GX_MAX_SCALE) scale = (uint32_t)GX_MAX_SCALE;
     g_web_res_scale = scale;
-    gx_set_scale((int)scale);
+    gx_set_viewport_mode((int)scale, (int)g_web_base_w);
+}
+
+__attribute__((export_name("psz_web_set_base_w")))
+void psz_web_set_base_w(uint32_t base_w) {
+    g_web_base_w = (uint32_t)gx_clamp_base_w((int)base_w);
+    gx_set_viewport_mode((int)g_web_res_scale, (int)g_web_base_w);
+}
+
+__attribute__((export_name("psz_web_set_single_mode")))
+void psz_web_set_single_mode(uint32_t single, uint32_t swapped) {
+    g_web_single_mode = single ? 1u : 0u;
+    g_web_single_swapped = swapped ? 1u : 0u;
+    if (!g_web_single_mode || g_web_single_swapped) {
+        gx_set_scene_shift_x(0.0f);
+    }
+}
+
+__attribute__((export_name("psz_web_set_widescreen")))
+void psz_web_set_widescreen(uint32_t ws) {
+    psz_web_set_base_w(ws ? (uint32_t)GX_WIDE_W : (uint32_t)DS_W);
+}
+
+__attribute__((export_name("psz_web_eng0_w")))
+uint32_t psz_web_eng0_w(void) {
+    return (uint32_t)gx_clamp_base_w((int)g_web_base_w) * g_web_res_scale;
+}
+
+__attribute__((export_name("psz_web_eng0_h")))
+uint32_t psz_web_eng0_h(void) {
+    return (uint32_t)DS_H * g_web_res_scale;
 }
 
 __attribute__((export_name("psz_web_audio_mix")))
@@ -1095,7 +1739,7 @@ int32_t psz_web_init(uint32_t rom_size) {
 
     wasm_rt_init();
     gx_init();
-    gx_set_scale((int)g_web_res_scale);
+    gx_set_viewport_mode((int)g_web_res_scale, (int)g_web_base_w);
     wasm2c_psz__game_instantiate(&g_game_inst, &g_env);
     wasm_rt_memory_t *m = w2c_psz__game_memory(&g_game_inst);
 
@@ -1194,10 +1838,22 @@ int32_t psz_web_init(uint32_t rom_size) {
 
     /* 4. Apply all runtime data/vtable/dispatch relocations & boot! */
     w2c_psz__game_psz_port_apply_relocs(&g_game_inst);
+    g_web_arm9_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
+    {
+        double ms = js_now_ms();
+        uint64_t us = (uint64_t)(ms * 1000.0);
+        psz_ds_update_entropy(m->data, (uint64_t)(ms / 1000.0), us, 0u, 1);
+    }
     web_log_str("[web] Runtime relocations applied; booting Phantasy Star Zero...");
     u32 ok = w2c_psz__game_psz_boot_init(&g_game_inst);
     g_booted = (ok == 1u);
     return g_booted ? 1 : -10;
+}
+
+__attribute__((export_name("psz_web_set_analog")))
+void psz_web_set_analog(int32_t lx, int32_t ly, int32_t rx) {
+    if (!g_booted) return;
+    w2c_psz__game_psz_port_set_analog(&g_game_inst, (u32)lx, (u32)ly, (u32)rx);
 }
 
 __attribute__((export_name("psz_web_step_frame")))

@@ -1,0 +1,2674 @@
+/* Native PS Vita (arm-vita-eabi) Host for Phantasy Star Zero — Single-Screen Edition (BYO ROM).
+ *
+ * Hardware-accelerated SceGxm 3D + 2D renderer (960x544 native resolution, zero libshacccg.suprx),
+ * streams the retail USA .nds ROM (C24E) from ux0:data/psz/ without loading 128 MiB into RAM,
+ * synthesizes 48 kHz stereo BGM + SE via SceAudioOut on Core 1, and presents the complete v0.6.0
+ * Single-Screen UI (Title, Select File, Char Create, Native Field HUD[0], PSO L-Frame Start Menu
+ * + Submenus, Unified Seamless Shops, and Widescreen Visual Novel).
+ */
+#include <ctype.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include <psp2/audioout.h>
+#include <psp2/ctrl.h>
+#include <psp2/display.h>
+#include <psp2/gxm.h>
+#include <psp2/io/dirent.h>
+#include <psp2/io/fcntl.h>
+#include <psp2/io/stat.h>
+#include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/sysmem.h>
+#include <psp2/kernel/threadmgr.h>
+#include <psp2/power.h>
+#include <psp2/touch.h>
+
+#include "wasm-rt.h"
+#include "psz_game.h"
+#define GX_MAX_SCALE 2
+#define PSZ_AUDIO_RATE 48000
+#define PSZ_GX_HW_BACKEND 1
+#include "psz_gx3d.h"
+#include "vita_gxm.h"
+#include "psz_audio.h"
+#include "psz_frontend_state.h"
+void psz_vita_log(const char *msg);
+#define PSZ_VWS_LOG(msg) psz_vita_log(msg)
+#include "vita_ws.h"
+
+#define VITA_W      960
+#define VITA_H      544
+#define VITA_STRIDE 1024
+
+#define DS_W 256
+#define DS_H 192
+#define DS_IO_BASE       0x04000000u
+#define DS_PAL_BASE      0x05000000u
+#define DS_VRAM_BASE     0x06000000u
+#define DS_OAM_BASE      0x07000000u
+#define DS_HEADER_BASE   0x027ffe00u
+#define DS_KEYXY_ADDR    0x027fffa8u
+#define DS_KEYINPUT_ADDR 0x04000130u
+
+#define MAX_FNT_BYTES (256u * 1024u)
+#define MAX_FAT_BYTES (256u * 1024u)
+#define MAX_OPEN_FILES 64
+#define SAVE_BYTES    65536u
+#define AUDIO_SAMPLES 1024
+
+#define PSZ_DATA_DIR  "ux0:data/psz"
+#define PSZ_SAVE_PATH "ux0:data/psz/psz_save.sav"
+#define PSZ_LOG_PATH  "ux0:data/psz/psz_vita.log"
+#define PSZ_CFG_PATH  "ux0:data/psz/psz_vita.cfg"
+
+typedef struct {
+    int in_use;
+    uint32_t rom_off;
+    uint32_t size;
+    uint32_t pos;
+} OpenFile;
+
+struct w2c_env {
+    w2c_psz__game *game;
+    SceUID rom_fd;
+    uint32_t rom_size;
+    uint32_t fnt_off, fnt_sz;
+    uint32_t fat_off, fat_sz;
+    uint32_t rom_seek_pos;
+    uint64_t frame_count;
+    uint64_t t0_us;
+    int vblank_pumped_this_frame;
+    uint16_t cur_keyinput;
+    uint16_t cur_keyxy;
+    uint16_t touch_x, touch_y, touch_down;
+};
+
+static struct w2c_env g_env;
+static w2c_psz__game  g_game_inst;
+static uint8_t  g_fnt_buf[MAX_FNT_BYTES];
+static uint8_t  g_fat_buf[MAX_FAT_BYTES];
+static uint8_t  g_save_buf[SAVE_BYTES];
+static int      g_save_dirty = 0;
+
+static uint32_t g_fb_eng1_rgba[DS_W * DS_H];
+static uint32_t g_tmp_behind[DS_W * DS_H];
+static uint32_t g_tmp_front[DS_W * DS_H];
+static uint32_t g_studio_bg_rgba[344 * DS_H];
+static int      g_studio_bg_starry = -1;
+
+static uint32_t g_res_scale = 1u; /* Native 960x544 SceGxm 3D; SELECT+R toggles filter/indicator */
+static uint32_t g_base_w    = 340u;
+static uint32_t g_fps_mode  = 30u;
+static uint32_t g_swap_lcd  = 1u;
+static uint32_t g_single_swapped = 0u;
+static uint32_t g_arm9_ptr  = 0u;
+static int32_t  g_gamestate = -1;
+static int      g_pso_info_page = 0;
+static PszFrontendUiState g_fe;
+
+static uint64_t  g_last_present_us = 0;
+static uint32_t  g_render_us_avg   = 0;
+static uint32_t  g_cdram_us_avg    = 0;
+static uint32_t  g_gx_us_avg       = 0;
+static uint32_t  g_game_us_avg     = 0;
+static uint32_t  g_gx_us_frame     = 0;
+static uint32_t  g_pres_us_frame   = 0;
+static uint32_t  g_aud_mix_us_avg  = 0;
+static uint32_t  g_aud_callbacks   = 0;
+static uint64_t  g_fps_win_t0      = 0;
+static uint32_t  g_fps_win_frames  = 0;
+static uint32_t  g_fps_tenths      = 0;
+static int       g_show_fps        = 1;
+static int       g_swap_xo         = 0; /* 0: X=Accept O=Cancel, 1: O=Accept X=Cancel */
+static int       g_vita_opt_cur    = 0;
+static int       g_prev_gs_for_opt = -1;
+static int       g_select_combo    = 0;
+static int       g_toast_frames    = 0;
+static char      g_toast_msg[64]   = {0};
+static int       g_autotest_active = 0;
+
+static void vita_cfg_load(void) {
+    SceUID fd = sceIoOpen(PSZ_CFG_PATH, SCE_O_RDONLY, 0);
+    if (fd < 0) return;
+    char buf[128];
+    int n = sceIoRead(fd, buf, sizeof(buf) - 1);
+    sceIoClose(fd);
+    if (n <= 0) return;
+    buf[n] = '\0';
+    int v;
+    const char *p;
+    if ((p = strstr(buf, "swap_xo=")) != NULL && sscanf(p + 8, "%d", &v) == 1) {
+        g_swap_xo = v ? 1 : 0;
+    }
+    if ((p = strstr(buf, "show_fps=")) != NULL && sscanf(p + 9, "%d", &v) == 1) {
+        g_show_fps = v ? 1 : 0;
+    }
+}
+
+static void vita_cfg_save(void) {
+    SceUID fd = sceIoOpen(PSZ_CFG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+    if (fd < 0) return;
+    char buf[128];
+    int n = snprintf(buf, sizeof(buf), "swap_xo=%d\nshow_fps=%d\n",
+                     g_swap_xo, g_show_fps);
+    if (n > 0) sceIoWrite(fd, buf, (SceSize)n);
+    sceIoClose(fd);
+}
+static int       g_autotest_stage  = 0;
+static int       g_autotest_timer  = 0;
+static int       g_autotest_in_st  = 0;
+static int       g_autotest_shot   = 0;
+static const char *g_pending_shot_tag = NULL;
+
+void psz_vita_log(const char *msg);
+
+static void vita_dump_fb_raw_now(const char *tag) {
+    if (!g_gxm.inited || !tag) return;
+    const uint32_t *src = (const uint32_t *)g_gxm.disp_data[g_gxm.front_idx];
+    if (!src) return;
+    char path[256];
+    snprintf(path, sizeof(path), "%s/shot_%02d_%s.raw", PSZ_DATA_DIR, g_autotest_shot++, tag);
+    SceUID fd = sceIoOpen(path, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+    uint32_t nz = 0;
+    if (fd >= 0) {
+        static uint32_t row_buf[VITA_W];
+        for (int y = 0; y < VITA_H; y++) {
+            memcpy(row_buf, src + y * VITA_STRIDE, VITA_W * sizeof(uint32_t));
+            if (y == 272) { for (int x = 0; x < VITA_W; x++) if (row_buf[x] & 0xffffffu) nz++; }
+            sceIoWrite(fd, row_buf, VITA_W * sizeof(uint32_t));
+        }
+        sceIoClose(fd);
+    }
+    char msg[260];
+    snprintf(msg, sizeof(msg),
+             "[autotest] SHOT=%02d_%s gs=%d page=%d cur=%d sub=%d hud=%d sm_cnt=%d gm_us=%u gx_us=%u ren_us=%u aud_cb=%u mix_us=%u tri=%u tex_up=%u fps=%u.%u nz=%u\n",
+             g_autotest_shot - 1, tag, g_fe.gs, g_fe.page_id, g_fe.cursor, g_fe.sub_cursor, g_fe.hud_id, g_fe.sm_count,
+             g_game_us_avg, g_gx_us_avg, g_render_us_avg, g_aud_callbacks, g_aud_mix_us_avg,
+             g_gx.tri_drawn_last, g_gxm.dbg_tex_uploads, g_fps_tenths / 10u, g_fps_tenths % 10u, nz);
+    psz_vita_log(msg);
+}
+
+static void vita_dump_fb_raw(const char *tag) {
+    g_pending_shot_tag = tag;
+}
+
+/* Audio thread state */
+static volatile int g_running = 1;
+static SceUID g_aud_thread = -1;
+static SceUID g_aud_mtx = -1;
+static int16_t g_aud_pcm[2][AUDIO_SAMPLES * 2];
+
+/* Logging to ux0:data/psz/psz_vita.log */
+void psz_vita_log(const char *msg) {
+    if (!msg) return;
+    SceUID fd = sceIoOpen(PSZ_LOG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
+    if (fd >= 0) {
+        sceIoWrite(fd, msg, (SceSize)strlen(msg));
+        sceIoClose(fd);
+    }
+}
+
+void psz_log_call_indirect_fail(unsigned int idx, unsigned int table_size) {
+    char buf[96];
+    snprintf(buf, sizeof(buf), "[CALL_INDIRECT FAIL] idx=%u table=%u\n", idx, table_size);
+    psz_vita_log(buf);
+}
+
+static inline uint32_t vita_rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    return ((uint32_t)a << 24) | ((uint32_t)b << 16) | ((uint32_t)g << 8) | (uint32_t)r;
+}
+
+static inline uint32_t argb_to_rgba(uint32_t p) {
+    return (p & 0xff00ff00u) | ((p & 0xffu) << 16) | ((p >> 16) & 0xffu);
+}
+
+static inline uint32_t rgb555_to_argb8888(uint16_t c) {
+    uint32_t r5 = c & 31u;
+    uint32_t g5 = (c >> 5) & 31u;
+    uint32_t b5 = (c >> 10) & 31u;
+    uint32_t r = (r5 << 3) | (r5 >> 2);
+    uint32_t g = (g5 << 3) | (g5 >> 2);
+    uint32_t b = (b5 << 3) | (b5 >> 2);
+    return 0xff000000u | (r << 16) | (g << 8) | b;
+}
+
+static inline uint32_t rgb555_to_abgr8888(uint16_t c) {
+    uint32_t r5 = c & 31u;
+    uint32_t g5 = (c >> 5) & 31u;
+    uint32_t b5 = (c >> 10) & 31u;
+    uint32_t r = (r5 << 3) | (r5 >> 2);
+    uint32_t g = (g5 << 3) | (g5 >> 2);
+    uint32_t b = (b5 << 3) | (b5 >> 2);
+    return 0xff000000u | (b << 16) | (g << 8) | r;
+}
+
+static inline uint16_t rd16(const uint8_t *m, uint32_t addr) {
+    return (uint16_t)m[addr] | ((uint16_t)m[addr + 1] << 8);
+}
+
+static inline uint32_t rd32(const uint8_t *m, uint32_t addr) {
+    return (uint32_t)m[addr] | ((uint32_t)m[addr + 1] << 8) |
+           ((uint32_t)m[addr + 2] << 16) | ((uint32_t)m[addr + 3] << 24);
+}
+
+static inline uint8_t *mem_ptr(struct w2c_env *env, uint32_t addr) {
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    if (addr >= m->size) return NULL;
+    return m->data + addr;
+}
+
+static int vita_rom_read(struct w2c_env *env, uint32_t off, void *dst, uint32_t len) {
+    if (env->rom_fd < 0 || off >= env->rom_size || len == 0) return 0;
+    if (off + len > env->rom_size) len = env->rom_size - off;
+    int got = sceIoPread(env->rom_fd, dst, (SceSize)len, (SceOff)off);
+    return got > 0 ? got : 0;
+}
+
+static void vita_save_load(void) {
+    memset(g_save_buf, 0xff, sizeof(g_save_buf));
+    SceUID fd = sceIoOpen(PSZ_SAVE_PATH, SCE_O_RDONLY, 0);
+    if (fd >= 0) {
+        sceIoRead(fd, g_save_buf, sizeof(g_save_buf));
+        sceIoClose(fd);
+    }
+}
+
+static void vita_save_flush(void) {
+    if (!g_save_dirty) return;
+    SceUID fd = sceIoOpen(PSZ_SAVE_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+    if (fd >= 0) {
+        sceIoWrite(fd, g_save_buf, sizeof(g_save_buf));
+        sceIoClose(fd);
+        g_save_dirty = 0;
+    }
+}
+
+/* ---- Compact 5x7 uppercase/symbol bitmap font (ASCII 32..95) ---- */
+static const uint8_t k_font5x7[64][7] = {
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, {0x04,0x04,0x04,0x04,0x04,0x00,0x04},
+    {0x0A,0x0A,0x00,0x00,0x00,0x00,0x00}, {0x0A,0x1F,0x0A,0x0A,0x1F,0x0A,0x00},
+    {0x04,0x0F,0x14,0x0E,0x05,0x1E,0x04}, {0x18,0x19,0x02,0x04,0x08,0x13,0x03},
+    {0x0C,0x12,0x14,0x08,0x15,0x12,0x0D}, {0x04,0x04,0x00,0x00,0x00,0x00,0x00},
+    {0x02,0x04,0x08,0x08,0x08,0x04,0x02}, {0x08,0x04,0x02,0x02,0x02,0x04,0x08},
+    {0x00,0x0A,0x04,0x1F,0x04,0x0A,0x00}, {0x00,0x04,0x04,0x1F,0x04,0x04,0x00},
+    {0x00,0x00,0x00,0x00,0x04,0x04,0x08}, {0x00,0x00,0x00,0x1F,0x00,0x00,0x00},
+    {0x00,0x00,0x00,0x00,0x00,0x0C,0x0C}, {0x01,0x02,0x02,0x04,0x08,0x08,0x10},
+    {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}, {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E},
+    {0x0E,0x11,0x01,0x06,0x08,0x10,0x1F}, {0x1F,0x02,0x04,0x06,0x01,0x11,0x0E},
+    {0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}, {0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E},
+    {0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}, {0x1F,0x01,0x02,0x04,0x08,0x08,0x08},
+    {0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}, {0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C},
+    {0x00,0x0C,0x0C,0x00,0x0C,0x0C,0x00}, {0x00,0x0C,0x0C,0x00,0x0C,0x04,0x08},
+    {0x02,0x04,0x08,0x10,0x08,0x04,0x02}, {0x00,0x00,0x1F,0x00,0x1F,0x00,0x00},
+    {0x08,0x04,0x02,0x01,0x02,0x04,0x08}, {0x0E,0x11,0x01,0x06,0x04,0x00,0x04},
+    {0x0E,0x11,0x17,0x15,0x17,0x10,0x0E}, {0x0E,0x11,0x11,0x1F,0x11,0x11,0x11},
+    {0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E}, {0x0E,0x11,0x10,0x10,0x10,0x11,0x0E},
+    {0x1C,0x12,0x11,0x11,0x11,0x12,0x1C}, {0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F},
+    {0x1F,0x10,0x10,0x1E,0x10,0x10,0x10}, {0x0E,0x11,0x10,0x17,0x11,0x11,0x0F},
+    {0x11,0x11,0x11,0x1F,0x11,0x11,0x11}, {0x0E,0x04,0x04,0x04,0x04,0x04,0x0E},
+    {0x07,0x02,0x02,0x02,0x02,0x12,0x0C}, {0x11,0x12,0x14,0x18,0x14,0x12,0x11},
+    {0x10,0x10,0x10,0x10,0x10,0x10,0x1F}, {0x11,0x1B,0x15,0x15,0x11,0x11,0x11},
+    {0x11,0x19,0x15,0x13,0x11,0x11,0x11}, {0x0E,0x11,0x11,0x11,0x11,0x11,0x0E},
+    {0x1E,0x11,0x11,0x1E,0x10,0x10,0x10}, {0x0E,0x11,0x11,0x11,0x15,0x12,0x0D},
+    {0x1E,0x11,0x11,0x1E,0x14,0x12,0x11}, {0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E},
+    {0x1F,0x04,0x04,0x04,0x04,0x04,0x04}, {0x11,0x11,0x11,0x11,0x11,0x11,0x0E},
+    {0x11,0x11,0x11,0x11,0x11,0x0A,0x04}, {0x11,0x11,0x11,0x15,0x15,0x1B,0x11},
+    {0x11,0x11,0x0A,0x04,0x0A,0x11,0x11}, {0x11,0x11,0x0A,0x04,0x04,0x04,0x04},
+    {0x1F,0x01,0x02,0x04,0x08,0x10,0x1F}, {0x0E,0x08,0x08,0x08,0x08,0x08,0x0E},
+    {0x10,0x08,0x08,0x04,0x02,0x02,0x01}, {0x0E,0x02,0x02,0x02,0x02,0x02,0x0E},
+    {0x04,0x0A,0x11,0x00,0x00,0x00,0x00}, {0x00,0x00,0x00,0x00,0x00,0x00,0x1F}
+};
+
+/* ---- Hardware SceGxm 960x544 2D Drawing Primitives (0% CPU pixel work!) ---- */
+static void fb_fill_rect(uint32_t *fb, int x, int y, int w, int h,
+                         uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    (void)fb;
+    if (a == 0 || w <= 0 || h <= 0) return;
+    gxm_push_2d_quad(&g_gxm.white_tex, a < 255,
+                     (float)x, (float)y, (float)w, (float)h,
+                     0.25f, 0.25f, 0.75f, 0.75f, vita_rgba(r, g, b, a));
+}
+
+static void fb_draw_rect(uint32_t *fb, int x, int y, int w, int h,
+                         uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    fb_fill_rect(fb, x, y, w, 1, r, g, b, a);
+    fb_fill_rect(fb, x, y + h - 1, w, 1, r, g, b, a);
+    fb_fill_rect(fb, x, y, 1, h, r, g, b, a);
+    fb_fill_rect(fb, x + w - 1, y, 1, h, r, g, b, a);
+}
+
+static int fb_text_width(const char *s, int scale) {
+    if (!s || !s[0]) return 0;
+    return (int)strlen(s) * 6 * scale - scale;
+}
+
+static void fb_draw_text(uint32_t *fb, int x, int y, int scale,
+                         uint8_t r, uint8_t g, uint8_t b, uint8_t a, const char *s) {
+    (void)fb;
+    if (!s || scale <= 0 || a == 0) return;
+    uint32_t col = vita_rgba(r, g, b, a);
+    float cx = (float)x;
+    float fy = (float)y;
+    float gw = (float)(5 * scale);
+    float gh = (float)(7 * scale);
+    float step = (float)(6 * scale);
+    for (const char *p = s; *p; p++, cx += step) {
+        int ch = toupper((unsigned char)*p);
+        if (ch <= 32 || ch > 95) continue;
+        int idx = ch - 32;
+        float gx = (float)((idx & 15) * 8 + 1);
+        float gy = (float)((idx >> 4) * 16 + 1);
+        gxm_push_2d_quad(&g_gxm.font_tex, 1, cx, fy, gw, gh,
+                         gx * (1.0f / 128.0f), gy * (1.0f / 64.0f),
+                         (gx + 5.0f) * (1.0f / 128.0f), (gy + 7.0f) * (1.0f / 64.0f), col);
+    }
+}
+
+static void gxm_blit_256(const SceGxmTexture *tex, int blend,
+                         int sx0, int sy0, int sw, int sh,
+                         int dx0, int dy0, int dw, int dh) {
+    if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return;
+    gxm_push_2d_quad(tex, blend, (float)dx0, (float)dy0, (float)dw, (float)dh,
+                     (float)sx0 * (1.0f / 256.0f), (float)sy0 * (1.0f / 192.0f),
+                     (float)(sx0 + sw) * (1.0f / 256.0f), (float)(sy0 + sh) * (1.0f / 192.0f),
+                     0xffffffffu);
+}
+
+/* ---- BLZ Decompressor + NitroFS ---- */
+static uint8_t *blz_decompress(const uint8_t *src_buf, size_t src_len, size_t *out_len) {
+    if (src_len < 8) {
+        uint8_t *copy = (uint8_t *)malloc(src_len);
+        if (copy) memcpy(copy, src_buf, src_len);
+        *out_len = src_len;
+        return copy;
+    }
+    uint32_t extra_sz = rd32(src_buf, (uint32_t)(src_len - 4));
+    uint32_t info = rd32(src_buf, (uint32_t)(src_len - 8));
+    uint32_t top_len = info & 0xffffffu;
+    uint32_t hdr_len = (info >> 24) & 0xffu;
+    if (hdr_len < 8 || top_len > src_len || top_len < hdr_len) {
+        uint8_t *copy = (uint8_t *)malloc(src_len);
+        if (copy) memcpy(copy, src_buf, src_len);
+        *out_len = src_len;
+        return copy;
+    }
+    size_t total = src_len + extra_sz;
+    uint8_t *out = (uint8_t *)calloc(1, total);
+    if (!out) return NULL;
+    size_t base_len = src_len - top_len;
+    memcpy(out, src_buf, base_len);
+    size_t src = src_len - hdr_len;
+    size_t dst = total;
+    while (dst > base_len && src > base_len) {
+        uint8_t flags = src_buf[--src];
+        for (int bit = 0; bit < 8; bit++) {
+            if (dst <= base_len || src <= base_len) break;
+            if (flags & (0x80u >> bit)) {
+                if (src < 2) break;
+                src -= 2;
+                uint16_t v = (uint16_t)src_buf[src] | ((uint16_t)src_buf[src + 1] << 8);
+                uint32_t len = ((v >> 12) & 0xfu) + 3u;
+                uint32_t disp = (v & 0xfffu) + 3u;
+                for (uint32_t k = 0; k < len && dst > base_len; k++) {
+                    dst--;
+                    out[dst] = (dst + disp < total) ? out[dst + disp] : 0;
+                }
+            } else {
+                out[--dst] = src_buf[--src];
+            }
+        }
+    }
+    *out_len = total;
+    return out;
+}
+
+static int nds_ci_eq(const char *a, const char *b, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return 0;
+    }
+    return 1;
+}
+
+static int nds_fnt_find_file_id(const struct w2c_env *env, const char *rel) {
+    if (env->fnt_sz < 8) return -1;
+    while (*rel == '/') rel++;
+    uint16_t dir_id = 0xf000u;
+    const uint8_t *fnt = g_fnt_buf;
+    for (;;) {
+        const char *slash = strchr(rel, '/');
+        size_t comp_len = slash ? (size_t)(slash - rel) : strlen(rel);
+        if (comp_len == 0) return -1;
+        uint32_t dir_idx = (uint32_t)(dir_id & 0x0fffu);
+        if ((dir_idx + 1u) * 8u > env->fnt_sz) return -1;
+        uint32_t sub_off = rd32(fnt, dir_idx * 8u);
+        uint16_t cur_fid = rd16(fnt, dir_idx * 8u + 4u);
+        if (sub_off >= env->fnt_sz) return -1;
+        uint32_t p = sub_off;
+        int found = 0;
+        while (p < env->fnt_sz) {
+            uint8_t tag = fnt[p++];
+            if (tag == 0) break;
+            int is_dir = (tag & 0x80u) != 0;
+            size_t nlen = (size_t)(tag & 0x7fu);
+            if (p + nlen + (is_dir ? 2u : 0u) > env->fnt_sz) return -1;
+            const char *name = (const char *)(fnt + p);
+            p += (uint32_t)nlen;
+            if (is_dir) {
+                uint16_t child_dir = rd16(fnt, p);
+                p += 2;
+                if (slash && nlen == comp_len && nds_ci_eq(name, rel, comp_len)) {
+                    dir_id = child_dir;
+                    rel = slash + 1;
+                    while (*rel == '/') rel++;
+                    found = 1;
+                    break;
+                }
+            } else {
+                if (!slash && nlen == comp_len && nds_ci_eq(name, rel, comp_len)) {
+                    return (int)cur_fid;
+                }
+                cur_fid++;
+            }
+        }
+        if (!found) return -1;
+    }
+}
+
+static int rom_fid_bounds(const struct w2c_env *env, uint32_t fid, uint32_t *off_out, uint32_t *len_out) {
+    if ((fid + 1u) * 8u > env->fat_sz) return 0;
+    uint32_t start = rd32(g_fat_buf, fid * 8u);
+    uint32_t end   = rd32(g_fat_buf, fid * 8u + 4u);
+    if (end < start || end > env->rom_size) return 0;
+    *off_out = start;
+    *len_out = end - start;
+    return 1;
+}
+
+/* ---- DS 2D PPU + OAM + Layer-Separated Compositor (RGBA8888) ---- */
+static uint32_t find_bg_ext_pltt_base(const uint8_t *mem, int eng, int bg) {
+    uint8_t vE = mem[DS_IO_BASE + 0x244];
+    uint8_t vF = mem[DS_IO_BASE + 0x245];
+    uint8_t vG = mem[DS_IO_BASE + 0x246];
+    uint8_t vH = mem[DS_IO_BASE + 0x248];
+    if (eng == 0) {
+        if ((vE & 0x87) == 0x84) return 0x06880000u + (uint32_t)bg * 0x2000u;
+        if ((vF & 0x87) == 0x84) {
+            int ofs = (vF >> 3) & 1;
+            if ((ofs == 0 && bg < 2) || (ofs == 1 && bg >= 2))
+                return 0x06890000u + (uint32_t)(bg & 1) * 0x2000u;
+        }
+        if ((vG & 0x87) == 0x84) {
+            int ofs = (vG >> 3) & 1;
+            if ((ofs == 0 && bg < 2) || (ofs == 1 && bg >= 2))
+                return 0x06894000u + (uint32_t)(bg & 1) * 0x2000u;
+        }
+    } else {
+        if ((vH & 0x87) == 0x82) return 0x06898000u + (uint32_t)bg * 0x2000u;
+    }
+    return 0;
+}
+
+static uint32_t find_obj_ext_pltt_base(const uint8_t *mem, int eng) {
+    uint8_t vF = mem[DS_IO_BASE + 0x245];
+    uint8_t vG = mem[DS_IO_BASE + 0x246];
+    uint8_t vI = mem[DS_IO_BASE + 0x249];
+    if (eng == 0) {
+        if ((vF & 0x87) == 0x85) return 0x06890000u;
+        if ((vG & 0x87) == 0x85) return 0x06894000u;
+    } else {
+        if ((vI & 0x87) == 0x83) return 0x068a0000u;
+    }
+    return 0;
+}
+
+static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, int target_prio, uint32_t *out) {
+    static const uint8_t kObjW[3][4] = { {8,16,32,64}, {16,32,32,64}, {8,8,16,32} };
+    static const uint8_t kObjH[3][4] = { {8,16,32,64}, {8,8,16,32},   {16,32,32,64} };
+    uint32_t oam_base = DS_OAM_BASE + (eng ? 0x0400u : 0x0000u);
+    uint32_t obj_vram = eng ? 0x06600000u : 0x06400000u;
+    uint32_t obj_pal  = DS_PAL_BASE + (eng ? 0x0600u : 0x0200u);
+    int obj_1d = (dispcnt >> 4) & 1;
+    uint32_t tile_step = 32u << ((dispcnt >> 20) & 3u);
+    uint32_t obj_ext_base = ((dispcnt >> 31) & 1u) ? find_obj_ext_pltt_base(mem, eng) : 0u;
+
+    for (int i = 127; i >= 0; i--) {
+        uint16_t a0 = rd16(mem, oam_base + (uint32_t)i * 8u + 0u);
+        uint16_t a1 = rd16(mem, oam_base + (uint32_t)i * 8u + 2u);
+        uint16_t a2 = rd16(mem, oam_base + (uint32_t)i * 8u + 4u);
+        int affine = (a0 >> 8) & 1;
+        int dbl_or_dis = (a0 >> 9) & 1;
+        if (!affine && dbl_or_dis) continue;
+        int mode = (a0 >> 10) & 3;
+        if (mode == 2 || mode == 3) continue;
+        if (((a2 >> 10) & 3) != target_prio) continue;
+        int shape = (a0 >> 14) & 3, size = (a1 >> 14) & 3;
+        if (shape >= 3) continue;
+        int w = kObjW[shape][size], h = kObjH[shape][size];
+        int bw = (affine && dbl_or_dis) ? (w * 2) : w;
+        int bh = (affine && dbl_or_dis) ? (h * 2) : h;
+        int oy = (int)(a0 & 0xffu); if (oy >= 192) oy -= 256;
+        int ox = (int)(a1 & 0x1ffu); if (ox >= 256) ox -= 512;
+        int is_8bpp = (a0 >> 13) & 1;
+        uint32_t tile0 = a2 & 0x3ffu, pbank = (a2 >> 12) & 0xfu;
+        int hflip = (!affine) && ((a1 >> 12) & 1);
+        int vflip = (!affine) && ((a1 >> 13) & 1);
+        int16_t pa = 256, pb = 0, pc = 0, pd = 256;
+        if (affine) {
+            uint32_t mat = (a1 >> 9) & 31u;
+            pa = (int16_t)rd16(mem, oam_base + mat * 32u + 6u);
+            pb = (int16_t)rd16(mem, oam_base + mat * 32u + 14u);
+            pc = (int16_t)rd16(mem, oam_base + mat * 32u + 22u);
+            pd = (int16_t)rd16(mem, oam_base + mat * 32u + 30u);
+        }
+        int tpr = w >> 3;
+        for (int dy = 0; dy < bh; dy++) {
+            int sy = oy + dy;
+            if (sy < 0 || sy >= DS_H) continue;
+            for (int dx = 0; dx < bw; dx++) {
+                int sx = ox + dx;
+                if (sx < 0 || sx >= DS_W) continue;
+                int tx_p, ty_p;
+                if (affine) {
+                    int rx = dx - (bw >> 1), ry = dy - (bh >> 1);
+                    tx_p = ((pa * rx + pb * ry) >> 8) + (w >> 1);
+                    ty_p = ((pc * rx + pd * ry) >> 8) + (h >> 1);
+                    if (tx_p < 0 || tx_p >= w || ty_p < 0 || ty_p >= h) continue;
+                } else {
+                    tx_p = hflip ? (w - 1 - dx) : dx;
+                    ty_p = vflip ? (h - 1 - dy) : dy;
+                }
+                int tx = tx_p >> 3, ty = ty_p >> 3, px = tx_p & 7, py = ty_p & 7;
+                if (is_8bpp) {
+                    uint32_t addr = obj_1d
+                        ? (obj_vram + tile0 * tile_step + (uint32_t)(ty * tpr + tx) * 64u + (uint32_t)py * 8u + (uint32_t)px)
+                        : (obj_vram + ((tile0 & ~1u) + (uint32_t)ty * 32u + (uint32_t)tx * 2u) * 32u + (uint32_t)py * 8u + (uint32_t)px);
+                    uint32_t cidx = mem[addr];
+                    if (cidx == 0) continue;
+                    uint16_t col = obj_ext_base
+                        ? rd16(mem, obj_ext_base + (pbank * 256u + cidx) * 2u)
+                        : rd16(mem, obj_pal + cidx * 2u);
+                    out[sy * DS_W + sx] = rgb555_to_abgr8888(col);
+                } else {
+                    uint32_t addr = obj_1d
+                        ? (obj_vram + tile0 * tile_step + (uint32_t)(ty * tpr + tx) * 32u + (uint32_t)py * 4u + (uint32_t)(px >> 1))
+                        : (obj_vram + (tile0 + (uint32_t)ty * 32u + (uint32_t)tx) * 32u + (uint32_t)py * 4u + (uint32_t)(px >> 1));
+                    uint8_t b = mem[addr];
+                    uint32_t cidx = (px & 1) ? (b >> 4) : (b & 0xfu);
+                    if (cidx == 0) continue;
+                    out[sy * DS_W + sx] = rgb555_to_abgr8888(rd16(mem, obj_pal + (pbank * 16u + cidx) * 2u));
+                }
+            }
+        }
+    }
+}
+
+/* Fast tile-row DS 2D BG renderer (outputs ABGR8888 directly; 3x-4x faster on ARM Cortex-A9!) */
+static void render_ds_bg_fast(const uint8_t *mem, int eng, int bg, uint32_t dispcnt, uint32_t *out) {
+    uint32_t io  = DS_IO_BASE + (eng ? 0x1000u : 0x0000u);
+    uint32_t pal = DS_PAL_BASE + (eng ? 0x0400u : 0x0000u);
+    uint32_t bg_vram_base = eng ? 0x06200000u : 0x06000000u;
+    uint32_t char_step = eng ? 0u : ((dispcnt >> 24) & 7u) * 0x10000u;
+    uint32_t scr_step  = eng ? 0u : ((dispcnt >> 27) & 7u) * 0x10000u;
+    uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
+    uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+    uint32_t char_base = bg_vram_base + char_step + ((bgcnt >> 2) & 0xfu) * 0x4000u;
+    uint32_t scr_base  = bg_vram_base + scr_step  + ((bgcnt >> 8) & 0x1fu) * 0x0800u;
+    int is_8bpp = (bgcnt >> 7) & 1;
+    uint32_t ext_pal_base = (is_8bpp && ext_pltt_en) ? find_bg_ext_pltt_base(mem, eng, bg) : 0u;
+    uint32_t hofs = rd16(mem, io + 0x10u + (uint32_t)bg * 4u) & 0x1ffu;
+    uint32_t vofs = rd16(mem, io + 0x12u + (uint32_t)bg * 4u) & 0x1ffu;
+    uint32_t sz = (bgcnt >> 14) & 3u;
+    uint32_t w_mask = (sz & 1) ? 511u : 255u;
+    uint32_t h_mask = (sz & 2) ? 511u : 255u;
+    uint32_t y_sb_add = (sz & 1) ? 2u : 1u;
+
+    for (int y = 0; y < DS_H; y++) {
+        uint32_t sy = ((uint32_t)y + vofs) & h_mask;
+        uint32_t ty = sy >> 3, py = sy & 7u;
+        uint32_t sb_y = (ty >= 32) ? y_sb_add : 0u;
+        uint32_t ty_row = (ty & 31u) * 32u;
+        uint32_t *drow = out + y * DS_W;
+
+        int x = 0;
+        while (x < DS_W) {
+            uint32_t sx = ((uint32_t)x + hofs) & w_mask;
+            uint32_t tx = sx >> 3, px0 = sx & 7u;
+            int run = 8 - (int)px0;
+            if (x + run > DS_W) run = DS_W - x;
+
+            uint32_t sb = sb_y + (tx >= 32 ? 1u : 0u);
+            uint16_t entry = rd16(mem, scr_base + sb * 0x800u + (ty_row + (tx & 31u)) * 2u);
+            uint32_t tile = entry & 0x3ffu;
+            uint32_t fy = (entry & 0x800u) ? (7u - py) : py;
+            int hflip = (entry & 0x400u) != 0;
+
+            if (is_8bpp) {
+                const uint8_t *trow = mem + char_base + tile * 64u + fy * 8u;
+                uint32_t pal_base = ext_pal_base ? (ext_pal_base + ((entry >> 12) & 0xfu) * 512u) : pal;
+                if (*(const uint32_t *)trow == 0u && *(const uint32_t *)(trow + 4) == 0u) {
+                    x += run;
+                    continue;
+                }
+                for (int k = 0; k < run; k++) {
+                    uint32_t fx = hflip ? (7u - (px0 + (uint32_t)k)) : (px0 + (uint32_t)k);
+                    uint32_t cidx = trow[fx];
+                    if (cidx) drow[x + k] = rgb555_to_abgr8888(rd16(mem, pal_base + cidx * 2u));
+                }
+            } else {
+                const uint8_t *trow = mem + char_base + tile * 32u + fy * 4u;
+                if (*(const uint32_t *)trow == 0u) {
+                    x += run;
+                    continue;
+                }
+                uint32_t pal_base = pal + ((entry >> 12) & 0xfu) * 32u;
+                for (int k = 0; k < run; k++) {
+                    uint32_t fx = hflip ? (7u - (px0 + (uint32_t)k)) : (px0 + (uint32_t)k);
+                    uint8_t b = trow[fx >> 1];
+                    uint32_t cidx = (fx & 1u) ? (b >> 4) : (b & 0xfu);
+                    if (cidx) drow[x + k] = rgb555_to_abgr8888(rd16(mem, pal_base + cidx * 2u));
+                }
+            }
+            x += run;
+        }
+    }
+}
+
+static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
+                                    uint32_t bg_mask, int with_oam, int opaque_backdrop,
+                                    uint32_t max_white_evy) {
+    uint32_t io = DS_IO_BASE + (eng ? 0x1000u : 0x0000u);
+    uint32_t pal = DS_PAL_BASE + (eng ? 0x0400u : 0x0000u);
+    uint32_t dispcnt = rd32(mem, io + 0x00);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint16_t master_bright = rd16(mem, io + 0x6c);
+
+    uint32_t backdrop = 0u;
+    if (opaque_backdrop) {
+        backdrop = rgb555_to_abgr8888(rd16(mem, pal));
+        if (disp_mode == 0) backdrop = 0xff201410u;
+    }
+    if (backdrop == 0u) {
+        memset(out, 0, DS_W * DS_H * sizeof(uint32_t));
+    } else {
+        for (int i = 0; i < DS_W * DS_H; i++) out[i] = backdrop;
+    }
+
+    if (eng == 0 && disp_mode == 2) {
+        if (opaque_backdrop) {
+            uint32_t bank = (dispcnt >> 18) & 3u;
+            uint32_t vbase = 0x06800000u + bank * 0x20000u;
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                out[i] = rgb555_to_abgr8888(rd16(mem, vbase + (uint32_t)i * 2u));
+            }
+        }
+    } else if (disp_mode == 1) {
+        for (int prio = 3; prio >= 0; prio--) {
+            for (int bg = 3; bg >= 0; bg--) {
+                if (!(bg_mask & (1u << bg))) continue;
+                if (!(dispcnt & (1u << (8 + bg)))) continue;
+                if (eng == 0 && bg == 0 && (dispcnt & 8u)) continue; /* 3D BG0 is rendered on SceGxm GPU! */
+                uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
+                if ((bgcnt & 3u) != (uint32_t)prio) continue;
+                render_ds_bg_fast(mem, eng, bg, dispcnt, out);
+            }
+            if (with_oam && (dispcnt & (1u << 12))) {
+                render_ds_oam_prio(mem, eng, dispcnt, prio, out);
+            }
+        }
+    }
+
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
+    if (mb_mode == 1 && evy > max_white_evy) evy = max_white_evy;
+    if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
+        for (int i = 0; i < DS_W * DS_H; i++) {
+            uint32_t p = out[i];
+            if ((p >> 24) == 0u) continue;
+            uint32_t r = p & 0xffu, g = (p >> 8) & 0xffu, b = (p >> 16) & 0xffu;
+            if (mb_mode == 1) {
+                r += ((255u - r) * evy) >> 4;
+                g += ((255u - g) * evy) >> 4;
+                b += ((255u - b) * evy) >> 4;
+            } else {
+                r -= (r * evy) >> 4;
+                g -= (g * evy) >> 4;
+                b -= (b * evy) >> 4;
+            }
+            out[i] = 0xff000000u | (b << 16) | (g << 8) | r;
+        }
+    }
+}
+
+static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint32_t max_white_evy) {
+    render_ds_screen_layers(mem, eng, out, 0x0fu, 1, 1, max_white_evy);
+}
+
+static void ensure_studio_bg_tex(uint32_t slot, int starry) {
+    if (g_studio_bg_starry != starry) {
+        for (int hy = 0; hy < DS_H; hy++) {
+            uint32_t *row = g_studio_bg_rgba + hy * 344;
+            for (int hx = 0; hx < 340; hx++) {
+                row[hx] = argb_to_rgba(psz_studio_bg_pixel(hx, hy, 340, DS_H, starry));
+            }
+            for (int hx = 340; hx < 344; hx++) row[hx] = row[339];
+        }
+        g_studio_bg_starry = starry;
+    }
+    memcpy(g_gxm.bg_px[slot], g_studio_bg_rgba, 344u * DS_H * sizeof(uint32_t));
+}
+
+static void gxm_draw_fade_quad(uint32_t mb_mode, uint32_t evy) {
+    if ((mb_mode != 1u && mb_mode != 2u) || evy == 0u) return;
+    if (evy > 16u) evy = 16u;
+    uint8_t a = (uint8_t)((evy * 255u) >> 4);
+    uint8_t c = (mb_mode == 1u) ? 255 : 0;
+    fb_fill_rect(NULL, 0, 0, VITA_W, VITA_H, c, c, c, a);
+}
+
+/* Hardware SceGxm Scene Compositor (3D at full native 960x544 + GPU-scaled 2D layers) */
+static int g_last_2d_any_behind = 0;
+static int g_last_2d_any_front  = 0;
+static int g_last_2d_bar_top    = 0;
+static int g_last_2d_bar_bot    = 0;
+static uint32_t g_last_2d_slot  = 0;
+
+static void render_vita_scene_gxm(const uint8_t *mem, int scene_mode, uint32_t slot, int is_midpoint) {
+    uint32_t dispcnt = rd32(mem, DS_IO_BASE + 0x00u);
+    uint32_t disp_mode = (dispcnt >> 16) & 3u;
+    uint16_t master_bright = rd16(mem, DS_IO_BASE + 0x6cu);
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16u) evy = 16u;
+
+    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) && g_gx.has_front);
+
+    if (scene_mode == PSZ_SCENE_TITLE || scene_mode == PSZ_SCENE_STUDIO_3D) {
+        int starry = (scene_mode == PSZ_SCENE_TITLE) ? 1 : 0;
+        uint32_t use_evy = evy;
+        if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
+        ensure_studio_bg_tex(slot, starry);
+        gxm_begin_frame(0.02f, 0.02f, 0.10f, 1.0f);
+        gxm_push_2d_quad(&g_gxm.bg_tex[slot], 0, 0, 0, (float)VITA_W, (float)VITA_H,
+                         0.0f, 0.0f, 340.0f / 344.0f, 1.0f, 0xffffffffu);
+        if (has_3d) {
+            if (starry) {
+                /* Title 16:9 cover zoom (fills full width & top 90% height with 3D clouds!) */
+                gxm_draw_3d_scene((float)VITA_W * 0.5f, (float)VITA_W * 0.5f * (340.0f / 256.0f),
+                                  (float)VITA_H * 0.5f / 0.90f, -(float)VITA_H * 0.5f / 0.90f,
+                                  0, 0, 0, 0, 0);
+            } else {
+                gxm_draw_3d_scene((float)VITA_W * 0.5f, (float)VITA_W * 0.5f,
+                                  (float)VITA_H * 0.5f, -(float)VITA_H * 0.5f,
+                                  0, 0, 0, 0, 0);
+            }
+        }
+        gxm_draw_fade_quad(mb_mode, use_evy);
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
+        /* Select Race / Select Class: Icy-blue studio + crisp native GPU 3D art + 2D text at (436, 92, 512, 336) */
+        ensure_studio_bg_tex(slot, 0);
+        uint32_t bd_abgr = rgb555_to_abgr8888(rd16(mem, DS_PAL_BASE));
+        uint8_t br = (uint8_t)(bd_abgr & 0xffu), bg = (uint8_t)((bd_abgr >> 8) & 0xffu), bb = (uint8_t)((bd_abgr >> 16) & 0xffu);
+        render_ds_screen_layers(mem, 0, g_gxm.e0_frt_px[slot], 0x0eu, 1, 0, 4u);
+        for (int i = 0; i < DS_W * DS_H; i++) {
+            uint32_t p = g_gxm.e0_frt_px[slot][i];
+            if (p && psz_is_ds_magenta_key(argb_to_rgba(p))) g_gxm.e0_frt_px[slot][i] = 0u;
+        }
+        gxm_begin_frame(0.75f, 0.85f, 0.93f, 1.0f);
+        gxm_push_2d_quad(&g_gxm.bg_tex[slot], 0, 0, 0, (float)VITA_W, (float)VITA_H,
+                         0.0f, 0.0f, 340.0f / 344.0f, 1.0f, 0xffffffffu);
+        if (!psz_is_ds_magenta_key(argb_to_rgba(bd_abgr))) {
+            fb_fill_rect(NULL, 436, 92, 512, 336, br, bg, bb, 255);
+        }
+        if (has_3d) {
+            /* Map DS 256x192 -> 2x integer (512x384) positioned at (436, 44), clipped to y=24..191 -> (436, 92..427) */
+            gxm_draw_3d_scene(436.0f + 256.0f, 256.0f * (340.0f / 256.0f),
+                              44.0f + 192.0f, -192.0f,
+                              1, 436u, 92u, 436u + 512u - 1u, 92u + 336u - 1u);
+        }
+        gxm_blit_256(&g_gxm.e0_frt_tex[slot], 1, 0, 24, DS_W, DS_H - 24, 436, 92, DS_W * 2, (DS_H - 24) * 2);
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_FACILITY) {
+        /* Unified Seamless Single-Screen City Shop / Facility (GS 8) */
+        static uint32_t tmp_shop_e0full[DS_W * DS_H];
+        static uint8_t  tmp_shop_sky[DS_W * DS_H];
+        static uint16_t tmp_shop_q[DS_W * DS_H];
+        uint32_t *shop_m = g_gxm.shop_m_px[slot];
+        uint32_t *shop_f = g_gxm.shop_f_px[slot];
+        render_ds_screen_layers(mem, 1, g_tmp_front,     0x08u, 0, 1, 4u);
+        render_ds_screen_layers(mem, 1, shop_f,          0x07u, 1, 0, 4u);
+        render_ds_screen_layers(mem, 0, g_tmp_behind,    0x07u, 1, 0, 4u);
+        render_ds_screen_ex    (mem, 0, tmp_shop_e0full,              4u);
+
+        memset(tmp_shop_sky, 0, sizeof(tmp_shop_sky));
+        {
+            int qh = 0, qt = 0;
+            for (int y = 26; y <= 170; y++) {
+                int lx = y * DS_W + 0, rx = y * DS_W + (DS_W - 1);
+                tmp_shop_sky[lx] = 1; tmp_shop_q[qt++] = (uint16_t)lx;
+                tmp_shop_sky[rx] = 1; tmp_shop_q[qt++] = (uint16_t)rx;
+            }
+            for (int x = 1; x < DS_W - 1; x++) {
+                int ty = 26 * DS_W + x, by = 170 * DS_W + x;
+                tmp_shop_sky[ty] = 1; tmp_shop_q[qt++] = (uint16_t)ty;
+                tmp_shop_sky[by] = 1; tmp_shop_q[qt++] = (uint16_t)by;
+            }
+            while (qh < qt) {
+                int idx = tmp_shop_q[qh++];
+                int cx = idx & 255, cy = idx >> 8;
+                uint32_t fg = g_tmp_behind[idx], p = tmp_shop_e0full[idx];
+                int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                int is_dark = (r < 142 && g < 142 && b < 142);
+                int is_pill = (cy >= 27 && cy <= 47 && cx >= 6 && cx <= 140 && r >= 220 && (b - r) <= 32);
+                if ((fg >> 24) != 0u || is_dark || is_pill) { tmp_shop_sky[idx] = 0; continue; }
+                static const int dx4[4] = { -1, 1, 0, 0 }, dy4[4] = { 0, 0, -1, 1 };
+                for (int k = 0; k < 4; k++) {
+                    int nx = cx + dx4[k], ny = cy + dy4[k];
+                    if (nx < 0 || nx >= DS_W || ny < 26 || ny > 170) continue;
+                    int ni = ny * DS_W + nx;
+                    if (tmp_shop_sky[ni] || (g_tmp_behind[ni] >> 24) != 0u) continue;
+                    uint32_t np = tmp_shop_e0full[ni];
+                    int nr = (int)(np & 0xffu), ng = (int)((np >> 8) & 0xffu), nb = (int)((np >> 16) & 0xffu);
+                    if (nr < 142 && ng < 142 && nb < 142) continue;
+                    if (ny >= 27 && ny <= 47 && nx >= 6 && nx <= 140 && nr >= 220 && (nb - nr) <= 32) continue;
+                    tmp_shop_sky[ni] = 1; tmp_shop_q[qt++] = (uint16_t)ni;
+                }
+            }
+            for (int y = 171; y < DS_H; y++) {
+                for (int x = 0; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((g_tmp_behind[idx] >> 24) != 0u) continue;
+                    int outside = (x < 10 || x > 245 || y > 190);
+                    if (!outside) {
+                        int dxl = x - 10, dxr = 245 - x, dyt = y - 171, dyb = 190 - y;
+                        if ((dxl + dyt < 4) || (dxr + dyt < 4) || (dxl + dyb < 4) || (dxr + dyb < 4)) outside = 1;
+                    }
+                    if (outside) tmp_shop_sky[idx] = 1;
+                }
+            }
+            for (int y = 0; y < 17; y++) {
+                for (int x = 156; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((g_tmp_behind[idx] >> 24) != 0u) continue;
+                    uint32_t p = tmp_shop_e0full[idx];
+                    int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                    if (r >= 175 && g >= 195 && b >= 215) tmp_shop_sky[idx] = 1;
+                }
+            }
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                uint32_t mp = tmp_shop_sky[i] ? 0u : tmp_shop_e0full[i];
+                if (mp && psz_is_ds_magenta_key(argb_to_rgba(mp))) mp = 0u;
+                shop_m[i] = mp;
+                uint32_t fp = shop_f[i];
+                if (fp && psz_is_ds_magenta_key(argb_to_rgba(fp))) shop_f[i] = 0u;
+            }
+        }
+        /* Copy Shopkeeper BG into e0_beh_px (256x192) and let GPU scale & scrim full-bleed! */
+        memcpy(g_gxm.e0_beh_px[slot], g_tmp_front, DS_W * DS_H * sizeof(uint32_t));
+        gxm_begin_frame(0.05f, 0.09f, 0.16f, 1.0f);
+        gxm_blit_256(&g_gxm.e0_beh_tex[slot], 0, 34, 0, DS_W - 34, 168, 0, 0, VITA_W, VITA_H);
+        fb_fill_rect(NULL, (VITA_W * 30) / 100, 0, VITA_W - (VITA_W * 30) / 100, VITA_H, 12, 22, 42, 48);
+        return;
+    }
+
+    if (!g_single_swapped && (g_fe.gs == 4 || g_fe.gs == 5 || g_fe.gs == 6)) {
+        /* Single-Screen Multi-Play / Online Lobby (ov013 GS=4, ov009 GS=5/6):
+         * Full-bleed icy-blue PSZ studio backdrop + Left panel (touchable Engine B menu/PictChat)
+         * + Right panel (Engine A 4-player party booths + live native 3D avatars). */
+        const int rx = 488, ry = 78, rw = 456, rh = 342;
+        ensure_studio_bg_tex(slot, 0);
+        int any_b = 0, any_f = 0;
+        if (!has_3d) {
+            render_ds_screen_ex(mem, 0, g_tmp_behind, 4u);
+            memcpy(g_gxm.e0_beh_px[slot], g_tmp_behind, DS_W * DS_H * sizeof(uint32_t));
+            any_b = 1;
+        } else {
+            int seen_3d = 0;
+            for (int prio = 3; prio >= 0; prio--) {
+                for (int bg = 3; bg >= 0; bg--) {
+                    if (!(dispcnt & (1u << (8 + bg)))) continue;
+                    uint16_t bgcnt = rd16(mem, DS_IO_BASE + 0x08u + (uint32_t)bg * 2u);
+                    if ((bgcnt & 3u) != (uint32_t)prio) continue;
+                    if (bg == 0 && (dispcnt & 8u)) { seen_3d = 1; continue; }
+                    uint32_t *dst2d = seen_3d ? g_tmp_front : g_tmp_behind;
+                    if (seen_3d) { if (!any_f) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_f = 1; } }
+                    else         { if (!any_b) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_b = 1; } }
+                    render_ds_bg_fast(mem, 0, bg, dispcnt, dst2d);
+                }
+                if (dispcnt & (1u << 12)) {
+                    uint32_t *dst2d = seen_3d ? g_tmp_front : g_tmp_behind;
+                    if (seen_3d) { if (!any_f) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_f = 1; } }
+                    else         { if (!any_b) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_b = 1; } }
+                    render_ds_oam_prio(mem, 0, dispcnt, prio, dst2d);
+                }
+            }
+            if (any_b) memcpy(g_gxm.e0_beh_px[slot], g_tmp_behind, DS_W * DS_H * sizeof(uint32_t));
+            if (any_f) memcpy(g_gxm.e0_frt_px[slot], g_tmp_front,  DS_W * DS_H * sizeof(uint32_t));
+        }
+        gxm_begin_frame(0.75f, 0.85f, 0.93f, 1.0f);
+        gxm_push_2d_quad(&g_gxm.bg_tex[slot], 0, 0, 0, (float)VITA_W, (float)VITA_H,
+                         0.0f, 0.0f, 340.0f / 344.0f, 1.0f, 0xffffffffu);
+        /* Right panel frame (Party Roster + 3D Characters) */
+        fb_fill_rect(NULL, rx + 4, ry + 5, rw, rh, 6, 12, 24, 110);
+        fb_fill_rect(NULL, rx - 3, ry - 3, rw + 6, rh + 6, 42, 56, 80, 255);
+        fb_fill_rect(NULL, rx - 1, ry - 1, rw + 2, rh + 2, 224, 240, 252, 255);
+        if (any_b) {
+            gxm_blit_256(&g_gxm.e0_beh_tex[slot], has_3d ? 1 : 0, 0, 0, DS_W, DS_H, rx, ry, rw, rh);
+        }
+        if (has_3d) {
+            gxm_draw_3d_scene((float)rx + (float)rw * 0.5f, ((float)rw * 0.5f) * (340.0f / 256.0f),
+                              (float)ry + (float)rh * 0.5f, -(float)rh * 0.5f,
+                              1, (uint32_t)rx, (uint32_t)ry, (uint32_t)(rx + rw - 1), (uint32_t)(ry + rh - 1));
+        }
+        if (any_f) {
+            gxm_blit_256(&g_gxm.e0_frt_tex[slot], 1, 0, 0, DS_W, DS_H, rx, ry, rw, rh);
+        }
+        return;
+    }
+
+    /* NORMAL / VN / SPLASH */
+    uint32_t bd_argb = rgb555_to_argb8888(rd16(mem, DS_PAL_BASE));
+    if (scene_mode == PSZ_SCENE_SPLASH && (psz_is_ds_magenta_key(bd_argb) || disp_mode == 0)) bd_argb = 0xffffffffu;
+    else if (psz_is_ds_magenta_key(bd_argb)) bd_argb = 0xff0a1020u;
+    float cr = (float)((bd_argb >> 16) & 0xffu) * (1.0f / 255.0f);
+    float cg = (float)((bd_argb >> 8)  & 0xffu) * (1.0f / 255.0f);
+    float cb = (float)(bd_argb & 0xffu)         * (1.0f / 255.0f);
+
+    const int w2d = (VITA_W * DS_W) / 340; /* 722px centered 4:3 inside 960x544 */
+    const int x2d = (VITA_W - w2d) / 2;    /* 119px wings */
+
+    if (!has_3d) {
+        render_ds_screen_ex(mem, 0, g_tmp_behind, 16u);
+        if (scene_mode == PSZ_SCENE_SPLASH) {
+            uint32_t wpx = 0xffffffffu;
+            if (mb_mode == 2 && evy > 0u) {
+                uint32_t c = 255u - ((255u * evy) >> 4);
+                wpx = 0xff000000u | (c << 16) | (c << 8) | c;
+                cr = cg = cb = (float)c * (1.0f / 255.0f);
+            } else {
+                cr = cg = cb = 1.0f;
+            }
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                if (psz_is_ds_magenta_key(argb_to_rgba(g_tmp_behind[i]))) g_tmp_behind[i] = wpx;
+            }
+        }
+        memcpy(g_gxm.e0_beh_px[slot], g_tmp_behind, DS_W * DS_H * sizeof(uint32_t));
+        gxm_begin_frame(cr, cg, cb, 1.0f);
+        gxm_blit_256(&g_gxm.e0_beh_tex[slot], 0, 0, 0, DS_W, DS_H, x2d, 0, w2d, VITA_H);
+        return;
+    }
+
+    /* Has 3D! Render Engine A 2D into L1/L2 CACHED buffers (g_tmp_behind/g_tmp_front), then single
+     * sequential memcpy to uncached GPU texture! Skip completely on 60 FPS interpolated midpoints! */
+    int any_behind = g_last_2d_any_behind;
+    int any_front  = g_last_2d_any_front;
+    int bar_top    = g_last_2d_bar_top;
+    int bar_bot    = g_last_2d_bar_bot;
+    uint32_t tex_slot = is_midpoint ? g_last_2d_slot : slot;
+
+    if (!is_midpoint) {
+        int has_2d = ((dispcnt & 0x0e00u) != 0u || (dispcnt & (1u << 12)) != 0u);
+        any_behind = 0; any_front = 0; bar_top = 0; bar_bot = 0;
+        if (has_2d) {
+            int seen_3d = 0;
+            for (int prio = 3; prio >= 0; prio--) {
+                for (int bg = 3; bg >= 0; bg--) {
+                    if (!(dispcnt & (1u << (8 + bg)))) continue;
+                    uint16_t bgcnt = rd16(mem, DS_IO_BASE + 0x08u + (uint32_t)bg * 2u);
+                    if ((bgcnt & 3u) != (uint32_t)prio) continue;
+                    if (bg == 0 && (dispcnt & 8u)) { seen_3d = 1; continue; }
+                    uint32_t *dst2d;
+                    if (seen_3d) {
+                        dst2d = g_tmp_front;
+                        if (!any_front) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_front = 1; }
+                    } else {
+                        dst2d = g_tmp_behind;
+                        if (!any_behind) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_behind = 1; }
+                    }
+                    render_ds_bg_fast(mem, 0, bg, dispcnt, dst2d);
+                }
+                if (dispcnt & (1u << 12)) {
+                    uint32_t *dst2d;
+                    if (seen_3d) {
+                        dst2d = g_tmp_front;
+                        if (!any_front) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_front = 1; }
+                    } else {
+                        dst2d = g_tmp_behind;
+                        if (!any_behind) { memset(dst2d, 0, DS_W * DS_H * sizeof(uint32_t)); any_behind = 1; }
+                    }
+                    render_ds_oam_prio(mem, 0, dispcnt, prio, dst2d);
+                }
+            }
+            if (any_behind) memcpy(g_gxm.e0_beh_px[slot], g_tmp_behind, DS_W * DS_H * sizeof(uint32_t));
+            if (any_front) {
+                memcpy(g_gxm.e0_frt_px[slot], g_tmp_front, DS_W * DS_H * sizeof(uint32_t));
+                if (scene_mode != PSZ_SCENE_VN && scene_mode != PSZ_SCENE_SPLASH) {
+                    const uint32_t *frt = g_tmp_front;
+                    for (int sy = 0; sy < 48; sy++) {
+                        uint32_t fL = frt[sy * DS_W + 2], fM = frt[sy * DS_W + 128], fR = frt[sy * DS_W + 253];
+                        if (fL && fM && fR && (fL & 0xffffffu) == 0u && (fM & 0xffffffu) == 0u && (fR & 0xffffffu) == 0u) bar_top = sy + 1;
+                        else break;
+                    }
+                    for (int sy = DS_H - 1; sy >= DS_H - 48; sy--) {
+                        uint32_t fL = frt[sy * DS_W + 2], fM = frt[sy * DS_W + 128], fR = frt[sy * DS_W + 253];
+                        if (fL && fM && fR && (fL & 0xffffffu) == 0u && (fM & 0xffffffu) == 0u && (fR & 0xffffffu) == 0u) bar_bot = DS_H - sy;
+                        else break;
+                    }
+                }
+            }
+        }
+        g_last_2d_any_behind = any_behind;
+        g_last_2d_any_front  = any_front;
+        g_last_2d_bar_top    = bar_top;
+        g_last_2d_bar_bot    = bar_bot;
+        g_last_2d_slot       = slot;
+    }
+
+    gxm_begin_frame(cr, cg, cb, 1.0f);
+    if (any_behind) {
+        gxm_blit_256(&g_gxm.e0_beh_tex[tex_slot], 1, 0, 0, DS_W, DS_H, x2d, 0, w2d, VITA_H);
+    }
+    /* Render 3D scene directly at FULL NATIVE 960x544 hardware resolution! */
+    gxm_draw_3d_scene((float)VITA_W * 0.5f, (float)VITA_W * 0.5f,
+                      (float)VITA_H * 0.5f, -(float)VITA_H * 0.5f,
+                      0, 0, 0, 0, 0);
+    if (any_front) {
+        gxm_blit_256(&g_gxm.e0_frt_tex[tex_slot], 1, 0, 0, DS_W, DS_H, x2d, 0, w2d, VITA_H);
+        if (bar_top > 0) {
+            int bh = (bar_top * VITA_H) / DS_H;
+            fb_fill_rect(NULL, 0, 0, x2d, bh, 0, 0, 0, 255);
+            fb_fill_rect(NULL, x2d + w2d, 0, VITA_W - (x2d + w2d), bh, 0, 0, 0, 255);
+        }
+        if (bar_bot > 0) {
+            int bh = (bar_bot * VITA_H) / DS_H;
+            fb_fill_rect(NULL, 0, VITA_H - bh, x2d, bh, 0, 0, 0, 255);
+            fb_fill_rect(NULL, x2d + w2d, VITA_H - bh, VITA_W - (x2d + w2d), bh, 0, 0, 0, 255);
+        }
+    }
+    gxm_draw_fade_quad(mb_mode, evy);
+}
+
+/* ---- Native 960x544 PS Vita Single-Screen UI Overlays ---- */
+static const char *kClassNames[14] = {
+    "HUMAR","HUMARL","RAMAR","RAMARL","FOMAR","FOMARL",
+    "HUNEWM","HUNEWEARL","FONEWM","FONEWEARL","HUCAST","HUCASEAL","RACAST","RACASEAL"
+};
+static const char *kRaceNames[3] = { "HUMAN", "CAST", "NEWMAN" };
+static const int   kRaceClasses[3][6] = {
+    {0,1,2,3,4,5}, {10,11,12,13,-1,-1}, {6,7,8,9,-1,-1}
+};
+
+static void draw_psz_win(uint32_t *fb, int x, int y, int w, int h, const char *title) {
+    fb_fill_rect(fb, x + 4, y + 5, w, h, 6, 12, 24, 120);
+    fb_fill_rect(fb, x, y, w, h, 168, 204, 232, 236);
+    for (int sy = y + 2; sy < y + h - 2; sy += 4) {
+        fb_fill_rect(fb, x + 2, sy, w - 4, 1, 118, 160, 198, 42);
+    }
+    fb_draw_rect(fb, x, y, w, h, 96, 134, 168, 255);
+    fb_draw_rect(fb, x + 1, y + 1, w - 2, h - 2, 224, 240, 252, 210);
+    int rib_h = 34;
+    int cut_w = (w * 80) / 100;
+    fb_fill_rect(fb, x + 2, y + 2, cut_w, rib_h, 42, 52, 72, 255);
+    fb_fill_rect(fb, x + 2 + cut_w, y + 2, 12, rib_h, 30, 40, 56, 255);
+    fb_fill_rect(fb, x + 2, y + 2 + rib_h, w - 4, 2, 42, 52, 72, 255);
+    if (title && title[0]) {
+        fb_draw_text(fb, x + 15, y + 13, 2, 0, 0, 0, 160, title);
+        fb_draw_text(fb, x + 14, y + 12, 2, 255, 255, 255, 255, title);
+    }
+}
+
+static void draw_psz_pill(uint32_t *fb, int x, int y, int w, int h, int sel,
+                          const char *left, const char *right, const char *sub) {
+    if (sel) {
+        fb_fill_rect(fb, x, y, w, h, 244, 178, 44, 255);
+        fb_fill_rect(fb, x + 2, y + 2, w - 4, h / 3, 248, 204, 72, 180);
+        fb_draw_rect(fb, x, y, w, h, 208, 128, 16, 255);
+        fb_fill_rect(fb, x + 8, y + h / 2 - 4, 8, 8, 26, 26, 42, 255);
+    } else {
+        fb_fill_rect(fb, x, y, w, h, 255, 255, 255, 226);
+        fb_draw_rect(fb, x, y, w, h, 150, 180, 210, 210);
+    }
+    int tx = x + (sel ? 24 : 12);
+    int my = (sub && sub[0]) ? (y + 7) : (y + (h - 14) / 2);
+    fb_draw_text(fb, tx, my, 2, 26, 26, 42, 255, left);
+    if (right && right[0]) {
+        int rw = fb_text_width(right, 2);
+        fb_draw_text(fb, x + w - rw - 10, my, 2, 42, 52, 72, 255, right);
+    }
+    if (sub && sub[0]) {
+        fb_draw_text(fb, tx, my + 18, 1, 52, 68, 88, 255, sub);
+    }
+}
+
+static void draw_hint_bar(uint32_t *fb, const char *txt) {
+    char swapped[160];
+    const char *use = txt;
+    if (g_swap_xo && txt) {
+        size_t len = strlen(txt);
+        if (len >= sizeof(swapped)) len = sizeof(swapped) - 1;
+        memcpy(swapped, txt, len);
+        swapped[len] = '\0';
+        for (size_t i = 0; i + 1 < len; i++) {
+            int at_tok = (i == 0 || swapped[i - 1] == ' ' || swapped[i - 1] == '+' || swapped[i - 1] == '/');
+            if (at_tok && swapped[i + 1] == ':') {
+                if (swapped[i] == 'X') swapped[i] = 'O';
+                else if (swapped[i] == 'O') swapped[i] = 'X';
+            }
+        }
+        use = swapped;
+    }
+    int tw = fb_text_width(use, 1);
+    int bw = tw + 30;
+    int bx = (VITA_W - bw) / 2;
+    int by = VITA_H - 30;
+    fb_fill_rect(fb, bx, by, bw, 22, 168, 204, 232, 224);
+    fb_fill_rect(fb, bx, by, bw, 2, 42, 52, 72, 255);
+    fb_draw_rect(fb, bx, by, bw, 22, 112, 152, 188, 255);
+    fb_draw_text(fb, bx + 15, by + 8, 1, 26, 26, 42, 255, use);
+}
+
+static void draw_pso_status_card(uint32_t *fb, const PszFrontendUiState *fe) {
+    const char *pname = "HUNTER";
+    if (fe->active_slot >= 0 && fe->active_slot < 3 && fe->slots[fe->active_slot].name[0]) {
+        pname = fe->slots[fe->active_slot].name;
+    }
+    int x = 10, y = 10, w = 204, h = 84;
+    fb_fill_rect(fb, x, y, w, h, 200, 215, 235, 238);
+    fb_draw_rect(fb, x, y, w, h, 120, 160, 210, 255);
+    fb_fill_rect(fb, x + 10, y + 11, 10, 10, 212, 48, 48, 255);
+    fb_draw_text(fb, x + 26, y + 10, 2, 26, 37, 64, 255, pname);
+    char lvbuf[16];
+    snprintf(lvbuf, sizeof(lvbuf), "LV%d", fe->play_lv > 0 ? fe->play_lv : 1);
+    fb_draw_text(fb, x + w - fb_text_width(lvbuf, 1) - 10, y + 14, 1, 43, 74, 120, 255, lvbuf);
+
+    int hp = fe->play_hp < 0 ? 0 : (fe->play_hp > fe->play_max_hp ? fe->play_max_hp : fe->play_hp);
+    int pp = fe->play_pp < 0 ? 0 : (fe->play_pp > fe->play_max_pp ? fe->play_max_pp : fe->play_pp);
+    int hp_w = fe->play_max_hp > 0 ? (hp * 116) / fe->play_max_hp : 116;
+    int pp_w = fe->play_max_pp > 0 ? (pp * 116) / fe->play_max_pp : 116;
+    char vb[24];
+    fb_draw_text(fb, x + 10, y + 38, 1, 74, 90, 120, 255, "HP");
+    fb_fill_rect(fb, x + 28, y + 37, 116, 10, 160, 174, 194, 255);
+    fb_fill_rect(fb, x + 28, y + 37, hp_w, 10, 40, 184, 72, 255);
+    snprintf(vb, sizeof(vb), "%d/%d", hp, fe->play_max_hp);
+    fb_draw_text(fb, x + w - fb_text_width(vb, 1) - 8, y + 38, 1, 26, 37, 64, 255, vb);
+
+    fb_draw_text(fb, x + 10, y + 58, 1, 74, 90, 120, 255, "PP");
+    fb_fill_rect(fb, x + 28, y + 57, 116, 10, 160, 174, 194, 255);
+    fb_fill_rect(fb, x + 28, y + 57, pp_w, 10, 40, 120, 216, 255);
+    snprintf(vb, sizeof(vb), "%d/%d", pp, fe->play_max_pp);
+    fb_draw_text(fb, x + w - fb_text_width(vb, 1) - 8, y + 58, 1, 26, 37, 64, 255, vb);
+}
+
+static void draw_pso_info_panel(uint32_t *fb, const PszFrontendUiState *fe, int compact) {
+    int x = compact ? 700 : 586;
+    int y = compact ? 264 : 278;
+    int w = compact ? 248 : 356;
+    int h = compact ? 254 : 234;
+    fb_fill_rect(fb, x, y, w, h, 200, 215, 235, 238);
+    fb_draw_rect(fb, x, y, w, h, 120, 160, 210, 255);
+    fb_fill_rect(fb, x + 2, y + 2, w - 4, 28, 50, 80, 130, 210);
+    char hdr[32];
+    snprintf(hdr, sizeof(hdr), "< L %d/4 R >", (g_pso_info_page & 3) + 1);
+    fb_draw_text(fb, x + (w - fb_text_width(hdr, 2)) / 2, y + 9, 2, 232, 238, 248, 255, hdr);
+
+    const char *pcls = "HUNTER";
+    if (fe->active_slot >= 0 && fe->active_slot < 3) {
+        int cid = fe->slots[fe->active_slot].class_id;
+        if (cid >= 0 && cid < 14) pcls = kClassNames[cid];
+    }
+    const char *keys[5];
+    char vals[5][32];
+    int pg = g_pso_info_page & 3;
+    if (pg == 0) {
+        keys[0]="LV";      snprintf(vals[0],32,"%d", fe->play_lv);
+        keys[1]="TYPE";    snprintf(vals[1],32,"%s", pcls);
+        keys[2]="EXP";     snprintf(vals[2],32,"%d", fe->play_exp);
+        keys[3]="NEXT LV"; snprintf(vals[3],32,"%d", fe->play_next_exp);
+        keys[4]="MESETA";  snprintf(vals[4],32,"%d", fe->play_meseta);
+    } else if (pg == 1) {
+        keys[0]="ATP";     snprintf(vals[0],32,"%d", fe->play_atp);
+        keys[1]="ATA";     snprintf(vals[1],32,"%d", fe->play_ata);
+        keys[2]="HP";      snprintf(vals[2],32,"%d/%d", fe->play_hp, fe->play_max_hp);
+        keys[3]="PP";      snprintf(vals[3],32,"%d/%d", fe->play_pp, fe->play_max_pp);
+        keys[4]="PB";      snprintf(vals[4],32,"%d%%", fe->play_pb);
+    } else if (pg == 2) {
+        keys[0]="DFP";     snprintf(vals[0],32,"%d", fe->play_dfp);
+        keys[1]="EVP";     snprintf(vals[1],32,"%d", fe->play_evp);
+        keys[2]="MST";     snprintf(vals[2],32,"%d", fe->play_mst);
+        keys[3]="CLASS";   snprintf(vals[3],32,"%s", pcls);
+        keys[4]="STATUS";  snprintf(vals[4],32,"%s", fe->play_hp > 0 ? "NORMAL" : "KO");
+    } else {
+        keys[0]="RES";     snprintf(vals[0],32,"%uX HD", g_res_scale);
+        keys[1]="FPS";     snprintf(vals[1],32,"%u FPS", g_fps_mode);
+        keys[2]="MESETA";  snprintf(vals[2],32,"%d", fe->play_meseta);
+        keys[3]="PB";      snprintf(vals[3],32,"%d%%", fe->play_pb);
+        keys[4]="PALETTE"; snprintf(vals[4],32,"PAGE %d", fe->pal_page == 1 ? 2 : 1);
+    }
+    int sc = compact ? 1 : 2;
+    int rh = compact ? 36 : 36;
+    for (int i = 0; i < 5; i++) {
+        int ry = y + 42 + i * rh;
+        fb_draw_text(fb, x + 14, ry, sc, 74, 90, 120, 255, keys[i]);
+        fb_draw_text(fb, x + w - fb_text_width(vals[i], sc) - 14, ry, sc, 26, 37, 64, 255, vals[i]);
+        if (i < 4) fb_fill_rect(fb, x + 12, ry + rh - 10, w - 24, 1, 100, 140, 190, 60);
+    }
+}
+
+static int get_start_submenu_blits(int hud_id, int out[3][8]) {
+    if (hud_id == 4 || hud_id == 5 || hud_id == 6) {
+        int b0[8] = { 0, 37, 166, 134,  234, 276, 286, 231 };
+        int b1[8] = { 166, 37, 90, 154, 532, 260, 155, 265 };
+        memcpy(out[0], b0, sizeof(b0)); memcpy(out[1], b1, sizeof(b1)); return 2;
+    }
+    if (hud_id == 3) {
+        int b0[8] = { 0, 37, 121, 134,   12, 156, 200, 222 };
+        int b1[8] = { 121, 37, 135, 86, 240, 290, 338, 215 };
+        int b2[8] = { 121, 123, 135, 68, 596, 312, 344, 173 };
+        memcpy(out[0], b0, sizeof(b0)); memcpy(out[1], b1, sizeof(b1)); memcpy(out[2], b2, sizeof(b2)); return 3;
+    }
+    if (hud_id == 11) {
+        int b0[8] = { 0, 37, 85, 114,   236, 282, 162, 217 };
+        int b1[8] = { 85, 37, 171, 154, 410, 262, 280, 252 };
+        memcpy(out[0], b0, sizeof(b0)); memcpy(out[1], b1, sizeof(b1)); return 2;
+    }
+    int b0[8] = { 0, 37, 256, 154,  238, 262, 444, 267 };
+    memcpy(out[0], b0, sizeof(b0)); return 1;
+}
+
+static const char *sm_item_name(int id) {
+    switch (id) {
+        case 0: return "EQUIP";
+        case 1: return "ITEMS";
+        case 2: return "PALETTE";
+        case 3: return "MAGS";
+        case 4: return "TECHS";
+        case 5: return "QUEST";
+        case 6: return "QUEST INFO";
+        case 7: return "ABANDON";
+        case 8: return "EVENT";
+        case 9: return "PARTY";
+        case 10: return "SYSTEM";
+        case 11: return "SAVE";
+        case 12: return "TITLE";
+        default: return "MENU";
+    }
+}
+
+static const char *hud_sub_label(int hud) {
+    switch (hud) {
+        case 3: return "PALETTE";
+        case 4: return "ITEMS";
+        case 5: return "EQUIP";
+        case 6: return "MAGS";
+        case 8: return "QUEST INFO";
+        case 9: return "QUEST";
+        case 11: return "TECHNIQUES";
+        case 12: return "SAVE";
+        case 13: return "SYSTEM";
+        case 17: return "PARTY";
+        case 18: return "EVENT";
+        default: return "MENU";
+    }
+}
+
+static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uint32_t slot) {
+    if (g_single_swapped) {
+        fb_fill_rect(fb, 0, 0, VITA_W, VITA_H, 4, 8, 18, 175);
+        int dw = (VITA_H * DS_W) / DS_H, dh = VITA_H;
+        int dx = (VITA_W - dw) / 2;
+        gxm_blit_256(&g_gxm.e1_tex[slot], 0, 0, 0, DS_W, DS_H, dx, 0, dw, dh);
+        draw_hint_bar(fb, "SELECT: RETURN TO SINGLE-SCREEN");
+        return;
+    }
+
+    if (fe->gs == 0) {
+        /* Title Screen emblem + blinking PRESS START */
+        const char *t1 = "PHANTASY STAR";
+        const char *t2 = "ZERO";
+        int w1 = fb_text_width(t1, 5);
+        int w2 = fb_text_width(t2, 6);
+        fb_draw_text(fb, (VITA_W - w1) / 2 + 3, 98, 5, 6, 12, 28, 200, t1);
+        fb_draw_text(fb, (VITA_W - w1) / 2, 95, 5, 240, 247, 255, 255, t1);
+        fb_fill_rect(fb, (VITA_W - 420) / 2, 144, 420, 3, 148, 210, 255, 220);
+        fb_draw_text(fb, (VITA_W - w2) / 2 + 3, 160, 6, 6, 12, 28, 200, t2);
+        fb_draw_text(fb, (VITA_W - w2) / 2, 157, 6, 152, 214, 255, 255, t2);
+        if (((fe->frame_tick >> 5) & 1) == 0) {
+            const char *ps = "PRESS START";
+            int pw = fb_text_width(ps, 3) + 44;
+            int px = (VITA_W - pw) / 2, py = 434;
+            fb_fill_rect(fb, px, py, pw, 42, 18, 34, 62, 215);
+            fb_draw_rect(fb, px, py, pw, 42, 132, 198, 246, 255);
+            fb_draw_text(fb, px + 22, py + 11, 3, 255, 255, 255, 255, ps);
+        }
+        return;
+    }
+
+    if (fe->gs == 3) {
+        if (fe->page_id == 0) {
+            draw_psz_win(fb, 24, 28, 412, 376, "SELECT FILE");
+            for (int i = 0; i < 3; i++) {
+                char l[48], r[24], s[48];
+                if (fe->slots[i].occupied) {
+                    const char *cn = (fe->slots[i].class_id >= 0 && fe->slots[i].class_id < 14) ? kClassNames[fe->slots[i].class_id] : "HUNTER";
+                    snprintf(l, sizeof(l), "%d. %s", i + 1, fe->slots[i].name[0] ? fe->slots[i].name : "HUNTER");
+                    snprintf(r, sizeof(r), "LV %d", fe->slots[i].level > 0 ? fe->slots[i].level : 1);
+                    snprintf(s, sizeof(s), "%s  %d MST", cn, fe->slots[i].meseta);
+                    draw_psz_pill(fb, 34, 74 + i * 58, 392, 50, fe->cursor == i, l, r, s);
+                } else {
+                    snprintf(l, sizeof(l), "%d. NEW CHARACTER", i + 1);
+                    draw_psz_pill(fb, 34, 74 + i * 58, 392, 50, fe->cursor == i, l, "", "EMPTY SAVE SLOT");
+                }
+            }
+            draw_psz_pill(fb, 34, 252, 392, 42, fe->cursor == 3, "OPTIONS", "", "");
+            draw_psz_pill(fb, 34, 302, 392, 42, fe->cursor == 4, "RETURN TO TITLE", "", "");
+            draw_hint_bar(fb, "X: SELECT   O: TITLE   L/R: ROTATE");
+            return;
+        }
+        if (fe->page_id == 2) {
+            draw_psz_win(fb, 24, 28, 412, 388, "SELECT MODE");
+            const char *modes[5] = { "STORY MODE", "MULTI-PLAY", "PLAY ALONE / WFC", "DRESSING ROOM", "DELETE CHARACTER" };
+            for (int i = 0; i < 5; i++) {
+                draw_psz_pill(fb, 34, 74 + i * 54, 392, 46, fe->cursor == i, modes[i], "", "");
+            }
+            draw_hint_bar(fb, "X: CONFIRM   O: CHANGE FILE   L/R: ROTATE");
+            return;
+        }
+        if (fe->page_id == 1) {
+            draw_psz_win(fb, 280, 170, 400, 196, "DELETE CHARACTER?");
+            draw_psz_pill(fb, 294, 224, 372, 46, fe->cursor == 0, "YES - DELETE", "", "");
+            draw_psz_pill(fb, 294, 282, 372, 46, fe->cursor != 0, "NO - CANCEL", "", "");
+            draw_hint_bar(fb, "X: CONFIRM   O: CANCEL");
+            return;
+        }
+    }
+
+    if (fe->gs == 9) {
+        if (fe->page_id == 0) {
+            if (fe->sub_cursor == 0) {
+                draw_psz_win(fb, 24, 28, 400, 260, "SELECT RACE");
+                for (int r = 0; r < 3; r++) {
+                    draw_psz_pill(fb, 34, 76 + r * 58, 380, 48, fe->cursor == r, kRaceNames[r], "", "");
+                }
+                draw_hint_bar(fb, "X: NEXT CLASS   O: FILE SELECT");
+            } else {
+                int ri = fe->sub_cursor - 1;
+                if (ri < 0) ri = 0; else if (ri > 2) ri = 2;
+                int cnt = (ri == 0) ? 6 : 4;
+                draw_psz_win(fb, 24, 28, 400, 74 + cnt * 52, "SELECT CLASS");
+                for (int i = 0; i < cnt; i++) {
+                    int cid = kRaceClasses[ri][i];
+                    draw_psz_pill(fb, 34, 74 + i * 50, 380, 44, fe->cursor == i, kClassNames[cid], "", "");
+                }
+                draw_hint_bar(fb, "X: CUSTOMIZE   O: RACE SELECT");
+            }
+            return;
+        }
+        if (fe->page_id == 1) {
+            const char *lbls[7] = { "HEAD STYLE", "HAIR COLOR", "COSTUME", "SKIN COLOR", "VOICE TYPE", "MAG COLOR", "NEXT: NAME >" };
+            int vals[6] = { fe->cc_head, fe->cc_hair_col, fe->cc_costume, fe->cc_skin, fe->cc_voice, fe->cc_mag_col };
+            int maxv[6] = { 3, 2, 4, 2, 8, 4 };
+            int nrows = fe->dressing_room ? 6 : 7;
+            draw_psz_win(fb, 24, 24, 400, 74 + nrows * 48, fe->dressing_room ? "DRESSING ROOM" : "CUSTOMIZE");
+            for (int i = 0; i < nrows; i++) {
+                int is_act = (i == 6 || (fe->dressing_room && i == 5));
+                char tag[16] = "";
+                if (!is_act) snprintf(tag, sizeof(tag), "< %d/%d >", (vals[i] % maxv[i]) + 1, maxv[i]);
+                draw_psz_pill(fb, 34, 70 + i * 46, 380, 40, fe->cursor == i,
+                              (fe->dressing_room && i == 5) ? "SAVE CHANGES >" : lbls[i], tag, "");
+            }
+            draw_hint_bar(fb, "LEFT/RIGHT: CHANGE   X: NEXT   SQ: VOICE   L/R: ROTATE   O: BACK");
+            return;
+        }
+        if (fe->page_id == 2) {
+            /* Touchable Name Entry keyboard (transparent DS sub-screen, capped white fade) */
+            int dw = 480, dh = 360;
+            int dx = (VITA_W - dw) / 2, dy = (VITA_H - dh) / 2 - 12;
+            gxm_blit_256(&g_gxm.e1_tex[slot], 1, 0, 0, DS_W, DS_H, dx, dy, dw, dh);
+            draw_hint_bar(fb, "TOUCH OR D-PAD+X: TYPE   O: BACKSPACE   START+X: FINISH");
+            return;
+        }
+        if (fe->page_id == 3) {
+            draw_psz_win(fb, 24, 28, 412, 260, "CONFIRM CHARACTER");
+            draw_psz_pill(fb, 34, 80, 392, 48, fe->cursor == 0, "YES - BEGIN ADVENTURE", "", fe->cc_name[0] ? fe->cc_name : "HUNTER");
+            draw_psz_pill(fb, 34, 142, 392, 48, fe->cursor != 0, "NO - EDIT NAME", "", "");
+            draw_hint_bar(fb, "X: CONFIRM   O: BACK");
+            return;
+        }
+    }
+
+    if (fe->gs == 4 || fe->gs == 5 || fe->gs == 6) {
+        /* Single-Screen Multi-Play / Online Lobby: top banner + left interactive Engine B panel */
+        const char *title = (fe->gs == 4) ? "MULTI-PLAY LOBBY" : "ONLINE / WIRELESS";
+        int tw = fb_text_width(title, 2);
+        int bw = tw + 48;
+        int bx = (VITA_W - bw) / 2;
+        fb_fill_rect(fb, bx + 3, 25, bw, 36, 6, 12, 24, 110);
+        fb_fill_rect(fb, bx, 22, bw, 36, 42, 52, 72, 242);
+        fb_draw_rect(fb, bx, 22, bw, 36, 168, 212, 246, 255);
+        fb_draw_text(fb, bx + 24, 33, 2, 255, 255, 255, 255, title);
+
+        const int lx = 16, ly = 78, lw = 456, lh = 342;
+        fb_fill_rect(fb, lx + 4, ly + 5, lw, lh, 6, 12, 24, 110);
+        fb_fill_rect(fb, lx - 3, ly - 3, lw + 6, lh + 6, 42, 56, 80, 255);
+        fb_fill_rect(fb, lx - 1, ly - 1, lw + 2, lh + 2, 224, 240, 252, 255);
+        gxm_blit_256(&g_gxm.e1_tex[slot], 0, 0, 0, DS_W, DS_H, lx, ly, lw, lh);
+        draw_hint_bar(fb, "D-PAD: MOVE   X: SELECT   O: BACK   START: LAUNCH   TOUCH MENU");
+        return;
+    }
+
+    if (fe->gs == 10) {
+        draw_psz_win(fb, 24, 28, 460, 258, "OPTIONS");
+        const char *xo_val   = g_swap_xo  ? "< O / X >" : "< X / O >";
+        const char *fps_val  = g_show_fps ? "< SHOW >"  : "< HIDE >";
+        const char *back_lbl = g_swap_xo  ? "X: BACK"   : "O: BACK";
+        draw_psz_pill(fb, 34, 78,  440, 46, g_vita_opt_cur == 0, "ACCEPT / CANCEL",       xo_val,   "");
+        draw_psz_pill(fb, 34, 134, 440, 46, g_vita_opt_cur == 1, "FPS COUNTER",           fps_val,  "");
+        draw_psz_pill(fb, 34, 190, 440, 46, g_vita_opt_cur == 2, "RETURN TO SELECT FILE", back_lbl, "");
+        draw_hint_bar(fb, "UP/DOWN: MOVE   LEFT/RIGHT/X: CHANGE   O: BACK");
+        return;
+    }
+
+    if (fe->gs == 8) {
+        /* Composite crisp full-res Shop cards directly via SceGxm at native 960x544 */
+        {
+            int bx0 = (VITA_W * 312) / 1000, bx1 = (VITA_W * 796) / 1000;
+            int by0 = (VITA_H * 80)  / 1000, by1 = (VITA_H * 860) / 1000;
+            int bw = bx1 - bx0, bh = by1 - by0;
+            int aw = bw, ah = (aw * DS_H) / DS_W;
+            if (ah > bh) { ah = bh; aw = (ah * DS_W) / DS_H; }
+            int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+            gxm_blit_256(&g_gxm.shop_m_tex[slot], 1, 0, 0, DS_W, DS_H, ax0, ay0, aw, ah);
+        }
+        {
+            const int sx0 = 4, sy0 = 104, sw = 158, sh = 67;
+            int bx0 = (VITA_W * 10) / 1000, bx1 = (VITA_W * 292) / 1000;
+            int by0 = (VITA_H * 700) / 1000, by1 = (VITA_H * 945) / 1000;
+            int bw = bx1 - bx0, bh = by1 - by0;
+            int aw = bw, ah = (aw * sh) / sw;
+            if (ah > bh) { ah = bh; aw = (ah * sw) / sh; }
+            int ax0 = bx0 + (bw - aw) / 2, ay0 = by1 - ah;
+            gxm_blit_256(&g_gxm.shop_f_tex[slot], 1, sx0, sy0, sw, sh, ax0, ay0, aw, ah);
+        }
+        {
+            const int sx0 = 164, sy0 = 24, sw = 92, sh = 167;
+            int bx0 = (VITA_W * 805) / 1000, bx1 = (VITA_W * 990) / 1000;
+            int by0 = (VITA_H * 110) / 1000, by1 = (VITA_H * 810) / 1000;
+            int bw = bx1 - bx0, bh = by1 - by0;
+            int aw = bw, ah = (aw * sh) / sw;
+            if (ah > bh) { ah = bh; aw = (ah * sw) / sh; }
+            int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+            gxm_blit_256(&g_gxm.shop_f_tex[slot], 1, sx0, sy0, sw, sh, ax0, ay0, aw, ah);
+        }
+        draw_hint_bar(fb, "X: SELECT   O: BACK   L/R: TAB   TOUCH CENTER MENU");
+        return;
+    }
+
+    if (fe->gs == 12) {
+        fb_fill_rect(fb, VITA_W - 186, 12, 172, 28, 18, 30, 52, 200);
+        fb_draw_rect(fb, VITA_W - 186, 12, 172, 28, 124, 178, 224, 230);
+        fb_draw_text(fb, VITA_W - 174, 22, 1, 236, 246, 255, 255, "TRI: SKIP   SQ: LOG");
+        return;
+    }
+
+    if (fe->gs == 1) {
+        if (fe->hud_id == 14 || fe->hud_id == 15) {
+            int dw = 460, dh = 345;
+            int dx = (VITA_W - dw) / 2, dy = VITA_H - dh - 18;
+            fb_fill_rect(fb, dx - 2, dy - 2, dw + 4, dh + 4, 104, 200, 255, 200);
+            gxm_blit_256(&g_gxm.e1_tex[slot], 0, 0, 0, DS_W, DS_H, dx, dy, dw, dh);
+            return;
+        }
+        if (fe->hud_id == 1) {
+            /* PSO L-Shaped Start Menu (psz-godot StartMenu.tsx) */
+            fb_fill_rect(fb, 0, 0, 224, 256, 40, 60, 100, 210);
+            fb_fill_rect(fb, 0, 256, VITA_W, VITA_H - 256, 40, 60, 100, 210);
+            fb_fill_rect(fb, 224, 0, 2, 256, 100, 150, 210, 185);
+            fb_fill_rect(fb, 224, 256, VITA_W - 224, 2, 100, 150, 210, 185);
+            draw_pso_status_card(fb, fe);
+
+            int is_main = (fe->sm_state == 2);
+            int cur = is_main ? fe->sm_cursor : fe->sm_sub_cursor;
+            int cnt = fe->sm_count;
+            if (cnt < 0) cnt = 0; else if (cnt > 9) cnt = 9;
+            int ly = 104;
+            if (fe->sm_state == 5 || fe->sm_state == 9 || fe->sm_state == 10) {
+                fb_fill_rect(fb, 10, ly, 204, 28, 50, 75, 120, 236);
+                fb_draw_rect(fb, 10, ly, 204, 28, 100, 150, 210, 255);
+                fb_draw_text(fb, 20, ly + 7, 2, 232, 238, 248, 255, fe->sm_state == 5 ? "QUEST" : "SYSTEM");
+                ly += 34;
+            }
+            if (cnt > 0) {
+                int list_h = cnt * 32 + 8;
+                fb_fill_rect(fb, 10, ly, 204, list_h, 200, 215, 235, 238);
+                fb_draw_rect(fb, 10, ly, 204, list_h, 120, 160, 210, 255);
+                for (int i = 0; i < cnt; i++) {
+                    int ry = ly + 4 + i * 32;
+                    int sel = (i == cur);
+                    int en = (fe->sm_enabled[i] != 0);
+                    if (sel) fb_fill_rect(fb, 12, ry, 200, 30, 224, 136, 32, 255);
+                    uint8_t tr = sel ? 255 : (en ? 26 : 112);
+                    uint8_t tg = sel ? 255 : (en ? 37 : 124);
+                    uint8_t tb = sel ? 255 : (en ? 64 : 144);
+                    fb_draw_text(fb, 22, ry + 8, 2, tr, tg, tb, 255, sm_item_name(fe->sm_ids[i]));
+                }
+            }
+            draw_pso_info_panel(fb, fe, 0);
+            fb_draw_text(fb, 236, VITA_H - 18, 1, 200, 222, 248, 220,
+                         g_swap_xo
+                             ? "UP/DOWN: NAVIGATE   O: SELECT   X/START: CLOSE   L/R: INFO PAGE"
+                             : "UP/DOWN: NAVIGATE   X: SELECT   O/START: CLOSE   L/R: INFO PAGE");
+            return;
+        }
+        if (fe->hud_id >= 2) {
+            /* PSO L-Shaped Start Menu Submenus: ZERO PiP! Extracted wallpaper-free DS cards */
+            fb_fill_rect(fb, 0, 0, 224, 256, 40, 60, 100, 210);
+            fb_fill_rect(fb, 0, 256, VITA_W, VITA_H - 256, 40, 60, 100, 210);
+            fb_fill_rect(fb, 224, 0, 2, 256, 100, 150, 210, 185);
+            fb_fill_rect(fb, 224, 256, VITA_W - 224, 2, 100, 150, 210, 185);
+            draw_pso_status_card(fb, fe);
+            fb_fill_rect(fb, 10, 104, 204, 30, 50, 75, 120, 236);
+            fb_draw_rect(fb, 10, 104, 204, 30, 100, 150, 210, 255);
+            fb_draw_text(fb, 20, 112, 2, 232, 238, 248, 255, hud_sub_label(fe->hud_id));
+            if (fe->hud_id != 3) draw_pso_info_panel(fb, fe, 1);
+
+            int blits[3][8];
+            int nb = get_start_submenu_blits(fe->hud_id, blits);
+            for (int i = 0; i < nb; i++) {
+                gxm_blit_256(&g_gxm.e1_tex[slot], 1,
+                             blits[i][0], blits[i][1], blits[i][2], blits[i][3],
+                             blits[i][4], blits[i][5], blits[i][6], blits[i][7]);
+            }
+            fb_draw_text(fb, 236, VITA_H - 18, 1, 200, 222, 248, 220,
+                         g_swap_xo
+                             ? "D-PAD: NAVIGATE   O: SELECT   X: BACK   L/R: DETAIL   START: CLOSE"
+                             : "D-PAD: NAVIGATE   X: SELECT   O: BACK   L/R: DETAIL   START: CLOSE");
+            return;
+        }
+        /* Live Field Gameplay (HUD[0]): Official DS Engine B HUD[0] widgets on the 3 corners! */
+        gxm_blit_256(&g_gxm.e1_tex[slot], 1, 0, 2, 128, 58, 12, 10, 256, 116);
+        gxm_blit_256(&g_gxm.e1_tex[slot], 1, 128, 98, 91, 94, VITA_W - 136 - 12, 10, 136, 141);
+        gxm_blit_256(&g_gxm.e1_tex[slot], 1, 128, 2, 128, 58, VITA_W - 256 - 12, VITA_H - 116 - 12, 256, 116);
+        const char *pname = (fe->active_slot >= 0 && fe->active_slot < 3 && fe->slots[fe->active_slot].name[0])
+                          ? fe->slots[fe->active_slot].name : "HUNTER";
+        char shelf[48];
+        snprintf(shelf, sizeof(shelf), "%s %d MST", pname, fe->play_meseta);
+        int sw = fb_text_width(shelf, 1) + 14;
+        fb_fill_rect(fb, 174, 9, sw, 16, 24, 42, 72, 226);
+        fb_draw_rect(fb, 174, 9, sw, 16, 132, 188, 232, 200);
+        fb_draw_text(fb, 181, 14, 1, 240, 248, 255, 255, shelf);
+    }
+}
+
+/* ---- Input + Frame Presentation ---- */
+static uint32_t g_prev_btns = 0;
+
+static void poll_vita_input(struct w2c_env *env) {
+    SceCtrlData pad;
+    memset(&pad, 0, sizeof(pad));
+    sceCtrlPeekBufferPositive(0, &pad, 1);
+
+    uint32_t b = pad.buttons;
+    uint32_t newly = b & ~g_prev_btns;
+    g_prev_btns = b;
+    g_single_swapped = 0u; /* PS Vita is strictly Single-Screen mode! */
+
+    /* System hotkeys: SELECT+START quits, SELECT+UP toggles FPS counter */
+    if ((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_START)) {
+        g_running = 0;
+        return;
+    }
+    if (((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_UP)) ||
+        ((b & SCE_CTRL_UP) && (newly & SCE_CTRL_SELECT))) {
+        g_show_fps = !g_show_fps;
+        vita_cfg_save();
+        snprintf(g_toast_msg, sizeof(g_toast_msg), "FPS COUNTER: %s", g_show_fps ? "SHOW" : "HIDE");
+        g_toast_frames = 45;
+        return;
+    }
+
+    /* Native PS Vita Options menu (GS 10): 3 rows (Accept/Cancel X<->O, FPS Counter, Return) */
+    static int s_opt_stick_prev = 0;
+    static int s_opt_exit_frames = 0;
+    if (g_fe.gs == 10 && g_prev_gs_for_opt != 10) {
+        g_vita_opt_cur = 0;
+        s_opt_exit_frames = 0;
+    }
+    g_prev_gs_for_opt = g_fe.gs;
+    if (g_fe.gs == 10 && !g_autotest_active) {
+        int sdir = 0;
+        if ((int)pad.ly - 128 < -55) sdir |= 1;
+        if ((int)pad.ly - 128 >  55) sdir |= 2;
+        if ((int)pad.lx - 128 < -55) sdir |= 4;
+        if ((int)pad.lx - 128 >  55) sdir |= 8;
+        int snew = sdir & ~s_opt_stick_prev;
+        s_opt_stick_prev = sdir;
+
+        uint32_t btn_accept = g_swap_xo ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS;
+        uint32_t btn_cancel = g_swap_xo ? SCE_CTRL_CROSS  : SCE_CTRL_CIRCLE;
+        if ((newly & SCE_CTRL_UP)   || (snew & 1)) g_vita_opt_cur = (g_vita_opt_cur + 2) % 3;
+        if ((newly & SCE_CTRL_DOWN) || (snew & 2)) g_vita_opt_cur = (g_vita_opt_cur + 1) % 3;
+        int do_toggle = ((newly & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT | btn_accept)) != 0u) || ((snew & (4 | 8)) != 0);
+        if (do_toggle) {
+            if (g_vita_opt_cur == 0) {
+                g_swap_xo = !g_swap_xo;
+                vita_cfg_save();
+                snprintf(g_toast_msg, sizeof(g_toast_msg), "ACCEPT: %s   CANCEL: %s",
+                         g_swap_xo ? "O" : "X", g_swap_xo ? "X" : "O");
+                g_toast_frames = 75;
+            } else if (g_vita_opt_cur == 1) {
+                g_show_fps = !g_show_fps;
+                vita_cfg_save();
+                snprintf(g_toast_msg, sizeof(g_toast_msg), "FPS COUNTER: %s", g_show_fps ? "SHOW" : "HIDE");
+                g_toast_frames = 60;
+            } else if (g_vita_opt_cur == 2 && (newly & btn_accept)) {
+                s_opt_exit_frames = 5;
+            }
+        }
+        if (newly & btn_cancel) s_opt_exit_frames = 5;
+        /* Keep DS Options menu from seeing swallowed nav/accept presses; only forward Cancel pulse to exit */
+        if (s_opt_exit_frames > 0) {
+            s_opt_exit_frames--;
+            uint32_t active_cancel = g_swap_xo ? SCE_CTRL_CROSS : SCE_CTRL_CIRCLE;
+            b = active_cancel;
+        } else {
+            b = 0u;
+        }
+    } else {
+        s_opt_stick_prev = 0;
+        s_opt_exit_frames = 0;
+    }
+
+    /* InfoPanel page toggle on PSO Start Menu (GS 1 HUD[1]) */
+    if (g_fe.gs == 1 && g_fe.hud_id == 1) {
+        if (newly & SCE_CTRL_LTRIGGER) g_pso_info_page = (g_pso_info_page + 3) & 3;
+        if (newly & SCE_CTRL_RTRIGGER) g_pso_info_page = (g_pso_info_page + 1) & 3;
+    }
+
+    if (g_autotest_active) {
+        /* Automated Vita3K E2E walkthrough (ONLY runs when ux0:data/psz/vita_autotest.txt exists):
+         * Tests Title -> Select File -> Select Race -> Select Class -> Customize (3D!) -> Name Entry
+         * -> Confirm -> Prologue -> Dairon City (HUD[0]) -> Start Menu -> Items -> Palette -> Shop! */
+        wasm_rt_memory_t *am = w2c_psz__game_memory(env->game);
+        uint16_t mb0 = rd16(am->data, DS_IO_BASE + 0x6cu);
+        uint32_t mb_mode = (mb0 >> 14) & 3u;
+        uint32_t mb_evy  = mb0 & 0x1fu;
+        int screen_clear = (mb_mode == 0u || mb_evy <= 2u);
+        uint32_t ab = 0;
+        g_autotest_timer++;
+        if ((g_autotest_timer % 180) == 179 || (g_autotest_stage == 6 && (g_autotest_timer % 10) == 0)) {
+            char hb[160];
+            snprintf(hb, sizeof(hb), "[autotest] hb stg=%d t=%d in=%d gs=%d pg=%d cur=%d sub=%d hud=%d ci=%d fps=%u.%u\n",
+                     g_autotest_stage, g_autotest_timer, g_autotest_in_st, g_fe.gs, g_fe.page_id,
+                     g_fe.cursor, g_fe.sub_cursor, g_fe.hud_id, g_fe.can_input,
+                     g_fps_tenths / 10u, g_fps_tenths % 10u);
+            psz_vita_log(hb);
+        }
+        switch (g_autotest_stage) {
+            case 0: /* Wait for Title Screen (GS 0) to fade in completely */
+                if (g_fe.gs == 0 && screen_clear) g_autotest_in_st++;
+                else g_autotest_in_st = 0;
+                if (g_autotest_in_st >= 35) {
+                    vita_dump_fb_raw("title");
+                    g_autotest_stage = 1; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 1: /* Press START -> Select File (GS 3) settled */
+                if (g_fe.gs == 0 && (g_autotest_timer % 20) < 4) ab |= SCE_CTRL_START;
+                if (g_fe.gs == 3 && g_fe.can_input && screen_clear) g_autotest_in_st++;
+                else g_autotest_in_st = 0;
+                if (g_autotest_in_st >= 20) {
+                    vita_dump_fb_raw("select_file");
+                    g_autotest_stage = 2; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 2: /* Press CROSS on Slot 1 (New Character) -> Select Race settled */
+                if (g_fe.gs == 3 && g_fe.can_input && (g_autotest_timer % 24) < 4) ab |= SCE_CTRL_CROSS;
+                if (g_fe.gs == 9 && g_fe.page_id == 0 && g_fe.sub_cursor == 0 && g_fe.can_input && screen_clear) g_autotest_in_st++;
+                else g_autotest_in_st = 0;
+                if (g_autotest_in_st >= 20) {
+                    vita_dump_fb_raw("select_race");
+                    g_autotest_stage = 3; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 3: /* Press CROSS on Human -> Select Class settled */
+                if (g_fe.gs == 9 && g_fe.page_id == 0 && g_fe.sub_cursor == 0 && (g_autotest_timer % 24) < 4) ab |= SCE_CTRL_CROSS;
+                if (g_fe.gs == 9 && g_fe.page_id == 0 && g_fe.sub_cursor >= 1 && g_fe.can_input && screen_clear) g_autotest_in_st++;
+                else g_autotest_in_st = 0;
+                if (g_autotest_in_st >= 20) {
+                    vita_dump_fb_raw("select_class");
+                    g_autotest_stage = 4; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 4: /* Press CROSS on HUmar -> Customize (3D Hunter!) settled */
+                if (g_fe.gs == 9 && g_fe.page_id == 0 && (g_autotest_timer % 24) < 4) ab |= SCE_CTRL_CROSS;
+                if (g_fe.gs == 9 && g_fe.page_id == 1 && g_fe.can_input && screen_clear) g_autotest_in_st++;
+                else g_autotest_in_st = 0;
+                if (g_autotest_in_st >= 25) {
+                    vita_dump_fb_raw("customize");
+                    g_autotest_stage = 5; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 5: /* Walk cursor down to row 6 (Next: Name >) and confirm -> Name Entry settled */
+                if (g_fe.gs == 9 && g_fe.page_id == 1 && g_fe.can_input && (g_autotest_timer % 14) < 3) {
+                    ab |= (g_fe.cursor == 6) ? SCE_CTRL_CROSS : SCE_CTRL_DOWN;
+                }
+                if (g_fe.gs == 9 && g_fe.page_id == 2 && g_fe.can_input) g_autotest_in_st++;
+                else g_autotest_in_st = 0;
+                if (g_autotest_in_st >= 25) {
+                    vita_dump_fb_raw("name_entry");
+                    g_autotest_stage = 6; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 6: /* Type letter(s) -> START (moves to OK) -> CROSS (confirm!) -> Confirm Character */
+                if (g_fe.gs == 9 && g_fe.page_id == 2 && g_fe.can_input) {
+                    int cy = g_autotest_timer % 80;
+                    if      (cy >= 8  && cy < 12) ab |= SCE_CTRL_CROSS;
+                    else if (cy >= 24 && cy < 28) ab |= SCE_CTRL_RIGHT;
+                    else if (cy >= 36 && cy < 40) ab |= SCE_CTRL_CROSS;
+                    else if (cy >= 50 && cy < 54) ab |= SCE_CTRL_START;
+                    else if (cy >= 66 && cy < 70) ab |= SCE_CTRL_CROSS;
+                }
+                if (g_fe.gs == 9 && g_fe.page_id == 3 && g_fe.can_input && screen_clear) g_autotest_in_st++;
+                else g_autotest_in_st = 0;
+                if (g_autotest_in_st >= 20) {
+                    vita_dump_fb_raw("confirm_char");
+                    g_autotest_stage = 7; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 7: /* Confirm YES -> wait for unfaded Prologue VN shot -> skip to Dairon City (GS 1) */
+                if (g_fe.gs == 12 && screen_clear) {
+                    g_autotest_in_st++;
+                    if (g_autotest_in_st == 30) vita_dump_fb_raw("vn_prologue");
+                }
+                if (g_fe.gs != 1 && g_fe.gs != 12) {
+                    if ((g_autotest_timer % 12) < 4) ab |= SCE_CTRL_CROSS;
+                } else if (g_fe.gs == 12 && g_autotest_in_st > 35) {
+                    /* Press TRIANGLE (DS X = Skip VN) + CROSS to skip Prologue cleanly into Dairon City */
+                    int cy = g_autotest_timer % 24;
+                    if      (cy >= 0  && cy < 4)  ab |= SCE_CTRL_TRIANGLE;
+                    else if (cy >= 8  && cy < 12) ab |= SCE_CTRL_START;
+                    else if (cy >= 16 && cy < 20) ab |= SCE_CTRL_CROSS;
+                }
+                if (g_fe.gs == 1 && screen_clear) {
+                    g_autotest_stage = 8; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 8: /* Wait for Dairon City (GS 1) unfaded -> dump dairon_city -> open Start Menu */
+                if (g_fe.gs == 1 && g_fe.hud_id <= 0 && screen_clear) g_autotest_in_st++;
+                if (g_autotest_in_st == 25) vita_dump_fb_raw("dairon_city");
+                if (g_autotest_in_st > 30 && g_fe.hud_id <= 0 && (g_autotest_timer % 20) < 4) ab |= SCE_CTRL_START;
+                if (g_fe.gs == 1 && g_fe.hud_id == 1 && g_fe.sm_count > 0) {
+                    g_autotest_stage = 9; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 9: /* Wait for Start Menu settled -> dump start_menu -> open Items (HUD[4]) */
+                if (g_fe.gs == 1 && g_fe.hud_id == 1 && g_fe.sm_count > 0) g_autotest_in_st++;
+                if (g_autotest_in_st == 18) vita_dump_fb_raw("start_menu");
+                if (g_autotest_in_st > 24 && g_fe.hud_id == 1 && (g_autotest_timer % 20) < 4) ab |= SCE_CTRL_CROSS;
+                if (g_fe.gs == 1 && g_fe.hud_id == 4) {
+                    g_autotest_stage = 10; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 10: /* Wait for Items settled -> dump sm_items -> back to Start Menu -> open Palette (HUD[3]) */
+                if (g_fe.gs == 1 && g_fe.hud_id == 4) {
+                    g_autotest_in_st++;
+                    if (g_autotest_in_st == 28) vita_dump_fb_raw("sm_items");
+                    if (g_autotest_in_st > 34 && (g_autotest_timer % 18) < 4) ab |= SCE_CTRL_CIRCLE;
+                } else if (g_fe.gs == 1 && g_fe.hud_id == 1 && g_fe.sm_count > 0) {
+                    int cur_id = (g_fe.sm_cursor >= 0 && g_fe.sm_cursor < g_fe.sm_count) ? g_fe.sm_ids[g_fe.sm_cursor] : -1;
+                    if ((g_autotest_timer % 16) < 4) {
+                        ab |= (cur_id == 2) ? SCE_CTRL_CROSS : SCE_CTRL_DOWN;
+                    }
+                }
+                if (g_fe.gs == 1 && g_fe.hud_id == 3) {
+                    g_autotest_stage = 11; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 11: /* Wait for Palette settled -> dump sm_palette -> close menu -> walk to Shop (GS 8) */
+                if (g_fe.gs == 1 && g_fe.hud_id == 3) {
+                    g_autotest_in_st++;
+                    if (g_autotest_in_st == 28) vita_dump_fb_raw("sm_palette");
+                    if (g_autotest_in_st > 34 && (g_autotest_timer % 16) < 4) ab |= SCE_CTRL_START;
+                } else if (g_fe.gs == 1 && g_fe.hud_id > 0) {
+                    if ((g_autotest_timer % 16) < 4) ab |= SCE_CTRL_START;
+                } else if (g_fe.gs == 1) {
+                    if (g_autotest_timer < 120) {
+                        ab |= SCE_CTRL_UP;
+                        if ((g_autotest_timer % 12) < 3) ab |= SCE_CTRL_CROSS;
+                    } else if (g_autotest_timer < 220) {
+                        ab |= SCE_CTRL_LEFT;
+                        if ((g_autotest_timer % 12) < 3) ab |= SCE_CTRL_CROSS;
+                    } else {
+                        ab |= SCE_CTRL_UP;
+                        if ((g_autotest_timer % 12) < 3) ab |= SCE_CTRL_CROSS;
+                    }
+                }
+                if (g_fe.gs == 8 && screen_clear) {
+                    g_autotest_stage = 12; g_autotest_timer = 0; g_autotest_in_st = 0;
+                }
+                break;
+            case 12: /* Capture Shop Root & Shop Buy -> Done! */
+                if (g_fe.gs == 8 && screen_clear) g_autotest_in_st++;
+                if (g_autotest_in_st == 25) vita_dump_fb_raw("shop_root");
+                if (g_autotest_in_st >= 32 && g_autotest_in_st < 36) ab |= SCE_CTRL_CROSS;
+                if (g_autotest_in_st == 65) {
+                    vita_dump_fb_raw("shop_buy");
+                    psz_vita_log("[autotest] DONE (Title->CharCreate->Prologue->City->StartMenu->Items->Palette->Shop)!\n");
+                    g_running = 0;
+                }
+                break;
+        }
+        b = ab;
+    }
+
+    /* Map Vita buttons + Left/Right analog sticks -> DS active-low KEYINPUT (bits 0..9) + KEYXY (X=bit10, Y=bit11) */
+    uint16_t ki  = 0x03ffu;
+    uint16_t kxy = 0x2c00u; /* NitroSDK PAD_Read shared KEYXY: X=bit10, Y=bit11, Debug=bit13 (active-low) */
+    uint32_t btn_a = (g_swap_xo && !g_autotest_active) ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS;
+    uint32_t btn_b = (g_swap_xo && !g_autotest_active) ? SCE_CTRL_CROSS  : SCE_CTRL_CIRCLE;
+    if (b & btn_a)             ki  &= ~(1u << 0);  /* DS A (Accept) */
+    if (b & btn_b)             ki  &= ~(1u << 1);  /* DS B (Cancel) */
+    if (b & SCE_CTRL_START)    ki  &= ~(1u << 3);  /* START */
+    if (b & SCE_CTRL_RIGHT)    ki  &= ~(1u << 4);
+    if (b & SCE_CTRL_LEFT)     ki  &= ~(1u << 5);
+    if (b & SCE_CTRL_UP)       ki  &= ~(1u << 6);
+    if (b & SCE_CTRL_DOWN)     ki  &= ~(1u << 7);
+    if (b & SCE_CTRL_RTRIGGER) ki  &= ~(1u << 8);  /* R */
+    if (b & SCE_CTRL_LTRIGGER) ki  &= ~(1u << 9);  /* L */
+    if (b & SCE_CTRL_TRIANGLE) kxy &= ~(1u << 10); /* X */
+    if (b & SCE_CTRL_SQUARE)   kxy &= ~(1u << 11); /* Y */
+
+    /* True 360-degree Left Analog Movement + Smooth Right-Stick Horizontal Camera Orbit */
+    {
+        int alx = 0, aly = 0, arx = 0;
+        if (!g_autotest_active && g_fe.gs != 10) {
+            int lx = (int)pad.lx - 128;
+            int ly = (int)pad.ly - 128;
+            int rx = (int)pad.rx - 128;
+            if (lx < -127) lx = -127; else if (lx > 127) lx = 127;
+            if (ly < -127) ly = -127; else if (ly > 127) ly = 127;
+            if (rx < -127) rx = -127; else if (rx > 127) rx = 127;
+            int in_free_roam = (g_fe.gs == 1 && g_fe.hud_id <= 0 && !g_single_swapped);
+            int dpad_held = (b & (SCE_CTRL_UP | SCE_CTRL_DOWN | SCE_CTRL_LEFT | SCE_CTRL_RIGHT)) != 0;
+            if (in_free_roam) {
+                if (!dpad_held && (lx * lx + ly * ly) >= 24 * 24) {
+                    alx = lx;
+                    aly = ly;
+                    ki &= ~(1u << 6); /* Hold consistent move trigger; FUN_0203d388 uses exact 360 deg (lx, ly) */
+                }
+                if (rx >= 18 || rx <= -18) arx = rx;
+            } else {
+                if (lx > 42)  ki &= ~(1u << 4);
+                if (lx < -42) ki &= ~(1u << 5);
+                if (ly < -42) ki &= ~(1u << 6);
+                if (ly > 42)  ki &= ~(1u << 7);
+            }
+        }
+        w2c_psz__game_psz_port_set_analog(env->game, (u32)alx, (u32)aly, (u32)arx);
+    }
+
+    env->cur_keyinput = ki;
+    env->cur_keyxy    = kxy;
+
+    /* Front capacitive touchscreen (1920x1088 -> 960x544 -> DS 256x192 hitboxes) */
+    SceTouchData td;
+    memset(&td, 0, sizeof(td));
+    env->touch_down = 0;
+    if (sceTouchPeek(SCE_TOUCH_PORT_FRONT, &td, 1) > 0 && td.reportNum > 0) {
+        int vx = td.report[0].x / 2;
+        int vy = td.report[0].y / 2;
+        if (g_single_swapped) {
+            int dw = (VITA_H * DS_W) / DS_H;
+            int dx0 = (VITA_W - dw) / 2;
+            if (vx >= dx0 && vx < dx0 + dw) {
+                env->touch_x = (uint16_t)(((vx - dx0) * DS_W) / dw);
+                env->touch_y = (uint16_t)((vy * DS_H) / VITA_H);
+                env->touch_down = 1;
+            }
+        } else if (g_fe.gs == 8) {
+            int bx0 = (VITA_W * 312) / 1000, bx1 = (VITA_W * 796) / 1000;
+            int by0 = (VITA_H * 80) / 1000,  by1 = (VITA_H * 860) / 1000;
+            int bw = bx1 - bx0, bh = by1 - by0;
+            int aw = bw, ah = (aw * DS_H) / DS_W;
+            if (ah > bh) { ah = bh; aw = (ah * DS_W) / DS_H; }
+            int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+            if (vx >= ax0 && vx < ax0 + aw && vy >= ay0 && vy < ay0 + ah) {
+                env->touch_x = (uint16_t)(((vx - ax0) * DS_W) / aw);
+                env->touch_y = (uint16_t)(((vy - ay0) * DS_H) / ah);
+                env->touch_down = 1;
+            }
+        } else if (g_fe.gs == 1 && g_fe.hud_id >= 2 && g_fe.hud_id != 14 && g_fe.hud_id != 15) {
+            int blits[3][8];
+            int nb = get_start_submenu_blits(g_fe.hud_id, blits);
+            for (int i = 0; i < nb; i++) {
+                int dx = blits[i][4], dy = blits[i][5], dw = blits[i][6], dh = blits[i][7];
+                if (vx >= dx && vx < dx + dw && vy >= dy && vy < dy + dh) {
+                    env->touch_x = (uint16_t)(blits[i][0] + ((vx - dx) * blits[i][2]) / dw);
+                    env->touch_y = (uint16_t)(blits[i][1] + ((vy - dy) * blits[i][3]) / dh);
+                    env->touch_down = 1;
+                    break;
+                }
+            }
+        } else if (g_fe.gs == 4 || g_fe.gs == 5 || g_fe.gs == 6) {
+            const int lx = 16, ly = 78, lw = 456, lh = 342;
+            if (vx >= lx && vx < lx + lw && vy >= ly && vy < ly + lh) {
+                env->touch_x = (uint16_t)(((vx - lx) * DS_W) / lw);
+                env->touch_y = (uint16_t)(((vy - ly) * DS_H) / lh);
+                env->touch_down = 1;
+            }
+        } else if (g_fe.gs == 9 && g_fe.page_id == 2) {
+            int dw = 480, dh = 360, dx = (VITA_W - dw) / 2, dy = (VITA_H - dh) / 2 - 12;
+            if (vx >= dx && vx < dx + dw && vy >= dy && vy < dy + dh) {
+                env->touch_x = (uint16_t)(((vx - dx) * DS_W) / dw);
+                env->touch_y = (uint16_t)(((vy - dy) * DS_H) / dh);
+                env->touch_down = 1;
+            }
+        }
+    }
+
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(env->cur_keyinput & 0xffu);
+    m->data[DS_KEYINPUT_ADDR + 1] = (uint8_t)(env->cur_keyinput >> 8);
+    m->data[DS_KEYXY_ADDR + 0]    = (uint8_t)(env->cur_keyxy & 0xffu);
+    m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(env->cur_keyxy >> 8);
+}
+
+static void present_vita_frame_ex(struct w2c_env *env, int is_midpoint) {
+    uint64_t t_ren0 = sceKernelGetProcessTimeWide();
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    g_swap_lcd = (rd16(m->data, DS_IO_BASE + 0x304) >> 15) & 1u;
+
+    if (!is_midpoint) {
+        u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+        if (fe_ptr && (uint64_t)fe_ptr + sizeof(PszFrontendUiState) <= m->size) {
+            memcpy(&g_fe, m->data + fe_ptr, sizeof(PszFrontendUiState));
+        } else {
+            memset(&g_fe, 0, sizeof(g_fe));
+            g_fe.gs = -1;
+        }
+        g_gamestate = g_fe.gs;
+    }
+
+    int scene_mode = psz_select_single_scene_mode(1, g_single_swapped != 0u, g_fe.gs, g_fe.page_id);
+    gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode, g_fe.gs));
+    gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
+
+    uint32_t slot = g_gxm.back_idx;
+    uint32_t e1_slot = is_midpoint ? g_last_2d_slot : slot;
+    if (!is_midpoint) {
+        int want_hud0  = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id <= 0);
+        int want_sub   = (!g_single_swapped && g_fe.gs == 1 && g_fe.hud_id >= 2 && g_fe.hud_id != 14 && g_fe.hud_id != 15);
+        int want_name  = (!g_single_swapped && g_fe.gs == 9 && g_fe.page_id == 2);
+        int want_lobby = (!g_single_swapped && (g_fe.gs == 4 || g_fe.gs == 5 || g_fe.gs == 6));
+        int need_e1    = (g_single_swapped || want_hud0 || want_sub || want_name || want_lobby ||
+                          (g_fe.gs == 1 && (g_fe.hud_id == 14 || g_fe.hud_id == 15)));
+        if (need_e1) {
+            static uint32_t s_e1_tmp[DS_W * DS_H];
+            if (want_name) {
+                render_ds_screen_layers(m->data, 1, s_e1_tmp, 0x0fu, 1, 0, 4u);
+                memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
+            } else if (want_lobby) {
+                render_ds_screen_ex(m->data, 1, s_e1_tmp, 4u);
+                memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
+            } else if (want_hud0) {
+                /* Extract ONLY the 3 HUD corner widgets via cached RAM -> sequential write-combined burst! */
+                render_ds_screen_ex(m->data, 1, g_fb_eng1_rgba, 16u);
+                psz_extract_eng1_hud_widgets(g_fb_eng1_rgba, s_e1_tmp);
+                uint32_t *dst = g_gxm.e1_px[slot];
+                for (int y = 2; y < 60; y++) {
+                    memcpy(dst + y * DS_W, s_e1_tmp + y * DS_W, 256u * sizeof(uint32_t));
+                }
+                for (int y = 98; y < 192; y++) {
+                    memcpy(dst + y * DS_W + 128, s_e1_tmp + y * DS_W + 128, 91u * sizeof(uint32_t));
+                }
+            } else if (want_sub) {
+                render_ds_screen_ex(m->data, 1, g_fb_eng1_rgba, 4u);
+                psz_extract_eng1_start_submenu(g_fb_eng1_rgba, s_e1_tmp, 1);
+                memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
+            } else {
+                render_ds_screen_ex(m->data, 1, s_e1_tmp, 16u);
+                memcpy(g_gxm.e1_px[slot], s_e1_tmp, DS_W * DS_H * sizeof(uint32_t));
+            }
+        }
+    }
+
+    render_vita_scene_gxm(m->data, scene_mode, slot, is_midpoint);
+    render_vita_overlays(NULL, &g_fe, e1_slot);
+
+    {
+        uint64_t now_us = sceKernelGetProcessTimeWide();
+        uint32_t dt = (uint32_t)(now_us - t_ren0);
+        g_render_us_avg = g_render_us_avg ? ((g_render_us_avg * 7u + dt) >> 3) : dt;
+        g_fps_win_frames++;
+        if (g_fps_win_t0 == 0) {
+            g_fps_win_t0 = now_us;
+        } else if (now_us - g_fps_win_t0 >= 500000ULL) {
+            uint64_t span = now_us - g_fps_win_t0;
+            g_fps_tenths = (uint32_t)((g_fps_win_frames * 10000000ULL) / span);
+            g_fps_win_t0 = now_us;
+            g_fps_win_frames = 0;
+        }
+        if (g_show_fps) {
+            char ftxt[96];
+            snprintf(ftxt, sizeof(ftxt), "%u.%u FPS GXM  GM %u  GX %u  RN %u  AU %u.%uMS",
+                     g_fps_tenths / 10u, g_fps_tenths % 10u,
+                     g_game_us_avg / 1000u, g_gx_us_avg / 1000u,
+                     g_render_us_avg / 1000u,
+                     g_aud_mix_us_avg / 1000u, (g_aud_mix_us_avg % 1000u) / 100u);
+            int tw = fb_text_width(ftxt, 1);
+            int pw = tw + 16;
+            int px = (VITA_W - pw) / 2;
+            int py = 4;
+            fb_fill_rect(NULL, px, py, pw, 16, 10, 18, 32, 210);
+            fb_draw_rect(NULL, px, py, pw, 16, 120, 180, 235, 220);
+            uint8_t cr = (g_fps_tenths >= 280u) ? 140 : ((g_fps_tenths >= 200u) ? 255 : 255);
+            uint8_t cg = (g_fps_tenths >= 280u) ? 255 : ((g_fps_tenths >= 200u) ? 215 : 110);
+            uint8_t cb = (g_fps_tenths >= 280u) ? 160 : ((g_fps_tenths >= 200u) ? 90  : 110);
+            fb_draw_text(NULL, px + 8, py + 5, 1, cr, cg, cb, 255, ftxt);
+        }
+        if (g_toast_frames > 0) {
+            g_toast_frames--;
+            int tw = fb_text_width(g_toast_msg, 2);
+            int pw = tw + 24;
+            int px = (VITA_W - pw) / 2;
+            int py = 28;
+            fb_fill_rect(NULL, px, py, pw, 26, 14, 28, 52, 235);
+            fb_draw_rect(NULL, px, py, pw, 26, 244, 178, 44, 255);
+            fb_draw_text(NULL, px + 12, py + 6, 2, 255, 240, 180, 255, g_toast_msg);
+        }
+    }
+    if (g_pending_shot_tag) {
+        const char *tag = g_pending_shot_tag;
+        g_pending_shot_tag = NULL;
+        gxm_end_frame_ex(1);
+        vita_dump_fb_raw_now(tag);
+    } else if (g_autotest_active && env->frame_count < 6u) {
+        gxm_end_frame_ex(1);
+    } else {
+        gxm_end_frame();
+    }
+    if (g_save_dirty > 0) {
+        g_save_dirty--;
+        if (g_save_dirty == 0) {
+            g_save_dirty = 1;
+            vita_save_flush();
+        }
+    }
+    g_last_present_us = sceKernelGetProcessTimeWide();
+    g_pres_us_frame += (uint32_t)(g_last_present_us - t_ren0);
+    env->frame_count++;
+}
+
+static void present_vita_frame(struct w2c_env *env) {
+    present_vita_frame_ex(env, 0);
+}
+
+/* ---- 3D GX MMIO + FIFO Hooks ---- */
+void psz_gx_mmio_write32(uint8_t *ram, uint32_t addr, uint32_t val) {
+    /* CRITICAL: Do NOT call sceKernelGetProcessTimeWide() per 32-bit MMIO write!
+     * Dairon City issues ~15,000+ MMIO writes/frame; 30,000 kernel syscalls/frame costs ~10-15ms on Vita! */
+    gx_process_mmio_write32(ram, addr, val);
+}
+
+void w2c_env_psz_host_gx_fifo(struct w2c_env *env, u32 src_ptr, u32 byte_len) {
+    if (!env || !env->game || !src_ptr || byte_len < 4) return;
+    wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
+    uint32_t words = byte_len >> 2;
+    if ((uint64_t)src_ptr + (uint64_t)words * 4u > m->size) return;
+    uint64_t t0 = sceKernelGetProcessTimeWide();
+    for (uint32_t i = 0; i < words; i++) {
+        gx_process_mmio_write32(m->data, 0x04000400u, rd32(m->data, src_ptr + i * 4u));
+    }
+    g_gx_us_frame += (uint32_t)(sceKernelGetProcessTimeWide() - t0);
+}
+
+/* ---- wasm2c Host Import Implementations (env module) ---- */
+void w2c_env_psz_host_log(struct w2c_env *env, u32 msg_ptr) { (void)env; (void)msg_ptr; }
+void w2c_env_psz_host_log_hex(struct w2c_env *env, u32 tag_ptr, u32 a, u32 b) { (void)env; (void)tag_ptr; (void)a; (void)b; }
+void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) { (void)env; (void)name_ptr; }
+
+static uint64_t g_tick_t0_us = 0;
+
+void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    if (!g_autotest_active) {
+        wasm_rt_memory_t *em = w2c_psz__game_memory(env->game);
+        psz_ds_update_entropy(em->data, (uint64_t)time(NULL), sceKernelGetProcessTimeWide(),
+                              (uint32_t)env->frame_count, 0);
+    }
+    if (env->vblank_pumped_this_frame == 0) {
+        poll_vita_input(env);
+        present_vita_frame_ex(env, 0);
+    } else if (env->vblank_pumped_this_frame == 1 && g_fps_mode == 60u && g_gamestate == 1) {
+        /* Interpolated 60 FPS midpoint frame (reuses primary 2D textures for ~0.4ms RN!) */
+        uint64_t now = sceKernelGetProcessTimeWide();
+        if (g_tick_t0_us == 0 || (now - g_tick_t0_us) < 28000ULL) {
+            poll_vita_input(env);
+            present_vita_frame_ex(env, 1);
+        }
+        uint64_t tw0 = sceKernelGetProcessTimeWide();
+        if (g_tick_t0_us != 0 && (tw0 - g_tick_t0_us) < 30000ULL) {
+            sceDisplayWaitVblankStart();
+            if (sceKernelGetProcessTimeWide() - g_tick_t0_us < 30000ULL) {
+                sceDisplayWaitVblankStart();
+            }
+        }
+        uint64_t tw_end = sceKernelGetProcessTimeWide();
+        g_tick_t0_us = tw_end;
+        g_pres_us_frame += (uint32_t)(tw_end - tw0);
+    } else {
+        /* Lock authentic 30.0 Hz pacing (max 2 VBlanks = 33.33ms, 30ms threshold avoids both 34fps & 20fps!) */
+        uint64_t tw0 = sceKernelGetProcessTimeWide();
+        if (g_tick_t0_us != 0 && (tw0 - g_tick_t0_us) < 30000ULL) {
+            sceDisplayWaitVblankStart();
+            if (sceKernelGetProcessTimeWide() - g_tick_t0_us < 30000ULL) {
+                sceDisplayWaitVblankStart();
+            }
+        }
+        uint64_t tw_end = sceKernelGetProcessTimeWide();
+        g_tick_t0_us = tw_end;
+        g_pres_us_frame += (uint32_t)(tw_end - tw0);
+        env->frame_count++;
+    }
+    env->vblank_pumped_this_frame++;
+}
+
+static uint64_t ds_ticks(struct w2c_env *env) {
+    uint64_t now_us = sceKernelGetProcessTimeWide();
+    uint64_t elapsed = (now_us >= env->t0_us) ? (now_us - env->t0_us) : 0ULL;
+    return (elapsed * 523656ULL) / 1000000ULL;
+}
+
+u32 w2c_env_psz_host_get_ticks_lo(struct w2c_env *env) { return (u32)(ds_ticks(env) & 0xffffffffULL); }
+u32 w2c_env_psz_host_get_ticks_hi(struct w2c_env *env) { return (u32)(ds_ticks(env) >> 32); }
+
+u32 w2c_env_psz_host_fs_open(struct w2c_env *env, u32 path_ptr) {
+    const char *rel = (const char *)mem_ptr(env, path_ptr);
+    if (!rel) return (u32)-1;
+    while (*rel == '/') rel++;
+    int fid = nds_fnt_find_file_id(env, rel);
+    if (fid < 0) return (u32)-1;
+    uint32_t fs = 0, fsz = 0;
+    if (!rom_fid_bounds(env, (uint32_t)fid, &fs, &fsz)) return (u32)-1;
+    env->rom_seek_pos = 0;
+    return 0x40000000u | (uint32_t)fid;
+}
+u32 w2c_env_psz_host_fs_open_by_id(struct w2c_env *env, u32 file_id) {
+    uint32_t fs = 0, fsz = 0;
+    if (!rom_fid_bounds(env, file_id, &fs, &fsz)) return (u32)-1;
+    env->rom_seek_pos = 0;
+    return 0x40000000u | file_id;
+}
+u32 w2c_env_psz_host_fs_close(struct w2c_env *env, u32 handle) {
+    (void)env;
+    return (handle & 0x40000000u) ? 1u : 0u;
+}
+u32 w2c_env_psz_host_fs_read(struct w2c_env *env, u32 handle, u32 dst_ptr, u32 len) {
+    uint8_t *dst = mem_ptr(env, dst_ptr);
+    if (!dst || !(handle & 0x40000000u)) return (u32)-1;
+    uint32_t fstart = 0, fsize = 0;
+    if (!rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize)) return (u32)-1;
+    if (env->rom_seek_pos >= fsize) return 0;
+    uint32_t avail = fsize - env->rom_seek_pos;
+    uint32_t to_read = (len < avail) ? len : avail;
+    int got = vita_rom_read(env, fstart + env->rom_seek_pos, dst, to_read);
+    env->rom_seek_pos += (uint32_t)got;
+    return (u32)got;
+}
+u32 w2c_env_psz_host_fs_seek(struct w2c_env *env, u32 handle, u32 off, u32 mode) {
+    int32_t soff = (int32_t)off;
+    if (!(handle & 0x40000000u)) return 0;
+    uint32_t fstart = 0, fsize = 0;
+    if (!rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize)) return 0;
+    int64_t np = env->rom_seek_pos;
+    if (mode == 0) np = soff;
+    else if (mode == 1) np += soff;
+    else if (mode == 2) np = (int64_t)fsize + soff;
+    if (np < 0) np = 0;
+    if (np > (int64_t)fsize) np = fsize;
+    env->rom_seek_pos = (uint32_t)np;
+    return 1;
+}
+u32 w2c_env_psz_host_fs_size(struct w2c_env *env, u32 handle) {
+    if (!(handle & 0x40000000u)) return 0;
+    uint32_t fstart = 0, fsize = 0;
+    return rom_fid_bounds(env, handle & 0x3fffffffu, &fstart, &fsize) ? fsize : 0u;
+}
+u32 w2c_env_psz_host_fs_tell(struct w2c_env *env, u32 handle) {
+    return (handle & 0x40000000u) ? env->rom_seek_pos : 0u;
+}
+u32 w2c_env_psz_host_debug_flags(struct w2c_env *env) { (void)env; return 0; }
+u32 w2c_env_psz_host_overlay_load(struct w2c_env *env, u32 ov_id) { (void)env; (void)ov_id; return 1; }
+
+u32 w2c_env_psz_host_save_read(struct w2c_env *env, u32 off, u32 dst_ptr, u32 len) {
+    if (off >= SAVE_BYTES) return 0;
+    if (off + len > SAVE_BYTES) len = SAVE_BYTES - off;
+    uint8_t *dst = mem_ptr(env, dst_ptr);
+    if (!dst) return 0;
+    memcpy(dst, g_save_buf + off, len);
+    return len;
+}
+u32 w2c_env_psz_host_save_write(struct w2c_env *env, u32 off, u32 src_ptr, u32 len) {
+    if (off >= SAVE_BYTES) return 0;
+    if (off + len > SAVE_BYTES) len = SAVE_BYTES - off;
+    const uint8_t *src = mem_ptr(env, src_ptr);
+    if (!src) return 0;
+    memcpy(g_save_buf + off, src, len);
+    g_save_dirty = 15; /* Coalesce burst EEPROM chunk writes into one single SD flush */
+    return len;
+}
+u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
+    uint8_t *p = mem_ptr(env, out_ptr);
+    if (!p) return 0;
+    uint16_t vals[4] = { env->touch_x, env->touch_y, env->touch_down, 0 };
+    memcpy(p, vals, sizeof(vals));
+    return env->touch_down;
+}
+
+/* Netplay stubs (offline-first Vita build) */
+u32  w2c_env_psz_host_net_host(struct w2c_env *e, u32 beacon_ptr, u32 beacon_len) {
+    const uint8_t *b = beacon_ptr ? mem_ptr(e, beacon_ptr) : NULL;
+    return (u32)vita_ws_host(b, beacon_len);
+}
+u32  w2c_env_psz_host_net_scan(struct w2c_env *e) {
+    (void)e;
+    return (u32)vita_ws_scan();
+}
+u32  w2c_env_psz_host_net_join(struct w2c_env *e, u32 room_idx) {
+    (void)e;
+    return (u32)vita_ws_join(room_idx);
+}
+void w2c_env_psz_host_net_disconnect(struct w2c_env *e) {
+    (void)e;
+    vita_ws_disconnect();
+}
+void w2c_env_psz_host_net_set_entry(struct w2c_env *e, u32 allow) {
+    (void)e;
+    vita_ws_set_entry(allow != 0u);
+}
+u32  w2c_env_psz_host_net_send(struct w2c_env *e, u32 buf_ptr, u32 len) {
+    const uint8_t *p = buf_ptr ? mem_ptr(e, buf_ptr) : NULL;
+    return (u32)vita_ws_send_binary(p, len);
+}
+u32  w2c_env_psz_host_net_poll(struct w2c_env *e, u32 out_ptr, u32 max_len) {
+    uint8_t *dst = out_ptr ? mem_ptr(e, out_ptr) : NULL;
+    return (u32)vita_ws_poll_event(dst, max_len);
+}
+
+/* ---- Audio Host Imports (mutex-guarded with Vita SceAudioOut thread) ---- */
+static void aud_lock(void)   { if (g_aud_mtx >= 0) sceKernelLockMutex(g_aud_mtx, 1, NULL); }
+static void aud_unlock(void) { if (g_aud_mtx >= 0) sceKernelUnlockMutex(g_aud_mtx, 1); }
+
+void w2c_env_psz_host_snd_init(struct w2c_env *env) { (void)env; aud_lock(); psz_audio_init_state(); aud_unlock(); }
+
+u32 w2c_env_psz_host_snd_open_sdat(struct w2c_env *env, u32 slot, u32 path_ptr) {
+    const char *raw = (const char *)mem_ptr(env, path_ptr);
+    if (!raw || slot >= PSZ_AUDIO_MAX_SDATS) return 0;
+    const char *path = raw;
+    if (path[0] == 'r' && path[1] == 'o' && path[2] == 'm' && path[3] == ':') path += 4;
+    while (*path == '/') path++;
+    int fid = nds_fnt_find_file_id(env, path);
+    uint32_t fo = 0, fl = 0;
+    if (fid < 0 || !rom_fid_bounds(env, (uint32_t)fid, &fo, &fl) || fl < 64) return 0;
+    uint8_t *buf = (uint8_t *)malloc(fl);
+    if (!buf) return 0;
+    vita_rom_read(env, fo, buf, fl);
+    aud_lock();
+    int ok = psz_audio_load_sdat_mem((int)slot, path, buf, fl, 1);
+    aud_unlock();
+    if (!ok) free(buf);
+    return ok ? 1u : 0u;
+}
+void w2c_env_psz_host_snd_select_sdat(struct w2c_env *e, u32 s) { (void)e; aud_lock(); if (s < PSZ_AUDIO_MAX_SDATS) g_audio.cur_sdat = (int)s; aud_unlock(); }
+u32  w2c_env_psz_host_snd_play_seq(struct w2c_env *e, u32 h, u32 n) { (void)e; aud_lock(); int r = psz_audio_start_seq(h, n); aud_unlock(); return (u32)r; }
+u32  w2c_env_psz_host_snd_play_seqarc(struct w2c_env *e, u32 h, u32 a, u32 i) { (void)e; aud_lock(); int r = psz_audio_start_seqarc(h, a, i); aud_unlock(); return (u32)r; }
+u32  w2c_env_psz_host_snd_play_strm(struct w2c_env *e, u32 h, u32 n, u32 p) { (void)e; aud_lock(); int r = psz_audio_start_strm(h, n, p); aud_unlock(); return (u32)r; }
+void w2c_env_psz_host_snd_stop(struct w2c_env *e, u32 h, u32 f) { (void)e; aud_lock(); psz_audio_stop_handle(h, (int)f); aud_unlock(); }
+void w2c_env_psz_host_snd_stop_all(struct w2c_env *e, u32 f) { (void)e; aud_lock(); psz_audio_stop_all((int)f); aud_unlock(); }
+void w2c_env_psz_host_snd_set_vol(struct w2c_env *e, u32 h, u32 v, u32 f) { (void)e; aud_lock(); if ((int)f > 0) psz_audio_move_vol(h, (int)v, (int)f); else psz_audio_set_vol(h, (int)v); aud_unlock(); }
+void w2c_env_psz_host_snd_set_pan(struct w2c_env *e, u32 h, u32 m, u32 p) { (void)e; aud_lock(); psz_audio_set_pan(h, m, (int)(int32_t)p); aud_unlock(); }
+void w2c_env_psz_host_snd_set_master_vol(struct w2c_env *e, u32 v) { (void)e; aud_lock(); int iv = (int)v; if (iv < 0) iv = 0; if (iv > 127) iv = 127; g_audio.master_vol = (float)iv / 127.0f; aud_unlock(); }
+u32  w2c_env_psz_host_snd_is_active(struct w2c_env *e, u32 h) { (void)e; aud_lock(); u32 r = (u32)psz_audio_is_active(h); aud_unlock(); return r; }
+u32  w2c_env_psz_host_snd_var(struct w2c_env *e, u32 h, u32 v, u32 w, u32 x) {
+    (void)e;
+    aud_lock();
+    u32 r = 0u;
+    if (w) psz_audio_write_var(h, (int)v, (int16_t)x);
+    else   r = (u32)(int32_t)psz_audio_read_var(h, (int)v);
+    aud_unlock();
+    return r;
+}
+u32  w2c_env_psz_host_fps_mode(struct w2c_env *e) { (void)e; return 30u; }
+
+static int vita_audio_thread(SceSize args, void *argp) {
+    (void)args; (void)argp;
+    /* SCE_AUDIO_OUT_PORT_TYPE_MAIN natively runs at 48000 Hz (matches PSZ_AUDIO_RATE=48000!) */
+    int port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN, AUDIO_SAMPLES, PSZ_AUDIO_RATE, SCE_AUDIO_OUT_MODE_STEREO);
+    if (port < 0) {
+        char buf[96];
+        snprintf(buf, sizeof(buf), "[audio] sceAudioOutOpenPort failed: 0x%08x\n", (unsigned)port);
+        psz_vita_log(buf);
+        return 0;
+    }
+    psz_vita_log("[audio] sceAudioOutOpenPort MAIN 48000Hz stereo OK\n");
+    int vols[2] = { SCE_AUDIO_VOLUME_0DB, SCE_AUDIO_VOLUME_0DB };
+    sceAudioOutSetVolume(port, SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH, vols);
+    int bi = 0;
+    while (g_running) {
+        uint64_t t0 = sceKernelGetProcessTimeWide();
+        aud_lock();
+        psz_audio_mix_s16(g_aud_pcm[bi], AUDIO_SAMPLES);
+        aud_unlock();
+        uint32_t dt = (uint32_t)(sceKernelGetProcessTimeWide() - t0);
+        g_aud_mix_us_avg = g_aud_callbacks ? ((g_aud_mix_us_avg * 7u + dt) >> 3) : dt;
+        g_aud_callbacks++;
+        sceAudioOutOutput(port, g_aud_pcm[bi]);
+        bi ^= 1;
+    }
+    sceAudioOutReleasePort(port);
+    return 0;
+}
+
+/* ---- ROM Auto-Discovery + Setup Screen ---- */
+static int check_rom_path(const char *path, SceUID *fd_out, uint32_t *sz_out) {
+    SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+    if (fd < 0) return 0;
+    uint8_t hdr[0x20];
+    int got = sceIoRead(fd, hdr, sizeof(hdr));
+    if (got < 0x10 || memcmp(hdr + 0x0c, "C24E", 4) != 0) {
+        sceIoClose(fd);
+        return 0;
+    }
+    SceOff sz = sceIoLseek(fd, 0, SCE_SEEK_END);
+    sceIoLseek(fd, 0, SCE_SEEK_SET);
+    if (sz < 0x100000) { sceIoClose(fd); return 0; }
+    *fd_out = fd;
+    *sz_out = (uint32_t)sz;
+    return 1;
+}
+
+static int find_rom_on_vita(SceUID *fd_out, uint32_t *sz_out, char *found_path, size_t path_cap) {
+    static const char *kCands[] = {
+        "ux0:data/psz/psz-us.nds",
+        "ux0:data/psz/Phantasy Star 0 (USA).nds",
+        "ux0:data/psz/psz.nds",
+        "app0:psz-us.nds"
+    };
+    for (int i = 0; i < 4; i++) {
+        if (check_rom_path(kCands[i], fd_out, sz_out)) {
+            snprintf(found_path, path_cap, "%s", kCands[i]);
+            return 1;
+        }
+    }
+    SceUID dfd = sceIoDopen(PSZ_DATA_DIR);
+    if (dfd >= 0) {
+        SceIoDirent ent;
+        memset(&ent, 0, sizeof(ent));
+        while (sceIoDread(dfd, &ent) > 0) {
+            size_t nl = strlen(ent.d_name);
+            if (nl > 4 && nds_ci_eq(ent.d_name + nl - 4, ".nds", 4)) {
+                char full[512];
+                snprintf(full, sizeof(full), "%s/%s", PSZ_DATA_DIR, ent.d_name);
+                if (check_rom_path(full, fd_out, sz_out)) {
+                    sceIoDclose(dfd);
+                    snprintf(found_path, path_cap, "%s", full);
+                    return 1;
+                }
+            }
+            memset(&ent, 0, sizeof(ent));
+        }
+        sceIoDclose(dfd);
+    }
+    return 0;
+}
+
+static void show_status_screen(const char *title, const char *l1, const char *l2, const char *l3, const char *hint) {
+    uint32_t slot = g_gxm.back_idx;
+    ensure_studio_bg_tex(slot, 0);
+    gxm_begin_frame(0.75f, 0.85f, 0.93f, 1.0f);
+    gxm_push_2d_quad(&g_gxm.bg_tex[slot], 0, 0, 0, (float)VITA_W, (float)VITA_H,
+                     0.0f, 0.0f, 340.0f / 344.0f, 1.0f, 0xffffffffu);
+    draw_psz_win(NULL, 140, 120, 680, 290, title);
+    fb_fill_rect(NULL, 158, 174, 644, 172, 255, 255, 255, 224);
+    fb_draw_rect(NULL, 158, 174, 644, 172, 150, 180, 210, 220);
+    if (l1) fb_draw_text(NULL, 176, 198, 2, 20, 36, 62, 255, l1);
+    if (l2) fb_draw_text(NULL, 176, 240, 2, 42, 82, 130, 255, l2);
+    if (l3) fb_draw_text(NULL, 176, 286, 2, 58, 74, 96, 255, l3);
+    if (hint) draw_hint_bar(NULL, hint);
+    if (g_pending_shot_tag) {
+        const char *tag = g_pending_shot_tag;
+        g_pending_shot_tag = NULL;
+        gxm_end_frame_ex(1);
+        vita_dump_fb_raw_now(tag);
+    } else {
+        gxm_end_frame();
+    }
+}
+
+static int boot_psz_from_rom(SceUID rom_fd, uint32_t rom_size) {
+    memset(&g_env, 0, sizeof(g_env));
+    memset(&g_game_inst, 0, sizeof(g_game_inst));
+    g_env.game = &g_game_inst;
+    g_env.rom_fd = rom_fd;
+    g_env.rom_size = rom_size;
+    g_env.cur_keyinput = 0x03ffu;
+    g_env.cur_keyxy = 0x2c00u;
+    g_env.t0_us = sceKernelGetProcessTimeWide();
+
+    vita_cfg_load();
+    vita_save_load();
+    wasm_rt_init();
+    gx_init();
+    gx_set_viewport_mode((int)g_res_scale, (int)g_base_w);
+    wasm2c_psz__game_instantiate(&g_game_inst, &g_env);
+    wasm_rt_memory_t *m = w2c_psz__game_memory(&g_game_inst);
+
+    uint8_t hdr[0x170];
+    vita_rom_read(&g_env, 0u, hdr, sizeof(hdr));
+    if (memcmp(hdr + 0x0c, "C24E", 4) != 0) return -2;
+    memcpy(m->data + DS_HEADER_BASE, hdr, sizeof(hdr));
+
+    uint32_t arm9_off  = rd32(hdr, 0x20);
+    uint32_t arm9_ram  = rd32(hdr, 0x28);
+    uint32_t arm9_size = rd32(hdr, 0x2c);
+    g_env.fnt_off      = rd32(hdr, 0x40);
+    g_env.fnt_sz       = rd32(hdr, 0x44);
+    g_env.fat_off      = rd32(hdr, 0x48);
+    g_env.fat_sz       = rd32(hdr, 0x4c);
+    uint32_t ov9_off   = rd32(hdr, 0x50);
+    uint32_t ov9_sz    = rd32(hdr, 0x54);
+    uint32_t num_ov    = ov9_sz / 32u;
+
+    if (g_env.fnt_sz > MAX_FNT_BYTES || g_env.fat_sz > MAX_FAT_BYTES) return -3;
+    vita_rom_read(&g_env, g_env.fnt_off, g_fnt_buf, g_env.fnt_sz);
+    vita_rom_read(&g_env, g_env.fat_off, g_fat_buf, g_env.fat_sz);
+
+    /* BLZ-decompress ARM9 into arena 0 */
+    u32 a0_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
+    u32 a0_rsz = w2c_psz__game_psz_port_arena_rom_size(&g_game_inst, 0);
+    u32 a0_tsz = w2c_psz__game_psz_port_arena_total_size(&g_game_inst, 0);
+    memset(m->data + a0_ptr, 0, a0_tsz);
+    uint8_t *raw_arm9 = (uint8_t *)malloc(arm9_size);
+    if (!raw_arm9) return -4;
+    vita_rom_read(&g_env, arm9_off, raw_arm9, arm9_size);
+    uint32_t comp_end = 0;
+    for (uint32_t k = 0x20; k + 0x20 < arm9_size && k < 0x4000; k += 4) {
+        if (rd32(raw_arm9, k) == 0xdec00621u) { comp_end = rd32(raw_arm9, k - 0x10); break; }
+    }
+    size_t dec_len = arm9_size;
+    uint8_t *dec_arm9 = raw_arm9;
+    if (comp_end > arm9_ram) {
+        size_t clen = ((comp_end - arm9_ram) <= arm9_size) ? (size_t)(comp_end - arm9_ram) : (size_t)arm9_size;
+        dec_arm9 = blz_decompress(raw_arm9, clen, &dec_len);
+    }
+    if (!dec_arm9 || dec_len < a0_rsz || a0_rsz > a0_tsz) {
+        if (dec_arm9 && dec_arm9 != raw_arm9) free(dec_arm9);
+        free(raw_arm9);
+        return -5;
+    }
+    memcpy(m->data + a0_ptr, dec_arm9, a0_rsz);
+    if (dec_arm9 != raw_arm9) free(dec_arm9);
+    free(raw_arm9);
+    w2c_psz__game_psz_port_set_arena_meta(&g_game_inst, 0u, a0_rsz, a0_tsz - a0_rsz, 0u, 0u);
+
+    /* BLZ-decompress all 32 overlays -> arenas 1..32 */
+    uint8_t ov_tbl[32 * 32];
+    if (num_ov > 32) num_ov = 32;
+    vita_rom_read(&g_env, ov9_off, ov_tbl, num_ov * 32u);
+    u32 count = w2c_psz__game_psz_port_arena_count(&g_game_inst);
+    for (uint32_t i = 0; i < num_ov && (i + 1u) < count; i++) {
+        uint32_t oid    = rd32(ov_tbl, i * 32u + 0);
+        uint32_t rsz    = rd32(ov_tbl, i * 32u + 8);
+        uint32_t bsz    = rd32(ov_tbl, i * 32u + 12);
+        uint32_t ctor_s = rd32(ov_tbl, i * 32u + 16);
+        uint32_t ctor_e = rd32(ov_tbl, i * 32u + 20);
+        uint32_t fid    = rd32(ov_tbl, i * 32u + 24);
+        uint32_t flags  = rd32(ov_tbl, i * 32u + 28);
+        if (oid + 1u >= count) continue;
+        u32 ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, oid + 1u);
+        u32 tsz = w2c_psz__game_psz_port_arena_total_size(&g_game_inst, oid + 1u);
+        if ((uint64_t)rsz + bsz > tsz) return -6;
+        memset(m->data + ptr, 0, tsz);
+        uint32_t fo = 0, raw_len = 0;
+        if (!rom_fid_bounds(&g_env, fid, &fo, &raw_len)) return -7;
+        uint8_t *raw_ov = (uint8_t *)malloc(raw_len);
+        if (!raw_ov) return -8;
+        vita_rom_read(&g_env, fo, raw_ov, raw_len);
+        if (flags & 0x01000000u) {
+            uint32_t csz = flags & 0x00ffffffu;
+            size_t dlen = 0;
+            uint8_t *dec = blz_decompress(raw_ov, csz <= raw_len ? csz : raw_len, &dlen);
+            if (!dec || dlen < rsz) { if (dec) free(dec); free(raw_ov); return -9; }
+            memcpy(m->data + ptr, dec, rsz);
+            free(dec);
+        } else {
+            memcpy(m->data + ptr, raw_ov, rsz <= raw_len ? rsz : raw_len);
+        }
+        free(raw_ov);
+        w2c_psz__game_psz_port_set_arena_meta(&g_game_inst, oid + 1u, rsz, bsz, ctor_s, ctor_e);
+    }
+
+    m->data[DS_IO_BASE + 0x304 + 0] = 0x0f;
+    m->data[DS_IO_BASE + 0x304 + 1] = 0x82;
+    m->data[DS_KEYINPUT_ADDR + 0] = 0xff;
+    m->data[DS_KEYINPUT_ADDR + 1] = 0x03;
+    m->data[DS_KEYXY_ADDR + 0] = 0x00;
+    m->data[DS_KEYXY_ADDR + 1] = 0x2c;
+
+    w2c_psz__game_psz_port_apply_relocs(&g_game_inst);
+    g_arm9_ptr = w2c_psz__game_psz_port_arena_ptr(&g_game_inst, 0);
+    /* Seed DS hardware entropy (SysWork RTC/MAC/VBlank + Timer0 + VCOUNT) BEFORE psz_boot_init
+     * so initial global RNG (FUN_020c1450) and every field run (FUN_02078158) randomize cleanly! */
+    if (!g_autotest_active) {
+        psz_ds_update_entropy(m->data, (uint64_t)time(NULL), sceKernelGetProcessTimeWide(), 0u, 1);
+    }
+    psz_vita_log("[vita] Relocations applied; booting Phantasy Star Zero...\n");
+    u32 ok = w2c_psz__game_psz_boot_init(&g_game_inst);
+    return (ok == 1u) ? 1 : -10;
+}
+
+int main(int argc, char *argv[]) {
+    (void)argc; (void)argv;
+    scePowerSetArmClockFrequency(444);
+    scePowerSetBusClockFrequency(222);
+    scePowerSetGpuClockFrequency(222);
+    scePowerSetGpuXbarClockFrequency(166);
+    sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
+    sceIoMkdir("ux0:data", 0777);
+    sceIoMkdir(PSZ_DATA_DIR, 0777);
+    {
+        SceUID afd = sceIoOpen("ux0:data/psz/vita_autotest.txt", SCE_O_RDONLY, 0);
+        if (afd >= 0) {
+            sceIoClose(afd);
+            g_autotest_active = 1;
+            psz_vita_log("[autotest] Enabled via ux0:data/psz/vita_autotest.txt\n");
+        }
+    }
+
+    /* Initialize hardware SceGxm 960x544 3D + 2D GPU renderer */
+    int gxm_rc = vita_gxm_init(k_font5x7);
+    if (gxm_rc < 0) {
+        char buf[96];
+        snprintf(buf, sizeof(buf), "[ERROR] vita_gxm_init failed: %d\n", gxm_rc);
+        psz_vita_log(buf);
+        sceKernelExitProcess(1);
+    }
+    psz_vita_log("[gxm] Hardware SceGxm 960x544 3D+2D renderer initialized OK\n");
+
+    SceUID rom_fd = -1;
+    uint32_t rom_size = 0;
+    char rom_path[512] = "";
+    while (!find_rom_on_vita(&rom_fd, &rom_size, rom_path, sizeof(rom_path))) {
+        show_status_screen("PHANTASY STAR ZERO - BYO ROM REQUIRED",
+                           "COPY PHANTASY STAR 0 (USA).NDS TO:",
+                           "UX0:DATA/PSZ/PSZ-US.NDS",
+                           "REQUIRES USA RETAIL DUMP (GAME CODE C24E)",
+                           "X: RETRY SCAN     O: EXIT TO LIVEAREA");
+        SceCtrlData pad;
+        memset(&pad, 0, sizeof(pad));
+        sceCtrlPeekBufferPositive(0, &pad, 1);
+        if (pad.buttons & SCE_CTRL_CIRCLE) sceKernelExitProcess(0);
+        if (pad.buttons & SCE_CTRL_CROSS) sceKernelDelayThread(250000);
+    }
+
+    show_status_screen("PHANTASY STAR ZERO - LOADING",
+                       "DECOMPRESSING ARM9 + 32 OVERLAYS...",
+                       rom_path,
+                       "SINGLE-SCREEN PS VITA EDITION V0.6.0",
+                       "PLEASE WAIT...");
+
+    g_aud_mtx = sceKernelCreateMutex("psz_aud_mtx", 0, 0, NULL);
+    int boot_rc = boot_psz_from_rom(rom_fd, rom_size);
+    if (boot_rc != 1) {
+        char err[64];
+        snprintf(err, sizeof(err), "BOOT FAILED (ERROR CODE %d)", boot_rc);
+        psz_vita_log(err);
+        for (int i = 0; i < 240; i++) {
+            show_status_screen("BOOT ERROR", err, rom_path, "CHECK UX0:DATA/PSZ/PSZ_VITA.LOG", "O: EXIT");
+            SceCtrlData pad;
+            sceCtrlPeekBufferPositive(0, &pad, 1);
+            if (pad.buttons & SCE_CTRL_CIRCLE) break;
+        }
+        sceKernelExitProcess(2);
+    }
+
+    /* Start 44.1 kHz stereo audio synthesizer thread at elevated priority (0x40) pinned to CPU core 1 */
+    g_aud_thread = sceKernelCreateThread("psz_audio", vita_audio_thread, 0x40, 0x20000, 0, SCE_KERNEL_CPU_MASK_USER_1, NULL);
+    if (g_aud_thread >= 0) sceKernelStartThread(g_aud_thread, 0, NULL);
+
+    while (g_running) {
+        uint64_t tf0 = sceKernelGetProcessTimeWide();
+        g_gx_us_frame = 0;
+        g_pres_us_frame = 0;
+        g_env.vblank_pumped_this_frame = 0;
+        u32 cont = w2c_psz__game_psz_boot_frame(&g_game_inst);
+        if (!g_env.vblank_pumped_this_frame) {
+            poll_vita_input(&g_env);
+            present_vita_frame(&g_env);
+        }
+        uint32_t tot = (uint32_t)(sceKernelGetProcessTimeWide() - tf0);
+        uint32_t non_game = g_gx_us_frame + g_pres_us_frame;
+        uint32_t gmu = (tot > non_game) ? (tot - non_game) : 0u;
+        g_game_us_avg = g_game_us_avg ? ((g_game_us_avg * 7u + gmu) >> 3) : gmu;
+        g_gx_us_avg   = g_gx_us_avg   ? ((g_gx_us_avg * 7u + g_gx_us_frame) >> 3) : g_gx_us_frame;
+        if (!cont) break;
+    }
+
+    g_running = 0;
+    vita_save_flush();
+    if (g_aud_thread >= 0) sceKernelWaitThreadEnd(g_aud_thread, NULL, NULL);
+    if (rom_fd >= 0) sceIoClose(rom_fd);
+    vita_gxm_shutdown();
+    sceKernelExitProcess(0);
+    return 0;
+}

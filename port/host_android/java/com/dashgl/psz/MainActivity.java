@@ -3,16 +3,19 @@ package com.dashgl.psz;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.view.Gravity;
@@ -30,11 +33,66 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int REQ_PICK_ROM = 1001;
     private static final int DS_W = 256;
+    private static final int DS_WIDE_16_10_W = 308;
+    private static final int DS_WIDE_W = 342;
+    private static final int DS_WIDE_21_9_W = 448;
     private static final int DS_H = 192;
+    private static final float VW = 960f;
+    private static final float VH = 544f;
+    private static final String[] ASPECT_LABELS = {"Fit to Device", "4:3", "16:10", "16:9", "21:9"};
+
+    private static final String[] CLASS_NAMES = {
+            "HUmar", "HUmarl", "RAmar", "RAmarl", "FOmar", "FOmarl",
+            "HUnewm", "HUnewearl", "FOnewm", "FOnewearl",
+            "HUcast", "HUcaseal", "RAcast", "RAcaseal"
+    };
+    private static final String[] CLASS_RACE = {
+            "Human", "Human", "Human", "Human", "Human", "Human",
+            "Newman", "Newman", "Newman", "Newman",
+            "CAST", "CAST", "CAST", "CAST"
+    };
+    private static final String[] CLASS_ARCH = {
+            "Male Hunter", "Female Hunter", "Male Ranger", "Female Ranger", "Male Force", "Female Force",
+            "Male Hunter", "Female Hunter", "Male Force", "Female Force",
+            "Male Hunter", "Female Hunter", "Male Ranger", "Female Ranger"
+    };
+    private static final String[] RACE_NAMES = {"Human", "CAST", "Newman"};
+    private static final String[] RACE_DESC = {
+            "Well-balanced pioneers adaptable to Hunter, Ranger, or Force.",
+            "Artificial life forms with HP auto-recovery and tactical traps.",
+            "Lunar specialists with PP auto-recovery and high Technique power."
+    };
+    private static final String[] RACE_PERK = {
+            "6 Classes  |  Material Cap: 100  |  Balanced Stats & Techs",
+            "4 Classes  |  Material Cap: 80   |  HP Regen & Traps",
+            "4 Classes  |  Material Cap: 80   |  PP Regen & High EVP/MST"
+    };
+    private static final int[][] RACE_CLASSES = {
+            {0, 1, 2, 3, 4, 5},
+            {10, 11, 12, 13},
+            {6, 7, 8, 9}
+    };
+    private static final String[][] SM_META = {
+            {"Equip",           "Equip weapons, armor, units, and mags."},
+            {"Items",           "Use consumables and manage carried items."},
+            {"Palette",         "Customize the 6-slot Action Palette."},
+            {"Mags",            "Feed and inspect your partner Mag."},
+            {"Techs",           "View learned Photon Techniques."},
+            {"Quest",           "View current quest objectives or abandon."},
+            {"Quest Info",      "Check active quest details and target."},
+            {"Abandon Quest",   "Cancel current quest and return to city."},
+            {"Event",           "View personal story event options."},
+            {"Party",           "Manage party and wireless connections."},
+            {"System",          "Save game progress or return to title."},
+            {"Save",            "Save your current character progress."},
+            {"Return to Title", "Save and return to the Title Screen."}
+    };
 
     static {
         System.loadLibrary("psz");
@@ -42,10 +100,17 @@ public class MainActivity extends Activity {
 
     private native int nativeInit(String romPath, String savePath);
     private native void nativeSetScale(int scale);
+    private native void nativeSetBaseWidth(int baseW);
+    private native void nativeSetWidescreen(int ws);
+    private native void nativeSetSingleMode(int singleMode, int singleSwapped);
+    private native void nativeSetFpsMode(int fps);
     private native int nativeGetSwapLcd();
+    private native void nativeSetAnalog(int lx, int ly, int rx);
     private native int nativeStepFrame(int keyLo, int keyXy, int touchX, int touchY, int touchDown,
                                        Bitmap eng0Bmp, Bitmap eng1Bmp);
     private native int nativeCopyMidpoint(Bitmap eng0Bmp, Bitmap eng1Bmp);
+    private native void nativeCopyEng1Alpha(Bitmap eng1AlphaBmp);
+    private native int nativeGetFrontendUi(int[] outInts, byte[] outNames);
     private native int nativeAudioMix(short[] outStereo, int numFrames);
     private native void nativeShutdown();
 
@@ -60,10 +125,43 @@ public class MainActivity extends Activity {
     private volatile int padXyMask = 0;   // bits 10..11: X,Y
     private volatile int vpadLoMask = 0;
     private volatile int vpadXyMask = 0;
+    private volatile int analogLx = 0;
+    private volatile int analogLy = 0;
+    private volatile int analogRx = 0;
     private volatile int touchX = 0;
     private volatile int touchY = 0;
     private volatile int touchDown = 0;
     private volatile boolean showOverlay = true;
+    private volatile boolean hasPhysicalGamepad = false;
+    private volatile boolean singleScreen = true;
+    private volatile int aspectMode = 0; // 0=Fit to Device, 1=4:3, 2=16:10, 3=16:9, 4=21:9
+    private volatile boolean singleSwapped = false;
+    private volatile boolean confirmSouth = false; // false = East/B confirms (DS/Nintendo), true = South/A confirms (Xbox)
+    private volatile boolean showFps = false;
+    private volatile int fpsMode = 60;
+    private volatile int psoInfoPage = 0;
+    private volatile int optCursor = 0;
+    private volatile int optExitFrames = 0;
+    private volatile int pulseLoMask = 0;
+    private volatile int pulseXyMask = 0;
+    private volatile int pulseFrames = 0;
+    private volatile int curGs = -1;
+    private volatile int curHudId = -1;
+    private volatile int optStickPrev = 0;
+
+    private static boolean detectPhysicalGamepad() {
+        int[] ids = InputDevice.getDeviceIds();
+        for (int id : ids) {
+            InputDevice dev = InputDevice.getDevice(id);
+            if (dev == null) continue;
+            int src = dev.getSources();
+            if (((src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD)
+                    || ((src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,8 +169,29 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemUi();
 
+        SharedPreferences prefs = getSharedPreferences("psz_prefs", MODE_PRIVATE);
+        singleScreen = prefs.getBoolean("single_screen", true);
+        aspectMode = prefs.getInt("aspect_mode", 0);
+        confirmSouth = prefs.getBoolean("confirm_south", false);
+        showFps = prefs.getBoolean("show_fps", false);
+        fpsMode = prefs.getInt("fps_mode", 60);
+        hasPhysicalGamepad = detectPhysicalGamepad();
+        showOverlay = !hasPhysicalGamepad;
+
         romFile = new File(getFilesDir(), "psz-us.nds");
         saveFile = new File(getFilesDir(), "psz_save.sav");
+        if (!romFile.isFile() || romFile.length() < 0x100000) {
+            File extDir = getExternalFilesDir(null);
+            if (extDir != null) {
+                File extRom = new File(extDir, "psz-us.nds");
+                if (!extRom.isFile() || extRom.length() < 0x100000) {
+                    extRom = new File(extDir, "Phantasy Star 0 (USA).nds");
+                }
+                if (extRom.isFile() && extRom.length() >= 0x100000) {
+                    romFile = extRom;
+                }
+            }
+        }
 
         if (romFile.isFile() && romFile.length() >= 0x100000) {
             startGame();
@@ -80,6 +199,16 @@ public class MainActivity extends Activity {
             showSetupUi("Select your legally obtained Phantasy Star 0 (USA).nds ROM (game code C24E).\n"
                     + "It will be verified and stored inside the app so future launches boot straight in.");
         }
+    }
+
+    private void savePrefs() {
+        getSharedPreferences("psz_prefs", MODE_PRIVATE).edit()
+                .putBoolean("single_screen", singleScreen)
+                .putInt("aspect_mode", aspectMode)
+                .putBoolean("confirm_south", confirmSouth)
+                .putBoolean("show_fps", showFps)
+                .putInt("fps_mode", fpsMode)
+                .apply();
     }
 
     private void hideSystemUi() {
@@ -100,11 +229,12 @@ public class MainActivity extends Activity {
     }
 
     private void showSetupUi(String msg) {
+        gameView = null;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
         root.setBackgroundColor(Color.rgb(11, 15, 24));
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
@@ -117,10 +247,39 @@ public class MainActivity extends Activity {
         statusView = new TextView(this);
         statusView.setText(msg);
         statusView.setTextColor(Color.rgb(180, 200, 225));
-        statusView.setTextSize(15f);
+        statusView.setTextSize(14f);
         statusView.setGravity(Gravity.CENTER);
-        statusView.setPadding(0, pad / 2, 0, pad);
+        statusView.setPadding(0, pad / 3, 0, pad / 2);
         root.addView(statusView);
+
+        Button modeBtn = new Button(this);
+        modeBtn.setText(singleScreen ? "Screen Mode: Single-Screen (Default)"
+                                     : "Screen Mode: Dual-Screen (Thor / Duo)");
+        modeBtn.setOnClickListener(v -> {
+            singleScreen = !singleScreen;
+            savePrefs();
+            modeBtn.setText(singleScreen ? "Screen Mode: Single-Screen (Default)"
+                                         : "Screen Mode: Dual-Screen (Thor / Duo)");
+        });
+        root.addView(modeBtn);
+
+        Button aspectSetupBtn = new Button(this);
+        aspectSetupBtn.setText("Aspect Ratio: " + ASPECT_LABELS[aspectMode % ASPECT_LABELS.length]);
+        aspectSetupBtn.setOnClickListener(v -> {
+            aspectMode = (aspectMode + 1) % ASPECT_LABELS.length;
+            savePrefs();
+            aspectSetupBtn.setText("Aspect Ratio: " + ASPECT_LABELS[aspectMode]);
+        });
+        root.addView(aspectSetupBtn);
+
+        Button confirmBtn = new Button(this);
+        confirmBtn.setText(confirmSouth ? "Confirm Button: South (Xbox A)" : "Confirm Button: East (Nintendo A)");
+        confirmBtn.setOnClickListener(v -> {
+            confirmSouth = !confirmSouth;
+            savePrefs();
+            confirmBtn.setText(confirmSouth ? "Confirm Button: South (Xbox A)" : "Confirm Button: East (Nintendo A)");
+        });
+        root.addView(confirmBtn);
 
         pickBtn = new Button(this);
         pickBtn.setText("Choose Phantasy Star 0 (USA).nds");
@@ -217,33 +376,100 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private void triggerOptionRow(int row, boolean isAccept) {
+        if (row == 0) {
+            if (gameView != null) gameView.cycleResScale();
+        } else if (row == 1) {
+            fpsMode = (fpsMode >= 60) ? 30 : 60;
+            nativeSetFpsMode(fpsMode);
+            savePrefs();
+        } else if (row == 2) {
+            confirmSouth = !confirmSouth;
+            savePrefs();
+        } else if (row == 3) {
+            showFps = !showFps;
+            savePrefs();
+        } else if (row == 4) {
+            showOverlay = !showOverlay;
+        } else if (row == 5 && isAccept) {
+            optExitFrames = 6;
+        }
+    }
+
     // Physical Gamepad / Keyboard mapping
-    private boolean handleKey(int keyCode, boolean down) {
+    private boolean handleKey(int keyCode, boolean down, int repeatCount) {
+        if (down && repeatCount == 0 && singleScreen && !singleSwapped) {
+            // Native Android Options menu (GS 10)
+            if (curGs == 10) {
+                boolean isAccept = confirmSouth
+                        ? (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_Z || keyCode == KeyEvent.KEYCODE_ENTER)
+                        : (keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_Z || keyCode == KeyEvent.KEYCODE_ENTER);
+                boolean isCancel = confirmSouth
+                        ? (keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_X || keyCode == KeyEvent.KEYCODE_BACK)
+                        : (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_X || keyCode == KeyEvent.KEYCODE_BACK);
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) { optCursor = (optCursor + 5) % 6; return true; }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) { optCursor = (optCursor + 1) % 6; return true; }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || isAccept) {
+                    triggerOptionRow(optCursor, isAccept);
+                    return true;
+                }
+                if (isCancel) {
+                    optExitFrames = 6;
+                    return true;
+                }
+            }
+            // Info Panel page cycle on PSO Start Menu (GS 1 HUD[1])
+            if (curGs == 1 && curHudId == 1) {
+                if (keyCode == KeyEvent.KEYCODE_BUTTON_L1 || keyCode == KeyEvent.KEYCODE_Q) {
+                    psoInfoPage = (psoInfoPage + 3) & 3;
+                } else if (keyCode == KeyEvent.KEYCODE_BUTTON_R1 || keyCode == KeyEvent.KEYCODE_W) {
+                    psoInfoPage = (psoInfoPage + 1) & 3;
+                }
+            }
+            // R3 toggles swapped bottom screen view on physical controllers
+            if (keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
+                singleSwapped = !singleSwapped;
+                return true;
+            }
+        }
+        if (singleScreen && !singleSwapped && curGs == 10) {
+            // Swallow key-up in Options so DS never gets stray confirm presses
+            if (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_B
+                    || keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                    || keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                    || keyCode == KeyEvent.KEYCODE_Z || keyCode == KeyEvent.KEYCODE_X) {
+                return true;
+            }
+        }
+
         int lo = 0, xy = 0;
         switch (keyCode) {
             case KeyEvent.KEYCODE_BUTTON_B:
-            case KeyEvent.KEYCODE_Z:            lo = 1 << 0; break; // DS A (East)
+                lo = confirmSouth ? (1 << 1) : (1 << 0); break;
             case KeyEvent.KEYCODE_BUTTON_A:
-            case KeyEvent.KEYCODE_X:            lo = 1 << 1; break; // DS B (South)
+                lo = confirmSouth ? (1 << 0) : (1 << 1); break;
+            case KeyEvent.KEYCODE_Z:            lo = 1 << 0; break;
+            case KeyEvent.KEYCODE_X:            lo = 1 << 1; break;
             case KeyEvent.KEYCODE_BUTTON_SELECT:
-            case KeyEvent.KEYCODE_SHIFT_RIGHT:  lo = 1 << 2; break; // Select
+            case KeyEvent.KEYCODE_SHIFT_RIGHT:  lo = 1 << 2; break;
             case KeyEvent.KEYCODE_BUTTON_START:
-            case KeyEvent.KEYCODE_ENTER:        lo = 1 << 3; break; // Start
+            case KeyEvent.KEYCODE_ENTER:        lo = 1 << 3; break;
             case KeyEvent.KEYCODE_DPAD_RIGHT:   lo = 1 << 4; break;
             case KeyEvent.KEYCODE_DPAD_LEFT:    lo = 1 << 5; break;
             case KeyEvent.KEYCODE_DPAD_UP:      lo = 1 << 6; break;
             case KeyEvent.KEYCODE_DPAD_DOWN:    lo = 1 << 7; break;
             case KeyEvent.KEYCODE_BUTTON_R1:
-            case KeyEvent.KEYCODE_W:            lo = 1 << 8; break; // R
+            case KeyEvent.KEYCODE_W:            lo = 1 << 8; break;
             case KeyEvent.KEYCODE_BUTTON_L1:
-            case KeyEvent.KEYCODE_Q:            lo = 1 << 9; break; // L
+            case KeyEvent.KEYCODE_Q:            lo = 1 << 9; break;
             case KeyEvent.KEYCODE_BUTTON_Y:
-            case KeyEvent.KEYCODE_S:            xy = 1 << 10; break; // DS X (North)
+            case KeyEvent.KEYCODE_S:            xy = 1 << 10; break;
             case KeyEvent.KEYCODE_BUTTON_X:
-            case KeyEvent.KEYCODE_A:            xy = 1 << 11; break; // DS Y (West)
+            case KeyEvent.KEYCODE_A:            xy = 1 << 11; break;
             default: return false;
         }
         if (down) {
+            hasPhysicalGamepad = true;
             showOverlay = false;
             padLoMask |= lo;
             padXyMask |= xy;
@@ -256,31 +482,152 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        int act = event.getAction();
-        if (act == KeyEvent.ACTION_DOWN || act == KeyEvent.ACTION_UP) {
-            if (handleKey(event.getKeyCode(), act == KeyEvent.ACTION_DOWN)) return true;
+        if (gameView != null) {
+            int act = event.getAction();
+            if (act == KeyEvent.ACTION_DOWN || act == KeyEvent.ACTION_UP) {
+                if (handleKey(event.getKeyCode(), act == KeyEvent.ACTION_DOWN, event.getRepeatCount())) return true;
+            }
         }
         return super.dispatchKeyEvent(event);
     }
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if ((event.getSource() & InputDevice.SOURCE_JOYSTICK) != 0
+        if (gameView != null && (event.getSource() & InputDevice.SOURCE_JOYSTICK) != 0
                 && event.getAction() == MotionEvent.ACTION_MOVE) {
+            hasPhysicalGamepad = true;
             showOverlay = false;
             float lx = event.getAxisValue(MotionEvent.AXIS_X);
             float ly = event.getAxisValue(MotionEvent.AXIS_Y);
+            float rx = event.getAxisValue(MotionEvent.AXIS_Z);
+            if (Math.abs(rx) < 0.05f) rx = event.getAxisValue(MotionEvent.AXIS_RX);
             float hx = event.getAxisValue(MotionEvent.AXIS_HAT_X);
             float hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
-            int dpad = 0;
-            if (lx > 0.35f || hx > 0.5f)  dpad |= (1 << 4);
-            if (lx < -0.35f || hx < -0.5f) dpad |= (1 << 5);
-            if (ly < -0.35f || hy < -0.5f) dpad |= (1 << 6);
-            if (ly > 0.35f || hy > 0.5f)  dpad |= (1 << 7);
-            padLoMask = (padLoMask & ~0x00f0) | dpad;
+
+            // Stick navigation inside Android native Options (GS 10)
+            if (singleScreen && !singleSwapped && curGs == 10) {
+                int sdir = 0;
+                if (ly < -0.5f || hy < -0.5f) sdir |= 1;
+                if (ly >  0.5f || hy >  0.5f) sdir |= 2;
+                if (lx < -0.5f || hx < -0.5f) sdir |= 4;
+                if (lx >  0.5f || hx >  0.5f) sdir |= 8;
+                int snew = sdir & ~optStickPrev;
+                optStickPrev = sdir;
+                if ((snew & 1) != 0) optCursor = (optCursor + 5) % 6;
+                if ((snew & 2) != 0) optCursor = (optCursor + 1) % 6;
+                if ((snew & (4 | 8)) != 0) triggerOptionRow(optCursor, false);
+                analogLx = 0; analogLy = 0; analogRx = 0;
+                padLoMask &= ~0x00f0;
+                return true;
+            }
+            optStickPrev = 0;
+
+            int ilx = Math.max(-127, Math.min(127, Math.round(lx * 127.0f)));
+            int ily = Math.max(-127, Math.min(127, Math.round(ly * 127.0f)));
+            int irx = Math.max(-127, Math.min(127, Math.round(rx * 127.0f)));
+            boolean hatActive = (Math.abs(hx) > 0.5f || Math.abs(hy) > 0.5f);
+            boolean inFreeRoam = (curGs == 1 && curHudId <= 0 && !singleSwapped);
+            if (inFreeRoam) {
+                analogLx = (!hatActive && (ilx * ilx + ily * ily) >= 24 * 24) ? ilx : 0;
+                analogLy = (!hatActive && (ilx * ilx + ily * ily) >= 24 * 24) ? ily : 0;
+                analogRx = (Math.abs(irx) >= 18) ? irx : 0;
+                int dpad = 0;
+                if (hx >  0.5f) dpad |= (1 << 4);
+                if (hx < -0.5f) dpad |= (1 << 5);
+                if (hy < -0.5f) dpad |= (1 << 6);
+                if (hy >  0.5f) dpad |= (1 << 7);
+                if (dpad == 0 && (analogLx != 0 || analogLy != 0)) dpad = (1 << 6);
+                padLoMask = (padLoMask & ~0x00f0) | dpad;
+            } else {
+                analogLx = 0; analogLy = 0; analogRx = 0;
+                int dpad = 0;
+                if (lx >  0.35f || hx >  0.5f) dpad |= (1 << 4);
+                if (lx < -0.35f || hx < -0.5f) dpad |= (1 << 5);
+                if (ly < -0.35f || hy < -0.5f) dpad |= (1 << 6);
+                if (ly >  0.35f || hy >  0.5f) dpad |= (1 << 7);
+                padLoMask = (padLoMask & ~0x00f0) | dpad;
+            }
             return true;
         }
         return super.dispatchGenericMotionEvent(event);
+    }
+
+    private static String readCstr(byte[] buf, int off, int maxLen) {
+        int end = off;
+        int lim = Math.min(buf.length, off + maxLen);
+        while (end < lim && buf[end] != 0) end++;
+        if (end <= off) return "";
+        return new String(buf, off, end - off, StandardCharsets.UTF_8);
+    }
+
+    private static String actionLabel(int id) {
+        if (id == 0 || id == 4) return "DODGE";
+        if (id == 1) return "ATTACK";
+        if (id == 2) return "HEAVY";
+        if (id == 3) return "PA";
+        if (id == 5 || id == 6) return "FOIE";
+        if (id == 7 || id == 8) return "BARTA";
+        if (id == 9 || id == 10) return "ZONDE";
+        if (id == 11 || id == 12) return "GRANTS";
+        if (id == 13 || id == 14) return "MEGID";
+        if (id == 15 || id == 16) return "RESTA";
+        if (id == 17 || id == 18) return "ANTI";
+        if (id == 19 || id == 20) return "SHIFTA";
+        if (id == 21 || id == 22) return "DEBAND";
+        if (id == 23 || id == 24) return "JELLEN";
+        if (id == 25 || id == 26) return "ZALURE";
+        if (id == 27) return "MONOMATE";
+        if (id == 28) return "DIMATE";
+        if (id == 29) return "TRIMATE";
+        if (id == 30) return "MONOFLUID";
+        if (id == 31) return "DIFLUID";
+        if (id == 32) return "TRIFLUID";
+        if (id >= 33 && id <= 35) return "ATOMIZER";
+        if (id == 36) return "TELEPIPE";
+        if (id >= 37 && id <= 41) return "TRAP";
+        return "---";
+    }
+
+    private static String hudSubLabel(int hudId) {
+        switch (hudId) {
+            case 3:  return "Palette";
+            case 4:  return "Items";
+            case 5:  return "Equip";
+            case 6:  return "Mags";
+            case 8:  return "Quest Info";
+            case 9:  return "Quest";
+            case 11: return "Techniques";
+            case 12: return "Save";
+            case 13: return "System";
+            case 17: return "Party";
+            case 18: return "Event";
+            default: return "Menu";
+        }
+    }
+
+    // [sx, sy, sw, sh, dx, dy, dw, dh] in 960x544 PSO L-Menu space (exact parity with Vita & Web)
+    private static final int[][] SUB_BLITS_ITEMS = {
+            {0, 37, 166, 134,  234, 276, 286, 231},
+            {166, 37, 90, 154, 532, 260, 155, 265}
+    };
+    private static final int[][] SUB_BLITS_PALETTE = {
+            {0, 37, 121, 134,   12, 156, 200, 222},
+            {121, 37, 135, 86, 240, 290, 338, 215},
+            {121, 123, 135, 68, 596, 312, 344, 173}
+    };
+    private static final int[][] SUB_BLITS_TECHS = {
+            {0, 37, 85, 114,   236, 282, 162, 217},
+            {85, 37, 171, 154, 410, 262, 280, 252}
+    };
+    private static final int[][] SUB_BLITS_DEFAULT = {
+            {0, 37, 256, 154,  238, 262, 444, 267}
+    };
+
+    private static int[][] getStartSubmenuBlits(int hudId) {
+        if (hudId == 4 || hudId == 5 || hudId == 6) return SUB_BLITS_ITEMS;
+        if (hudId == 3) return SUB_BLITS_PALETTE;
+        if (hudId == 11) return SUB_BLITS_TECHS;
+        return SUB_BLITS_DEFAULT;
     }
 
     private class GameView extends SurfaceView implements SurfaceHolder.Callback, Runnable {
@@ -289,38 +636,125 @@ public class MainActivity extends Activity {
         private volatile boolean running = false;
         private volatile boolean audioPaused = false;
         private AudioTrack audioTrack;
-        private volatile int resScale = 2; // Default 2x HD (512x384); tap pill to cycle 1x..4x
+        private volatile int resScale = 2;
         private volatile int pendingScale = 2;
-        private Bitmap eng0Bmp = Bitmap.createBitmap(DS_W * 2, DS_H * 2, Bitmap.Config.ARGB_8888);
+        private volatile int activeBaseW = DS_WIDE_W;
+        private volatile int surfaceW = 960;
+        private volatile int surfaceH = 544;
+        private Bitmap eng0Bmp = Bitmap.createBitmap(DS_WIDE_W * 2, DS_H * 2, Bitmap.Config.ARGB_8888);
         private final Bitmap eng1Bmp = Bitmap.createBitmap(DS_W, DS_H, Bitmap.Config.ARGB_8888);
+        private final Bitmap eng1AlphaBmp = Bitmap.createBitmap(DS_W, DS_H, Bitmap.Config.ARGB_8888);
+
+        private final int[] feInts = new int[80];
+        private final byte[] feNames = new byte[64];
+        private volatile boolean hasFe = false;
+        private volatile float measuredFps = 60.0f;
+
         private final Paint bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Paint crispPaint = new Paint();
         private final Paint uiFill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint uiStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint uiText = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         private final Rect topRect = new Rect();
         private final Rect botRect = new Rect();
+        private final Rect lobbyLeftRect = new Rect();
+        private final Rect lobbyRightRect = new Rect();
+        private final Rect dialogRect = new Rect();
+        private final Rect tmpSrc = new Rect();
+        private final RectF tmpDst = new RectF();
+        private final RectF vnSkipBtn = new RectF(748f, 14f, 844f, 46f);
+        private final RectF vnLogBtn  = new RectF(854f, 14f, 946f, 46f);
+
         private final RectF toggleBtn = new RectF();
         private final RectF resBtn = new RectF();
-        private final RectF[] vBtns = new RectF[12]; // 0:A 1:B 2:Sel 3:Start 4:R 5:L 6:U 7:D 8:RB 9:LB 10:X 11:Y
-        private final String[] vLabels = {"A","B","SEL","STA","▶","◀","▲","▼","R","L","X","Y"};
+        private final RectF modeBtn = new RectF();
+        private final RectF swapBtn = new RectF();
+        private final RectF[] vBtns = new RectF[12];
+        private final String[] vLabels = {"A", "B", "SEL", "STA", "▶", "◀", "▲", "▼", "R", "L", "X", "Y"};
 
         GameView(Context ctx) {
             super(ctx);
             getHolder().addCallback(this);
             bmpPaint.setFilterBitmap(true);
+            crispPaint.setFilterBitmap(false);
+            crispPaint.setAntiAlias(false);
             uiFill.setColor(Color.argb(95, 30, 41, 59));
             uiStroke.setStyle(Paint.Style.STROKE);
-            uiStroke.setStrokeWidth(3f);
+            uiStroke.setStrokeWidth(2.5f);
             uiStroke.setColor(Color.argb(170, 56, 189, 248));
             uiText.setColor(Color.argb(220, 226, 232, 240));
             uiText.setTextAlign(Paint.Align.CENTER);
+            pStroke.setStyle(Paint.Style.STROKE);
+            pText.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
             for (int i = 0; i < vBtns.length; i++) vBtns[i] = new RectF();
         }
 
+        void cycleResScale() {
+            pendingScale = (pendingScale % 4) + 1;
+        }
+
+        private int computeBaseW(int w, int h) {
+            if (!singleScreen) return DS_W;
+            switch (aspectMode) {
+                case 1: return DS_W;
+                case 2: return DS_WIDE_16_10_W;
+                case 3: return DS_WIDE_W;
+                case 4: return DS_WIDE_21_9_W;
+                default: {
+                    if (w > 0 && h > 0) {
+                        int bw = Math.round(DS_H * (float) w / (float) h) & ~1;
+                        return Math.max(DS_W, Math.min(DS_WIDE_21_9_W, bw));
+                    }
+                    return DS_WIDE_W;
+                }
+            }
+        }
+
         private void layoutRects(int w, int h) {
+            surfaceW = w;
+            surfaceH = h;
             boolean landscape = w > h;
-            if (landscape) {
+            int bw = computeBaseW(w, h);
+            if (singleScreen) {
+                int sw = w;
+                int sh = (int) (sw * (DS_H / (float) bw));
+                if (sh > h) { sh = h; sw = (int) (sh * (bw / (float) DS_H)); }
+                int x0 = (w - sw) / 2;
+                int y0 = (h - sh) / 2;
+                topRect.set(x0, y0, x0 + sw, y0 + sh);
+
+                int subW = w;
+                int subH = (int) (subW * (DS_H / (float) DS_W));
+                if (subH > h) { subH = h; subW = (int) (subH * (DS_W / (float) DS_H)); }
+                int sx0 = (w - subW) / 2;
+                int sy0 = (h - subH) / 2;
+                botRect.set(sx0, sy0, sx0 + subW, sy0 + subH);
+
+                // Side-by-side Multi-Play Lobby rects (Left=eng1 menu, Right=eng0 3D booths)
+                int lPad = Math.max(8, w / 80);
+                int lBot = Math.max(28, h / 14);
+                int availW = (w - lPad * 3) / 2;
+                int availH = h - lPad * 2 - lBot;
+                int lw = availW;
+                int lh = (lw * DS_H) / DS_W;
+                if (lh > availH) { lh = availH; lw = (lh * DS_W) / DS_H; }
+                int ly0 = lPad + (availH - lh) / 2;
+                int lx0 = (w - (lw * 2 + lPad)) / 2;
+                lobbyLeftRect.set(lx0, ly0, lx0 + lw, ly0 + lh);
+                lobbyRightRect.set(lx0 + lw + lPad, ly0, lx0 + lw * 2 + lPad, ly0 + lh);
+
+                // NPC Dialog centered bottom panel
+                int dh = (int) (h * 0.54f);
+                int dw = (dh * DS_W) / DS_H;
+                if (dw > w - 16) { dw = w - 16; dh = (dw * DS_H) / DS_W; }
+                int dx0 = (w - dw) / 2;
+                int dy0 = h - dh - Math.max(8, h / 60);
+                dialogRect.set(dx0, dy0, dx0 + dw, dy0 + dh);
+            } else if (landscape) {
                 int sw = w / 2;
                 int sh = (int) (sw * (DS_H / (float) DS_W));
                 if (sh > h) { sh = h; sw = (int) (sh * (DS_W / (float) DS_H)); }
@@ -338,36 +772,115 @@ public class MainActivity extends Activity {
                 botRect.set(x0, y0 + sh + 4, x0 + sw, y0 + sh * 2 + 4);
             }
 
-            float u = Math.min(w, h) * 0.11f;
-            float m = u * 0.35f;
-            toggleBtn.set(w - u * 1.15f, m * 0.5f, w - m * 0.4f, m * 0.5f + u * 0.55f);
-            resBtn.set(w - u * 1.15f, m * 0.5f + u * 0.68f, w - m * 0.4f, m * 0.5f + u * 1.23f);
+            // Compact top-center utility pill strip (never overlaps Top-Left HP or Top-Right Radar!)
+            float u = Math.min(w, h) * 0.105f;
+            float pillH = Math.max(26f, u * 0.40f);
+            float pillW = Math.max(54f, u * 0.88f);
+            float gap = Math.max(6f, u * 0.12f);
+            int numPills = singleScreen ? 4 : 3;
+            float totalW = numPills * pillW + (numPills - 1) * gap;
+            float px = (w - totalW) * 0.5f;
+            float py = Math.max(4f, h * 0.01f);
+            resBtn.set(px, py, px + pillW, py + pillH);
+            px += pillW + gap;
+            modeBtn.set(px, py, px + pillW, py + pillH);
+            px += pillW + gap;
+            if (singleScreen) {
+                swapBtn.set(px, py, px + pillW, py + pillH);
+                px += pillW + gap;
+            } else {
+                swapBtn.set(0, 0, 0, 0);
+            }
+            toggleBtn.set(px, py, px + pillW, py + pillH);
 
-            // Virtual D-pad bottom-left
+            float m = u * 0.35f;
             float cxL = m + u * 1.4f;
             float cyL = h - m - u * 1.4f;
-            vBtns[6].set(cxL - u * 0.45f, cyL - u * 1.35f, cxL + u * 0.45f, cyL - u * 0.45f); // Up
-            vBtns[7].set(cxL - u * 0.45f, cyL + u * 0.45f, cxL + u * 0.45f, cyL + u * 1.35f); // Down
-            vBtns[5].set(cxL - u * 1.35f, cyL - u * 0.45f, cxL - u * 0.45f, cyL + u * 0.45f); // Left
-            vBtns[4].set(cxL + u * 0.45f, cyL - u * 0.45f, cxL + u * 1.35f, cyL + u * 0.45f); // Right
+            vBtns[6].set(cxL - u * 0.45f, cyL - u * 1.35f, cxL + u * 0.45f, cyL - u * 0.45f);
+            vBtns[7].set(cxL - u * 0.45f, cyL + u * 0.45f, cxL + u * 0.45f, cyL + u * 1.35f);
+            vBtns[5].set(cxL - u * 1.35f, cyL - u * 0.45f, cxL - u * 0.45f, cyL + u * 0.45f);
+            vBtns[4].set(cxL + u * 0.45f, cyL - u * 0.45f, cxL + u * 1.35f, cyL + u * 0.45f);
 
-            // Virtual ABXY bottom-right
             float cxR = w - m - u * 1.4f;
             float cyR = h - m - u * 1.4f;
-            vBtns[10].set(cxR - u * 0.45f, cyR - u * 1.35f, cxR + u * 0.45f, cyR - u * 0.45f); // X
-            vBtns[1].set(cxR - u * 0.45f, cyR + u * 0.45f, cxR + u * 0.45f, cyR + u * 1.35f);  // B
-            vBtns[11].set(cxR - u * 1.35f, cyR - u * 0.45f, cxR - u * 0.45f, cyR + u * 0.45f); // Y
-            vBtns[0].set(cxR + u * 0.45f, cyR - u * 0.45f, cxR + u * 1.35f, cyR + u * 0.45f);  // A
+            vBtns[10].set(cxR - u * 0.45f, cyR - u * 1.35f, cxR + u * 0.45f, cyR - u * 0.45f);
+            vBtns[1].set(cxR - u * 0.45f, cyR + u * 0.45f, cxR + u * 0.45f, cyR + u * 1.35f);
+            vBtns[11].set(cxR - u * 1.35f, cyR - u * 0.45f, cxR - u * 0.45f, cyR + u * 0.45f);
+            vBtns[0].set(cxR + u * 0.45f, cyR - u * 0.45f, cxR + u * 1.35f, cyR + u * 0.45f);
 
-            // L / R shoulders
             vBtns[9].set(m, m * 0.5f, m + u * 1.1f, m * 0.5f + u * 0.6f);
-            vBtns[8].set(w - m - u * 2.4f, m * 0.5f, w - m - u * 1.3f, m * 0.5f + u * 0.6f);
+            vBtns[8].set(w - m - u * 1.1f, m * 0.5f, w - m, m * 0.5f + u * 0.6f);
 
-            // Select / Start bottom-center
             float midX = w * 0.5f;
             vBtns[2].set(midX - u * 1.1f, h - m - u * 0.55f, midX - u * 0.1f, h - m);
             vBtns[3].set(midX + u * 0.1f, h - m - u * 0.55f, midX + u * 1.1f, h - m);
-            uiText.setTextSize(u * 0.36f);
+            uiText.setTextSize(Math.max(12f, pillH * 0.46f));
+        }
+
+        private boolean mapSingleScreenTouch(float x, float y, int[] outXY) {
+            int gs = hasFe ? feInts[0] : -1;
+            int pg = hasFe ? feInts[1] : -1;
+            int hud = hasFe ? feInts[31] : -1;
+            if (singleSwapped || (gs == 9 && pg == 2)) {
+                if (botRect.contains((int) x, (int) y)) {
+                    outXY[0] = (int) (((x - botRect.left) * DS_W) / Math.max(1, botRect.width()));
+                    outXY[1] = (int) (((y - botRect.top) * DS_H) / Math.max(1, botRect.height()));
+                    return true;
+                }
+                return false;
+            }
+            if (gs == 4 || gs == 5 || gs == 6) {
+                if (lobbyLeftRect.contains((int) x, (int) y)) {
+                    outXY[0] = (int) (((x - lobbyLeftRect.left) * DS_W) / Math.max(1, lobbyLeftRect.width()));
+                    outXY[1] = (int) (((y - lobbyLeftRect.top) * DS_H) / Math.max(1, lobbyLeftRect.height()));
+                    return true;
+                }
+                return false;
+            }
+            if (gs == 1 && (hud == 14 || hud == 15)) {
+                if (dialogRect.contains((int) x, (int) y)) {
+                    outXY[0] = (int) (((x - dialogRect.left) * DS_W) / Math.max(1, dialogRect.width()));
+                    outXY[1] = (int) (((y - dialogRect.top) * DS_H) / Math.max(1, dialogRect.height()));
+                    return true;
+                }
+                return false;
+            }
+            if (gs == 1 && hud >= 2 && topRect.width() > 0 && topRect.height() > 0) {
+                float vx = ((x - topRect.left) * VW) / topRect.width();
+                float vy = ((y - topRect.top) * VH) / topRect.height();
+                for (int[] b : getStartSubmenuBlits(hud)) {
+                    if (vx >= b[4] && vx < b[4] + b[6] && vy >= b[5] && vy < b[5] + b[7]) {
+                        outXY[0] = Math.max(0, Math.min(255, (int) (b[0] + ((vx - b[4]) * b[2]) / b[6])));
+                        outXY[1] = Math.max(0, Math.min(191, (int) (b[1] + ((vy - b[5]) * b[3]) / b[7])));
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (gs == 8 && topRect.width() > 0 && topRect.height() > 0) {
+                float bx0 = topRect.width() * 0.312f, bx1 = topRect.width() * 0.796f;
+                float by0 = topRect.height() * 0.080f, by1 = topRect.height() * 0.860f;
+                float aw = bx1 - bx0, ah = aw * DS_H / DS_W;
+                if (ah > (by1 - by0)) { ah = by1 - by0; aw = ah * DS_W / DS_H; }
+                float ax0 = topRect.left + bx0 + ((bx1 - bx0) - aw) * 0.5f;
+                float ay0 = topRect.top + by0 + ((by1 - by0) - ah) * 0.5f;
+                int tx = (int) (((x - ax0) * DS_W) / Math.max(1f, aw));
+                int ty = (int) (((y - ay0) * DS_H) / Math.max(1f, ah));
+                if (tx >= 0 && tx < DS_W && ty >= 0 && ty < DS_H) {
+                    outXY[0] = tx;
+                    outXY[1] = ty;
+                    return true;
+                }
+                return false;
+            }
+            // Fallback DS overlay screens (e.g. Visual Chat / Wi-Fi setup)
+            if (gs != 0 && gs != 1 && gs != 3 && gs != 9 && gs != 10 && gs != 12 && gs != 14
+                    && botRect.contains((int) x, (int) y)) {
+                outXY[0] = (int) (((x - botRect.left) * DS_W) / Math.max(1, botRect.width()));
+                outXY[1] = (int) (((y - botRect.top) * DS_H) / Math.max(1, botRect.height()));
+                return true;
+            }
+            return false;
         }
 
         @Override
@@ -376,17 +889,70 @@ public class MainActivity extends Activity {
             int upIdx = (act == MotionEvent.ACTION_POINTER_UP || act == MotionEvent.ACTION_UP)
                     ? e.getActionIndex() : -1;
 
-            if (act == MotionEvent.ACTION_DOWN && toggleBtn.contains(e.getX(), e.getY())) {
-                showOverlay = !showOverlay;
-                return true;
-            }
-            if (act == MotionEvent.ACTION_DOWN && resBtn.contains(e.getX(), e.getY())) {
-                pendingScale = (pendingScale % 4) + 1;
-                return true;
+            if (act == MotionEvent.ACTION_DOWN) {
+                float dx = e.getX(), dy = e.getY();
+                if (toggleBtn.contains(dx, dy)) {
+                    showOverlay = !showOverlay;
+                    return true;
+                }
+                if (resBtn.contains(dx, dy)) {
+                    cycleResScale();
+                    return true;
+                }
+                if (modeBtn.contains(dx, dy)) {
+                    if (singleScreen) {
+                        if (aspectMode + 1 < ASPECT_LABELS.length) {
+                            aspectMode++;
+                        } else {
+                            singleScreen = false;
+                            aspectMode = 0;
+                        }
+                    } else {
+                        singleScreen = true;
+                        aspectMode = 0;
+                    }
+                    savePrefs();
+                    return true;
+                }
+                if (singleScreen && swapBtn.contains(dx, dy)) {
+                    singleSwapped = !singleSwapped;
+                    return true;
+                }
+                // Single-Screen tap shortcuts: Title tap -> Start; VN Skip/Log pills -> X/Y
+                if (singleScreen && !singleSwapped && hasFe && topRect.width() > 0 && topRect.height() > 0) {
+                    int gs = feInts[0];
+                    float vx = ((dx - topRect.left) * VW) / topRect.width();
+                    float vy = ((dy - topRect.top) * VH) / topRect.height();
+                    if (gs == 0) {
+                        pulseLoMask = (1 << 3); // Start
+                        pulseXyMask = 0;
+                        pulseFrames = 5;
+                        return true;
+                    }
+                    if (gs == 12) {
+                        if (vnSkipBtn.contains(vx, vy)) {
+                            pulseLoMask = 0; pulseXyMask = (1 << 10); pulseFrames = 5; // X
+                            return true;
+                        }
+                        if (vnLogBtn.contains(vx, vy)) {
+                            pulseLoMask = 0; pulseXyMask = (1 << 11); pulseFrames = 5; // Y
+                            return true;
+                        }
+                    }
+                    if (gs == 10 && vx >= 28f && vx <= 410f && vy >= 96f && vy <= 450f) {
+                        int row = (int) ((vy - 96f) / 56f);
+                        if (row >= 0 && row < 6) {
+                            optCursor = row;
+                            triggerOptionRow(row, true);
+                            return true;
+                        }
+                    }
+                }
             }
 
             int lo = 0, xy = 0;
             int tx = 0, ty = 0, td = 0;
+            int[] mapped = new int[2];
             if (act != MotionEvent.ACTION_CANCEL) {
                 int count = e.getPointerCount();
                 for (int p = 0; p < count; p++) {
@@ -403,10 +969,16 @@ public class MainActivity extends Activity {
                             }
                         }
                     }
-                    if (!hitBtn && botRect.contains((int) x, (int) y)) {
-                        tx = (int) (((x - botRect.left) * DS_W) / Math.max(1, botRect.width()));
-                        ty = (int) (((y - botRect.top) * DS_H) / Math.max(1, botRect.height()));
-                        td = 1;
+                    if (!hitBtn) {
+                        if (singleScreen) {
+                            if (mapSingleScreenTouch(x, y, mapped)) {
+                                tx = mapped[0]; ty = mapped[1]; td = 1;
+                            }
+                        } else if (botRect.contains((int) x, (int) y)) {
+                            tx = (int) (((x - botRect.left) * DS_W) / Math.max(1, botRect.width()));
+                            ty = (int) (((y - botRect.top) * DS_H) / Math.max(1, botRect.height()));
+                            td = 1;
+                        }
                     }
                 }
             }
@@ -492,25 +1064,551 @@ public class MainActivity extends Activity {
             audioThread.start();
         }
 
+        // ---- Single-Screen Vector UI Drawing Helpers (960x544 virtual space) ----
+        private void drawRoundBox(Canvas c, float x, float y, float w, float h, float r,
+                                  int fillCol, int strokeCol, float strokeW) {
+            tmpDst.set(x, y, x + w, y + h);
+            if (fillCol != 0) {
+                pFill.setColor(fillCol);
+                c.drawRoundRect(tmpDst, r, r, pFill);
+            }
+            if (strokeCol != 0 && strokeW > 0f) {
+                pStroke.setColor(strokeCol);
+                pStroke.setStrokeWidth(strokeW);
+                c.drawRoundRect(tmpDst, r, r, pStroke);
+            }
+        }
+
+        private void drawTxt(Canvas c, String s, float x, float y, float sz, int col, Paint.Align align) {
+            pText.setTextSize(sz);
+            pText.setColor(col);
+            pText.setTextAlign(align);
+            c.drawText(s, x, y, pText);
+        }
+
+        private void drawHintBar(Canvas c, String text) {
+            drawRoundBox(c, 22f, VH - 34f, VW - 44f, 26f, 8f,
+                    Color.argb(196, 12, 24, 46), Color.argb(150, 96, 165, 224), 1.4f);
+            drawTxt(c, text, VW * 0.5f, VH - 16f, 13.5f, Color.rgb(218, 236, 255), Paint.Align.CENTER);
+        }
+
+        private void drawGlassWindow(Canvas c, float x, float y, float w, float h, String ribbon) {
+            // Frosted-white PSZ glass window matching psz-godot / Web / Vita
+            drawRoundBox(c, x, y, w, h, 10f,
+                    Color.argb(232, 236, 246, 255), Color.argb(225, 76, 124, 174), 2.2f);
+            // Ribbon header
+            drawRoundBox(c, x + 8f, y + 8f, w - 16f, 32f, 6f,
+                    Color.argb(245, 24, 62, 114), Color.argb(210, 96, 172, 238), 1.5f);
+            drawTxt(c, ribbon, x + 20f, y + 29.5f, 15.5f, Color.WHITE, Paint.Align.LEFT);
+        }
+
+        private void drawGlassPill(Canvas c, float x, float y, float w, float h, boolean sel,
+                                   String title, String tag, String sub) {
+            int bg = sel ? Color.argb(245, 238, 146, 20) : Color.argb(228, 212, 230, 246);
+            int br = sel ? Color.argb(255, 162, 76, 8)   : Color.argb(210, 124, 162, 198);
+            int tc = sel ? Color.WHITE : Color.rgb(18, 36, 66);
+            int sc = sel ? Color.rgb(255, 242, 208) : Color.rgb(58, 92, 132);
+            drawRoundBox(c, x, y, w, h, 7f, bg, br, sel ? 2.2f : 1.3f);
+            // Left accent pip
+            drawRoundBox(c, x + 8f, y + h * 0.28f, 5f, h * 0.44f, 2f,
+                    sel ? Color.WHITE : Color.rgb(42, 106, 176), 0, 0f);
+            float ty = (sub != null && !sub.isEmpty()) ? (y + h * 0.46f) : (y + h * 0.62f);
+            drawTxt(c, title, x + 20f, ty, 15.5f, tc, Paint.Align.LEFT);
+            if (sub != null && !sub.isEmpty()) {
+                drawTxt(c, sub, x + 20f, y + h * 0.82f, 11.5f, sc, Paint.Align.LEFT);
+            }
+            if (tag != null && !tag.isEmpty()) {
+                drawTxt(c, tag, x + w - 12f, ty, 13.5f, sel ? Color.WHITE : Color.rgb(36, 78, 132), Paint.Align.RIGHT);
+            }
+        }
+
+        private void drawPsoStatusCard(Canvas c, float x, float y, float w, float h) {
+            int as = feInts[5];
+            String pname = (as >= 0 && as < 3) ? readCstr(feNames, 16 + as * 16, 16) : "";
+            if (pname.isEmpty()) pname = "HUNTER";
+            int lv = feInts[32];
+            int hp = Math.max(0, feInts[33]);
+            int mhp = Math.max(1, feInts[34]);
+            int pp = Math.max(0, feInts[35]);
+            int mpp = Math.max(1, feInts[36]);
+            float hpPct = Math.min(1f, hp / (float) mhp);
+            float ppPct = Math.min(1f, pp / (float) mpp);
+
+            drawRoundBox(c, x, y, w, h, 8f,
+                    Color.argb(232, 12, 26, 52), Color.argb(210, 74, 160, 224), 1.8f);
+            // Gem + Name + Lv
+            drawRoundBox(c, x + 10f, y + 12f, 10f, 10f, 3f, Color.rgb(56, 210, 255), Color.WHITE, 1f);
+            drawTxt(c, pname, x + 26f, y + 22f, 14.5f, Color.WHITE, Paint.Align.LEFT);
+            drawTxt(c, "Lv" + lv, x + w - 10f, y + 22f, 14f, Color.rgb(120, 224, 255), Paint.Align.RIGHT);
+
+            // HP bar
+            drawTxt(c, "HP", x + 10f, y + 48f, 11.5f, Color.rgb(168, 212, 246), Paint.Align.LEFT);
+            drawRoundBox(c, x + 32f, y + 38f, w - 98f, 12f, 4f, Color.rgb(22, 38, 66), 0, 0f);
+            drawRoundBox(c, x + 32f, y + 38f, (w - 98f) * hpPct, 12f, 4f,
+                    hpPct <= 0.25f ? Color.rgb(245, 72, 72) : Color.rgb(56, 224, 116), 0, 0f);
+            drawTxt(c, hp + "/" + mhp, x + w - 8f, y + 48f, 11.5f, Color.WHITE, Paint.Align.RIGHT);
+
+            // PP bar
+            drawTxt(c, "PP", x + 10f, y + 72f, 11.5f, Color.rgb(168, 212, 246), Paint.Align.LEFT);
+            drawRoundBox(c, x + 32f, y + 62f, w - 98f, 12f, 4f, Color.rgb(22, 38, 66), 0, 0f);
+            drawRoundBox(c, x + 32f, y + 62f, (w - 98f) * ppPct, 12f, 4f, Color.rgb(66, 178, 255), 0, 0f);
+            drawTxt(c, pp + "/" + mpp, x + w - 8f, y + 72f, 11.5f, Color.WHITE, Paint.Align.RIGHT);
+        }
+
+        private void drawPsoInfoPanel(Canvas c, float x, float y, float w, float h, String pcls) {
+            drawRoundBox(c, x, y, w, h, 8f,
+                    Color.argb(232, 12, 26, 52), Color.argb(210, 74, 160, 224), 1.8f);
+            drawRoundBox(c, x + 8f, y + 8f, w - 16f, 24f, 5f,
+                    Color.argb(220, 24, 58, 108), Color.argb(180, 96, 178, 242), 1.2f);
+            drawTxt(c, "◀   L  " + (psoInfoPage + 1) + " / 4  R   ▶",
+                    x + w * 0.5f, y + 24.5f, 12.5f, Color.rgb(190, 232, 255), Paint.Align.CENTER);
+
+            String[][] rows;
+            if (psoInfoPage == 0) {
+                rows = new String[][]{
+                        {"Lv", String.valueOf(feInts[32])},
+                        {"Type", pcls},
+                        {"Exp Pts", String.format(Locale.US, "%,d", feInts[39])},
+                        {"To Next Lv", String.format(Locale.US, "%,d", feInts[40])},
+                        {"Meseta", String.format(Locale.US, "%,d", feInts[38])}
+                };
+            } else if (psoInfoPage == 1) {
+                rows = new String[][]{
+                        {"ATP", String.valueOf(feInts[41])},
+                        {"ATA", String.valueOf(feInts[45])},
+                        {"HP", feInts[33] + " / " + feInts[34]},
+                        {"PP", feInts[35] + " / " + feInts[36]},
+                        {"PB Charge", Math.max(0, Math.min(100, feInts[37])) + "%"}
+                };
+            } else if (psoInfoPage == 2) {
+                rows = new String[][]{
+                        {"DFP", String.valueOf(feInts[42])},
+                        {"EVP", String.valueOf(feInts[44])},
+                        {"MST", String.valueOf(feInts[43])},
+                        {"Class", pcls},
+                        {"Status", feInts[33] > 0 ? "Normal" : "KO"}
+                };
+            } else {
+                String p1 = actionLabel(feInts[47]) + "/" + actionLabel(feInts[48]) + "/" + actionLabel(feInts[49]);
+                String p2 = actionLabel(feInts[50]) + "/" + actionLabel(feInts[51]) + "/" + actionLabel(feInts[52]);
+                rows = new String[][]{
+                        {"Palette P1", p1},
+                        {"Palette P2", p2},
+                        {"Meseta", String.format(Locale.US, "%,d", feInts[38])},
+                        {"PB Gauge", Math.max(0, Math.min(100, feInts[37])) + "%"},
+                        {"Active Pg", "Page " + (feInts[46] == 1 ? "2" : "1")}
+                };
+            }
+            float ry = y + 54f;
+            float step = (h - 46f) / rows.length;
+            for (String[] r : rows) {
+                drawTxt(c, r[0], x + 12f, ry, 12.5f, Color.rgb(152, 198, 236), Paint.Align.LEFT);
+                drawTxt(c, r[1], x + w - 12f, ry, 12.5f, Color.WHITE, Paint.Align.RIGHT);
+                ry += step;
+            }
+        }
+
+        private void drawPsoLFrame(Canvas c) {
+            // PSO L-Shaped dark-navy frame: left column (0..226) + bottom dock (252..544), live 3D open top-right!
+            pFill.setColor(Color.argb(214, 8, 18, 36));
+            c.drawRect(0f, 0f, 226f, VH, pFill);
+            c.drawRect(226f, 252f, VW, VH, pFill);
+            pStroke.setColor(Color.argb(190, 74, 156, 222));
+            pStroke.setStrokeWidth(2f);
+            c.drawLine(226f, 0f, 226f, 252f, pStroke);
+            c.drawLine(226f, 252f, VW, 252f, pStroke);
+        }
+
+        private void drawSingleScreen(Canvas c, boolean swapLcd) {
+            int gs = hasFe ? feInts[0] : -1;
+            int pg = hasFe ? feInts[1] : -1;
+            int hud = hasFe ? feInts[31] : -1;
+            String okLbl = confirmSouth ? "A" : "B";
+            String backLbl = confirmSouth ? "B" : "A";
+
+            if (singleSwapped) {
+                c.drawBitmap(swapLcd ? eng1Bmp : eng0Bmp, null, botRect, crispPaint);
+                return;
+            }
+
+            // Multi-Play Lobby (GS 4/5/6): Side-by-side (Left = eng1 touch menu, Right = eng0 3D booths)
+            if (gs == 4 || gs == 5 || gs == 6) {
+                c.drawBitmap(eng1Bmp, null, lobbyLeftRect, crispPaint);
+                c.drawBitmap(eng0Bmp, null, lobbyRightRect, bmpPaint);
+                pStroke.setColor(Color.argb(180, 76, 152, 224));
+                pStroke.setStrokeWidth(2f);
+                c.drawRect(lobbyLeftRect, pStroke);
+                c.drawRect(lobbyRightRect, pStroke);
+                c.save();
+                c.translate(topRect.left, topRect.top);
+                c.scale(topRect.width() / VW, topRect.height() / VH);
+                drawHintBar(c, "MULTI-PLAY LOBBY   ·   TAP LEFT SCREEN OR D-PAD   ·   " + okLbl + ": SELECT   " + backLbl + ": BACK");
+                c.restore();
+                return;
+            }
+
+            // Base full-bleed Engine 0 HD canvas (3D world / cosmos / icy studio / unified shop / VN)
+            c.drawBitmap(eng0Bmp, null, topRect, bmpPaint);
+
+            // GS 9 Page 2 (Character Name Keyboard): centered touchable DS keyboard + hint bar
+            if (gs == 9 && pg == 2) {
+                c.drawBitmap(eng1Bmp, null, botRect, crispPaint);
+                c.save();
+                c.translate(topRect.left, topRect.top);
+                c.scale(topRect.width() / VW, topRect.height() / VH);
+                drawHintBar(c, okLbl + ": TYPE   ·   " + backLbl + ": BACKSPACE   ·   L: CHARSET   ·   START: FINISH");
+                c.restore();
+                return;
+            }
+
+            // GS 1 NPC Dialog / Info Box (HUD 14 / 15): bottom-centered touchable DS dialog
+            if (gs == 1 && (hud == 14 || hud == 15)) {
+                c.drawBitmap(eng1Bmp, null, dialogRect, crispPaint);
+                pStroke.setColor(Color.argb(200, 92, 174, 238));
+                pStroke.setStrokeWidth(2f);
+                c.drawRect(dialogRect, pStroke);
+                return;
+            }
+
+            // Enter 960x544 normalized virtual Single-Screen UI space
+            c.save();
+            c.translate(topRect.left, topRect.top);
+            c.scale(topRect.width() / VW, topRect.height() / VH);
+
+            if (gs == 0) {
+                // Title Screen: vector emblem + blinking PRESS START
+                boolean blink = ((feInts[15] >> 5) & 1) == 0;
+                drawTxt(c, "PHANTASY STAR", VW * 0.5f + 2f, 126f, 44f, Color.argb(160, 12, 34, 72), Paint.Align.CENTER);
+                drawTxt(c, "PHANTASY STAR", VW * 0.5f, 124f, 44f, Color.WHITE, Paint.Align.CENTER);
+                drawRoundBox(c, VW * 0.5f - 170f, 138f, 340f, 3.5f, 2f, Color.rgb(245, 192, 56), 0, 0f);
+                drawRoundBox(c, VW * 0.5f - 96f, 157f, 22f, 22f, 11f, Color.rgb(66, 212, 255), Color.WHITE, 2f);
+                drawTxt(c, "ZERO", VW * 0.5f + 16f, 180f, 34f, Color.rgb(218, 244, 255), Paint.Align.CENTER);
+                int pillA = blink ? 235 : 115;
+                drawRoundBox(c, VW * 0.5f - 135f, VH - 94f, 270f, 40f, 20f,
+                        Color.argb(pillA, 14, 34, 68), Color.argb(pillA, 96, 198, 255), 2f);
+                drawTxt(c, "PRESS START", VW * 0.5f, VH - 68f, 19f, Color.argb(pillA, 255, 255, 255), Paint.Align.CENTER);
+                drawTxt(c, "PHANTASY STAR ZERO  ·  ANDROID SINGLE-SCREEN",
+                        VW * 0.5f, VH - 28f, 11.5f, Color.argb(180, 188, 216, 246), Paint.Align.CENTER);
+            } else if (gs == 3) {
+                if (pg == 0) {
+                    drawGlassWindow(c, 28f, 42f, 392f, 442f, "SELECT FILE");
+                    int cur = feInts[2];
+                    for (int i = 0; i < 3; i++) {
+                        int b = 16 + i * 5;
+                        boolean occ = feInts[b] != 0;
+                        int cid = feInts[b + 1];
+                        int lv = Math.max(1, feInts[b + 2]);
+                        String sname = readCstr(feNames, 16 + i * 16, 16);
+                        if (sname.isEmpty()) sname = "HUNTER";
+                        String cn = (cid >= 0 && cid < CLASS_NAMES.length) ? CLASS_NAMES[cid] : "Hunter";
+                        String cr = (cid >= 0 && cid < CLASS_RACE.length) ? CLASS_RACE[cid] : "Human";
+                        String ca = (cid >= 0 && cid < CLASS_ARCH.length) ? CLASS_ARCH[cid] : "Hunter";
+                        float ry = 94f + i * 68f;
+                        if (occ) {
+                            drawGlassPill(c, 40f, ry, 368f, 60f, cur == i,
+                                    (i + 1) + ". " + sname, "LV " + lv, cn + " (" + cr + " " + ca + ")");
+                        } else {
+                            drawGlassPill(c, 40f, ry, 368f, 60f, cur == i,
+                                    (i + 1) + ". NEW CHARACTER", "", "Empty Save Slot — Create a new Hunter");
+                        }
+                    }
+                    drawGlassPill(c, 40f, 304f, 368f, 52f, cur == 3, "OPTIONS / SETTINGS", "", "");
+                    drawGlassPill(c, 40f, 366f, 368f, 52f, cur == 4, "RETURN TO TITLE", "", "");
+                    drawHintBar(c, okLbl + ": SELECT   ·   " + backLbl + ": TITLE   ·   L / R: ROTATE CHARACTER");
+                } else if (pg == 2) {
+                    int as = (feInts[5] >= 0 && feInts[5] < 3) ? feInts[5] : 0;
+                    int b = 16 + as * 5;
+                    int cid = feInts[b + 1];
+                    int lv = Math.max(1, feInts[b + 2]);
+                    int mst = feInts[b + 4];
+                    String sname = readCstr(feNames, 16 + as * 16, 16);
+                    if (sname.isEmpty()) sname = "HUNTER";
+                    String cn = (cid >= 0 && cid < CLASS_NAMES.length) ? CLASS_NAMES[cid] : "Hunter";
+                    String cr = (cid >= 0 && cid < CLASS_RACE.length) ? CLASS_RACE[cid] : "Human";
+                    drawGlassWindow(c, 28f, 36f, 392f, 456f, "SELECT MODE");
+                    drawRoundBox(c, 40f, 84f, 368f, 54f, 7f,
+                            Color.argb(230, 206, 228, 248), Color.argb(200, 118, 160, 204), 1.4f);
+                    drawTxt(c, sname + "   LV " + lv, 52f, 108f, 16f, Color.rgb(16, 36, 68), Paint.Align.LEFT);
+                    drawTxt(c, cn + " (" + cr + ")  ·  " + String.format(Locale.US, "%,d", mst) + " Meseta",
+                            52f, 128f, 12.5f, Color.rgb(52, 88, 132), Paint.Align.LEFT);
+                    String[][] modes = {
+                            {"STORY MODE", "Single Play · Story & Guild Quests"},
+                            {"MULTI-PLAY", "Online / Wireless Co-op Lobby"},
+                            {"PLAY ALONE / WFC", "Solo Free Field Mode"},
+                            {"DRESSING ROOM", "Edit Character Appearance & Voice"},
+                            {"DELETE CHARACTER", "Erase This Character Save File"}
+                    };
+                    int cur = feInts[2];
+                    for (int i = 0; i < modes.length; i++) {
+                        drawGlassPill(c, 40f, 148f + i * 64f, 368f, 56f, cur == i, modes[i][0], "", modes[i][1]);
+                    }
+                    drawHintBar(c, okLbl + ": CONFIRM   ·   " + backLbl + ": CHANGE FILE   ·   L / R: ROTATE");
+                } else if (pg == 1) {
+                    drawGlassWindow(c, 260f, 150f, 440f, 232f, "DELETE CHARACTER?");
+                    drawTxt(c, "Erase this character save file permanently?",
+                            480f, 222f, 15f, Color.rgb(22, 42, 74), Paint.Align.CENTER);
+                    int cur = feInts[2];
+                    drawGlassPill(c, 280f, 246f, 400f, 52f, cur == 0, "YES — DELETE", "", "");
+                    drawGlassPill(c, 280f, 310f, 400f, 52f, cur != 0, "NO — CANCEL", "", "");
+                    drawHintBar(c, okLbl + ": CONFIRM   ·   " + backLbl + ": CANCEL");
+                }
+            } else if (gs == 9) {
+                if (pg == 0) {
+                    int sub = feInts[3];
+                    int cur = feInts[2];
+                    if (sub == 0) {
+                        int rSel = Math.max(0, Math.min(2, cur));
+                        drawGlassWindow(c, 28f, 44f, 384f, 428f, "CREATE CHARACTER · RACE");
+                        for (int r = 0; r < 3; r++) {
+                            drawGlassPill(c, 40f, 96f + r * 64f, 360f, 56f, cur == r,
+                                    RACE_NAMES[r], RACE_CLASSES[r].length + " CLASSES", "");
+                        }
+                        drawRoundBox(c, 40f, 300f, 360f, 150f, 8f,
+                                Color.argb(232, 208, 228, 246), Color.argb(190, 122, 162, 202), 1.4f);
+                        drawTxt(c, RACE_NAMES[rSel].toUpperCase(Locale.US), 52f, 326f, 15f, Color.rgb(18, 42, 78), Paint.Align.LEFT);
+                        drawTxt(c, RACE_DESC[rSel].substring(0, Math.min(44, RACE_DESC[rSel].length())),
+                                52f, 354f, 12.5f, Color.rgb(34, 62, 98), Paint.Align.LEFT);
+                        if (RACE_DESC[rSel].length() > 44) {
+                            drawTxt(c, RACE_DESC[rSel].substring(44).trim(),
+                                    52f, 374f, 12.5f, Color.rgb(34, 62, 98), Paint.Align.LEFT);
+                        }
+                        drawTxt(c, RACE_PERK[rSel], 52f, 412f, 11.5f, Color.rgb(42, 92, 148), Paint.Align.LEFT);
+                        drawHintBar(c, okLbl + ": NEXT (SELECT CLASS)   ·   " + backLbl + ": FILE SELECT");
+                    } else {
+                        int rIdx = Math.max(0, Math.min(2, sub - 1));
+                        int[] clist = RACE_CLASSES[rIdx];
+                        drawGlassWindow(c, 28f, 42f, 384f, 446f, "SELECT CLASS · " + RACE_NAMES[rIdx].toUpperCase(Locale.US));
+                        for (int i = 0; i < clist.length; i++) {
+                            int cid = clist[i];
+                            drawGlassPill(c, 40f, 94f + i * 60f, 360f, 52f, cur == i,
+                                    CLASS_NAMES[cid], CLASS_ARCH[cid], "");
+                        }
+                        drawHintBar(c, okLbl + ": NEXT (CUSTOMIZE)   ·   " + backLbl + ": RACE SELECT");
+                    }
+                } else if (pg == 1) {
+                    int cid = feInts[8];
+                    int cur = feInts[2];
+                    boolean dress = feInts[6] != 0;
+                    String cn = (cid >= 0 && cid < CLASS_NAMES.length) ? CLASS_NAMES[cid] : "Hunter";
+                    drawGlassWindow(c, 28f, 36f, 392f, 460f, (dress ? "DRESSING ROOM · " : "CUSTOMIZE · ") + cn);
+                    int[] vals = {feInts[9], feInts[10], feInts[12], feInts[11], feInts[13], feInts[14]};
+                    int[] maxv = {3, 2, 4, 2, 8, 4};
+                    String[] labels = {"Head / Hair Style", "Hair Color", "Costume Color", "Skin / Sub Color",
+                            "Voice Type", "Mag Color", "Next: Enter Name >"};
+                    int nrows = dress ? 6 : 7;
+                    for (int i = 0; i < nrows; i++) {
+                        boolean isSave = (i == 5 && dress);
+                        boolean isAction = (i == 6 || isSave);
+                        String lbl = isSave ? "Save Changes >" : labels[i];
+                        String tag = !isAction ? ("◀ " + ((Math.max(0, vals[i]) % maxv[i]) + 1) + " / " + maxv[i] + " ▶") : "";
+                        drawGlassPill(c, 40f, 84f + i * 56f, 368f, 49f, cur == i, lbl, tag, "");
+                    }
+                    drawHintBar(c, "◀▶: CHANGE   ·   " + okLbl + ": NEXT   ·   Y: VOICE   ·   L/R: ROTATE   ·   " + backLbl + ": BACK");
+                } else if (pg == 3) {
+                    int cid = feInts[8];
+                    int cur = feInts[2];
+                    String cn = (cid >= 0 && cid < CLASS_NAMES.length) ? CLASS_NAMES[cid] : "Hunter";
+                    String cr = (cid >= 0 && cid < CLASS_RACE.length) ? CLASS_RACE[cid] : "Human";
+                    String ca = (cid >= 0 && cid < CLASS_ARCH.length) ? CLASS_ARCH[cid] : "Hunter";
+                    String cname = readCstr(feNames, 0, 16);
+                    if (cname.isEmpty()) cname = "HUNTER";
+                    drawGlassWindow(c, 28f, 64f, 392f, 390f, "CONFIRM CHARACTER");
+                    drawRoundBox(c, 40f, 114f, 368f, 134f, 8f,
+                            Color.argb(232, 208, 228, 246), Color.argb(190, 122, 162, 202), 1.4f);
+                    drawTxt(c, cname, 56f, 148f, 21f, Color.rgb(14, 34, 68), Paint.Align.LEFT);
+                    drawTxt(c, cn + " (" + cr + " " + ca + ")", 56f, 178f, 14.5f, Color.rgb(36, 78, 132), Paint.Align.LEFT);
+                    drawTxt(c, "Voice " + ((Math.max(0, feInts[13]) % 8) + 1) + "/8  ·  Mag Color " + ((Math.max(0, feInts[14]) % 4) + 1) + "/4",
+                            56f, 204f, 13f, Color.rgb(66, 98, 138), Paint.Align.LEFT);
+                    drawTxt(c, "Create this character and save?", 56f, 232f, 13.5f, Color.rgb(184, 96, 12), Paint.Align.LEFT);
+                    drawGlassPill(c, 40f, 266f, 368f, 56f, cur == 0, "YES — BEGIN ADVENTURE", "", "");
+                    drawGlassPill(c, 40f, 334f, 368f, 56f, cur != 0, "NO — EDIT NAME", "", "");
+                    drawHintBar(c, okLbl + ": CONFIRM   ·   " + backLbl + ": BACK");
+                }
+            } else if (gs == 10) {
+                drawGlassWindow(c, 28f, 42f, 412f, 444f, "OPTIONS · ANDROID");
+                String[][] rows = {
+                        {"3D Resolution", resScale > 1 ? (resScale + "x HD") : "1x DS", "Cycle 1x–4x internal rendering"},
+                        {"Frame Rate", fpsMode + " FPS", "60 FPS interpolated or 30 FPS native"},
+                        {"Confirm Button", confirmSouth ? "South (A)" : "East (B)", "Swap accept & cancel buttons"},
+                        {"FPS Counter", showFps ? "SHOW" : "HIDE", "Display live FPS overlay"},
+                        {"Touch Controls", showOverlay ? "SHOW" : "AUTO/HIDE", "Toggle on-screen virtual gamepad"},
+                        {"Return to Select File", "BACK", "Save preferences and return"}
+                };
+                for (int i = 0; i < rows.length; i++) {
+                    drawGlassPill(c, 40f, 94f + i * 62f, 388f, 54f, optCursor == i, rows[i][0], rows[i][1], rows[i][2]);
+                }
+                drawHintBar(c, "↑↓: SELECT   ·   ◀▶ / " + okLbl + ": TOGGLE   ·   " + backLbl + ": RETURN");
+            } else if (gs == 8) {
+                // Unified Seamless Shop (already rendered in eng0Bmp!)
+                drawHintBar(c, okLbl + ": SELECT   ·   " + backLbl + ": BACK   ·   L / R: TABS   ·   TAP CENTER MENU TO SELECT");
+            } else if (gs == 12) {
+                // Story Visual Novel Cutscene: top-right SKIP / LOG touchable pills
+                drawRoundBox(c, vnSkipBtn.left, vnSkipBtn.top, vnSkipBtn.width(), vnSkipBtn.height(), 16f,
+                        Color.argb(200, 14, 28, 54), Color.argb(200, 96, 184, 248), 1.6f);
+                drawTxt(c, "X  SKIP", vnSkipBtn.centerX(), vnSkipBtn.centerY() + 5f, 13.5f, Color.WHITE, Paint.Align.CENTER);
+                drawRoundBox(c, vnLogBtn.left, vnLogBtn.top, vnLogBtn.width(), vnLogBtn.height(), 16f,
+                        Color.argb(200, 14, 28, 54), Color.argb(200, 96, 184, 248), 1.6f);
+                drawTxt(c, "Y  LOG", vnLogBtn.centerX(), vnLogBtn.centerY() + 5f, 13.5f, Color.WHITE, Paint.Align.CENTER);
+            } else if (gs == 1) {
+                if (hud <= 0) {
+                    // Live Field/City Gameplay HUD[0]: 3 crisp extracted DS Engine B widgets!
+                    tmpSrc.set(0, 2, 128, 60);
+                    tmpDst.set(12f, 10f, 12f + 256f, 10f + 116f);
+                    c.drawBitmap(eng1AlphaBmp, tmpSrc, tmpDst, crispPaint);
+
+                    tmpSrc.set(128, 98, 219, 192);
+                    tmpDst.set(VW - 136f - 12f, 10f, VW - 12f, 10f + 141f);
+                    c.drawBitmap(eng1AlphaBmp, tmpSrc, tmpDst, crispPaint);
+
+                    tmpSrc.set(128, 2, 256, 60);
+                    tmpDst.set(VW - 256f - 12f, VH - 116f - 12f, VW - 12f, VH - 12f);
+                    c.drawBitmap(eng1AlphaBmp, tmpSrc, tmpDst, crispPaint);
+
+                    // Character Name + Meseta shelf
+                    if (feInts[34] > 0) {
+                        int as = feInts[5];
+                        String pname = (as >= 0 && as < 3) ? readCstr(feNames, 16 + as * 16, 16) : "";
+                        if (pname.isEmpty()) pname = "HUNTER";
+                        String shelf = pname + "   " + String.format(Locale.US, "%,d", feInts[38]) + " MST";
+                        pText.setTextSize(12.5f);
+                        float sw = pText.measureText(shelf) + 20f;
+                        drawRoundBox(c, 174f, 9f, sw, 22f, 6f,
+                                Color.argb(218, 18, 36, 66), Color.argb(195, 114, 184, 236), 1.4f);
+                        drawTxt(c, shelf, 184f, 24.5f, 12.5f, Color.rgb(236, 248, 255), Paint.Align.LEFT);
+                    }
+                } else if (hud == 1) {
+                    // PSO L-Shaped Start Menu
+                    drawPsoLFrame(c);
+                    drawPsoStatusCard(c, 10f, 10f, 206f, 82f);
+
+                    int smState = feInts[56];
+                    int cur = (smState == 2) ? feInts[57] : feInts[58];
+                    int cnt = Math.max(0, Math.min(9, feInts[59]));
+                    float listY = 100f;
+                    if (smState == 5 || smState == 9 || smState == 10) {
+                        drawRoundBox(c, 10f, listY, 206f, 24f, 5f,
+                                Color.argb(235, 30, 82, 148), Color.argb(200, 108, 188, 248), 1.2f);
+                        drawTxt(c, smState == 5 ? "QUEST" : "SYSTEM", 20f, listY + 16.5f, 13f, Color.WHITE, Paint.Align.LEFT);
+                        listY += 30f;
+                    }
+                    float rowH = 31f;
+                    drawRoundBox(c, 10f, listY, 206f, Math.max(40f, cnt * rowH + 10f), 8f,
+                            Color.argb(232, 12, 26, 52), Color.argb(210, 74, 160, 224), 1.6f);
+                    String curDesc = "Select a menu option.";
+                    for (int i = 0; i < cnt; i++) {
+                        int id = feInts[60 + i];
+                        boolean en = feInts[69 + i] != 0;
+                        String lbl = (id >= 0 && id < SM_META.length) ? SM_META[id][0] : ("Menu " + id);
+                        String desc = (id >= 0 && id < SM_META.length) ? SM_META[id][1] : lbl;
+                        boolean sel = (i == cur);
+                        if (sel) curDesc = desc;
+                        float ry = listY + 5f + i * rowH;
+                        if (sel) {
+                            drawRoundBox(c, 15f, ry, 196f, rowH - 3f, 5f,
+                                    Color.argb(242, 232, 136, 18), Color.argb(255, 255, 214, 104), 1.5f);
+                        }
+                        int tc = sel ? Color.WHITE : (en ? Color.rgb(220, 238, 255) : Color.argb(120, 140, 165, 195));
+                        drawTxt(c, lbl, 24f, ry + 20f, 14f, tc, Paint.Align.LEFT);
+                        if (sel) drawTxt(c, "▸", 202f, ry + 20f, 14f, Color.WHITE, Paint.Align.RIGHT);
+                    }
+                    // Description box in bottom-left dock
+                    float descY = Math.max(listY + cnt * rowH + 18f, 424f);
+                    if (descY + 46f < VH - 36f) {
+                        drawRoundBox(c, 10f, descY, 206f, 66f, 8f,
+                                Color.argb(232, 12, 26, 52), Color.argb(190, 74, 160, 224), 1.4f);
+                        drawTxt(c, curDesc.substring(0, Math.min(28, curDesc.length())),
+                                18f, descY + 24f, 11.5f, Color.rgb(210, 232, 255), Paint.Align.LEFT);
+                        if (curDesc.length() > 28) {
+                            drawTxt(c, curDesc.substring(28).trim(),
+                                    18f, descY + 44f, 11.5f, Color.rgb(210, 232, 255), Paint.Align.LEFT);
+                        }
+                    }
+
+                    int as = feInts[5];
+                    int cid = (as >= 0 && as < 3) ? feInts[16 + as * 5 + 1] : 0;
+                    String pcls = (cid >= 0 && cid < CLASS_NAMES.length) ? CLASS_NAMES[cid] : "Hunter";
+                    drawPsoInfoPanel(c, 694f, 264f, 254f, 238f, pcls);
+                    drawHintBar(c, "↑↓: NAVIGATE   ·   " + okLbl + ": SELECT   ·   " + backLbl + "/START: CLOSE   ·   L / R: INFO PAGES");
+                } else {
+                    // Start Menu Submenus (HUD 2..13, 17..18): PSO L-Frame + Despeckled eng1Alpha cutouts!
+                    drawPsoLFrame(c);
+                    drawPsoStatusCard(c, 10f, 10f, 206f, 82f);
+                    drawRoundBox(c, 10f, 102f, 206f, 28f, 6f,
+                            Color.argb(235, 28, 76, 138), Color.argb(200, 108, 188, 248), 1.4f);
+                    drawTxt(c, hudSubLabel(hud).toUpperCase(Locale.US), 20f, 121f, 14f, Color.WHITE, Paint.Align.LEFT);
+
+                    if (hud != 3) {
+                        int as = feInts[5];
+                        int cid = (as >= 0 && as < 3) ? feInts[16 + as * 5 + 1] : 0;
+                        String pcls = (cid >= 0 && cid < CLASS_NAMES.length) ? CLASS_NAMES[cid] : "Hunter";
+                        drawPsoInfoPanel(c, 696f, 264f, 252f, 238f, pcls);
+                    }
+                    for (int[] b : getStartSubmenuBlits(hud)) {
+                        tmpSrc.set(b[0], b[1], b[0] + b[2], b[1] + b[3]);
+                        tmpDst.set(b[4], b[5], b[4] + b[6], b[5] + b[7]);
+                        c.drawBitmap(eng1AlphaBmp, tmpSrc, tmpDst, crispPaint);
+                    }
+                    drawHintBar(c, hud == 3
+                            ? ("D-PAD: SELECT SLOT/ACTION   ·   " + okLbl + ": ASSIGN   ·   " + backLbl + ": BACK   ·   START: CLOSE")
+                            : ("D-PAD / TAP: NAVIGATE   ·   " + okLbl + ": SELECT   ·   " + backLbl + ": BACK   ·   START: CLOSE"));
+                }
+            } else if (gs != 14 && swapLcd) {
+                // Fallback transparent DS sub-screen overlay for uncommon screens (e.g. Visual Chat)
+                c.restore();
+                c.drawBitmap(eng1AlphaBmp, null, botRect, crispPaint);
+                return;
+            }
+
+            if (showFps) {
+                String fstr = String.format(Locale.US, "%.1f FPS · %dx", measuredFps, resScale);
+                drawRoundBox(c, 12f, VH - 66f, 114f, 24f, 6f,
+                        Color.argb(180, 10, 20, 38), Color.argb(170, 74, 168, 234), 1.2f);
+                drawTxt(c, fstr, 69f, VH - 49.5f, 12f, Color.rgb(154, 244, 198), Paint.Align.CENTER);
+            }
+            c.restore();
+        }
+
+        private void drawPill(Canvas c, RectF r, String text, int fillA, int strokeA, int textA) {
+            uiFill.setColor(Color.argb(fillA, 22, 34, 54));
+            uiStroke.setColor(Color.argb(strokeA, 56, 189, 248));
+            uiText.setColor(Color.argb(textA, 226, 236, 248));
+            c.drawRoundRect(r, 10f, 10f, uiFill);
+            c.drawRoundRect(r, 10f, 10f, uiStroke);
+            c.drawText(text, r.centerX(), r.centerY() + uiText.getTextSize() * 0.35f, uiText);
+        }
+
         private void drawFrame() {
-            Canvas c = getHolder().lockCanvas();
+            Canvas c = (Build.VERSION.SDK_INT >= 26)
+                    ? getHolder().lockHardwareCanvas()
+                    : getHolder().lockCanvas();
             if (c != null) {
                 try {
                     layoutRects(c.getWidth(), c.getHeight());
                     c.drawColor(Color.rgb(11, 15, 24));
                     boolean swap = nativeGetSwapLcd() != 0;
-                    c.drawBitmap(swap ? eng0Bmp : eng1Bmp, null, topRect, bmpPaint);
-                    c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, bmpPaint);
+                    if (singleScreen) {
+                        drawSingleScreen(c, swap);
+                    } else {
+                        c.drawBitmap(swap ? eng0Bmp : eng1Bmp, null, topRect, bmpPaint);
+                        c.drawBitmap(swap ? eng1Bmp : eng0Bmp, null, botRect, crispPaint);
+                    }
 
-                    c.drawRoundRect(resBtn, 10f, 10f, uiFill);
-                    c.drawRoundRect(resBtn, 10f, 10f, uiStroke);
-                    c.drawText(resScale + "x", resBtn.centerX(), resBtn.centerY() + uiText.getTextSize() * 0.35f, uiText);
-
-                    c.drawRoundRect(toggleBtn, 10f, 10f, uiFill);
-                    c.drawRoundRect(toggleBtn, 10f, 10f, uiStroke);
-                    c.drawText("PAD", toggleBtn.centerX(), toggleBtn.centerY() + uiText.getTextSize() * 0.35f, uiText);
+                    // Keep top utility pills super unobtrusive when physical gamepad is active!
+                    int fillA = showOverlay ? 115 : 64;
+                    int strokeA = showOverlay ? 175 : 95;
+                    int textA = showOverlay ? 225 : 145;
+                    drawPill(c, resBtn, resScale + "x", fillA, strokeA, textA);
+                    String modeLbl = singleScreen ? (aspectMode == 0 ? "FIT" : ASPECT_LABELS[aspectMode]) : "DUAL";
+                    drawPill(c, modeBtn, modeLbl, fillA, strokeA, textA);
+                    if (singleScreen) {
+                        drawPill(c, swapBtn, singleSwapped ? "MAIN" : "SWAP", fillA, strokeA, textA);
+                    }
+                    drawPill(c, toggleBtn, "PAD", fillA, strokeA, textA);
 
                     if (showOverlay) {
+                        uiFill.setColor(Color.argb(95, 30, 41, 59));
+                        uiStroke.setColor(Color.argb(170, 56, 189, 248));
+                        uiText.setColor(Color.argb(220, 226, 232, 240));
                         for (int i = 0; i < vBtns.length; i++) {
                             RectF r = vBtns[i];
                             c.drawRoundRect(r, 14f, 14f, uiFill);
@@ -555,34 +1653,89 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> showSetupUi("Failed to boot ROM (error " + rc + "). Please choose Phantasy Star 0 (USA).nds again."));
                 return;
             }
+            activeBaseW = computeBaseW(surfaceW, surfaceH);
+            if (eng0Bmp.getWidth() != activeBaseW * resScale || eng0Bmp.getHeight() != DS_H * resScale) {
+                Bitmap old = eng0Bmp;
+                eng0Bmp = Bitmap.createBitmap(activeBaseW * resScale, DS_H * resScale, Bitmap.Config.ARGB_8888);
+                old.recycle();
+            }
+            nativeSetBaseWidth(activeBaseW);
+            nativeSetScale(resScale);
+            nativeSetSingleMode(singleScreen ? 1 : 0, singleSwapped ? 1 : 0);
+            nativeSetFpsMode(fpsMode);
             startAudioThread();
+
             final long vblankNs = 16666667L;
             long nextNs = System.nanoTime();
+            long fpsT0 = nextNs;
+            int fpsFrames = 0;
+
             while (running) {
                 int wantScale = pendingScale;
-                if (wantScale != resScale) {
+                int wantBaseW = computeBaseW(surfaceW, surfaceH);
+                if (wantScale != resScale || wantBaseW != activeBaseW) {
                     resScale = wantScale;
+                    activeBaseW = wantBaseW;
                     Bitmap old = eng0Bmp;
-                    eng0Bmp = Bitmap.createBitmap(DS_W * resScale, DS_H * resScale, Bitmap.Config.ARGB_8888);
+                    eng0Bmp = Bitmap.createBitmap(activeBaseW * resScale, DS_H * resScale, Bitmap.Config.ARGB_8888);
                     old.recycle();
+                    nativeSetBaseWidth(activeBaseW);
                     nativeSetScale(resScale);
                 }
-                int klo = 0x03ff & ~(padLoMask | vpadLoMask);
-                int kxy = 0x2c00 & ~(padXyMask | vpadXyMask);
+                nativeSetSingleMode(singleScreen ? 1 : 0, singleSwapped ? 1 : 0);
+
+                int effLo = padLoMask | vpadLoMask;
+                int effXy = padXyMask | vpadXyMask;
+                if (pulseFrames > 0) {
+                    pulseFrames--;
+                    effLo |= pulseLoMask;
+                    effXy |= pulseXyMask;
+                }
+                if (singleScreen && !singleSwapped && curGs == 10) {
+                    effLo = (optExitFrames > 0) ? (1 << 1) : 0; // DS B cancels DS Options back to Select File
+                    if (optExitFrames > 0) optExitFrames--;
+                    effXy = 0;
+                }
+                int klo = 0x03ff & ~effLo;
+                int kxy = 0x2c00 & ~effXy;
+                nativeSetAnalog(analogLx, analogLy, analogRx);
                 int vblanks = nativeStepFrame(klo, kxy, touchX, touchY, touchDown, eng0Bmp, eng1Bmp);
                 if (vblanks == 0) break;
 
+                boolean okFe = nativeGetFrontendUi(feInts, feNames) != 0;
+                hasFe = okFe;
+                if (okFe) {
+                    int prevGs = curGs;
+                    curGs = feInts[0];
+                    curHudId = feInts[31];
+                    if (curGs == 10 && prevGs != 10) {
+                        optCursor = 0;
+                        optExitFrames = 0;
+                    }
+                }
+                if (singleScreen && !singleSwapped) {
+                    nativeCopyEng1Alpha(eng1AlphaBmp);
+                }
+
                 drawFrame();
+                fpsFrames++;
                 nextNs = paceVBlank(nextNs, vblankNs);
 
                 if (vblanks >= 2 && running) {
                     if (nativeCopyMidpoint(eng0Bmp, eng1Bmp) != 0) {
                         drawFrame();
+                        fpsFrames++;
                     }
                     nextNs = paceVBlank(nextNs, vblankNs);
                     for (int extra = 2; extra < vblanks && running; extra++) {
                         nextNs = paceVBlank(nextNs, vblankNs);
                     }
+                }
+                long now = System.nanoTime();
+                if (now - fpsT0 >= 500_000_000L) {
+                    measuredFps = (fpsFrames * 1_000_000_000f) / (float) (now - fpsT0);
+                    fpsFrames = 0;
+                    fpsT0 = now;
                 }
             }
         }

@@ -426,6 +426,8 @@ void FUN_02034c24(u8 *obj_mgr, void *stage_info) {
     if (col) FUN_02034528(mgr3d, 2, col, 0);
 }
 
+extern void FUN_020876c8(void);
+
 void FUN_0204f308(void *eff) {
     (void)eff;
     void *a = FUN_0204a580();
@@ -434,6 +436,18 @@ void FUN_0204f308(void *eff) {
     FUN_020a9040();
     a = FUN_0204a580();
     if (a) *(u32 *)((u8 *)a + 96) = 0;
+}
+
+/* 0x0204f338: EffectFacade::OnRoomReady — re-enables effect SFX (EffectManager+0x60 = 1)
+ * after room transition fade-in completes (restores player weapon swing / PA / hit SFX). */
+void FUN_0204f338(void *eff) {
+    (void)eff;
+    FUN_0208772c();
+    FUN_020876c8();
+    {
+        void *a = FUN_0204a580();
+        if (a) *(u32 *)((u8 *)a + 96) = 1u;
+    }
 }
 
 void *FUN_0209f17c(u8 *self) {
@@ -843,6 +857,7 @@ void FUN_020318e8(void) {
             }
         }
     }
+    FUN_0204f338(FUN_0204f3b8());
     if (DAT_02108c64) FUN_020329e8(DAT_02108c64);
 }
 

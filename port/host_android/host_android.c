@@ -20,6 +20,7 @@
 #define GX_MAX_SCALE 4
 #include "psz_gx3d.h"
 #include "psz_audio.h"
+#include "psz_frontend_state.h"
 
 #define LOG_TAG "PSZ"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  LOG_TAG, __VA_ARGS__)
@@ -43,14 +44,21 @@ struct w2c_env {
     uint32_t fat_off, fat_sz;
     uint32_t rom_seek_pos;
     char save_path[1024];
-    uint32_t fb_eng0_hd[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
-    uint32_t fb_eng0_hd_v0[DS_W * GX_MAX_SCALE * DS_H * GX_MAX_SCALE];
+    uint32_t fb_eng0_hd[GX_MAX_W * GX_MAX_H];
+    uint32_t fb_eng0_hd_v0[GX_MAX_W * GX_MAX_H];
     uint32_t fb_eng1[DS_W * DS_H];
     uint32_t fb_eng1_v0[DS_W * DS_H];
+    uint32_t fb_eng1_alpha[DS_W * DS_H];
+    uint32_t fb_eng1_alpha_v0[DS_W * DS_H];
     uint32_t tmp_behind[DS_W * DS_H];
     uint32_t tmp_front[DS_W * DS_H];
-    int res_scale; /* 1..4 internal 3D resolution scale (default 2 = 512x384) */
-    int swap_lcd;  /* 1 = Main 3D on Top, 0 = Main 3D on Bottom */
+    PszFrontendUiState cur_fe;
+    uint32_t arm9_ptr;
+    int single_mode;
+    int single_swapped;
+    int res_scale;  /* 1..4 internal 3D resolution scale (default 2 = HD) */
+    int base_w;     /* Active 1x Eng0 width (256=4:3, 308=16:10, 342=16:9, 448=21:9, or Fit-to-Device) */
+    int swap_lcd;   /* 1 = Main 3D on Top, 0 = Main 3D on Bottom */
     int has_v0;
     int fps_mode; /* 60 = 3D midpoint interpolation, 30 = authentic DS */
     uint64_t frame_count;
@@ -65,6 +73,40 @@ static struct w2c_env g_env;
 static w2c_psz__game *g_game = NULL;
 static int g_booted = 0;
 static pthread_mutex_t g_aud_mtx = PTHREAD_MUTEX_INITIALIZER;
+
+/* Cached JNI handles for com.dashgl.psz.PszNetClient */
+static JNIEnv   *g_step_jenv     = NULL;
+static jclass    g_net_cls       = NULL;
+static jmethodID g_mid_net_host  = NULL;
+static jmethodID g_mid_net_scan  = NULL;
+static jmethodID g_mid_net_join  = NULL;
+static jmethodID g_mid_net_disc  = NULL;
+static jmethodID g_mid_net_entry = NULL;
+static jmethodID g_mid_net_send  = NULL;
+static jmethodID g_mid_net_poll  = NULL;
+
+static void net_jni_bind(JNIEnv *jenv) {
+    if (g_net_cls || !jenv) return;
+    jclass local = (*jenv)->FindClass(jenv, "com/dashgl/psz/PszNetClient");
+    if (!local) { (*jenv)->ExceptionClear(jenv); return; }
+    g_net_cls = (jclass)(*jenv)->NewGlobalRef(jenv, local);
+    (*jenv)->DeleteLocalRef(jenv, local);
+    if (!g_net_cls) return;
+    g_mid_net_host  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "host", "([B)I");
+    g_mid_net_scan  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "scan", "()I");
+    g_mid_net_join  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "join", "(I)I");
+    g_mid_net_disc  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "disconnect", "()V");
+    g_mid_net_entry = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "setEntry", "(I)V");
+    g_mid_net_send  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "sendBinary", "([B)I");
+    g_mid_net_poll  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "pollEvent", "()[B");
+    if ((*jenv)->ExceptionCheck(jenv)) {
+        (*jenv)->ExceptionClear(jenv);
+        g_mid_net_host = NULL;
+        LOGE("[net/and] JNI bind failed for PszNetClient");
+    } else {
+        LOGI("[net/and] JNI bound to com.dashgl.psz.PszNetClient");
+    }
+}
 
 void psz_log_call_indirect_fail(unsigned int idx, unsigned int table_size) {
     LOGE("[CALL_INDIRECT FAIL] idx=%u table_size=%u", idx, table_size);
@@ -329,7 +371,9 @@ static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, in
     }
 }
 
-static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
+static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
+                                    uint32_t bg_mask, int with_oam, int with_backdrop,
+                                    uint32_t max_white_evy) {
     uint32_t io = DS_IO_BASE + (eng ? 0x1000u : 0x0000u);
     uint32_t pal = DS_PAL_BASE + (eng ? 0x0400u : 0x0000u);
     uint32_t bg_vram_base = eng ? 0x06200000u : 0x06000000u;
@@ -338,35 +382,50 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
     uint16_t master_bright = rd16(mem, io + 0x6c);
 
-    uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
-    if (disp_mode == 0) backdrop = 0xff101420u;
+    uint32_t backdrop = with_backdrop
+        ? (disp_mode == 0 ? 0xff101420u : rgb555_to_argb8888(rd16(mem, pal)))
+        : 0u;
     for (int i = 0; i < DS_W * DS_H; i++) out[i] = backdrop;
 
     if (eng == 0 && disp_mode == 2) {
-        uint32_t bank = (dispcnt >> 18) & 3u;
-        uint32_t vbase = 0x06800000u + bank * 0x20000u;
-        for (int i = 0; i < DS_W * DS_H; i++) out[i] = rgb555_to_argb8888(rd16(mem, vbase + (uint32_t)i * 2u));
+        if (with_backdrop) {
+            uint32_t bank = (dispcnt >> 18) & 3u;
+            uint32_t vbase = 0x06800000u + bank * 0x20000u;
+            for (int i = 0; i < DS_W * DS_H; i++) out[i] = rgb555_to_argb8888(rd16(mem, vbase + (uint32_t)i * 2u));
+        }
     } else if (disp_mode == 1) {
         uint32_t char_step = eng ? 0u : ((dispcnt >> 24) & 7u) * 0x10000u;
         uint32_t scr_step  = eng ? 0u : ((dispcnt >> 27) & 7u) * 0x10000u;
         for (int prio = 3; prio >= 0; prio--) {
             for (int bg = 3; bg >= 0; bg--) {
+                if (!(bg_mask & (1u << bg))) continue;
                 if (!(dispcnt & (1u << (8 + bg)))) continue;
                 uint16_t bgcnt = rd16(mem, io + 0x08u + (uint32_t)bg * 2u);
                 if ((bgcnt & 3u) != (uint32_t)prio) continue;
                 if (eng == 0 && bg == 0 && (dispcnt & 8u)) {
-                    if (g_gx.has_front) {
-                        for (int i = 0; i < DS_W * DS_H; i++) {
-                            uint32_t px3 = g_gx.fb_front[i];
-                            uint32_t a = px3 >> 24;
-                            if (a == 0) continue;
-                            if (a >= 250u) out[i] = 0xff000000u | (px3 & 0x00ffffffu);
-                            else {
-                                uint32_t dst = out[i], ia = 255u - a;
-                                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
-                                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
-                                uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
-                                out[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    if (g_gx.has_front && g_gx.w > 0 && g_gx.h > 0) {
+                        int gs_s = (g_gx.scale > 0) ? g_gx.scale : 1;
+                        int gx_x0 = (g_gx.w - DS_W * gs_s) / 2;
+                        for (int y = 0; y < DS_H; y++) {
+                            int gy = y * gs_s + (gs_s >> 1);
+                            if (gy < 0 || gy >= g_gx.h) continue;
+                            const uint32_t *gxr = g_gx.fb_front + gy * g_gx.w;
+                            for (int x = 0; x < DS_W; x++) {
+                                int gx = gx_x0 + x * gs_s + (gs_s >> 1);
+                                if (gx < 0 || gx >= g_gx.w) continue;
+                                uint32_t px3 = gxr[gx];
+                                uint32_t a = px3 >> 24;
+                                if (a == 0) continue;
+                                int idx = y * DS_W + x;
+                                if (a >= 250u || (out[idx] >> 24) == 0u) {
+                                    out[idx] = 0xff000000u | (px3 & 0x00ffffffu);
+                                } else {
+                                    uint32_t dst = out[idx], ia = 255u - a;
+                                    uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
+                                    uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
+                                    uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
+                                    out[idx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                                }
                             }
                         }
                     }
@@ -415,16 +474,18 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
                     }
                 }
             }
-            if (dispcnt & (1u << 12)) render_ds_oam_prio(mem, eng, dispcnt, prio, out);
+            if (with_oam && (dispcnt & (1u << 12))) render_ds_oam_prio(mem, eng, dispcnt, prio, out);
         }
     }
 
     uint32_t mb_mode = (master_bright >> 14) & 3u;
     uint32_t evy = master_bright & 0x1fu;
     if (evy > 16) evy = 16;
+    if (mb_mode == 1 && evy > max_white_evy) evy = max_white_evy;
     if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
         for (int i = 0; i < DS_W * DS_H; i++) {
             uint32_t p = out[i];
+            if ((p >> 24) == 0u) continue;
             uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
             if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
             else { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
@@ -434,14 +495,45 @@ static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
     for (int i = 0; i < DS_W * DS_H; i++) out[i] = argb_to_rgba(out[i]);
 }
 
-/* Composite Main Engine (eng 0) at native HD 3D scale (256*S x 192*S) -> RGBA8888 */
-static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t *out_hd, int scale) {
-    if (scale <= 1) {
+static void render_ds_screen_ex(const uint8_t *mem, int eng, uint32_t *out, uint32_t max_white_evy) {
+    render_ds_screen_layers(mem, eng, out, 0x0fu, 1, 1, max_white_evy);
+}
+
+static void render_ds_screen(const uint8_t *mem, int eng, uint32_t *out) {
+    render_ds_screen_ex(mem, eng, out, 16u);
+}
+
+static uint32_t g_studio_cache_argb[GX_MAX_W * GX_MAX_H];
+static uint32_t g_studio_cache_rgba[GX_MAX_W * GX_MAX_H];
+static int g_studio_cache_w = 0, g_studio_cache_h = 0, g_studio_cache_starry = -1;
+
+static void ensure_studio_cache(int hd_w, int hd_h, int starry) {
+    if (g_studio_cache_w == hd_w && g_studio_cache_h == hd_h && g_studio_cache_starry == starry) return;
+    for (int hy = 0; hy < hd_h; hy++) {
+        uint32_t *dst_a = g_studio_cache_argb + hy * hd_w;
+        uint32_t *dst_r = g_studio_cache_rgba + hy * hd_w;
+        for (int hx = 0; hx < hd_w; hx++) {
+            uint32_t p = psz_studio_bg_pixel(hx, hy, hd_w, hd_h, starry);
+            dst_a[hx] = p;
+            dst_r[hx] = argb_to_rgba(p);
+        }
+    }
+    g_studio_cache_w = hd_w;
+    g_studio_cache_h = hd_h;
+    g_studio_cache_starry = starry;
+}
+
+/* Composite Main Engine (eng 0) at native HD 3D scale (base_w*S x 192*S) with Single-Screen scene modes -> RGBA8888 */
+static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t *out_hd,
+                              int scale, int base_w, int scene_mode) {
+    base_w = gx_clamp_base_w(base_w);
+    if (scale <= 1 && base_w == DS_W && scene_mode == PSZ_SCENE_NORMAL) {
         render_ds_screen(mem, 0, out_hd);
         return;
     }
-    const int hd_w = DS_W * scale;
+    const int hd_w = base_w * scale;
     const int hd_h = DS_H * scale;
+    const int x_off = (hd_w - DS_W * scale) / 2;
     uint32_t io  = DS_IO_BASE;
     uint32_t pal = DS_PAL_BASE;
     uint32_t bg_vram_base = 0x06000000u;
@@ -449,15 +541,298 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
     uint32_t disp_mode = (dispcnt >> 16) & 3u;
     uint32_t ext_pltt_en = (dispcnt >> 30) & 1u;
     uint16_t master_bright = rd16(mem, io + 0x6c);
+    uint32_t mb_mode = (master_bright >> 14) & 3u;
+    uint32_t evy = master_bright & 0x1fu;
+    if (evy > 16) evy = 16;
 
-    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) && g_gx.has_front && g_gx.scale == scale);
+    int has_3d = (disp_mode == 1 && (dispcnt & (1u << 8)) && (dispcnt & 8u) &&
+                  g_gx.has_front && g_gx.scale == scale && g_gx.w == hd_w && g_gx.h == hd_h);
+
+    if (scene_mode == PSZ_SCENE_TITLE || scene_mode == PSZ_SCENE_STUDIO_3D) {
+        int starry = (scene_mode == PSZ_SCENE_TITLE) ? 1 : 0;
+        int cover_title = (starry && has_3d && x_off > 0) ? 1 : 0;
+        int title_src_w = DS_W * scale;
+        int title_src_h = (hd_h * 90) / 100;
+        uint32_t use_evy = evy;
+        if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
+        ensure_studio_cache(hd_w, hd_h, starry);
+        int do_fade = ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u);
+        for (int hy = 0; hy < hd_h; hy++) {
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *bg_a = g_studio_cache_argb + hy * hd_w;
+            const uint32_t *bg_r = g_studio_cache_rgba + hy * hd_w;
+            int sy3 = cover_title ? ((hy * title_src_h) / hd_h) : hy;
+            const uint32_t *gxr = has_3d ? (g_gx.fb_front + sy3 * hd_w) : NULL;
+            for (int hx = 0; hx < hd_w; hx++) {
+                uint32_t p = bg_a[hx];
+                int touched = 0;
+                if (gxr) {
+                    int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
+                    uint32_t px3 = gxr[sx3];
+                    uint32_t a = px3 >> 24;
+                    if (a >= 250u) {
+                        p = 0xff000000u | (px3 & 0x00ffffffu);
+                        touched = 1;
+                    } else if (a > 0u) {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((p >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((p >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (p & 0xffu) * ia) / 255u;
+                        p = 0xff000000u | (r << 16) | (g << 8) | b;
+                        touched = 1;
+                    }
+                }
+                if (do_fade) {
+                    uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+                    if (mb_mode == 1) {
+                        r += ((255u - r) * use_evy) >> 4;
+                        g += ((255u - g) * use_evy) >> 4;
+                        b += ((255u - b) * use_evy) >> 4;
+                    } else {
+                        r -= (r * use_evy) >> 4;
+                        g -= (g * use_evy) >> 4;
+                        b -= (b * use_evy) >> 4;
+                    }
+                    dst[hx] = argb_to_rgba(0xff000000u | (r << 16) | (g << 8) | b);
+                } else {
+                    dst[hx] = touched ? argb_to_rgba(p) : bg_r[hx];
+                }
+            }
+        }
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_FACILITY) {
+        static uint32_t g_tmp_shop_fg[DS_W * DS_H];
+        static uint32_t g_tmp_shop_e0full[DS_W * DS_H];
+        static uint8_t  g_tmp_shop_sky[DS_W * DS_H];
+        static uint16_t g_tmp_shop_q[DS_W * DS_H];
+        render_ds_screen_layers(mem, 1, env->tmp_front,    0x08u, 0, 1, 4u);
+        render_ds_screen_layers(mem, 1, g_tmp_shop_fg,     0x07u, 1, 0, 4u);
+        render_ds_screen_layers(mem, 0, env->tmp_behind,   0x07u, 1, 0, 4u);
+        render_ds_screen_ex    (mem, 0, g_tmp_shop_e0full,              4u);
+
+        memset(g_tmp_shop_sky, 0, sizeof(g_tmp_shop_sky));
+        {
+            int qh = 0, qt = 0;
+            for (int y = 26; y <= 170; y++) {
+                int lx = y * DS_W + 0, rx = y * DS_W + (DS_W - 1);
+                g_tmp_shop_sky[lx] = 1; g_tmp_shop_q[qt++] = (uint16_t)lx;
+                g_tmp_shop_sky[rx] = 1; g_tmp_shop_q[qt++] = (uint16_t)rx;
+            }
+            for (int x = 1; x < DS_W - 1; x++) {
+                int ty = 26 * DS_W + x, by = 170 * DS_W + x;
+                g_tmp_shop_sky[ty] = 1; g_tmp_shop_q[qt++] = (uint16_t)ty;
+                g_tmp_shop_sky[by] = 1; g_tmp_shop_q[qt++] = (uint16_t)by;
+            }
+            while (qh < qt) {
+                int idx = g_tmp_shop_q[qh++];
+                int cx = idx % DS_W, cy = idx / DS_W;
+                uint32_t fg = env->tmp_behind[idx];
+                uint32_t p  = g_tmp_shop_e0full[idx];
+                int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                int is_dark = (r < 142 && g < 142 && b < 142);
+                int is_pill = (cy >= 27 && cy <= 47 && cx >= 6 && cx <= 140 && r >= 220 && (b - r) <= 32);
+                if ((fg >> 24) != 0u || is_dark || is_pill) {
+                    g_tmp_shop_sky[idx] = 0;
+                    continue;
+                }
+                static const int dx4[4] = { -1, 1, 0, 0 };
+                static const int dy4[4] = { 0, 0, -1, 1 };
+                for (int k = 0; k < 4; k++) {
+                    int nx = cx + dx4[k], ny = cy + dy4[k];
+                    if (nx < 0 || nx >= DS_W || ny < 26 || ny > 170) continue;
+                    int ni = ny * DS_W + nx;
+                    if (g_tmp_shop_sky[ni]) continue;
+                    if ((env->tmp_behind[ni] >> 24) != 0u) continue;
+                    uint32_t np = g_tmp_shop_e0full[ni];
+                    int nr = (int)(np & 0xffu), ng = (int)((np >> 8) & 0xffu), nb = (int)((np >> 16) & 0xffu);
+                    if (nr < 142 && ng < 142 && nb < 142) continue;
+                    if (ny >= 27 && ny <= 47 && nx >= 6 && nx <= 140 && nr >= 220 && (nb - nr) <= 32) continue;
+                    g_tmp_shop_sky[ni] = 1;
+                    g_tmp_shop_q[qt++] = (uint16_t)ni;
+                }
+            }
+            for (int y = 171; y < DS_H; y++) {
+                for (int x = 0; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((env->tmp_behind[idx] >> 24) != 0u) continue;
+                    int outside = (x < 10 || x > 245 || y > 190);
+                    if (!outside) {
+                        int dxl = x - 10, dxr = 245 - x, dyt = y - 171, dyb = 190 - y;
+                        if ((dxl + dyt < 4) || (dxr + dyt < 4) || (dxl + dyb < 4) || (dxr + dyb < 4)) outside = 1;
+                    }
+                    if (outside) g_tmp_shop_sky[idx] = 1;
+                }
+            }
+            for (int y = 0; y < 17; y++) {
+                for (int x = 156; x < DS_W; x++) {
+                    int idx = y * DS_W + x;
+                    if ((env->tmp_behind[idx] >> 24) != 0u) continue;
+                    uint32_t p = g_tmp_shop_e0full[idx];
+                    int r = (int)(p & 0xffu), g = (int)((p >> 8) & 0xffu), b = (int)((p >> 16) & 0xffu);
+                    if (r >= 175 && g >= 195 && b >= 215) g_tmp_shop_sky[idx] = 1;
+                }
+            }
+            for (int i = 0; i < DS_W * DS_H; i++) {
+                env->tmp_behind[i] = g_tmp_shop_sky[i] ? 0u : g_tmp_shop_e0full[i];
+            }
+        }
+
+        const int bg_src_x0 = 34, bg_src_w = DS_W - bg_src_x0, bg_src_h = 168;
+        const int scrim_x0  = (hd_w * 30) / 100, scrim_span = hd_w - scrim_x0 + 1;
+        for (int hy = 0; hy < hd_h; hy++) {
+            int sy = (hy * bg_src_h) / hd_h;
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *src_row = env->tmp_front + sy * DS_W;
+            for (int hx = 0; hx < hd_w; hx++) {
+                int sx = bg_src_x0 + (hx * bg_src_w) / hd_w;
+                if (sx >= DS_W) sx = DS_W - 1;
+                uint32_t p = src_row[sx];
+                if (hx > scrim_x0) {
+                    uint32_t t = (uint32_t)(((hx - scrim_x0) * 64) / scrim_span);
+                    if (t > 64u) t = 64u;
+                    uint32_t it = 255u - t;
+                    uint32_t r = ((p & 0xffu) * it + 12u * t) / 255u;
+                    uint32_t g = (((p >> 8) & 0xffu) * it + 22u * t) / 255u;
+                    uint32_t b = (((p >> 16) & 0xffu) * it + 42u * t) / 255u;
+                    p = 0xff000000u | (b << 16) | (g << 8) | r;
+                }
+                dst[hx] = p;
+            }
+        }
+        {
+            int box_x0 = (hd_w * 312) / 1000, box_x1 = (hd_w * 796) / 1000;
+            int box_y0 = (hd_h * 80)  / 1000, box_y1 = (hd_h * 860) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * DS_H) / DS_W;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+                int ax0 = box_x0 + (bw_box - aw) / 2, ay0 = box_y0 + (bh_box - ah) / 2;
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
+                    int sy = (dy * DS_H) / ah;
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = env->tmp_behind + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        uint32_t p_rgba = srow[(dx * DS_W) / aw];
+                        if ((p_rgba >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+        {
+            const int sx0 = 4, sy0 = 104, sw = 158, sh = 67;
+            int box_x0 = (hd_w * 10)  / 1000, box_x1 = (hd_w * 292) / 1000;
+            int box_y0 = (hd_h * 700) / 1000, box_y1 = (hd_h * 975) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * sh) / sw;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
+                int ax0 = box_x0 + (bw_box - aw) / 2, ay0 = box_y1 - ah;
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
+                    int sy = sy0 + (dy * sh) / ah;
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = g_tmp_shop_fg + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        uint32_t p_rgba = srow[sx0 + (dx * sw) / aw];
+                        if ((p_rgba >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+        {
+            const int sx0 = 164, sy0 = 24, sw = 92, sh = 167;
+            int box_x0 = (hd_w * 805) / 1000, box_x1 = (hd_w * 990) / 1000;
+            int box_y0 = (hd_h * 110) / 1000, box_y1 = (hd_h * 810) / 1000;
+            int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+            if (bw_box > 16 && bh_box > 16) {
+                int aw = bw_box, ah = (aw * sh) / sw;
+                if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
+                int ax0 = box_x0 + (bw_box - aw) / 2, ay0 = box_y0 + (bh_box - ah) / 2;
+                for (int dy = 0; dy < ah; dy++) {
+                    int hy = ay0 + dy;
+                    if (hy < 0 || hy >= hd_h) continue;
+                    int sy = sy0 + (dy * sh) / ah;
+                    uint32_t *dst = out_hd + hy * hd_w;
+                    const uint32_t *srow = g_tmp_shop_fg + sy * DS_W;
+                    for (int dx = 0; dx < aw; dx++) {
+                        int hx = ax0 + dx;
+                        if (hx < 0 || hx >= hd_w) continue;
+                        uint32_t p_rgba = srow[sx0 + (dx * sw) / aw];
+                        if ((p_rgba >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        dst[hx] = p_rgba;
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    if (scene_mode == PSZ_SCENE_STUDIO_ART) {
+        render_ds_screen_ex(mem, 0, env->tmp_behind, 4u);
+        ensure_studio_cache(hd_w, hd_h, 0);
+        memcpy(out_hd, g_studio_cache_rgba, (size_t)hd_w * (size_t)hd_h * sizeof(uint32_t));
+        const int src_y0 = 24, src_h = DS_H - src_y0;
+        int box_x0 = (hd_w * 45) / 100, box_x1 = (hd_w * 96) / 100;
+        int box_y0 = (hd_h * 7)  / 100, box_y1 = (hd_h * 87) / 100;
+        int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+        if (bw_box > 16 && bh_box > 16) {
+            int aw = bw_box, ah = (aw * src_h) / DS_W;
+            if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / src_h; }
+            int ax0 = box_x0 + (bw_box - aw) / 2, ay0 = box_y0 + (bh_box - ah) / 2;
+            uint32_t frame_rgba = argb_to_rgba(0xff5f87acu);
+            for (int dy = -2; dy < ah + 2; dy++) {
+                int hy = ay0 + dy;
+                if (hy < 0 || hy >= hd_h) continue;
+                uint32_t *dst = out_hd + hy * hd_w;
+                for (int dx = -2; dx < aw + 2; dx++) {
+                    int hx = ax0 + dx;
+                    if (hx < 0 || hx >= hd_w) continue;
+                    if (dx < 0 || dx >= aw || dy < 0 || dy >= ah) { dst[hx] = frame_rgba; continue; }
+                    int sx = (dx * DS_W) / aw, sy = src_y0 + (dy * src_h) / ah;
+                    uint32_t p_rgba = env->tmp_behind[sy * DS_W + sx];
+                    if (!psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) dst[hx] = p_rgba;
+                }
+            }
+        }
+        return;
+    }
+
     if (!has_3d) {
-        render_ds_screen(mem, 0, env->tmp_behind); /* already RGBA8888 + master_bright */
+        render_ds_screen(mem, 0, env->tmp_behind);
+        uint32_t white_rgba = argb_to_rgba(0xffffffffu);
+        if (scene_mode == PSZ_SCENE_SPLASH && mb_mode == 2 && evy > 0u) {
+            uint32_t c = 255u - ((255u * evy) >> 4);
+            white_rgba = argb_to_rgba(0xff000000u | (c << 16) | (c << 8) | c);
+        }
+        if (x_off > 0) {
+            for (int hy = 0; hy < hd_h; hy++) {
+                int sy = hy / scale;
+                uint32_t *dst = out_hd + hy * hd_w;
+                uint32_t col_l = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : env->tmp_behind[sy * DS_W + 0];
+                uint32_t col_r = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : env->tmp_behind[sy * DS_W + (DS_W - 1)];
+                if (psz_is_ds_magenta_key(argb_to_rgba(col_l))) col_l = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : argb_to_rgba(0xff0a1020u);
+                if (psz_is_ds_magenta_key(argb_to_rgba(col_r))) col_r = (scene_mode == PSZ_SCENE_SPLASH) ? white_rgba : argb_to_rgba(0xff0a1020u);
+                for (int hx = 0; hx < x_off; hx++) dst[hx] = col_l;
+                for (int hx = x_off + DS_W * scale; hx < hd_w; hx++) dst[hx] = col_r;
+            }
+        }
         for (int sy = 0; sy < DS_H; sy++) {
             for (int sx = 0; sx < DS_W; sx++) {
                 uint32_t px = env->tmp_behind[sy * DS_W + sx];
+                if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(argb_to_rgba(px))) px = white_rgba;
                 for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = px;
                 }
             }
@@ -466,6 +841,41 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
     }
 
     uint32_t backdrop = rgb555_to_argb8888(rd16(mem, pal));
+    if (scene_mode == PSZ_SCENE_SPLASH && psz_is_ds_magenta_key(backdrop)) backdrop = 0xffffffffu;
+    if ((dispcnt & 0x0e00u) == 0u && (dispcnt & (1u << 12)) == 0u) {
+        uint32_t bg = (scene_mode == PSZ_SCENE_SPLASH) ? 0xffffffffu
+                    : (psz_is_ds_magenta_key(backdrop) ? 0xff0a1020u : backdrop);
+        uint32_t bg_rgba = argb_to_rgba(bg);
+        int do_fade = ((mb_mode == 1 || mb_mode == 2) && evy > 0u);
+        int npix = hd_w * hd_h;
+        const uint32_t *gxp = g_gx.fb_front;
+        for (int i = 0; i < npix; i++) {
+            uint32_t px3 = gxp[i];
+            uint32_t a = px3 >> 24;
+            uint32_t p;
+            if (a == 0u) {
+                if (!do_fade) { out_hd[i] = bg_rgba; continue; }
+                p = bg;
+            } else if (a >= 250u) {
+                p = 0xff000000u | (px3 & 0x00ffffffu);
+            } else {
+                uint32_t ia = 255u - a;
+                uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
+                uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
+                uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
+                p = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            if (do_fade) {
+                uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
+                if (mb_mode == 1) { r += ((255u - r) * evy) >> 4; g += ((255u - g) * evy) >> 4; b += ((255u - b) * evy) >> 4; }
+                else              { r -= (r * evy) >> 4; g -= (g * evy) >> 4; b -= (b * evy) >> 4; }
+                p = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+            out_hd[i] = argb_to_rgba(p);
+        }
+        return;
+    }
+
     for (int i = 0; i < DS_W * DS_H; i++) {
         env->tmp_behind[i] = backdrop;
         env->tmp_front[i] = 0u;
@@ -529,20 +939,53 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
         }
     }
 
+    if (x_off > 0) {
+        int bad_bg = psz_is_ds_magenta_key(backdrop);
+        for (int hy = 0; hy < hd_h; hy++) {
+            int sy = hy / scale;
+            uint32_t *dst = out_hd + hy * hd_w;
+            const uint32_t *gxr = g_gx.fb_front + hy * hd_w;
+            for (int side = 0; side < 2; side++) {
+                int x0 = side == 0 ? 0 : (x_off + DS_W * scale);
+                int x1 = side == 0 ? x_off : hd_w;
+                uint32_t wbg = backdrop;
+                if (scene_mode == PSZ_SCENE_SPLASH) {
+                    wbg = 0xffffffffu;
+                } else if (bad_bg) {
+                    uint32_t edge = env->tmp_behind[sy * DS_W + (side == 0 ? 0 : (DS_W - 1))];
+                    wbg = psz_is_ds_magenta_key(edge) ? 0xff0a1020u : edge;
+                }
+                for (int hx = x0; hx < x1; hx++) {
+                    uint32_t px3 = gxr[hx];
+                    uint32_t a = px3 >> 24;
+                    if (a == 0u) dst[hx] = wbg;
+                    else if (a >= 250u) dst[hx] = 0xff000000u | (px3 & 0x00ffffffu);
+                    else {
+                        uint32_t ia = 255u - a;
+                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((wbg >> 16) & 0xffu) * ia) / 255u;
+                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((wbg >> 8) & 0xffu) * ia) / 255u;
+                        uint32_t b = ((px3 & 0xffu) * a + (wbg & 0xffu) * ia) / 255u;
+                        dst[hx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    }
+                }
+            }
+        }
+    }
+
     for (int sy = 0; sy < DS_H; sy++) {
         for (int sx = 0; sx < DS_W; sx++) {
             uint32_t fg = env->tmp_front[sy * DS_W + sx];
             if (fg != 0u) {
                 for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + sx * scale;
+                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) row[dx] = fg;
                 }
             } else {
                 uint32_t bg = env->tmp_behind[sy * DS_W + sx];
                 for (int dy = 0; dy < scale; dy++) {
                     int hy = sy * scale + dy;
-                    uint32_t *row = out_hd + hy * hd_w + sx * scale;
-                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + sx * scale;
+                    uint32_t *row = out_hd + hy * hd_w + x_off + sx * scale;
+                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + x_off + sx * scale;
                     for (int dx = 0; dx < scale; dx++) {
                         uint32_t px3 = gxr[dx];
                         uint32_t a = px3 >> 24;
@@ -561,9 +1004,6 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
         }
     }
 
-    uint32_t mb_mode = (master_bright >> 14) & 3u;
-    uint32_t evy = master_bright & 0x1fu;
-    if (evy > 16) evy = 16;
     int npix = hd_w * hd_h;
     if ((mb_mode == 1 || mb_mode == 2) && evy > 0) {
         for (int i = 0; i < npix; i++) {
@@ -578,6 +1018,10 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
     }
 }
 
+static void render_ds_sub_transparent_rgba(const uint8_t *mem, uint32_t *out) {
+    render_ds_screen_layers(mem, 1, out, 0x0fu, 1, 0, 16u);
+}
+
 static void pump_input_and_render(struct w2c_env *env) {
     wasm_rt_memory_t *m = w2c_psz__game_memory(env->game);
     m->data[DS_KEYINPUT_ADDR + 0] = (uint8_t)(env->cur_keyinput & 0xffu);
@@ -586,9 +1030,56 @@ static void pump_input_and_render(struct w2c_env *env) {
     m->data[DS_KEYXY_ADDR + 1]    = (uint8_t)(env->cur_keyxy >> 8);
     uint32_t powcnt = rd32(m->data, DS_IO_BASE + 0x304u);
     env->swap_lcd = (powcnt >> 15) & 1;
+
+    memset(&env->cur_fe, 0, sizeof(env->cur_fe));
+    env->cur_fe.gs = -1;
+    env->cur_fe.page_id = -1;
+    {
+        u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+        if (fe_ptr && (size_t)fe_ptr + sizeof(env->cur_fe) <= m->size) {
+            memcpy(&env->cur_fe, m->data + fe_ptr, sizeof(env->cur_fe));
+        }
+    }
+    if (env->cur_fe.gs < 0 && env->arm9_ptr && (size_t)env->arm9_ptr + 0x101dfcu <= m->size) {
+        uint32_t gsm = rd32(m->data, env->arm9_ptr + 0x101df8u);
+        if (gsm >= 0x10000u && (size_t)gsm + 16u <= m->size) {
+            env->cur_fe.gs = (int32_t)rd32(m->data, gsm + 12u);
+        }
+    }
+
+    int scene_mode = psz_select_single_scene_mode(env->single_mode != 0,
+                                                  env->single_swapped != 0,
+                                                  env->cur_fe.gs,
+                                                  env->cur_fe.page_id);
+    gx_set_scene_shift_x(psz_scene_3d_shift_x(scene_mode, env->cur_fe.gs));
+    gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
+
     int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
-    render_ds_eng0_hd(env, m->data, env->fb_eng0_hd, sc);
-    render_ds_screen(m->data, 1, env->fb_eng1);
+    render_ds_eng0_hd(env, m->data, env->fb_eng0_hd, sc, env->base_w, scene_mode);
+
+    int gs = env->cur_fe.gs;
+    int hud_id = env->cur_fe.hud_id;
+    int want_hud0_widgets = (env->single_mode && !env->single_swapped &&
+                             gs == 1 && hud_id <= 0 && env->vblank_pumped_this_frame == 0);
+    int want_start_sub_cards = (env->single_mode && !env->single_swapped &&
+                                gs == 1 && hud_id >= 2 && hud_id != 14 && hud_id != 15);
+    int need_eng1 = (!env->single_mode || env->single_swapped ||
+                     (gs == 1 && hud_id >= 2) ||
+                     gs == 4 || gs == 5 || gs == 6 ||
+                     (gs == 9 && env->cur_fe.page_id == 2) ||
+                     want_hud0_widgets);
+    if (need_eng1) {
+        render_ds_screen(m->data, 1, env->fb_eng1);
+        if (want_hud0_widgets) {
+            psz_extract_eng1_hud_widgets(env->fb_eng1, env->fb_eng1_alpha);
+        } else if (want_start_sub_cards) {
+            psz_extract_eng1_start_submenu(env->fb_eng1, env->fb_eng1_alpha, 1);
+        }
+    }
+    if (env->single_mode && !env->single_swapped && scene_mode == PSZ_SCENE_NORMAL &&
+        gs != 1 && gs != 8 && gs != 12 && gs != 14 && env->swap_lcd) {
+        render_ds_sub_transparent_rgba(m->data, env->fb_eng1_alpha);
+    }
     env->frame_count++;
 }
 
@@ -618,13 +1109,20 @@ void w2c_env_psz_host_log_hex(struct w2c_env *env, u32 tag_ptr, u32 a, u32 b) {
 }
 void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) { (void)env; (void)name_ptr; }
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    {
+        wasm_rt_memory_t *em = w2c_psz__game_memory(env->game);
+        psz_ds_update_entropy(em->data, (uint64_t)time(NULL), now_ns() / 1000ULL,
+                              (uint32_t)env->frame_count, 0);
+    }
     if (env->vblank_pumped_this_frame == 0) {
         pump_input_and_render(env);
         if (env->fps_mode == 60) {
             int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
-            size_t hd_bytes = (size_t)(DS_W * sc) * (size_t)(DS_H * sc) * sizeof(uint32_t);
+            int bw = gx_clamp_base_w(env->base_w);
+            size_t hd_bytes = (size_t)(bw * sc) * (size_t)(DS_H * sc) * sizeof(uint32_t);
             memcpy(env->fb_eng0_hd_v0, env->fb_eng0_hd, hd_bytes);
             memcpy(env->fb_eng1_v0, env->fb_eng1, sizeof(env->fb_eng1));
+            memcpy(env->fb_eng1_alpha_v0, env->fb_eng1_alpha, sizeof(env->fb_eng1_alpha));
             env->has_v0 = 1;
         }
     } else if (env->fps_mode == 60 && env->vblank_pumped_this_frame == 1) {
@@ -724,13 +1222,65 @@ u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
     memcpy(p, vals, sizeof(vals));
     return env->touch_down;
 }
-u32  w2c_env_psz_host_net_host(struct w2c_env *env, u32 b, u32 n) { (void)env;(void)b;(void)n; return (u32)-1; }
-u32  w2c_env_psz_host_net_scan(struct w2c_env *env) { (void)env; return (u32)-1; }
-u32  w2c_env_psz_host_net_join(struct w2c_env *env, u32 i) { (void)env;(void)i; return (u32)-1; }
-void w2c_env_psz_host_net_disconnect(struct w2c_env *env) { (void)env; }
-void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 a) { (void)env;(void)a; }
-u32  w2c_env_psz_host_net_send(struct w2c_env *env, u32 p, u32 n) { (void)env;(void)p;(void)n; return (u32)-1; }
-u32  w2c_env_psz_host_net_poll(struct w2c_env *env, u32 o, u32 m) { (void)env;(void)o;(void)m; return 0u; }
+u32 w2c_env_psz_host_net_host(struct w2c_env *env, u32 beacon_ptr, u32 beacon_len) {
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_host) return (u32)-1;
+    uint32_t n = beacon_len > 80u ? 80u : beacon_len;
+    jbyteArray arr = (*jenv)->NewByteArray(jenv, (jsize)n);
+    if (!arr) return (u32)-1;
+    const uint8_t *src = beacon_ptr ? mem_ptr(env, beacon_ptr) : NULL;
+    if (src && n > 0) (*jenv)->SetByteArrayRegion(jenv, arr, 0, (jsize)n, (const jbyte *)src);
+    jint rc = (*jenv)->CallStaticIntMethod(jenv, g_net_cls, g_mid_net_host, arr);
+    (*jenv)->DeleteLocalRef(jenv, arr);
+    return (u32)rc;
+}
+u32 w2c_env_psz_host_net_scan(struct w2c_env *env) {
+    (void)env;
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_scan) return (u32)-1;
+    return (u32)(*jenv)->CallStaticIntMethod(jenv, g_net_cls, g_mid_net_scan);
+}
+u32 w2c_env_psz_host_net_join(struct w2c_env *env, u32 room_idx) {
+    (void)env;
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_join) return (u32)-1;
+    return (u32)(*jenv)->CallStaticIntMethod(jenv, g_net_cls, g_mid_net_join, (jint)room_idx);
+}
+void w2c_env_psz_host_net_disconnect(struct w2c_env *env) {
+    (void)env;
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_disc) return;
+    (*jenv)->CallStaticVoidMethod(jenv, g_net_cls, g_mid_net_disc);
+}
+void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 allow) {
+    (void)env;
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_entry) return;
+    (*jenv)->CallStaticVoidMethod(jenv, g_net_cls, g_mid_net_entry, (jint)(allow ? 1 : 0));
+}
+u32 w2c_env_psz_host_net_send(struct w2c_env *env, u32 buf_ptr, u32 len) {
+    JNIEnv *jenv = g_step_jenv;
+    const uint8_t *src = buf_ptr ? mem_ptr(env, buf_ptr) : NULL;
+    if (!jenv || !g_net_cls || !g_mid_net_send || !src || len == 0 || len > 1020u) return (u32)-1;
+    jbyteArray arr = (*jenv)->NewByteArray(jenv, (jsize)len);
+    if (!arr) return (u32)-1;
+    (*jenv)->SetByteArrayRegion(jenv, arr, 0, (jsize)len, (const jbyte *)src);
+    jint rc = (*jenv)->CallStaticIntMethod(jenv, g_net_cls, g_mid_net_send, arr);
+    (*jenv)->DeleteLocalRef(jenv, arr);
+    return (u32)rc;
+}
+u32 w2c_env_psz_host_net_poll(struct w2c_env *env, u32 out_ptr, u32 max_len) {
+    JNIEnv *jenv = g_step_jenv;
+    uint8_t *dst = out_ptr ? mem_ptr(env, out_ptr) : NULL;
+    if (!jenv || !g_net_cls || !g_mid_net_poll || !dst || max_len == 0) return 0u;
+    jbyteArray arr = (jbyteArray)(*jenv)->CallStaticObjectMethod(jenv, g_net_cls, g_mid_net_poll);
+    if (!arr) return 0u;
+    jsize n = (*jenv)->GetArrayLength(jenv, arr);
+    if ((u32)n > max_len) n = (jsize)max_len;
+    if (n > 0) (*jenv)->GetByteArrayRegion(jenv, arr, 0, n, (jbyte *)dst);
+    (*jenv)->DeleteLocalRef(jenv, arr);
+    return (u32)n;
+}
 
 /* ---- DS Audio Engine (SDAT / SSEQ / SSAR / SBNK / SWAR / STRM) & 60 FPS ---- */
 void w2c_env_psz_host_snd_init(struct w2c_env *env) {
@@ -893,13 +1443,16 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
     g_env.cur_keyinput = 0x03ffu;
     g_env.cur_keyxy = 0x2c00u;
     g_env.fps_mode = 60; /* Default 60 FPS 3D midpoint interpolation */
-    g_env.res_scale = 2; /* Default 2x HD (512x384) 3D resolution on Android */
+    g_env.res_scale = 2; /* Default 2x HD 3D resolution on Android */
+    g_env.base_w = GX_WIDE_W;
+    g_env.single_mode = 1;
+    g_env.single_swapped = 0;
     g_env.swap_lcd = 1;
     g_env.t0_ns = now_ns();
 
     if (!wasm_rt_is_initialized()) wasm_rt_init();
     gx_init();
-    gx_set_scale(g_env.res_scale);
+    gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
     g_game = (w2c_psz__game *)calloc(1, sizeof(w2c_psz__game));
     g_env.game = g_game;
     wasm2c_psz__game_instantiate(g_game, &g_env);
@@ -919,6 +1472,7 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
     memcpy(m->data + DS_HEADER_BASE, g_env.rom_buf, 0x170);
 
     u32 a0_ptr = w2c_psz__game_psz_port_arena_ptr(g_game, 0);
+    g_env.arm9_ptr = a0_ptr;
     u32 a0_rsz = w2c_psz__game_psz_port_arena_rom_size(g_game, 0);
     u32 a0_tsz = w2c_psz__game_psz_port_arena_total_size(g_game, 0);
     memset(m->data + a0_ptr, 0, a0_tsz);
@@ -978,9 +1532,13 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
     m->data[DS_KEYXY_ADDR + 0] = 0x00;
     m->data[DS_KEYXY_ADDR + 1] = 0x2c;
 
+    net_jni_bind(jenv);
+    g_step_jenv = jenv;
     u32 patched = w2c_psz__game_psz_port_apply_relocs(g_game);
+    psz_ds_update_entropy(m->data, (uint64_t)time(NULL), now_ns() / 1000ULL, 0u, 1);
     LOGI("Android runtime relocator patched %u pointers; booting PSZ...", patched);
     u32 ok = w2c_psz__game_psz_boot_init(g_game);
+    g_step_jenv = NULL;
     g_booted = (ok == 1u);
     return g_booted ? 0 : -10;
 }
@@ -1003,13 +1561,134 @@ Java_com_dashgl_psz_MainActivity_nativeSetScale(JNIEnv *jenv, jobject thiz, jint
     if (scale < 1) scale = 1;
     if (scale > GX_MAX_SCALE) scale = GX_MAX_SCALE;
     g_env.res_scale = (int)scale;
-    gx_set_scale((int)scale);
+    gx_set_viewport_mode((int)scale, g_env.base_w);
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetBaseWidth(JNIEnv *jenv, jobject thiz, jint baseW) {
+    (void)jenv; (void)thiz;
+    g_env.base_w = gx_clamp_base_w((int)baseW);
+    gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetWidescreen(JNIEnv *jenv, jobject thiz, jint ws) {
+    (void)jenv; (void)thiz;
+    g_env.base_w = ws ? GX_WIDE_W : DS_W;
+    gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_dashgl_psz_MainActivity_nativeGetSwapLcd(JNIEnv *jenv, jobject thiz) {
     (void)jenv; (void)thiz;
     return (jint)g_env.swap_lcd;
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetSingleMode(JNIEnv *jenv, jobject thiz, jint singleMode, jint singleSwapped) {
+    (void)jenv; (void)thiz;
+    g_env.single_mode = singleMode ? 1 : 0;
+    g_env.single_swapped = singleSwapped ? 1 : 0;
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetFpsMode(JNIEnv *jenv, jobject thiz, jint fps) {
+    (void)jenv; (void)thiz;
+    g_env.fps_mode = (fps >= 60) ? 60 : 30;
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeCopyEng1Alpha(JNIEnv *jenv, jobject thiz, jobject eng1AlphaBmp) {
+    (void)thiz;
+    if (!g_booted) return;
+    const uint32_t *src = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2)
+        ? g_env.fb_eng1_alpha_v0 : g_env.fb_eng1_alpha;
+    copy_bitmap_checked(jenv, eng1AlphaBmp, src, DS_W, DS_H);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dashgl_psz_MainActivity_nativeGetFrontendUi(JNIEnv *jenv, jobject thiz, jintArray jOutInts, jbyteArray jOutNames) {
+    (void)thiz;
+    if (!g_booted || !jOutInts || !jOutNames) return 0;
+    if ((*jenv)->GetArrayLength(jenv, jOutInts) < 78 || (*jenv)->GetArrayLength(jenv, jOutNames) < 64) return 0;
+    const PszFrontendUiState *fe = &g_env.cur_fe;
+    jint v[78];
+    v[0]  = fe->gs;
+    v[1]  = fe->page_id;
+    v[2]  = fe->cursor;
+    v[3]  = fe->sub_cursor;
+    v[4]  = fe->item_count;
+    v[5]  = fe->active_slot;
+    v[6]  = fe->dressing_room;
+    v[7]  = fe->can_input;
+    v[8]  = fe->cc_class_id;
+    v[9]  = fe->cc_head;
+    v[10] = fe->cc_hair_col;
+    v[11] = fe->cc_skin;
+    v[12] = fe->cc_costume;
+    v[13] = fe->cc_voice;
+    v[14] = fe->cc_mag_col;
+    v[15] = fe->frame_tick;
+    for (int i = 0; i < 3; i++) {
+        int b = 16 + i * 5;
+        v[b + 0] = fe->slots[i].occupied;
+        v[b + 1] = fe->slots[i].class_id;
+        v[b + 2] = fe->slots[i].level;
+        v[b + 3] = fe->slots[i].playtime_sec;
+        v[b + 4] = fe->slots[i].meseta;
+    }
+    v[31] = fe->hud_id;
+    v[32] = fe->play_lv;
+    v[33] = fe->play_hp;
+    v[34] = fe->play_max_hp;
+    v[35] = fe->play_pp;
+    v[36] = fe->play_max_pp;
+    v[37] = fe->play_pb;
+    v[38] = fe->play_meseta;
+    v[39] = fe->play_exp;
+    v[40] = fe->play_next_exp;
+    v[41] = fe->play_atp;
+    v[42] = fe->play_dfp;
+    v[43] = fe->play_mst;
+    v[44] = fe->play_evp;
+    v[45] = fe->play_ata;
+    v[46] = fe->pal_page;
+    for (int i = 0; i < 6; i++) v[47 + i] = fe->pal_slots[i];
+    for (int i = 0; i < 3; i++) v[53 + i] = fe->pal_states[i];
+    v[56] = fe->sm_state;
+    v[57] = fe->sm_cursor;
+    v[58] = fe->sm_sub_cursor;
+    v[59] = fe->sm_count;
+    for (int i = 0; i < 9; i++) v[60 + i] = fe->sm_ids[i];
+    for (int i = 0; i < 9; i++) v[69 + i] = fe->sm_enabled[i];
+    (*jenv)->SetIntArrayRegion(jenv, jOutInts, 0, 78, v);
+
+    jbyte names[64];
+    memcpy(names +  0, fe->cc_name, 16);
+    memcpy(names + 16, fe->slots[0].name, 16);
+    memcpy(names + 32, fe->slots[1].name, 16);
+    memcpy(names + 48, fe->slots[2].name, 16);
+    (*jenv)->SetByteArrayRegion(jenv, jOutNames, 0, 64, names);
+    return 1;
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetAnalog(JNIEnv *jenv, jobject thiz, jint lx, jint ly, jint rx) {
+    (void)jenv; (void)thiz;
+    if (!g_booted || !g_game) return;
+    int in_free_roam = 0;
+    wasm_rt_memory_t *m = w2c_psz__game_memory(g_game);
+    u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(g_game);
+    if (fe_ptr && (size_t)fe_ptr + sizeof(PszFrontendUiState) <= m->size) {
+        PszFrontendUiState fe;
+        memcpy(&fe, m->data + fe_ptr, sizeof(fe));
+        in_free_roam = (fe.gs == 1 && fe.hud_id <= 0 && !g_env.single_swapped);
+    }
+    if (in_free_roam) {
+        w2c_psz__game_psz_port_set_analog(g_game, (u32)lx, (u32)ly, (u32)rx);
+    } else {
+        w2c_psz__game_psz_port_set_analog(g_game, 0u, 0u, 0u);
+    }
 }
 
 JNIEXPORT jint JNICALL
@@ -1034,17 +1713,25 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
     }
     g_env.vblank_pumped_this_frame = 0;
     g_env.has_v0 = 0;
+    g_step_jenv = jenv;
 
     u32 cont = w2c_psz__game_psz_boot_frame(g_game);
+    g_step_jenv = NULL;
     if (!g_env.vblank_pumped_this_frame) {
         pump_input_and_render(&g_env);
     }
 
     int sc = (g_env.res_scale >= 1 && g_env.res_scale <= GX_MAX_SCALE) ? g_env.res_scale : 1;
+    uint32_t bw = (uint32_t)gx_clamp_base_w(g_env.base_w);
     const uint32_t *src0 = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_eng0_hd_v0 : g_env.fb_eng0_hd;
     const uint32_t *src1 = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_eng1_v0    : g_env.fb_eng1;
-    copy_bitmap_checked(jenv, eng0Bmp, src0, (uint32_t)(DS_W * sc), (uint32_t)(DS_H * sc));
-    copy_bitmap_checked(jenv, eng1Bmp, src1, DS_W, DS_H);
+    copy_bitmap_checked(jenv, eng0Bmp, src0, bw * (uint32_t)sc, (uint32_t)(DS_H * sc));
+    if (!g_env.single_mode || g_env.single_swapped ||
+        (g_env.cur_fe.gs == 1 && (g_env.cur_fe.hud_id == 14 || g_env.cur_fe.hud_id == 15)) ||
+        g_env.cur_fe.gs == 4 || g_env.cur_fe.gs == 5 || g_env.cur_fe.gs == 6 ||
+        (g_env.cur_fe.gs == 9 && g_env.cur_fe.page_id == 2)) {
+        copy_bitmap_checked(jenv, eng1Bmp, src1, DS_W, DS_H);
+    }
     if (!cont) return 0;
     return (jint)(g_env.vblank_pumped_this_frame > 0 ? g_env.vblank_pumped_this_frame : 1);
 }
@@ -1054,8 +1741,14 @@ Java_com_dashgl_psz_MainActivity_nativeCopyMidpoint(JNIEnv *jenv, jobject thiz, 
     (void)thiz;
     if (!g_booted || !g_env.has_v0 || g_env.vblank_pumped_this_frame < 2) return 0;
     int sc = (g_env.res_scale >= 1 && g_env.res_scale <= GX_MAX_SCALE) ? g_env.res_scale : 1;
-    copy_bitmap_checked(jenv, eng0Bmp, g_env.fb_eng0_hd, (uint32_t)(DS_W * sc), (uint32_t)(DS_H * sc));
-    copy_bitmap_checked(jenv, eng1Bmp, g_env.fb_eng1, DS_W, DS_H);
+    uint32_t bw = (uint32_t)gx_clamp_base_w(g_env.base_w);
+    copy_bitmap_checked(jenv, eng0Bmp, g_env.fb_eng0_hd, bw * (uint32_t)sc, (uint32_t)(DS_H * sc));
+    if (!g_env.single_mode || g_env.single_swapped ||
+        (g_env.cur_fe.gs == 1 && (g_env.cur_fe.hud_id == 14 || g_env.cur_fe.hud_id == 15)) ||
+        g_env.cur_fe.gs == 4 || g_env.cur_fe.gs == 5 || g_env.cur_fe.gs == 6 ||
+        (g_env.cur_fe.gs == 9 && g_env.cur_fe.page_id == 2)) {
+        copy_bitmap_checked(jenv, eng1Bmp, g_env.fb_eng1, DS_W, DS_H);
+    }
     return 1;
 }
 
@@ -1080,7 +1773,10 @@ Java_com_dashgl_psz_MainActivity_nativeAudioMix(JNIEnv *jenv, jobject thiz, jsho
 
 JNIEXPORT void JNICALL
 Java_com_dashgl_psz_MainActivity_nativeShutdown(JNIEnv *jenv, jobject thiz) {
-    (void)jenv; (void)thiz;
+    (void)thiz;
+    if (g_net_cls && g_mid_net_disc) {
+        (*jenv)->CallStaticVoidMethod(jenv, g_net_cls, g_mid_net_disc);
+    }
     pthread_mutex_lock(&g_aud_mtx);
     g_booted = 0;
     psz_audio_shutdown_state();

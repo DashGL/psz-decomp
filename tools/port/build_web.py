@@ -15,6 +15,7 @@ Pipeline:
 """
 import argparse
 import concurrent.futures
+import hashlib
 import os
 import pathlib
 import re
@@ -303,7 +304,7 @@ def main():
         WASM_LD,
         "--no-entry",
         "--export-memory",
-        "--initial-memory=234881024",  # 224 MiB (128 MiB DS RAM + 40 MiB DS audio pool + 4x HD GX + scratch)
+        "--initial-memory=268435456",  # 256 MiB (128 MiB DS RAM + 40 MiB DS audio pool + 4x 21:9 HD GX + scratch)
         "--max-memory=268435456",      # 256 MiB
         "-z", "stack-size=2097152",    # 2 MiB C stack
         "--export=psz_web_init",
@@ -319,11 +320,26 @@ def main():
         sys.exit(1)
     print(f"[OK] Linked {out_wasm} ({out_wasm.stat().st_size / (1024*1024):.2f} MiB) in {time.time() - t0:.1f}s")
 
-    shutil.copy2(HOST_WEB / "index.html", WEB_OUT / "index.html")
+    wasm_sha8 = hashlib.sha256(out_wasm.read_bytes()).hexdigest()[:8]
+    build_stamp = time.strftime("%H:%M:%S")
+    build_tag = f"v0.6.0 · {wasm_sha8} · {build_stamp}"
+    html_src = (HOST_WEB / "index.html").read_text(encoding="utf-8")
+    html_out = (
+        html_src
+        .replace("__PSZ_WASM_HASH__", wasm_sha8)
+        .replace("__PSZ_BUILD_TAG__", build_tag)
+    )
+    (WEB_OUT / "index.html").write_text(html_out, encoding="utf-8")
+    prompts_src = REPO / "port" / "prompts"
+    prompts_dst = WEB_OUT / "prompts"
+    if prompts_src.is_dir():
+        if prompts_dst.exists():
+            shutil.rmtree(prompts_dst)
+        shutil.copytree(prompts_src, prompts_dst)
     (WEB_OUT / ".nojekyll").write_text("", encoding="utf-8")
-    print(f"\nSUCCESS! Web build ready in {WEB_OUT} ({time.time() - t_total:.1f}s)")
-    print(f"  Serve locally: python3 -m http.server 8080 --directory {WEB_OUT}")
-    print("  Then open http://localhost:8080 and drag-and-drop Phantasy Star 0 (USA).nds!")
+    print(f"\nSUCCESS! Web build ready in {WEB_OUT} [{build_tag}] ({time.time() - t_total:.1f}s)")
+    print(f"  Serve locally (no-cache): python3 tools/port/serve_web.py --port 8420")
+    print("  Then open http://localhost:8420 and drag-and-drop Phantasy Star 0 (USA).nds!")
 
 
 if __name__ == "__main__":

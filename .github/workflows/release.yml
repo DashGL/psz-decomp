@@ -1,4 +1,4 @@
-name: Build & Publish Releases (Windows, Linux, macOS, Android)
+name: Build & Publish Releases (Windows, Linux, macOS, Android, PS Vita)
 
 on:
   push:
@@ -307,9 +307,81 @@ jobs:
           path: port/dist/psz-decomp-v*-macos-arm64.zip
           retention-days: 7
 
+  build-vita:
+    name: Build PS Vita (.vpk)
+    needs: build-w2c
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download shared w2c artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: psz-w2c
+          path: port/build/w2c
+
+      - name: Cache VitaSDK toolchain
+        id: cache-vitasdk
+        uses: actions/cache@v4
+        with:
+          path: /opt/vitasdk
+          key: vitasdk-linux-x64-v1
+
+      - name: Install VitaSDK (zero ROM) and fetch wabt 1.0.42 wasm2c runtime
+        run: |
+          sudo mkdir -p /opt/vitasdk
+          sudo chown "$(id -u):$(id -g)" /opt/vitasdk
+          if [ ! -x /opt/vitasdk/bin/arm-vita-eabi-gcc ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends curl ca-certificates bzip2 xz-utils git
+            rm -rf /tmp/vdpm
+            git clone --depth 1 https://github.com/vitasdk/vdpm /tmp/vdpm
+            (cd /tmp/vdpm && VITASDK=/opt/vitasdk ./bootstrap-vitasdk.sh)
+          fi
+          curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://github.com/WebAssembly/wabt/archive/refs/tags/1.0.42.tar.gz -o /tmp/wabt-src.tar.gz
+          tar -xzf /tmp/wabt-src.tar.gz -C /tmp wabt-1.0.42/wasm2c
+
+      - name: Build & package PS Vita VPK
+        run: |
+          python3 tools/port/build_vita.py \
+            --version "${{ needs.build-w2c.outputs.version }}" \
+            --vitasdk /opt/vitasdk \
+            --wabt-rt-dir /tmp/wabt-1.0.42/wasm2c \
+            --workers "$(nproc)"
+
+      - name: Smoke-test packaged PS Vita VPK
+        run: |
+          python3 -c '
+          import glob, zipfile
+          vpks = glob.glob("port/dist/psz-decomp-v*-vita.vpk")
+          assert len(vpks) == 1, f"expected 1 vpk, got {vpks}"
+          with zipfile.ZipFile(vpks[0]) as z:
+              names = set(z.namelist())
+              for req in (
+                  "eboot.bin",
+                  "sce_sys/param.sfo",
+                  "sce_sys/icon0.png",
+                  "sce_sys/livearea/contents/bg.png",
+                  "sce_sys/livearea/contents/startup.png",
+                  "sce_sys/livearea/contents/template.xml",
+              ):
+                  assert req in names, f"missing {req} in {vpks[0]}"
+              eb = z.getinfo("eboot.bin").file_size
+              assert eb > 500_000, f"unexpected eboot.bin size: {eb}"
+              print(f"[PASS] {vpks[0]} verified (eboot.bin={eb:,} bytes, {len(names)} entries)")
+          '
+
+      - name: Upload PS Vita VPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-vita
+          path: port/dist/psz-decomp-v*-vita.vpk
+          retention-days: 7
+
   publish-release:
     name: Publish GitHub Release
-    needs: [build-w2c, build-windows, build-linux, build-android, build-macos]
+    needs: [build-w2c, build-windows, build-linux, build-android, build-macos, build-vita]
     if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true') }}
     runs-on: ubuntu-latest
     steps:
@@ -339,4 +411,13 @@ jobs:
             - **Linux / Steam Deck (`x64`, glibc 2.35+):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-linux-x64.tar.gz` (`psz-linux` + `recomplauncher.json`)
             - **macOS (`Apple Silicon arm64`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-macos-arm64.zip` (`Phantasy Star Zero.app` + `recomplauncher.json`)
             - **Android (`arm64-v8a`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-android-arm64.apk` (BYO-ROM picker + touch & gamepad controls)
+            - **PlayStation Vita (`.vpk`):** `psz-decomp-${{ needs.build-w2c.outputs.tag }}-vita.vpk` (Title ID `PSZD00001`, native 960×544 hardware SceGxm Single-Screen, zero `libshacccg.suprx` required)
             - **Browser (WebAssembly):** Live on GitHub Pages at https://kion-dgl.github.io/psz-decomp/
+
+            ### PlayStation Vita Setup (BYO ROM)
+            1. **Required ROM:** Legal North American (USA) Nintendo DS dump — **Phantasy Star 0 (USA)** (Game Code `C24E`, `134,217,728` bytes, MD5 `0ef2ab31b0068c0832bd6a5ef901dd0c`). European (`C24P`) and Japanese (`C24J`) ROMs are not supported. No Nintendo DS BIOS or `libshacccg.suprx` is required.
+            2. **Install the VPK:** Copy `psz-decomp-${{ needs.build-w2c.outputs.tag }}-vita.vpk` to your PS Vita and install it via **VitaShell** (installs Title ID `PSZD00001`).
+            3. **Copy your ROM:** Create the folder `ux0:data/psz/` and place your ROM at:
+               - `ux0:data/psz/psz-us.nds` *(recommended)* — `ux0:data/psz/Phantasy Star 0 (USA).nds`, `ux0:data/psz/psz.nds`, or any other valid `C24E` `.nds` file in `ux0:data/psz/` is also auto-detected.
+            4. **Save Data & Settings:** Saved automatically to `ux0:data/psz/psz_save.sav` and `ux0:data/psz/psz_vita.cfg` (standard 64 KiB raw `.sav` compatible with Desktop, Web, and Android).
+            5. **Controls:** Left Stick = true 360° analog movement · Right Stick = smooth horizontal camera rotation · `L` = center camera · `R` = Action Palette Page 2 · `Select` = toggle full sub-screen view · Open **OPTIONS** from the Title menu to swap **X / O** (Accept/Cancel) or toggle the top **FPS Counter**.

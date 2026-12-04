@@ -1,0 +1,593 @@
+/* Shared read-only Frontend UI state snapshot for Phantasy Star Zero Single-Screen mode.
+ *
+ * Populated inside the game module (port/shim/gamestate_entries.c) directly from live
+ * ov000 (Title), ov014 (Select File / Mode Select), ov011 (Create Character), and
+ * SaveManager RAM, and read by all host frontends (macOS/Windows/Linux SDL2, Web HTML5,
+ * Android, and PS Vita) so the custom psz-godot-style single-screen UI stays 100% synced
+ * with the authoritative decompiled game engine.
+ *
+ * Fixed 32-bit little-endian layout (no pointers) for zero-copy C & WebAssembly DataView access.
+ */
+#ifndef PSZ_FRONTEND_STATE_H
+#define PSZ_FRONTEND_STATE_H
+
+#ifdef PSZ_PORT_HOST_API_H
+typedef s32 psz_i32_t;
+typedef u32 psz_u32_t;
+#else
+#include <stdint.h>
+typedef int32_t psz_i32_t;
+typedef uint32_t psz_u32_t;
+#endif
+
+typedef struct {
+    psz_i32_t occupied;      /* 1 if slot has a saved character */
+    psz_i32_t class_id;      /* 0..13 (HUmar..RAcaseal) */
+    psz_i32_t level;         /* 1..100 */
+    psz_i32_t playtime_sec;  /* raw playtime word from save record */
+    psz_i32_t meseta;        /* meseta (populated for active slot / preview) */
+    char      name[16];      /* UTF-8/ASCII NUL-terminated character name */
+} PszFrontendSlot;           /* 36 bytes */
+
+typedef struct {
+    psz_i32_t gs;            /* Live GameState: 0=Title, 1=City/Field, 3=ov014, 9=ov011, 12=Event, 14=Logos */
+    psz_i32_t page_id;       /* ov014: 0=SelectFile, 1=DeleteConfirm, 2=SelectMode; ov011: 0=Race/Class, 1=Customize, 2=Name, 3=Confirm */
+    psz_i32_t cursor;        /* Primary list cursor (ov014 row 0..4, ov011 Page 0 sel, Page 1 row 0..6, Page 3 choice) */
+    psz_i32_t sub_cursor;    /* ov011 Page 0: in_cls (0=Race, 1=Human, 2=CAST, 3=Newman); ov014 Page 1: substate */
+    psz_i32_t item_count;    /* Number of selectable items in current list */
+    psz_i32_t active_slot;   /* SaveManager active character slot 0..2 (-1 if none) */
+    psz_i32_t dressing_room; /* 1 if ov011 is in Dressing Room edit mode */
+    psz_i32_t can_input;     /* 1 if current menu page is settled and accepting input */
+    /* Live ov011 Character Creation / Dressing Room appearance (GS == 9) */
+    psz_i32_t cc_class_id;   /* 0..13 (settings[36]) */
+    psz_i32_t cc_head;       /* 0..2  (settings[37]) */
+    psz_i32_t cc_hair_col;   /* 0..1  (settings[38]) */
+    psz_i32_t cc_skin;       /* 0..1  (settings[39]) */
+    psz_i32_t cc_costume;    /* 0..3  (settings[40]) */
+    psz_i32_t cc_voice;      /* 0..7  (resolved voice index) */
+    psz_i32_t cc_mag_col;    /* 0..3  (settings[44]) */
+    psz_i32_t frame_tick;    /* Monotonic frame counter for blinking prompts */
+    char      cc_name[16];   /* Live character name from ov011 */
+    PszFrontendSlot slots[3]; /* 3 * 36 = 108 bytes */
+    /* Live Gameplay HUD state (GS == 1: Story & Multi-Mode) — offsets 188..219 */
+    psz_i32_t hud_id;        /* FUN_02072af0()[2]: 0=Field/City HUD, 1=Start Menu, 2..18=Submenus (-1=none) */
+    psz_i32_t play_lv;       /* Live player level */
+    psz_i32_t play_hp;       /* Live current HP */
+    psz_i32_t play_max_hp;   /* Live max HP */
+    psz_i32_t play_pp;       /* Live current PP */
+    psz_i32_t play_max_pp;   /* Live max PP */
+    psz_i32_t play_pb;       /* Live Photon Blast gauge (0..100) */
+    psz_i32_t play_meseta;   /* Live Meseta */
+    /* Live RPG Stats (offsets 220..247) */
+    psz_i32_t play_exp;
+    psz_i32_t play_next_exp;
+    psz_i32_t play_atp;
+    psz_i32_t play_dfp;
+    psz_i32_t play_mst;
+    psz_i32_t play_evp;
+    psz_i32_t play_ata;
+    /* Live Action Palette (offsets 248..287) */
+    psz_i32_t pal_page;      /* 0=Page 1 (normal), 1=Page 2 (R held) */
+    psz_i32_t pal_slots[6];  /* Action IDs: [0..2]=Page 1 (Y/B/A), [3..5]=Page 2 (R+Y/B/A) */
+    psz_i32_t pal_states[3]; /* Active page slot states (1=idle, 2=trigger, 3/4=charging) */
+    /* Live HUD[1] Start Menu snapshot (offsets 288..375) */
+    psz_i32_t sm_state;      /* 2=Main Start Menu, 5=Quest Submenu, 9=System Submenu */
+    psz_i32_t sm_cursor;     /* Main menu cursor 0..sm_count-1 */
+    psz_i32_t sm_sub_cursor; /* Submenu cursor 0..1 */
+    psz_i32_t sm_count;      /* Visible menu entry count (0..9) */
+    psz_i32_t sm_ids[9];     /* Live StartMenuEntry.id values */
+    psz_i32_t sm_enabled[9]; /* 1=enabled, 0=disabled */
+} PszFrontendUiState;        /* 376 bytes */
+
+/* Class ID 0..13 metadata (exact NTR-C24E retail ROM ordering) */
+static const char *const k_psz_class_names[14] = {
+    "HUmar", "HUmarl", "RAmar", "RAmarl", "FOmar", "FOmarl",
+    "HUnewm", "HUnewearl", "FOnewm", "FOnewearl",
+    "HUcast", "HUcaseal", "RAcast", "RAcaseal"
+};
+
+static const char *const k_psz_class_race[14] = {
+    "Human", "Human", "Human", "Human", "Human", "Human",
+    "Newman", "Newman", "Newman", "Newman",
+    "CAST", "CAST", "CAST", "CAST"
+};
+
+static const char *const k_psz_class_arch[14] = {
+    "Male Hunter", "Female Hunter", "Male Ranger", "Female Ranger", "Male Force", "Female Force",
+    "Male Hunter", "Female Hunter", "Male Force", "Female Force",
+    "Male Hunter", "Female Hunter", "Male Ranger", "Female Ranger"
+};
+
+/* ov011 Page 0 race selection order (0=Human, 1=CAST, 2=Newman) */
+static const char *const k_psz_race_names[3] = {
+    "Human", "CAST", "Newman"
+};
+
+static const char *const k_psz_race_desc[3] = {
+    "Well-balanced pioneers adaptable to Hunter, Ranger, or Force.",
+    "Artificial life forms with HP auto-recovery and tactical traps.",
+    "Lunar specialists with PP auto-recovery and high Technique power."
+};
+
+static const char *const k_psz_race_perk[3] = {
+    "6 Classes  |  Material Cap: 100  |  Balanced Stats & Techniques",
+    "4 Classes  |  Material Cap: 80   |  HP Regen & Traps, No Techs",
+    "4 Classes  |  Material Cap: 80   |  PP Regen & High EVP / MST"
+};
+
+static const int k_psz_race_class_cnt[3] = { 6, 4, 4 };
+static const int k_psz_race_classes[3][6] = {
+    { 0, 1, 2, 3, 4, 5 },       /* Human */
+    { 10, 11, 12, 13, -1, -1 }, /* CAST */
+    { 6, 7, 8, 9, -1, -1 }      /* Newman */
+};
+
+static inline const char *psz_class_name_safe(int cid) {
+    return (cid >= 0 && cid < 14) ? k_psz_class_names[cid] : "Hunter";
+}
+
+static inline const char *psz_class_race_safe(int cid) {
+    return (cid >= 0 && cid < 14) ? k_psz_class_race[cid] : "Human";
+}
+
+static inline const char *psz_class_arch_safe(int cid) {
+    return (cid >= 0 && cid < 14) ? k_psz_class_arch[cid] : "Hunter";
+}
+
+/* Single-Screen Controlled Scene Modes (shared across Desktop SDL2, Web HTML5, Android, Vita) */
+enum {
+    PSZ_SCENE_NORMAL     = 0, /* Standard widescreen 3D + centered 2D + anti-magenta wing clamp */
+    PSZ_SCENE_SPLASH     = 1, /* GS14 SEGA/Sonic Team/CRIWARE: pure white edge-to-edge splash backdrop */
+    PSZ_SCENE_TITLE      = 2, /* GS0 Title: psz-godot celestial cosmos, nebulae, crescent moon + 3D clouds */
+    PSZ_SCENE_STUDIO_3D  = 3, /* GS3/GS9 3D showcase: psz-godot icy-blue scanline studio + right-shifted 3D char */
+    PSZ_SCENE_STUDIO_ART = 4, /* GS9 p0 Race/Class: psz-godot icy-blue studio + right-framed race art */
+    PSZ_SCENE_VN         = 5, /* GS12 Story Events / VN Cutscenes: widescreen letterbox + full-bleed VN bg */
+    PSZ_SCENE_FACILITY   = 6  /* GS8 City Shops & Facilities: SideStage split (Menu left, Shopkeeper right) */
+};
+
+static inline int psz_is_ds_magenta_key(psz_u32_t argb) {
+    psz_u32_t r = (argb >> 16) & 0xffu;
+    psz_u32_t g = (argb >> 8) & 0xffu;
+    psz_u32_t b = argb & 0xffu;
+    return (r >= 210u && g <= 40u && b >= 180u);
+}
+
+static inline int psz_select_single_scene_mode(int single_mode, int single_swapped,
+                                               int gs, int page_id) {
+    if (!single_mode || single_swapped) return PSZ_SCENE_NORMAL;
+    if (gs == 14) return PSZ_SCENE_SPLASH;
+    if (gs == 0)  return PSZ_SCENE_TITLE;
+    if (gs == 8)  return PSZ_SCENE_FACILITY;
+    if (gs == 12) return PSZ_SCENE_VN;
+    if (gs == 10) return PSZ_SCENE_STUDIO_3D;
+    if (gs == 3 && (page_id == 0 || page_id == 1 || page_id == 2)) return PSZ_SCENE_STUDIO_3D;
+    if (gs == 9) {
+        if (page_id == 0) return PSZ_SCENE_STUDIO_ART;
+        if (page_id == 1 || page_id == 3) return PSZ_SCENE_STUDIO_3D;
+    }
+    return PSZ_SCENE_NORMAL;
+}
+
+static inline float psz_scene_3d_shift_x(int scene_mode, int gs) {
+    if (scene_mode != PSZ_SCENE_STUDIO_3D) return 0.0f;
+    /* GS3 (Select File/Mode) already frames the character right-of-center in DS camera space;
+     * a modest +0.06 shift centers the Hunter cleanly in the right half without pushing off-screen. */
+    return (gs == 3) ? 0.06f : 0.15f;
+}
+
+/* Procedural backdrop pixel (ARGB8888) adapted directly from psz-godot:
+ *  - starry=1 (TitleScreen.tsx): #05051a cosmos + additive purple/blue/pink nebulae
+ *             + backlit rocky crescent moon with luminous blue halo + multi-color starfield
+ *  - starry=0 (MenuDesign.tsx / PSZ_SLATS_PALETTE): #cce0f0 -> #a8cce8 -> #c8dcea
+ *             icy-blue studio gradient + 4px scanlines + stepped gold PSZ top accent bar */
+static inline psz_u32_t psz_studio_bg_pixel(int hx, int hy, int w, int h, int starry) {
+    int t = (h > 1) ? ((hy * 255) / (h - 1)) : 0;
+    int r, g, b;
+    if (starry) {
+        /* Deep cosmos base (#05051a -> subtle horizon blue glow) */
+        r = 5 + (t * 10) / 255;
+        g = 5 + (t * 18) / 255;
+        b = 26 + (t * 42) / 255;
+        if (t > 192) {
+            int ht = t - 192;
+            r += (ht * 22) / 63;
+            g += (ht * 38) / 63;
+            b += (ht * 58) / 63;
+        }
+        /* Normalized coords in 0..256 space */
+        int nx = (w > 0) ? ((hx * 256) / w) : 128;
+        int ny = (h > 0) ? ((hy * 256) / h) : 128;
+
+        /* Soft additive nebulae (TitleScreen.tsx NEBULA_COLORS: #5566ff, #aa55ff, #4488dd, #ff88cc) */
+        {
+            static const int neb[4][6] = {
+                {  56,  72, 58, 22, 26, 64 }, /* #5566ff left-upper */
+                { 198,  84, 62, 42, 20, 62 }, /* #aa55ff right-upper */
+                {  92, 168, 54, 18, 34, 56 }, /* #4488dd lower-left */
+                { 176, 152, 48, 48, 24, 40 }, /* #ff88cc lower-right */
+            };
+            for (int i = 0; i < 4; i++) {
+                int dx = nx - neb[i][0];
+                int dy = ny - neb[i][1];
+                int rad = neb[i][2];
+                int d2 = dx * dx + dy * dy;
+                int r2 = rad * rad;
+                if (d2 < r2) {
+                    int wgt = ((r2 - d2) * (r2 - d2)) / (r2 * (r2 >> 4 > 0 ? (r2 >> 4) : 1));
+                    if (wgt > 16) wgt = 16;
+                    r += (neb[i][3] * wgt) >> 4;
+                    g += (neb[i][4] * wgt) >> 4;
+                    b += (neb[i][5] * wgt) >> 4;
+                }
+            }
+        }
+
+        /* Backlit crescent Moon + luminous blue halo (TitleScreen.tsx: center-top, rim-lit below/right) */
+        {
+            int mx = (w * 50) / 100;
+            int my = (h * 42) / 100;
+            int mrad = (h * 19) / 100;
+            if (mrad < 16) mrad = 16;
+            int dx = hx - mx;
+            int dy = hy - my;
+            int d2 = dx * dx + dy * dy;
+            int mr2 = mrad * mrad;
+            int hrad = (mrad * 26) / 10;
+            int hr2 = hrad * hrad;
+            /* Luminous radial blue halo (#b4d2ff -> #5a8cdc) behind moon */
+            if (d2 < hr2) {
+                int inv = hr2 - d2;
+                int hw = (inv / (hr2 / 128 + 1));
+                int hq = (hw * hw) >> 7;
+                r += (hq * 96) >> 7;
+                g += (hq * 136) >> 7;
+                b += (hq * 210) >> 7;
+            }
+            /* Rocky shadowed moon disc + bright under/side crescent rim */
+            if (d2 < mr2) {
+                /* Subtle rocky crater hash */
+                int rx = (dx * 32) / mrad;
+                int ry = (dy * 32) / mrad;
+                int rock = (((rx * 13 + ry * 29) ^ (rx * 7 - ry * 17)) & 31) - 16;
+                /* Dark purple-indigo shadowed face (#12102a -> #2a2254) */
+                int mr = 18 + (rock >> 2);
+                int mg = 16 + (rock >> 2);
+                int mb = 44 + (rock >> 1);
+                /* Rim-light crescent: strong near edge especially on bottom & sides (TitleScreen.tsx) */
+                int edge = (d2 * 256) / mr2; /* 0 center .. 255 edge */
+                if (edge > 120) {
+                    int rf = edge - 120; /* 0..135 */
+                    int under = (dy > -(mrad / 3)) ? (128 + (dy * 120) / mrad) : 48;
+                    if (under < 32) under = 32;
+                    if (under > 240) under = 240;
+                    int rim = (rf * rf * under) >> 15;
+                    if (rim > 220) rim = 220;
+                    mr += (rim * 190) >> 8;
+                    mg += (rim * 212) >> 8;
+                    mb += (rim * 255) >> 8;
+                }
+                r = mr; g = mg; b = mb;
+            } else {
+                /* Multi-color deterministic starfield outside moon disc */
+                psz_u32_t sh = (psz_u32_t)(hx * 374761393u + hy * 668265263u);
+                sh = (sh ^ (sh >> 13)) * 1274126177u;
+                sh ^= (sh >> 16);
+                if ((sh & 0x3ffu) == 0u) {
+                    int bri = 135 + (int)((sh >> 10) & 0x7fu);
+                    int tint = (int)((sh >> 18) & 3u);
+                    if (tint == 0) { r += bri; g += bri; b += bri; }
+                    else if (tint == 1) { r += (bri * 3) >> 2; g += (bri * 7) >> 3; b += bri; }
+                    else if (tint == 2) { r += bri; g += (bri * 15) >> 4; b += (bri * 3) >> 2; }
+                    else { r += (bri * 7) >> 3; g += (bri * 3) >> 2; b += bri; }
+                }
+            }
+        }
+    } else {
+        /* Canonical psz-godot icy-blue studio gradient (#cce0f0 -> #a8cce8 -> #c8dcea) */
+        if (t < 140) {
+            int k = (t * 255) / 140;
+            r = 204 - (k * 36) / 255;
+            g = 224 - (k * 20) / 255;
+            b = 240 - (k * 8)  / 255;
+        } else {
+            int k = ((t - 140) * 255) / 115;
+            r = 168 + (k * 32) / 255;
+            g = 204 + (k * 16) / 255;
+            b = 232 + (k * 2)  / 255;
+        }
+        /* Subtle bright horizon floor sheen in lower 16% (character_select_layout.png) */
+        if (t > 214) {
+            int ft = t - 214;
+            r += (ft * 36) / 41;
+            g += (ft * 26) / 41;
+            b += (ft * 14) / 41;
+        }
+        /* Subtle warm-bright studio spotlight centered on right character showcase (x ~ 71%, y ~ 48%) */
+        int cx = (w * 71) / 100;
+        int cy = (h * 48) / 100;
+        int dx = (hx - cx) * 256 / (w > 0 ? w : 1);
+        int dy = (hy - cy) * 256 / (h > 0 ? h : 1);
+        int d2 = dx * dx + dy * dy;
+        if (d2 < 6400) {
+            int boost = ((6400 - d2) * 22) / 6400;
+            r += boost; g += boost; b += boost;
+        }
+        /* Subtle 4px PSZ horizontal scanlines (MenuDesign.tsx SCANLINES) */
+        if ((hy & 3) == 0) { r -= 5; g -= 4; b -= 2; }
+        /* Signature stepped yellow-orange PSZ top accent stripe (character_select_layout.png) */
+        int bar_h_l = (h * 26) / 1000; /* ~10px @ 384h */
+        int bar_h_r = (h * 14) / 1000; /* ~5px  @ 384h */
+        int step_x  = (w * 42) / 100;
+        int bar_h = (hx < step_x) ? bar_h_l : ((hx < step_x + 12) ? (bar_h_l - ((hx - step_x) * (bar_h_l - bar_h_r)) / 12) : bar_h_r);
+        if (hy < bar_h) {
+            r = 244; g = 180 - (hy * 36) / (bar_h > 0 ? bar_h : 1); b = 36;
+        } else if (hy == bar_h) {
+            r = 200; g = 128; b = 16;
+        }
+    }
+    if (r < 0) r = 0; else if (r > 255) r = 255;
+    if (g < 0) g = 0; else if (g > 255) g = 255;
+    if (b < 0) b = 0; else if (b > 255) b = 255;
+    return 0xff000000u | ((psz_u32_t)r << 16) | ((psz_u32_t)g << 8) | (psz_u32_t)b;
+}
+
+/* Pixel-exact silhouette test for DS Engine B (256x192) live Field HUD[0] widgets:
+ *  - Widget 1 (HP/PP/Lv/PB plate):  x=0..127,   y=2..59  (128x58)
+ *  - Widget 2 (Action Palette + R): x=128..255, y=2..59  (128x58, with exact right V-notch)
+ *  - Widget 3 (Minimap Radar):      x=128..218, y=98..191 (91x94)
+ * Strips the light blue hexagon wallpaper outside every 45-deg notched metallic bevel cleanly. */
+static inline int psz_eng1_hud_pixel_inside(int x, int y) {
+    if (y >= 2 && y <= 59) {
+        int ly = y - 2; /* 0..57 */
+        if (x < 128) {
+            if (x < 1 || x > 126) return 0;
+            if (x + ly < 9) return 0;
+            if (ly < 8 && x > 78 + ly) return 0;
+            if (x + (57 - ly) < 8) return 0;
+            if ((127 - x) + (57 - ly) < 8) return 0;
+            return 1;
+        } else {
+            int lx = x - 128; /* 0..127 */
+            if (lx < 1) return 0;
+            if (ly < 8 && lx < 49 - ly) return 0;
+            if ((127 - lx) + ly < 9) return 0;
+            if (ly >= 19 && ly <= 37) {
+                int max_x = (ly <= 28) ? (127 - (ly - 18)) : (117 + (ly - 28));
+                if (lx > max_x) return 0;
+            }
+            if (lx + (57 - ly) < 8) return 0;
+            if ((127 - lx) + (57 - ly) < 8) return 0;
+            return 1;
+        }
+    }
+    if (y >= 98 && y <= 191 && x >= 128 && x <= 218) {
+        int lx = x - 128; /* 0..90 */
+        int ly = y - 98;  /* 0..93 */
+        if (lx < 1 || lx > 89) return 0;
+        if (lx + ly < 8) return 0;
+        if ((90 - lx) + ly < 6) return 0;
+        if (lx + (93 - ly) < 8) return 0;
+        if ((90 - lx) + (93 - ly) < 6) return 0;
+        return 1;
+    }
+    return 0;
+}
+
+static inline void psz_extract_eng1_hud_widgets(const psz_u32_t *src256x192, psz_u32_t *dst256x192) {
+    int x, y;
+    for (y = 0; y < 192; y++) {
+        psz_u32_t *drow = dst256x192 + y * 256;
+        const psz_u32_t *srow = src256x192 + y * 256;
+        if ((y >= 2 && y <= 59) || (y >= 98 && y <= 191)) {
+            for (x = 0; x < 256; x++) {
+                drow[x] = psz_eng1_hud_pixel_inside(x, y) ? srow[x] : 0u;
+            }
+        } else {
+            for (x = 0; x < 256; x++) drow[x] = 0u;
+        }
+    }
+}
+
+/* Extract ONLY the crisp notched UI cards from DS Engine B (256x192) during Start Menu submenus
+ * (GS 1 HUD[2..13, 17..18]: Items, Equip, Palette, Mags, Techniques, Quest, Save, Party, Event).
+ * Strips:
+ *   - y=0..35: redundant mini-HP badge + duplicate title ribbon
+ *   - x=0..123, y=170..191: redundant DS '[START] Close [Y] Info' corner tab
+ *   - outer light-blue hexagonal grid wallpaper (4-connected flood-fill stopping at dark card borders)
+ *   - connected-component despeckle (<120 px islands) + 1px outer-spur trim (eliminates stray matrix dots!)
+ * Leaves every notched PSZ card 100% opaque with transparent alpha everywhere around it! */
+static inline void psz_extract_eng1_start_submenu(const psz_u32_t *src256x192,
+                                                  psz_u32_t *dst256x192,
+                                                  int is_rgba) {
+    static unsigned char bg_mask[256 * 192];
+    static unsigned char vis_mask[256 * 192];
+    static unsigned short q[256 * 192];
+    int qh = 0, qt = 0;
+    int x, y, i;
+
+    for (i = 0; i < 256 * 192; i++) bg_mask[i] = 0;
+    /* Clear top header strip y=0..35 and full bottom-left DS '[START] Close [Y] Info' tab (x<124 && y>=170) */
+    for (y = 0; y < 36; y++) {
+        for (x = 0; x < 256; x++) bg_mask[y * 256 + x] = 1;
+    }
+    for (y = 170; y < 192; y++) {
+        for (x = 0; x < 124; x++) bg_mask[y * 256 + x] = 1;
+    }
+
+    /* Seed 4-connected flood-fill along outer perimeter of the content zone (y=36..191)
+     * plus the top/right boundary of the cleared bottom-left tab so wallpaper behind it clears cleanly */
+    for (x = 0; x < 256; x++) {
+        int idx_t = 36 * 256 + x;
+        if (!bg_mask[idx_t]) { bg_mask[idx_t] = 1; q[qt++] = (unsigned short)idx_t; }
+        if (x >= 124) {
+            int idx_b = 191 * 256 + x;
+            if (!bg_mask[idx_b]) { bg_mask[idx_b] = 1; q[qt++] = (unsigned short)idx_b; }
+        } else {
+            int idx_bt = 169 * 256 + x;
+            if (!bg_mask[idx_bt]) { bg_mask[idx_bt] = 1; q[qt++] = (unsigned short)idx_bt; }
+        }
+    }
+    for (y = 37; y < 191; y++) {
+        if (y < 170) {
+            int idx_l = y * 256 + 0;
+            if (!bg_mask[idx_l]) { bg_mask[idx_l] = 1; q[qt++] = (unsigned short)idx_l; }
+        } else {
+            int idx_tr = y * 256 + 124;
+            if (!bg_mask[idx_tr]) { bg_mask[idx_tr] = 1; q[qt++] = (unsigned short)idx_tr; }
+        }
+        int idx_r = y * 256 + 255;
+        if (!bg_mask[idx_r]) { bg_mask[idx_r] = 1; q[qt++] = (unsigned short)idx_r; }
+    }
+
+    while (qh < qt) {
+        int idx = (int)q[qh++];
+        int cx = idx & 255, cy = idx >> 8;
+        psz_u32_t p = src256x192[idx];
+        int r, g, b;
+        if (is_rgba) {
+            r = (int)(p & 0xffu);
+            g = (int)((p >> 8) & 0xffu);
+            b = (int)((p >> 16) & 0xffu);
+        } else {
+            r = (int)((p >> 16) & 0xffu);
+            g = (int)((p >> 8) & 0xffu);
+            b = (int)(p & 0xffu);
+        }
+        /* Dark card outline (82,82,98), 45-deg corners (131,139,156), and saturated blue card bevels
+         * (B - R >= 48) stop the flood-fill; pale lavender-white hex wallpaper stays outside! */
+        if ((r < 155 && g < 160 && b < 175) || (b - r >= 48)) {
+            bg_mask[idx] = 0;
+            continue;
+        }
+        static const int dx4[4] = { -1, 1, 0, 0 };
+        static const int dy4[4] = { 0, 0, -1, 1 };
+        int k;
+        for (k = 0; k < 4; k++) {
+            int nx = cx + dx4[k], ny = cy + dy4[k];
+            if (nx < 0 || nx >= 256 || ny < 36 || ny >= 192) continue;
+            int ni = ny * 256 + nx;
+            if (bg_mask[ni]) continue;
+            psz_u32_t np = src256x192[ni];
+            int nr, ng, nb;
+            if (is_rgba) {
+                nr = (int)(np & 0xffu);
+                ng = (int)((np >> 8) & 0xffu);
+                nb = (int)((np >> 16) & 0xffu);
+            } else {
+                nr = (int)((np >> 16) & 0xffu);
+                ng = (int)((np >> 8) & 0xffu);
+                nb = (int)(np & 0xffu);
+            }
+            if ((nr < 155 && ng < 160 && nb < 175) || (nb - nr >= 48)) continue;
+            bg_mask[ni] = 1;
+            q[qt++] = (unsigned short)ni;
+        }
+    }
+
+    /* Despeckle pass: remove isolated foreground islands < 120 px (trapped digital-matrix wallpaper dots) */
+    for (i = 36 * 256; i < 256 * 192; i++) vis_mask[i] = 0;
+    for (i = 36 * 256; i < 256 * 192; i++) {
+        if (bg_mask[i] || vis_mask[i]) continue;
+        int ch = 0, ct = 0;
+        vis_mask[i] = 1;
+        q[ct++] = (unsigned short)i;
+        while (ch < ct) {
+            int cur = (int)q[ch++];
+            int cx = cur & 255, cy = cur >> 8;
+            if (cx > 0 && !bg_mask[cur - 1] && !vis_mask[cur - 1]) {
+                vis_mask[cur - 1] = 1; q[ct++] = (unsigned short)(cur - 1);
+            }
+            if (cx < 255 && !bg_mask[cur + 1] && !vis_mask[cur + 1]) {
+                vis_mask[cur + 1] = 1; q[ct++] = (unsigned short)(cur + 1);
+            }
+            if (cy > 36 && !bg_mask[cur - 256] && !vis_mask[cur - 256]) {
+                vis_mask[cur - 256] = 1; q[ct++] = (unsigned short)(cur - 256);
+            }
+            if (cy < 191 && !bg_mask[cur + 256] && !vis_mask[cur + 256]) {
+                vis_mask[cur + 256] = 1; q[ct++] = (unsigned short)(cur + 256);
+            }
+        }
+        if (ct < 120) {
+            int j;
+            for (j = 0; j < ct; j++) bg_mask[q[j]] = 1;
+        }
+    }
+
+    /* Two passes of 1px outer-spur trim: drops 1-2px wallpaper dots that barely touch a card outline
+     * without affecting straight edges (>=3 fg neighbors) or 45-degree notched corners (2 fg neighbors). */
+    for (y = 0; y < 2; y++) {
+        int trim_cnt = 0;
+        for (i = 36 * 256; i < 256 * 192; i++) {
+            if (bg_mask[i]) continue;
+            int cx = i & 255, cy = i >> 8;
+            int fg_n = 0;
+            if (cx > 0   && !bg_mask[i - 1])   fg_n++;
+            if (cx < 255 && !bg_mask[i + 1])   fg_n++;
+            if (cy > 36  && !bg_mask[i - 256]) fg_n++;
+            if (cy < 191 && !bg_mask[i + 256]) fg_n++;
+            if (fg_n <= 1) q[trim_cnt++] = (unsigned short)i;
+        }
+        for (i = 0; i < trim_cnt; i++) bg_mask[q[i]] = 1;
+    }
+
+    for (i = 0; i < 256 * 192; i++) {
+        dst256x192[i] = bg_mask[i] ? 0u : src256x192[i];
+    }
+}
+
+#ifndef PSZ_PORT_HOST_API_H
+/* Feed authentic Nintendo DS hardware entropy registers read by OS_GetLowEntropyData (FUN_02068658)
+ * -> SHA-1 seed (FUN_020c3e90) -> global RNG init (FUN_020c1450) & per-field map seed (FUN_02078158).
+ * Keeps 0x027fffa8 (EXTKEYIN X/Y buttons) untouched. */
+static inline void psz_ds_update_entropy(uint8_t *ram, uint64_t wall_sec,
+                                         uint64_t hi_res_us, uint32_t frame_cnt, int is_boot) {
+    if (!ram) return;
+    uint32_t lo32 = (uint32_t)(hi_res_us & 0xffffffffULL);
+    uint32_t hi32 = (uint32_t)(hi_res_us >> 32);
+    uint32_t mix  = lo32 ^ (hi32 * 2654435761u) ^ ((uint32_t)wall_sec * 2246822519u);
+
+    /* 0x04000006 REG_VCOUNT (0..262) & 0x04000100 REG_TM0CNT_L (read directly by FUN_02067eac) */
+    uint16_t vcnt = (uint16_t)((hi_res_us ^ ((uint64_t)frame_cnt * 73ULL)) % 263ULL);
+    uint16_t tm0  = (uint16_t)((hi_res_us ^ (hi_res_us >> 16) ^ ((uint64_t)frame_cnt * 131ULL)) & 0xffffu);
+    ram[0x04000006u] = (uint8_t)(vcnt & 0xffu);
+    ram[0x04000007u] = (uint8_t)(vcnt >> 8);
+    ram[0x04000100u] = (uint8_t)(tm0 & 0xffu);
+    ram[0x04000101u] = (uint8_t)(tm0 >> 8);
+
+    /* 0x027ffc3c OS VBlank counter: seed non-zero at boot, increment smoothly by 1 every VBlank */
+    uint32_t vbc;
+    if (is_boot) {
+        vbc = mix | 1u;
+        /* 0x027ffcf4..0x027ffcf9 DS Wi-Fi MAC address (6 bytes) */
+        ram[0x027ffcf4u] = 0x00u;
+        ram[0x027ffcf5u] = 0x1bu;
+        ram[0x027ffcf6u] = (uint8_t)((mix >> 0) & 0xffu);
+        ram[0x027ffcf7u] = (uint8_t)((mix >> 8) & 0xffu);
+        ram[0x027ffcf8u] = (uint8_t)((mix >> 16) & 0xffu);
+        ram[0x027ffcf9u] = (uint8_t)((mix >> 24) & 0xffu);
+    } else {
+        vbc = (uint32_t)ram[0x027ffc3cu] | ((uint32_t)ram[0x027ffc3du] << 8) |
+              ((uint32_t)ram[0x027ffc3eu] << 16) | ((uint32_t)ram[0x027ffc3fu] << 24);
+        vbc += 1u;
+    }
+    ram[0x027ffc3cu] = (uint8_t)(vbc & 0xffu);
+    ram[0x027ffc3du] = (uint8_t)((vbc >> 8) & 0xffu);
+    ram[0x027ffc3eu] = (uint8_t)((vbc >> 16) & 0xffu);
+    ram[0x027ffc3fu] = (uint8_t)((vbc >> 24) & 0xffu);
+
+    /* 0x027ffde8..0x027ffdef RTC raw entropy words & 0x027fff90..0x027fff95 ARM7 tick words */
+    uint32_t w0 = (uint32_t)wall_sec;
+    uint32_t w1 = lo32 ^ (frame_cnt * 0x9e3779b1u);
+    uint32_t w2 = mix ^ (frame_cnt * 0x85ebca6bu);
+    uint16_t w3 = (uint16_t)((w2 >> 16) ^ tm0);
+    ram[0x027ffde8u] = (uint8_t)(w0 & 0xffu);       ram[0x027ffde9u] = (uint8_t)((w0 >> 8) & 0xffu);
+    ram[0x027ffdeau] = (uint8_t)((w0 >> 16) & 0xffu); ram[0x027ffdebu] = (uint8_t)((w0 >> 24) & 0xffu);
+    ram[0x027ffdecu] = (uint8_t)(w1 & 0xffu);       ram[0x027ffdedu] = (uint8_t)((w1 >> 8) & 0xffu);
+    ram[0x027ffdeeu] = (uint8_t)((w1 >> 16) & 0xffu); ram[0x027ffdefu] = (uint8_t)((w1 >> 24) & 0xffu);
+    ram[0x027fff90u] = (uint8_t)(w2 & 0xffu);       ram[0x027fff91u] = (uint8_t)((w2 >> 8) & 0xffu);
+    ram[0x027fff92u] = (uint8_t)((w2 >> 16) & 0xffu); ram[0x027fff93u] = (uint8_t)((w2 >> 24) & 0xffu);
+    ram[0x027fff94u] = (uint8_t)(w3 & 0xffu);       ram[0x027fff95u] = (uint8_t)(w3 >> 8);
+}
+#endif
+
+#endif /* PSZ_FRONTEND_STATE_H */

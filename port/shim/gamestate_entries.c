@@ -113,6 +113,83 @@ void FUN_overlay_8__0211ebc4(void) {
     psz_host_log((u32)(unsigned long)"[GameState 6: ov008 Disconnect] EXIT");
 }
 
+/* ---- State 10: ov010 (Options / Visual Chat -> Native Port Options menu, B returns to Select File GS[3]) ---- */
+extern int  FUN_020bbf6c(u32);
+extern int  FUN_020bbf94(u32);
+extern void FUN_020c193c(int, int, int, int, int);
+extern void FUN_020c2d94(int, int, int);
+extern int  FUN_020c2e38(void);
+static s32  g_ov10_opt_cursor = 0;
+static s32  g_ov10_exiting = 0;
+
+void FUN_overlay_10__02121154(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 10: ov010 Options] ENTER");
+    g_ov10_opt_cursor = 0;
+    g_ov10_exiting = 0;
+    FUN_020c2d94(0, 1, 2);
+}
+
+void FUN_overlay_10__0212120c(void) {
+    if (g_ov10_exiting) {
+        if (FUN_020c2e38() == 0) {
+            FUN_0200d3a4(FUN_0200d16c(), 3, 0);
+        }
+        return;
+    }
+    if (FUN_020c2e38() != 0) return;
+    if (FUN_020bbf94(64u)) { /* UP */
+        g_ov10_opt_cursor = (g_ov10_opt_cursor + 5) % 6;
+        FUN_020c193c(0, 2, 0, 0, -1);
+    } else if (FUN_020bbf94(128u)) { /* DOWN */
+        g_ov10_opt_cursor = (g_ov10_opt_cursor + 1) % 6;
+        FUN_020c193c(0, 2, 0, 0, -1);
+    } else if (FUN_020bbf6c(2u) || (FUN_020bbf6c(1u) && g_ov10_opt_cursor == 5)) { /* B or Return to Select File */
+        FUN_020c193c(0, 1, 0, 0, -1);
+        g_ov10_exiting = 1;
+        FUN_020c2d94(0, 2, 2);
+    }
+}
+
+void FUN_overlay_10__021211f0(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 10: ov010 Options] EXIT");
+}
+
+/* ---- Safe no-crash redirects for unshimmed DS-only Wi-Fi / Download Play GameStates ---- */
+void FUN_overlay_15__021374a4(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 2: ov015 WFC Setup] ENTER -> redirecting to Select File GS[3]");
+    FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+}
+void FUN_overlay_15__021374fc(void) {}
+void FUN_overlay_15__02137528(void) {}
+
+void FUN_overlay_9__0211e974(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 5: ov009 FreePlay/WFC] ENTER -> redirecting to Select File GS[3]");
+    FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+}
+void FUN_overlay_9__0211ec58(void) {}
+void FUN_overlay_9__0211ebb8(void) {}
+
+void FUN_overlay_7__0211e7c8(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 11: ov007 FriendRoster] ENTER -> redirecting to Select File GS[3]");
+    FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+}
+void FUN_overlay_7__0211e890(void) {}
+void FUN_overlay_7__0211e860(void) {}
+
+void FUN_overlay_3__0211e640(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 16: ov003 DownloadPlay] ENTER -> redirecting to Title GS[0]");
+    FUN_0200d3a4(FUN_0200d16c(), 0, 1);
+}
+void FUN_overlay_3__0211e670(void) {}
+void FUN_overlay_3__0211e660(void) {}
+
+void FUN_overlay_18__0211f2b8(void) {
+    psz_host_log((u32)(unsigned long)"[GameState 17: ov018 WFC] ENTER -> redirecting to Select File GS[3]");
+    FUN_0200d3a4(FUN_0200d16c(), 3, 1);
+}
+void FUN_overlay_18__0211f4a4(void) {}
+void FUN_overlay_18__0211f44c(void) {}
+
 /* ---- State 0: ov000 (Title Screen) ---- */
 extern void FUN_02090ba8(void);
 extern void FUN_020c1aac(int, int);
@@ -1245,4 +1322,500 @@ void FUN_overlay_11__021221fc(void) {
         else if (race == 2) bgm_arg = 2;
         FUN_020c1ec4(24, bgm_arg);
     }
+}
+
+/* ============================================================================
+ * Read-only Frontend UI Snapshot Export (Title / Select File / Mode / CharCreate)
+ * Shared by macOS/Windows/Linux SDL2, Web HTML5, Android, and PS Vita hosts.
+ * ============================================================================ */
+#include "../host_mac/psz_frontend_state.h"
+
+extern u32   FUN_overlay_11__02123008(const void *, int);
+extern void *FUN_02072af0(void);
+extern void *FUN_02077930(void);
+extern void  FUN_02077b30(void *, void *);
+extern void *FUN_02077c44(void *, s32, s32);
+extern void *FUN_020b07b0(void *);
+extern void *FUN_020b0828(void *);
+extern void  FUN_02039534(void *, void *);
+extern int   FUN_020b5b64(void *, void *, int);
+extern int   FUN_020b5c64(void *, void *, int);
+extern int   FUN_020b5d54(void *, void *, int);
+extern int   FUN_020b5e54(void *, void *, int);
+extern int   FUN_020b5f5c(void *, void *, int);
+extern void *FUN_overlay_4__0211fa60(void);
+extern void *FUN_overlay_4__0212066c(void);
+extern int   FUN_overlay_4__02121884(void *);
+extern int   FUN_overlay_4__02121abc(void *);
+extern void *DAT_02108d04;
+
+static PszFrontendUiState g_psz_frontend_ui;
+
+/* Exact PSZ 16-byte name record decoder (matches src/arm9/FUN_020c4500.c):
+ *   rec16[0] == 1 -> single-byte ASCII at rec16 + 2 (up to 14 chars, USA default)
+ *   rec16[0] == 0 -> UTF-16LE at rec16 + 2 (up to 7 chars, fullwidth/JP/symbols) */
+static void fe_decode_psz_name(char *dst, int cap, const u8 *rec16) {
+    int out = 0;
+    int i;
+    if (!dst || cap <= 0) return;
+    dst[0] = '\0';
+    if (!rec16) return;
+    if (rec16[0] == 1u) {
+        for (i = 0; i < 14 && out + 1 < cap; i++) {
+            u8 c = rec16[2 + i];
+            if (c == 0u) break;
+            dst[out++] = (c >= 0x20u && c <= 0x7eu) ? (char)c : '?';
+        }
+    } else {
+        for (i = 0; i < 7 && out + 1 < cap; i++) {
+            u16 ch = (u16)(rec16[2 + i * 2] | ((u16)rec16[2 + i * 2 + 1] << 8));
+            if (ch == 0u) break;
+            if (ch >= 0x20u && ch <= 0x7eu) {
+                dst[out++] = (char)ch;
+            } else if (ch >= 0xff01u && ch <= 0xff5eu) {
+                /* Fullwidth ASCII -> printable ASCII */
+                dst[out++] = (char)(ch - 0xff01u + 0x21u);
+            } else if (ch == 0x3000u) {
+                dst[out++] = ' ';
+            } else {
+                dst[out++] = '?';
+            }
+        }
+    }
+    dst[out] = '\0';
+}
+
+__attribute__((export_name("psz_port_query_frontend_ui")))
+u32 psz_port_query_frontend_ui(void) {
+    PszFrontendUiState *st = &g_psz_frontend_ui;
+    u8 *gsm = (u8 *)FUN_0200d16c();
+    u8 *sm = (u8 *)FUN_02086e3c();
+    s32 gs = gsm ? *(s32 *)(gsm + 12) : -1;
+
+    st->gs = gs;
+    st->page_id = -1;
+    st->cursor = 0;
+    st->sub_cursor = 0;
+    st->item_count = 0;
+    st->active_slot = -1;
+    st->dressing_room = ((s8)DAT_0211a208[1] == 1) ? 1 : 0;
+    st->can_input = 0;
+    st->hud_id = -1;
+    st->play_lv = 0;
+    st->play_hp = 0;
+    st->play_max_hp = 0;
+    st->play_pp = 0;
+    st->play_max_pp = 0;
+    st->play_pb = 0;
+    st->play_meseta = 0;
+    st->play_exp = 0;
+    st->play_next_exp = 0;
+    st->play_atp = 0;
+    st->play_dfp = 0;
+    st->play_mst = 0;
+    st->play_evp = 0;
+    st->play_ata = 0;
+    st->pal_page = 0;
+    {
+        int pi;
+        for (pi = 0; pi < 6; pi++) st->pal_slots[pi] = -1;
+        for (pi = 0; pi < 3; pi++) st->pal_states[pi] = 0;
+    }
+    st->sm_state = -1;
+    st->sm_cursor = 0;
+    st->sm_sub_cursor = 0;
+    st->sm_count = 0;
+    {
+        int si;
+        for (si = 0; si < 9; si++) { st->sm_ids[si] = -1; st->sm_enabled[si] = 0; }
+    }
+    st->frame_tick++;
+
+    if (sm && FUN_02087138(sm) != 0) {
+        s32 aslot = *(s32 *)(sm + 0x38);
+        if (aslot >= 0 && aslot < 3) st->active_slot = aslot;
+    }
+
+    if (gs == 1) {
+        s32 *hm = (s32 *)FUN_02072af0();
+        void *hud_src = FUN_02077930();
+        if (hm) st->hud_id = hm[2];
+        if (DAT_02108d04 && hud_src) {
+            u32 stats_buf[10];
+            const u8 *sb = (const u8 *)stats_buf;
+            u8 *pl = (u8 *)DAT_02108d04;
+            u8 eq_a[16], eq_b[16];
+            FUN_02077b30(hud_src, stats_buf);
+            st->play_lv     = (s32)sb[0];
+            st->play_pb     = (s32)sb[1];
+            st->play_max_hp = *(const s32 *)(sb + 4);
+            st->play_hp     = *(const s32 *)(sb + 8);
+            st->play_max_pp = *(const s32 *)(sb + 12);
+            st->play_pp     = *(const s32 *)(sb + 16);
+            if (sm) {
+                FUN_02039534(eq_a, FUN_020b07b0(sm));
+                FUN_02039534(eq_b, FUN_020b0828(sm));
+                st->play_atp = FUN_020b5b64(pl + 0x20, eq_a, -1);
+                st->play_dfp = FUN_020b5e54(pl + 0x20, eq_b, -1);
+                st->play_mst = FUN_020b5c64(pl + 0x20, eq_a, -1);
+                st->play_evp = FUN_020b5f5c(pl + 0x20, eq_b, -1);
+                st->play_ata = FUN_020b5d54(pl + 0x20, eq_a, -1);
+            }
+            /* Live 6-slot Action Palette (Page 1 & Page 2) */
+            {
+                u8 *ap = (u8 *)FUN_overlay_4__0211fa60();
+                s32 cur_set = (ap && *(s32 *)ap == 1) ? 1 : 0;
+                int s, k;
+                st->pal_page = cur_set;
+                for (s = 0; s < 2; s++) {
+                    for (k = 0; k < 3; k++) {
+                        u8 *ent = (u8 *)FUN_02077c44(hud_src, s, k);
+                        if (ent) {
+                            st->pal_slots[s * 3 + k] = *(s32 *)(ent + 4);
+                            if (s == cur_set) st->pal_states[k] = *(s32 *)(ent + 0);
+                        }
+                    }
+                }
+            }
+        }
+        /* Live HUD[1] Start Menu state & visible entries */
+        if (st->hud_id == 1) {
+            u8 *sm_obj = (u8 *)FUN_overlay_4__0212066c();
+            if (sm_obj) {
+                s32 cnt = *(s32 *)(sm_obj + 0x158);
+                int i;
+                if (cnt < 0) cnt = 0;
+                if (cnt > 9) cnt = 9;
+                st->sm_state      = *(s32 *)(sm_obj + 0x88);
+                st->sm_cursor     = *(s32 *)(sm_obj + 0x90);
+                st->sm_sub_cursor = *(s32 *)(sm_obj + 0x94);
+                st->sm_count      = cnt;
+                for (i = 0; i < cnt; i++) {
+                    u8 *ent = sm_obj + 0xa4 + i * 20;
+                    u32 id = *(u32 *)ent;
+                    int en = 1;
+                    if (id == 5u) en = FUN_overlay_4__02121884(sm_obj);
+                    else if (id == 11u) en = FUN_overlay_4__02121abc(sm_obj);
+                    else if (id == 7u && *(u16 *)(ent + 12) == 0x2au) en = 0;
+                    st->sm_ids[i] = (s32)id;
+                    st->sm_enabled[i] = en;
+                }
+            }
+        }
+        if (sm && st->active_slot >= 0 && st->active_slot < 3) {
+            const u8 *src = (const u8 *)FUN_020870c4(sm);
+            if (src) {
+                PszFrontendSlot *sl = &st->slots[st->active_slot];
+                s32 exp_cur = *(const s32 *)(src + 0x2c);
+                s32 exp_req = *(const s32 *)(src + 0x30);
+                sl->occupied = (src[100] != 0) ? 1 : 0;
+                sl->level = (st->play_lv > 0) ? st->play_lv : (s32)src[86];
+                sl->class_id = (s32)src[36];
+                sl->meseta = *(const s32 *)(src + 52);
+                sl->playtime_sec = *(const s32 *)(src + 104);
+                st->play_meseta = sl->meseta;
+                st->play_exp = exp_cur;
+                st->play_next_exp = (exp_req > exp_cur) ? (exp_req - exp_cur) : 0;
+                fe_decode_psz_name(sl->name, (int)sizeof(sl->name), src);
+            }
+        }
+    } else if (gs == 10) {
+        st->page_id = 0;
+        st->cursor = g_ov10_opt_cursor;
+        st->item_count = 6;
+        st->can_input = g_ov10_exiting ? 0 : 1;
+    } else if (gs == 3) {
+        u8 *g = DAT_overlay_14__0212218c;
+        s32 pid = *(s32 *)(g + 12);
+        u32 *pg = *(u32 **)(g + 16);
+        st->page_id = pid;
+        st->can_input = ov14_can_accept_input(DAT_overlay_14__02122198);
+        if (pg) {
+            st->cursor = (s32)pg[1];
+            if (pid == 0) {
+                int i;
+                st->item_count = 5;
+                for (i = 0; i < 3; i++) {
+                    const u8 *row_data = ((const u8 *)pg) + 16 + i * 72 + 4;
+                    PszFrontendSlot *sl = &st->slots[i];
+                    sl->occupied = (row_data[3] != 0) ? 1 : 0;
+                    if (sl->occupied) {
+                        sl->level = (s32)row_data[4];
+                        sl->class_id = (s32)row_data[44];
+                        sl->playtime_sec = *(const s32 *)(row_data + 52);
+                        fe_decode_psz_name(sl->name, (int)sizeof(sl->name), row_data + 8);
+                    } else {
+                        sl->level = 0;
+                        sl->class_id = 0;
+                        sl->playtime_sec = 0;
+                        sl->meseta = 0;
+                        sl->name[0] = '\0';
+                    }
+                }
+            } else if (pid == 2) {
+                st->item_count = 5;
+                if (sm && st->active_slot >= 0 && st->active_slot < 3) {
+                    const u8 *src = (const u8 *)FUN_020870c4(sm);
+                    if (src) {
+                        PszFrontendSlot *sl = &st->slots[st->active_slot];
+                        sl->occupied = (src[100] != 0) ? 1 : 0;
+                        sl->level = (s32)src[86];
+                        sl->class_id = (s32)src[36];
+                        sl->meseta = *(const s32 *)(src + 52);
+                        sl->playtime_sec = *(const s32 *)(src + 104);
+                        fe_decode_psz_name(sl->name, (int)sizeof(sl->name), src);
+                    }
+                }
+            } else if (pid == 1) {
+                st->item_count = 2;
+                st->sub_cursor = (s32)pg[4];
+            }
+        }
+    } else if (gs == 9) {
+        u8 *g = DAT_overlay_11__02124b10;
+        u8 *app = DAT_overlay_11__02156b38;
+        s32 pid = *(s32 *)(g + 12);
+        u32 *pg = *(u32 **)(g + 16);
+        st->page_id = pid;
+        st->can_input = FUN_overlay_11__02122560(DAT_overlay_11__02124b1c);
+        if (pg) {
+            if (pid == 0) {
+                st->cursor = (s32)pg[1];
+                st->item_count = (s32)pg[2];
+                st->sub_cursor = (s32)pg[9]; /* 0=Race, 1=Human, 2=CAST, 3=Newman */
+            } else if (pid == 1) {
+                st->cursor = (s32)pg[18]; /* 0..6 */
+                st->item_count = st->dressing_room ? 6 : 7;
+            } else {
+                st->cursor = (s32)pg[1];
+                st->item_count = 2;
+            }
+        }
+        st->cc_class_id = (s32)app[36];
+        st->cc_head     = (s32)app[37];
+        st->cc_hair_col = (s32)app[38];
+        st->cc_skin     = (s32)app[39];
+        st->cc_costume  = (s32)app[40];
+        st->cc_mag_col  = (s32)app[44];
+        {
+            int vidx = 0;
+            u8 tag = app[41];
+            if (tag != 254u) {
+                int vi;
+                for (vi = 0; vi < 8; vi++) {
+                    if (tag == (u8)FUN_overlay_11__02123008(app, vi)) {
+                        vidx = vi;
+                        break;
+                    }
+                }
+            }
+            st->cc_voice = vidx;
+        }
+        fe_decode_psz_name(st->cc_name, (int)sizeof(st->cc_name), app);
+    }
+
+    return (u32)(unsigned long)st;
+}
+
+/* ============================================================================
+ * Native Dual-Stick Controls: True 360-Degree Analog Movement + Smooth
+ * Right-Stick Horizontal Camera Orbit (shared across PS Vita, Desktop, Web, Android)
+ * ============================================================================ */
+static s32 g_analog_lx = 0;   /* -127..+127 (left..right) */
+static s32 g_analog_ly = 0;   /* -127..+127 (up..down) */
+static s32 g_analog_rx = 0;   /* -127..+127 (left..right) */
+static int g_cam_manual_cooldown = 0;
+
+__attribute__((export_name("psz_port_set_analog")))
+void psz_port_set_analog(s32 lx, s32 ly, s32 rx) {
+    if (lx < -127) lx = -127; else if (lx > 127) lx = 127;
+    if (ly < -127) ly = -127; else if (ly > 127) ly = 127;
+    if (rx < -127) rx = -127; else if (rx > 127) rx = 127;
+    g_analog_lx = lx;
+    g_analog_ly = ly;
+    g_analog_rx = rx;
+}
+
+static int analog_isqrt(int n) {
+    int r = 0, bit = 1 << 14;
+    if (n <= 0) return 0;
+    while (bit > n) bit >>= 2;
+    while (bit != 0) {
+        if (n >= r + bit) { n -= r + bit; r = (r >> 1) + bit; }
+        else              { r >>= 1; }
+        bit >>= 2;
+    }
+    return r;
+}
+
+extern int  FUN_020bbfa8(unsigned int);
+extern u16  FUN_0205c9e4(int y, int x);
+extern int  FUN_020390f4(void *);
+extern int  FUN_02039140(void *, int, unsigned int, int);
+extern void FUN_020712e8(void *);
+
+/* Override 0x0203d388: Player movement heading from camera yaw + input.
+ * Uses true 360-degree FX_Atan2Idx(lx, ly) when left stick exceeds deadzone,
+ * falling back to authentic 8-way D-pad angles when using D-pad / keyboard. */
+u16 FUN_0203d388(void *unused, int direction) {
+    char *m = *(char **)DAT_02108c84;
+    (void)unused;
+    if (m != 0) {
+        char *o = ((char **)(m + 64))[*(u32 *)(m + 100)];
+        if (o != 0) {
+            u32 angle = ((u32 (*)(void *))(*(void ***)o)[4])(o);
+            int lx = g_analog_lx;
+            int ly = g_analog_ly;
+            if (lx * lx + ly * ly >= 24 * 24) {
+                return (u16)(angle + (u32)FUN_0205c9e4(lx, ly));
+            }
+            switch (direction) {
+            case 16: {
+                u32 res;
+                if (FUN_020bbfa8(64)) res = angle - 0xa000u;
+                else if (FUN_020bbfa8(128)) res = angle - 0xe000u;
+                else res = angle - 0xc000u;
+                return (u16)res;
+            }
+            case 32: {
+                u32 res;
+                if (FUN_020bbfa8(64)) res = angle - 0x6000u;
+                else if (FUN_020bbfa8(128)) res = angle - 0x2000u;
+                else res = angle - 0x4000u;
+                return (u16)res;
+            }
+            case 64:
+                return (u16)(angle - 0x8000u);
+            case 128:
+                return (u16)angle;
+            }
+        }
+    }
+    return 0u;
+}
+
+/* Override 0x0206f0dc: Player locomotion speed & run state.
+ * Smoothly scales local player's movement velocity by left-stick deflection
+ * (35% gentle walk at deadzone edge -> 100% full run at >=82% deflection),
+ * while preserving 100% native speed for D-pad / keyboard and NPCs. */
+void FUN_0206f0dc(u8 *self, u32 value, int speed) {
+    if (self && self == (u8 *)DAT_02108d04) {
+        int lx = g_analog_lx;
+        int ly = g_analog_ly;
+        int r2 = lx * lx + ly * ly;
+        if (r2 >= 24 * 24) {
+            int mag = analog_isqrt(r2);
+            if (mag < 104) {
+                int scale256 = 90 + ((mag - 24) * 166) / 80;
+                if (scale256 < 90) scale256 = 90;
+                if (scale256 > 256) scale256 = 256;
+                speed = (speed * scale256) >> 8;
+            }
+        }
+    }
+    *(int *)(self + 0x100) = speed;
+    if ((*(u32 *)(self + 0xf8) & 0x4000u) != 0u) {
+        *(int *)(self + 0x100) >>= 1;
+    }
+    *(u16 *)(self + 0xc2) = (u16)value;
+    if (*(u32 *)(self + 0x240) != 3u && !FUN_020390f4(self)) {
+        if (FUN_02039140(self, 2, *(u32 *)(self + 0xd4), 4)) {
+            *(u32 *)(self + 0x240) = 3u;
+            self[0x245] = 1;
+            self[0x246] = 1;
+        }
+    }
+    ((s8 *)self)[0x1ff] = -1;
+}
+
+/* Override 0x0207137c: Main 3D Gameplay Camera (Dairon City & Fields).
+ * Preserves authentic L-snap & X+L/R camera controls while adding smooth
+ * proportional right-stick horizontal orbit (left/right). */
+void FUN_0207137c(u8 *self) {
+    u32 *flags_p     = (u32 *)(self + 120);
+    u16 *yaw_p       = (u16 *)(self + 130);
+    u16 *refYaw_p    = (u16 *)(self + 134);
+    s32 *state_p     = (s32 *)(self + 136);
+    u32 *timer_p     = (u32 *)(self + 140);
+    u16 *targetYaw_p = (u16 *)(self + 144);
+    s32 *limit_p     = (s32 *)(self + 148);
+    void (**vt)(void *) = *(void (***)(void *))self;
+    int rx = g_analog_rx;
+    int manual_cam = 0;
+
+    FUN_020712e8(self);
+
+    if (!((*flags_p) & 2u) && (rx >= 18 || rx <= -18)) {
+        int mag = (rx > 0) ? (rx - 18) : (-rx - 18);
+        int max_step = (psz_host_fps_mode() == 60u) ? 512 : 1024;
+        int step = (mag * max_step) / 109;
+        if (step < 64) step = 64;
+        *state_p = 0;
+        *timer_p = 0u;
+        if (rx > 0) *yaw_p = (u16)(*yaw_p - (u16)step);
+        else        *yaw_p = (u16)(*yaw_p + (u16)step);
+        *targetYaw_p = *yaw_p;
+        g_cam_manual_cooldown = (psz_host_fps_mode() == 60u) ? 60 : 30;
+        manual_cam = 1;
+    } else if (g_cam_manual_cooldown > 0) {
+        g_cam_manual_cooldown--;
+    }
+
+    switch (*state_p) {
+    case 1: {
+        if (*timer_p > 10u && !((*flags_p) & 2u)) {
+            if (!FUN_020bbfa8(512)) {
+                if (FUN_020bbfa8(16) || FUN_020bbfa8(32) || FUN_020bbfa8(64) || FUN_020bbfa8(128) || FUN_020bbfa8(1024))
+                    vt[20](self);
+            } else if (FUN_020bbfa8(1024)) {
+                vt[20](self);
+            }
+        }
+        {
+            int delta = (int)(*targetYaw_p) - (int)(*yaw_p);
+            if (delta > 32768) delta = -(65536 - delta);
+            else if (delta < -32768) delta += 65536;
+            if (delta > 256 || delta < -256) {
+                *yaw_p = (u16)(*yaw_p + (delta >> 3));
+            } else {
+                *yaw_p = *targetYaw_p;
+                *state_p = 0;
+            }
+        }
+        (*timer_p)++;
+        break;
+    }
+    case 0:
+        if (!((*flags_p) & 2u)) {
+            if (!FUN_020bbfa8(256) && !FUN_020bbfa8(512)) {
+                if (((*flags_p) & 1u) && !manual_cam && g_cam_manual_cooldown == 0) {
+                    int target = (int)(*refYaw_p) + 32768;
+                    int delta = target - (int)(*yaw_p);
+                    if (delta > 32768) delta = -(65536 - delta);
+                    else if (delta < -32768) delta += 65536;
+                    if ((u16)delta != 32768u) {
+                        int lim = *limit_p;
+                        if (delta > lim) *yaw_p = (u16)(*yaw_p + (int)(((u32)lim << 15) >> 16));
+                        else if (delta < -lim) *yaw_p = (u16)(*yaw_p - (int)(((u32)lim << 15) >> 16));
+                        else *yaw_p = (u16)target;
+                    }
+                }
+            } else if (!FUN_020bbfa8(1024) && FUN_020bbfa8(512)) {
+                int delta = (int)(*targetYaw_p) - (int)(*yaw_p);
+                if (delta > 32768) delta = -(65536 - delta);
+                else if (delta < -32768) delta += 65536;
+                if (delta > 256 || delta < -256) {
+                    *yaw_p = (u16)(*yaw_p + (delta >> 3));
+                } else {
+                    *yaw_p = *targetYaw_p;
+                }
+            }
+        }
+        *timer_p = 0u;
+        break;
+    default:
+        *timer_p = 0u;
+        break;
+    }
+    vt[30](self);
 }

@@ -80,12 +80,51 @@
     margin-top: 10px; cursor: pointer;
   }
 
+  .setup-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin: 14px 0 16px; text-align: left;
+    background: rgba(11,15,24,0.65); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .setup-field { display: flex; flex-direction: column; gap: 4px; }
+  .setup-field label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .setup-field select {
+    background: #1b253b; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; cursor: pointer;
+  }
+  .setup-field select:focus { outline: none; border-color: var(--accent); }
+
   #stage {
     display: none; align-items: center; justify-content: center; gap: 4px;
     max-width: 100%; max-height: 100%; user-select: none; -webkit-user-select: none;
+    position: relative;
   }
   #stage.vertical { flex-direction: column; }
   #stage.horizontal { flex-direction: row; }
+  #stage.single {
+    width: 100%; height: 100%;
+  }
+  /* Multi-Play Lobby (GS 4/5/6): crisp side-by-side Single-Screen layout
+   * (Left: touchable Engine B Menu/PictChat; Right: Engine A 4-player booths + 3D avatars) */
+  #stage.single.sub-lobby {
+    flex-direction: row-reverse;
+    gap: 14px;
+    padding: 0 14px 44px;
+    box-sizing: border-box;
+  }
+  #stage.single.sub-lobby #topCanvas,
+  #stage.single.sub-lobby #botCanvas {
+    display: block;
+    position: static;
+    transform: none;
+    width: min(calc((100vw - 44px) / 2), calc((100vh - 148px) * 4 / 3)) !important;
+    height: auto !important;
+    aspect-ratio: 256 / 192 !important;
+    background: #000;
+    border: 2px solid #2a3448;
+    border-radius: 6px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  }
   canvas.ds {
     background: #000; border: 1px solid #1e293b; border-radius: 4px;
     image-rendering: auto;
@@ -103,6 +142,380 @@
     width: min(calc((100vw - 28px) / 2), calc((100vh - 90px) * 4 / 3));
     height: auto; aspect-ratio: 256 / 192;
   }
+  #stage.single #topCanvas {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 92px);
+    width: auto;
+    height: auto;
+  }
+  /* Single-Screen Mode: ZERO Picture-in-Picture!
+   * botCanvas is hidden during unobstructed 3D gameplay, or overlays transparently centered
+   * over the widescreen scene during Title / Menus / CharCreate / Map (MelonMix style). */
+  #stage.single #botCanvas {
+    display: none;
+    position: absolute;
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    height: min(calc(100vh - 92px), calc((100vw - 24px) * 0.75));
+    width: auto; aspect-ratio: 256 / 192;
+    background: transparent; border: none; box-shadow: none;
+    z-index: 4;
+  }
+  #stage.single.sub-overlay #botCanvas {
+    display: block;
+    top: 46%;
+    height: min(calc(100vh - 148px), calc((100vw - 24px) * 0.72));
+  }
+  #stage.single.sub-opaque #botCanvas {
+    display: block;
+    background: #000;
+    border: 2px solid #2a3448;
+    box-shadow: 0 0 0 9999px rgba(4, 8, 18, 0.72), 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+  /* PSO Start Menu deep submenus (HUD[2..13, 17..18]): ZERO botCanvas PiP!
+   * Extracted wallpaper-free DS cards render directly onto #hudCanvas inside the PSO L-frame! */
+  #stage.single.sub-pso-sub #botCanvas { display: none; }
+  #stage.single.sub-dialog #botCanvas {
+    display: block;
+    left: 50%; top: auto; bottom: 18px; transform: translateX(-50%);
+    width: 460px; height: 345px; max-height: 70%;
+    background: transparent;
+    border: 2px solid rgba(104, 200, 255, 0.72);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(4, 10, 26, 0.52);
+  }
+  /* Canonical psz-godot UI Theme (MenuDesign.tsx + shop-3d/theme.ts + PSZ_SLATS_PALETTE) */
+  #frontendUi {
+    display: none;
+    position: absolute; inset: 0; z-index: 5;
+    pointer-events: none;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  }
+  #stage.single.fe-active #frontendUi { display: block; }
+  .psz-win {
+    position: absolute; left: 24px; top: 28px; bottom: auto; max-height: calc(100% - 82px);
+    width: clamp(300px, 40%, 440px);
+    background: rgba(168, 204, 232, 0.93);
+    background-image: repeating-linear-gradient(
+      0deg, transparent 0px, transparent 2px, rgba(120, 160, 200, 0.10) 2px, rgba(120, 160, 200, 0.10) 4px
+    );
+    border: 1px solid #7aa0c0; border-top: 2px solid #2a3448; border-bottom: 2px solid #7aa0c0;
+    box-shadow: 0 4px 18px rgba(10, 20, 38, 0.34);
+    border-radius: 4px; padding: 0 8px 8px;
+    display: flex; flex-direction: column; gap: 6px;
+    overflow: hidden;
+    pointer-events: auto;
+  }
+  .psz-win.modal {
+    left: 50%; top: 50%; bottom: auto; width: 380px;
+    transform: translate(-50%, -50%);
+  }
+  /* Signature psz-godot diagonal-cut navy title bar (MenuDesign.tsx Panel) */
+  .psz-ribbon {
+    position: relative; margin: 0 -8px 4px; padding: 7px 14px;
+    background: linear-gradient(135deg, #2a3448 0%, #2a3448 76%, #1e2838 76%, #1e2838 80%, #8ab8d8 80%, #a8cce8 100%);
+    border-bottom: 2px solid #2a3448;
+    color: #ffffff; font-weight: 800; font-style: italic; font-size: 15px; letter-spacing: 0.5px;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
+    text-align: left;
+  }
+  .psz-inset {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(150, 180, 210, 0.55);
+    border-radius: 3px; padding: 8px 11px; color: #1a1a2a; font-size: 12px; line-height: 1.45;
+  }
+  .psz-list { display: flex; flex-direction: column; gap: 5px; flex: 0 1 auto; justify-content: flex-start; }
+  .psz-pill {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 12px; border-radius: 3px;
+    background: rgba(255, 255, 255, 0.86); border: 1px solid rgba(150, 180, 210, 0.45);
+    color: #1a1a2a; font-weight: 700; font-size: 13px;
+    cursor: pointer; user-select: none;
+    transition: background 0.08s ease;
+  }
+  .psz-pill:hover { background: rgba(255, 255, 255, 0.96); }
+  .psz-pill.sel {
+    background: linear-gradient(90deg, #f0a020 0%, #f8c840 100%);
+    border: 2px solid #d08010;
+    box-shadow: 0 2px 6px rgba(180, 100, 10, 0.28);
+    color: #1a1a2a; text-shadow: none;
+  }
+  .psz-pill .pip {
+    width: 8px; height: 8px; transform: rotate(45deg); flex-shrink: 0;
+    background: transparent; border: 1px solid transparent; margin-right: 3px;
+  }
+  .psz-pill.sel .pip { background: #1a1a2a; border-color: #7c4004; }
+  .psz-pill .main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .psz-pill .sub { font-size: 11px; font-weight: 500; color: #3a4a5a; margin-top: 1px; }
+  .psz-pill.sel .sub { color: #2a1804; font-weight: 600; }
+  .psz-pill .tag { font-size: 11px; font-weight: 800; color: #2a3448; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+  .psz-pill.sel .tag { color: #1a1a2a; }
+  .psz-type-chip {
+    display: inline-block; padding: 1px 6px; border-radius: 3px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.04em; color: #fff;
+  }
+  .psz-type-chip.hunter { background: #d08010; }
+  .psz-type-chip.ranger { background: #5a7896; }
+  .psz-type-chip.force  { background: #2a3448; }
+  .psz-arr {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 3px;
+    background: rgba(42, 52, 72, 0.14); border: 1px solid rgba(42, 52, 72, 0.30);
+    font-weight: 900; font-size: 12px; cursor: pointer; color: #1a1a2a;
+  }
+  .psz-pill.sel .psz-arr { background: rgba(255, 255, 255, 0.45); border-color: #b06808; color: #1a1a2a; }
+  .psz-title-emblem {
+    position: absolute; left: 50%; top: 8%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    pointer-events: none; user-select: none;
+  }
+  .psz-title-logo {
+    max-width: 520px; max-height: 245px; width: auto; height: auto;
+    display: block;
+    filter: drop-shadow(0 6px 24px rgba(4, 12, 34, 0.85));
+  }
+  #stage.single.vita-fixed .psz-title-logo { max-width: 490px; max-height: 235px; }
+  .psz-title-main {
+    font-size: clamp(30px, 5.2vw, 60px); font-weight: 900; letter-spacing: 0.16em;
+    background: linear-gradient(180deg, #ffffff 0%, #dbeafe 45%, #7dd3fc 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 12px rgba(2, 12, 32, 0.92)) drop-shadow(0 0 18px rgba(56, 189, 248, 0.55));
+    white-space: nowrap;
+  }
+  .psz-title-rule {
+    width: min(460px, 68vw); height: 2px; margin: 6px 0 8px;
+    background: linear-gradient(90deg, transparent, #38bdf8 22%, #e0f2fe 50%, #38bdf8 78%, transparent);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+  }
+  .psz-title-zero {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: clamp(18px, 2.4vw, 28px); font-weight: 800; letter-spacing: 0.34em;
+    color: #bae6fd; text-shadow: 0 2px 10px rgba(2, 12, 32, 0.95), 0 0 16px rgba(56, 189, 248, 0.65);
+  }
+  .psz-title-orb {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 3px solid #7dd3fc; box-shadow: 0 0 12px rgba(56, 189, 248, 0.9), inset 0 0 8px rgba(224, 242, 254, 0.8);
+    position: relative; display: inline-block;
+  }
+  .psz-title-orb::after {
+    content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px;
+    background: #e0f2fe; transform: translateX(-50%) rotate(32deg);
+  }
+  .psz-title-prompt {
+    position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    pointer-events: auto; cursor: pointer;
+  }
+  .psz-start-pill {
+    display: inline-flex; align-items: center; gap: 12px;
+    padding: 10px 26px; border-radius: 999px;
+    background: rgba(10, 18, 34, 0.78); border: 1px solid rgba(255, 204, 0, 0.85);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    font-size: 21px; font-weight: 800; letter-spacing: 0.12em; color: #ffcc00;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  }
+  .psz-start-pill.dim { color: #e6edf3; border-color: rgba(148, 184, 224, 0.55); }
+  .psz-start-pill img { width: 26px; height: 26px; }
+  .psz-title-ver {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+    color: rgba(214, 228, 244, 0.85); text-shadow: 0 1px 4px rgba(0,0,0,0.95);
+    letter-spacing: 0.04em;
+  }
+  .psz-hintbar {
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 14px; flex-wrap: nowrap;
+    padding: 5px 18px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.84); border: 1px solid #8aa8c8;
+    box-shadow: 0 3px 12px rgba(20, 36, 62, 0.25); white-space: nowrap;
+  }
+  .psz-hintbar .hud-item { color: #1a1a2a; }
+  .psz-rotbar {
+    position: absolute; right: 26px; bottom: 64px;
+    display: inline-flex; align-items: center; gap: 8px;
+    pointer-events: auto;
+  }
+  .psz-rotbtn {
+    padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 700;
+    background: #2a3448; color: #ffffff;
+    border: 1px solid #7aa0c0; cursor: pointer;
+  }
+  .psz-rotbtn:hover { background: #374560; }
+  .psz-vn-prompts {
+    position: absolute; right: 18px; top: 14px;
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.84);
+    border: 1px solid #8aa8c8;
+    box-shadow: 0 2px 10px rgba(10, 18, 36, 0.35);
+    pointer-events: auto;
+  }
+  .psz-vn-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: transparent; border: none; color: #1a1a2a;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+    cursor: pointer; padding: 2px 4px; border-radius: 4px;
+  }
+  .psz-vn-btn:hover { background: rgba(240, 160, 32, 0.25); }
+  .psz-vn-btn img { width: 20px; height: 20px; display: block; }
+  /* Native Live DS HUD[0] Widgets Overlay Canvas (Official HP/PP/PB, Action Palette, Minimap Radar) */
+  #hudCanvas {
+    display: none;
+    position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
+    pointer-events: none;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    filter: drop-shadow(0 3px 7px rgba(4, 12, 28, 0.58));
+  }
+  #stage.single.hud-native #hudCanvas { display: block; }
+  #stage.single.sub-pso-sub #hudCanvas { display: block; z-index: 6; }
+  /* Subtle complementary accents tucked into the official PSZ bezel notches */
+  .psz-hud-shelf {
+    position: absolute; left: 176px; top: 9px;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 1px 7px; border-radius: 3px;
+    background: rgba(24, 42, 72, 0.88);
+    border: 1px solid rgba(132, 188, 232, 0.72);
+    color: #f0f7ff; font-size: 9.5px; font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+  .psz-hud-shelf .mst { color: #ffd858; }
+  .psz-hud-btn-tag {
+    position: absolute;
+    width: 17px; height: 17px; border-radius: 50%;
+    background: rgba(18, 32, 58, 0.92);
+    border: 1.4px solid #7cd0ff;
+    color: #fff; font-size: 9px; font-weight: 800;
+    font-family: system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  }
+  .psz-hud-btn-tag.p2 { border-color: #f8b830; background: rgba(68, 38, 12, 0.92); }
+  .psz-hud-menu-hint {
+    position: absolute; left: 16px; top: 129px;
+    padding: 1px 7px; border-radius: 3px;
+    background: rgba(18, 32, 58, 0.72);
+    border: 1px solid rgba(120, 176, 224, 0.45);
+    color: #cfe6ff; font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    pointer-events: none;
+  }
+  /* PSO L-Shaped Start Menu (adapted directly from psz-godot/web/src/start-menu/StartMenu.tsx) */
+  .pso-l-left {
+    position: absolute; z-index: 1; top: 0; left: 0; width: 224px; height: 256px;
+    background: rgba(40, 60, 100, 0.82);
+    border-right: 1.5px solid rgba(100, 150, 210, 0.6);
+    pointer-events: none;
+  }
+  .pso-l-bot {
+    position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 288px;
+    background: rgba(40, 60, 100, 0.82);
+    border-top: 1.5px solid rgba(100, 150, 210, 0.6);
+    pointer-events: none;
+  }
+  .pso-col {
+    position: absolute; z-index: 2; top: 10px; left: 10px; width: 204px;
+    display: flex; flex-direction: column; gap: 7px;
+    pointer-events: auto;
+  }
+  .pso-card {
+    background: rgba(200, 215, 235, 0.93);
+    border: 1.5px solid rgba(120, 160, 210, 0.78);
+    border-radius: 4px;
+    box-shadow: 0 2px 6px rgba(20, 40, 70, 0.34);
+    color: #1a2540;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .pso-sec-lbl {
+    background: rgba(50, 75, 120, 0.92);
+    border: 1px solid rgba(100, 150, 210, 0.65);
+    border-radius: 4px; padding: 5px 12px;
+    color: #e8eef8; font-size: 13px; font-weight: 700; letter-spacing: 0.06em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .pso-status { padding: 7px 10px; }
+  .pso-status-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+  .pso-gem {
+    width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0;
+    background: #d03030; border: 1.5px solid #f06060;
+  }
+  .pso-name { font-size: 13px; font-weight: 800; color: #1a2540; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pso-lv { font-size: 11px; font-weight: 700; color: #2b4a78; }
+  .pso-bar { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; font-size: 10px; }
+  .pso-bar-lbl { width: 16px; color: #4a5a78; font-weight: 700; }
+  .pso-bar-bg { flex: 1; height: 8px; background: rgba(0, 0, 0, 0.16); border-radius: 2px; overflow: hidden; border: 1px solid rgba(0, 0, 0, 0.12); }
+  .pso-bar-hp { height: 100%; background: linear-gradient(90deg, #1a8830, #28b848); }
+  .pso-bar-hp.low { background: linear-gradient(90deg, #b82020, #e86020); }
+  .pso-bar-pp { height: 100%; background: linear-gradient(90deg, #1858a8, #2878d8); }
+  .pso-bar-val { width: 46px; text-align: right; color: #1a2540; font-weight: 700; font-size: 9.5px; }
+  .pso-menu-list { padding: 3px 0; }
+  .pso-menu-row {
+    padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 600;
+    color: #1a2540; letter-spacing: 0.04em;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .pso-menu-row:hover { background: rgba(224, 136, 32, 0.22); }
+  .pso-menu-row.sel { background: #e08820; color: #fff; font-weight: 800; }
+  .pso-menu-row.dis { opacity: 0.45; }
+  .pso-desc { padding: 8px 10px; font-size: 11px; line-height: 1.4; color: #1a2540; min-height: 44px; }
+  .pso-info-wrap {
+    position: absolute; z-index: 2; right: 18px; bottom: 32px; width: 356px; height: 234px;
+    pointer-events: auto;
+  }
+  .pso-info-wrap.compact {
+    right: 12px; bottom: 26px; width: 248px; height: 254px;
+    z-index: 7;
+  }
+  .pso-info-wrap.compact .pso-info-row { padding: 4px 0; font-size: 12px; }
+  .pso-info-head {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid rgba(100, 140, 190, 0.35);
+  }
+  .pso-info-arr {
+    color: #20a848; font-size: 14px; font-weight: 800; cursor: pointer;
+    padding: 0 6px; user-select: none;
+  }
+  .pso-info-pill {
+    color: #e8eef8; font-size: 11px; font-weight: 700;
+    background: rgba(50, 80, 130, 0.72); border: 1px solid rgba(100, 150, 210, 0.5);
+    padding: 2px 10px; border-radius: 3px;
+  }
+  .pso-info-body { padding: 8px 14px; }
+  .pso-info-row {
+    display: flex; justify-content: space-between; padding: 5px 0; font-size: 13px;
+    border-bottom: 1px solid rgba(100, 140, 190, 0.18);
+  }
+  .pso-info-row:last-child { border-bottom: none; }
+  .pso-info-k { color: #4a5a78; font-weight: 600; }
+  .pso-info-v { color: #1a2540; font-weight: 800; }
+  .pso-foot-hint {
+    position: absolute; z-index: 2; left: 236px; bottom: 8px;
+    display: flex; gap: 14px; font-size: 10.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: rgba(200, 222, 248, 0.78); pointer-events: none;
+  }
+  #singleHud {
+    display: none;
+    position: absolute; right: 14px; bottom: 12px; z-index: 6;
+    background: rgba(168, 204, 232, 0.88);
+    background-image: repeating-linear-gradient(
+      0deg, transparent 0px, transparent 2px, rgba(120, 160, 200, 0.10) 2px, rgba(120, 160, 200, 0.10) 4px
+    );
+    border: 1px solid #7aa0c0; border-top: 3px solid #2a3448;
+    border-radius: 6px; padding: 7px 11px;
+    box-shadow: 0 3px 12px rgba(10, 20, 40, 0.36);
+    pointer-events: none;
+  }
+  #stage.single.hud-visible #singleHud { display: flex; flex-direction: column; gap: 5px; }
+  .hud-row { display: flex; align-items: center; gap: 11px; }
+  .hud-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; color: #1a1a2a; letter-spacing: 0.03em; }
+  .hud-item img { width: 21px; height: 21px; display: block; }
+  .prompt-preview {
+    display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+    margin: 0 0 14px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(11,15,24,0.55); border: 1px solid var(--border);
+  }
+  .prompt-preview .hud-item img { width: 24px; height: 24px; }
 
   #logDrawer {
     display: none; height: 150px; background: #070b12;
@@ -126,13 +539,16 @@
   <header>
     <div class="brand">
       <span>Phantasy Star Zero</span>
-      <span class="badge">WebAssembly · BYO ROM</span>
+      <span class="badge" id="buildBadge">WebAssembly · __PSZ_BUILD_TAG__</span>
     </div>
     <div class="controls">
       <button id="btnRes" title="Cycle 3D Resolution 1x–4x (F6)">Res: 2x HD</button>
-      <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">60 FPS</button>
+      <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">30 FPS</button>
       <button id="btnMute" title="Toggle Audio Mute (M)">Sound: ON</button>
-      <button id="btnLayout" title="Toggle Vertical / Side-by-Side (F2)">Layout: Vertical</button>
+      <button id="btnLayout" title="Cycle Single / Vertical / Side-by-Side (F2)">Layout: Single</button>
+      <button id="btnAspect" title="Cycle Aspect Ratio: Fit / 4:3 / 16:10 / 16:9 / 21:9 (F8)">Aspect: Fit</button>
+      <button id="btnSwap" title="Toggle Sub-Screen Map / Menu Overlay (Tab)">Map/Menu</button>
+      <button id="btnHud" title="Toggle Single-Screen CC0 Button Prompts HUD (H)">HUD: ON</button>
       <button id="btnFull" title="Fullscreen (F11)">Fullscreen</button>
       <button id="btnExportSav" title="Download psz_save.sav">Export .sav</button>
       <button id="btnImportSav" title="Load psz_save.sav">Import .sav</button>
@@ -149,6 +565,52 @@
         100% local in your browser — your ROM never leaves your device.<br>
         Requires the USA retail dump (Nintendo DS game code <strong>C24E</strong>). Zero BIOS needed.
       </p>
+      <div class="setup-grid">
+        <div class="setup-field">
+          <label for="selScreenMode">Screen Mode</label>
+          <select id="selScreenMode">
+            <option value="single" selected>Single-Screen (Default)</option>
+            <option value="vertical">Dual-Screen (Vertical)</option>
+            <option value="horizontal">Dual-Screen (Side-by-Side)</option>
+          </select>
+        </div>
+        <div class="setup-field">
+          <label for="selAspect">Aspect Ratio</label>
+          <select id="selAspect">
+            <option value="fit" selected>Fit to Device (Auto)</option>
+            <option value="4:3">4:3 Classic</option>
+            <option value="16:10">16:10 Widescreen</option>
+            <option value="16:9">16:9 Widescreen</option>
+            <option value="21:9">21:9 Ultrawide</option>
+          </select>
+        </div>
+        <div class="setup-field">
+          <label for="selPrompts">Button Prompts (CC0)</label>
+          <select id="selPrompts">
+            <option value="playstation" selected>PlayStation (× ○ □ △)</option>
+            <option value="xbox">Xbox (A B X Y)</option>
+            <option value="switch">Nintendo Switch (A B X Y)</option>
+            <option value="keyboard">Keyboard</option>
+          </select>
+        </div>
+        <div class="setup-field">
+          <label for="selCtrl">Gamepad Confirm</label>
+          <select id="selCtrl">
+            <option value="south" selected>South (PS × / Xbox A)</option>
+            <option value="east">East (PS ○ / Switch A)</option>
+          </select>
+        </div>
+        <div class="setup-field" style="grid-column: 1 / -1;">
+          <label for="selScale">3D Resolution</label>
+          <select id="selScale">
+            <option value="1">1x Native</option>
+            <option value="2" selected>2x HD (Default)</option>
+            <option value="3">3x HD</option>
+            <option value="4">4x Ultra</option>
+          </select>
+        </div>
+      </div>
+      <div id="promptPreview" class="prompt-preview"></div>
       <div class="drop-actions">
         <button id="btnBrowse" class="primary">Choose .nds ROM…</button>
         <button id="btnResumeCached" class="primary" style="display:none">Boot Cached ROM</button>
@@ -161,20 +623,23 @@
       <div id="errorBox" class="error-box"></div>
       <p class="hint" style="margin-top:16px;margin-bottom:0">
         Controls: <kbd>Arrows</kbd> D-Pad · <kbd>Z</kbd> A · <kbd>X</kbd> B · <kbd>A</kbd> Y · <kbd>S</kbd> X ·
-        <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>RShift</kbd> Select · Mouse/Touch on bottom screen · Gamepad supported
+        <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>Tab</kbd> Swap · <kbd>F2</kbd> Layout · Gamepad supported
       </p>
     </div>
 
-    <div id="stage" class="vertical">
-      <canvas id="topCanvas" class="ds" width="256" height="192"></canvas>
+    <div id="stage" class="single">
+      <canvas id="topCanvas" class="ds" width="684" height="384"></canvas>
       <canvas id="botCanvas" class="ds" width="256" height="192"></canvas>
+      <canvas id="hudCanvas" width="960" height="544"></canvas>
+      <div id="frontendUi"></div>
+      <div id="singleHud"></div>
     </div>
   </main>
 
   <div id="logDrawer"></div>
 
   <footer>
-    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>F6</kbd> Res 1x–4x · <kbd>F7</kbd> FPS · <kbd>M</kbd> Mute</span>
+    <span><kbd>Arrows</kbd> Move · <kbd>Z</kbd>/<kbd>X</kbd>/<kbd>A</kbd>/<kbd>S</kbd> A/B/Y/X · <kbd>Q</kbd>/<kbd>W</kbd> L/R · <kbd>Enter</kbd> Start · <kbd>F2</kbd> Layout · <kbd>F8</kbd> Aspect · <kbd>Tab</kbd> Map/Menu · <kbd>H</kbd> HUD · <kbd>F6</kbd> Res · <kbd>M</kbd> Mute</span>
     <span id="padStatus">Gamepad: none</span>
   </footer>
 </div>
@@ -195,8 +660,14 @@
   const stage = $("stage");
   const topCanvas = $("topCanvas");
   const botCanvas = $("botCanvas");
+  const hudCanvas = $("hudCanvas");
+  const frontendUi = $("frontendUi");
   const topCtx = topCanvas.getContext("2d", { alpha: false });
-  const botCtx = botCanvas.getContext("2d", { alpha: false });
+  const botCtx = botCanvas.getContext("2d", { alpha: true });
+  const hudCtx = hudCanvas.getContext("2d", { alpha: true });
+  const hudSrcCanvas = document.createElement("canvas");
+  hudSrcCanvas.width = 256; hudSrcCanvas.height = 192;
+  const hudSrcCtx = hudSrcCanvas.getContext("2d", { alpha: true });
   const statusLine = $("statusLine");
   const errorBox = $("errorBox");
   const logDrawer = $("logDrawer");
@@ -208,7 +679,261 @@
   let wasmMem = null;
   let romBytes = null;
   let running = false;
-  let layoutHoriz = false;
+  let screenMode = localStorage.getItem("psz_web_screen_mode") || "single";
+  let aspectMode = localStorage.getItem("psz_web_aspect_mode") || "fit";
+  let promptStyle = localStorage.getItem("psz_web_prompt_style") || "playstation";
+  let showHud = (localStorage.getItem("psz_web_show_hud") || "1") === "1";
+  let confirmSouth = (localStorage.getItem("psz_web_confirm") || "south") === "south";
+  let savedScale = parseInt(localStorage.getItem("psz_web_res_scale") || "2", 10);
+  if (!(savedScale >= 1 && savedScale <= 4)) savedScale = 2;
+  let singleSwapped = false;
+  let lastSubMode = ""; // "", "overlay", "opaque"
+  let frontendActive = false;
+  let lastInGameplay = false;
+  let lastFeSig = "";
+  let lastFeSnap = null;
+  let clickStartFrames = 0;
+  // Clean input pulse queue for clickable custom Single-Screen UI -> authoritative ov014/ov011 engine!
+  const uiPulseQueue = []; // entries: { bit, xy, hold, gap }
+  let uiRotHold = 0; // -1 = L, +1 = R
+  let onLayoutChanged = null;
+
+  function pushUiKey(bit, xy = false, hold = 2, gap = 3) {
+    uiPulseQueue.push({ bit, xy, hold, gap });
+  }
+  function driveCursorTo(targetIdx, confirmAfter = true) {
+    if (!lastFeSnap) return;
+    uiPulseQueue.length = 0;
+    const cur = lastFeSnap.cursor | 0;
+    const diff = targetIdx - cur;
+    const steps = Math.abs(diff);
+    const dirBit = diff > 0 ? 7 : 6; // 7=Down, 6=Up
+    for (let i = 0; i < steps && i < 10; i++) pushUiKey(dirBit, false, 2, 3);
+    if (confirmAfter) pushUiKey(0, false, 2, 4); // A
+  }
+  function driveCustomizeArrow(rowIdx, dirBit) {
+    if (!lastFeSnap) return;
+    uiPulseQueue.length = 0;
+    const cur = lastFeSnap.cursor | 0;
+    const diff = rowIdx - cur;
+    const moveBit = diff > 0 ? 7 : 6;
+    for (let i = 0; i < Math.abs(diff) && i < 10; i++) pushUiKey(moveBit, false, 2, 3);
+    pushUiKey(dirBit, false, 2, 3);
+  }
+
+  frontendUi.addEventListener("pointerdown", (e) => {
+    const rot = e.target.closest("[data-rot]");
+    if (rot) {
+      e.preventDefault();
+      uiRotHold = parseInt(rot.dataset.rot, 10) || 0;
+    }
+  });
+  window.addEventListener("pointerup", () => { uiRotHold = 0; });
+  let psoInfoPage = 0;
+  function driveStartMenuTo(targetIdx, confirm) {
+    if (!lastFeSnap || lastFeSnap.gs !== 1 || lastFeSnap.hud_id !== 1) return;
+    const isMain = (lastFeSnap.sm_state === 2);
+    const cur = isMain ? lastFeSnap.sm_cursor : lastFeSnap.sm_sub_cursor;
+    const count = lastFeSnap.sm_count || 1;
+    uiPulseQueue.length = 0;
+    const diff = targetIdx - cur;
+    if (diff !== 0) {
+      let downSteps = ((diff % count) + count) % count;
+      let upSteps = ((count - downSteps) % count);
+      if (downSteps <= upSteps) {
+        for (let i = 0; i < downSteps; i++) pushUiKey(7, false, 2, 2); // DOWN
+      } else {
+        for (let i = 0; i < upSteps; i++) pushUiKey(6, false, 2, 2); // UP
+      }
+    }
+    if (confirm) pushUiKey(0, false, 3, 4); // A
+  }
+  frontendUi.addEventListener("click", (e) => {
+    if (!running || !lastFeSnap) return;
+    if (e.target.closest(".psz-title-prompt")) { clickStartFrames = 4; return; }
+    const infoBtn = e.target.closest("[data-pso-info]");
+    if (infoBtn) {
+      const dir = parseInt(infoBtn.dataset.psoInfo, 10) || 0;
+      psoInfoPage = (psoInfoPage + dir + 4) % 4;
+      lastFeSig = "";
+      return;
+    }
+    const optRow = e.target.closest("[data-opt-row]");
+    if (optRow) {
+      const r = parseInt(optRow.dataset.optRow, 10);
+      if (r === 0) $("btnRes").click();
+      else if (r === 1) $("btnFps").click();
+      else if (r === 2) $("btnMute").click();
+      else if (r === 3) {
+        const order = ["playstation", "xbox", "switch"];
+        promptStyle = order[(order.indexOf(promptStyle) + 1) % order.length];
+        localStorage.setItem("psz_web_prompt_style", promptStyle);
+        $("selPrompts").value = promptStyle;
+        renderPromptStrip();
+      } else if (r === 4) {
+        confirmSouth = !confirmSouth;
+        localStorage.setItem("psz_web_confirm", confirmSouth ? "south" : "east");
+        $("selCtrl").value = confirmSouth ? "south" : "east";
+        renderPromptStrip();
+      } else if (r === 5) {
+        uiPulseQueue.length = 0; pushUiKey(1, false, 3, 4);
+      }
+      lastFeSig = "";
+      return;
+    }
+    const smRow = e.target.closest("[data-sm-row]");
+    if (smRow) {
+      const idx = parseInt(smRow.dataset.smRow, 10);
+      if (!Number.isNaN(idx)) driveStartMenuTo(idx, true);
+      return;
+    }
+    const act = e.target.closest("[data-act]");
+    if (act) {
+      const a = act.dataset.act;
+      const row = parseInt(act.dataset.row || "0", 10);
+      if (a === "back") { uiPulseQueue.length = 0; pushUiKey(1, false, 2, 4); return; }
+      if (a === "vn_skip") { uiPulseQueue.length = 0; pushUiKey(10, true, 3, 4); return; }
+      if (a === "vn_log") { uiPulseQueue.length = 0; pushUiKey(11, true, 3, 4); return; }
+      if (a === "voice") { driveCustomizeArrow(4, 11); uiPulseQueue[uiPulseQueue.length - 1].xy = true; return; }
+      if (a === "left")  { driveCustomizeArrow(row, 5); return; }
+      if (a === "right") { driveCustomizeArrow(row, 4); return; }
+    }
+    const pill = e.target.closest("[data-row]");
+    if (pill) {
+      const idx = parseInt(pill.dataset.row, 10);
+      if (!Number.isNaN(idx)) {
+        const confirm = pill.dataset.confirm !== "0";
+        driveCursorTo(idx, confirm || (lastFeSnap.cursor === idx));
+      }
+    }
+  });
+
+  $("selScreenMode").value = screenMode;
+  $("selAspect").value = aspectMode;
+  $("selPrompts").value = promptStyle;
+  $("selCtrl").value = confirmSouth ? "south" : "east";
+  $("selScale").value = String(savedScale);
+
+  function renderPromptStrip() {
+    const p = promptStyle;
+    const okIc = confirmSouth ? "south" : "east";
+    const backIc = confirmSouth ? "east" : "south";
+    const items = [
+      [okIc, "OK / ATK"], [backIc, "BACK / DODGE"], ["west", "HEAVY"],
+      ["north", "ACT"], ["l", "CAM"], ["r", "PAL"], ["start", "MENU"],
+    ];
+    $("promptPreview").innerHTML = items
+      .map(([ic, lbl]) => `<span class="hud-item"><img src="prompts/${p}/${ic}.png" alt="${ic}">${lbl}</span>`)
+      .join("");
+    $("singleHud").innerHTML = `
+      <div class="hud-row">
+        <span class="hud-item"><img src="prompts/${p}/${okIc}.png" alt="${okIc}">ATK</span>
+        <span class="hud-item"><img src="prompts/${p}/${backIc}.png" alt="${backIc}">DODGE</span>
+        <span class="hud-item"><img src="prompts/${p}/west.png" alt="west">HEAVY</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-item"><img src="prompts/${p}/r.png" alt="r">FLIP</span>
+        <span class="hud-item"><img src="prompts/${p}/start.png" alt="start">MENU</span>
+        <span class="hud-item"><img src="prompts/${p}/select.png" alt="select">MAP</span>
+      </div>`;
+  }
+  renderPromptStrip();
+
+  function computeBaseWidth() {
+    if (screenMode !== "single") return 256;
+    if (aspectMode === "4:3") return 256;
+    if (aspectMode === "16:10") return 308;
+    if (aspectMode === "16:9") return 342;
+    if (aspectMode === "21:9") return 448;
+    const vw = Math.max(320, window.innerWidth - 24);
+    const vh = Math.max(240, window.innerHeight - 92);
+    let bw = Math.round(192 * vw / vh) & ~1;
+    return Math.max(256, Math.min(448, bw));
+  }
+
+  function applySingleCanvasSizing() {
+    const bw = computeBaseWidth();
+    if (screenMode === "single" && lastSubMode !== "lobby") {
+      const vw = Math.max(320, window.innerWidth - 24);
+      const vh = Math.max(240, window.innerHeight - 92);
+      const fitW = Math.min(vw, Math.floor(vh * bw / 192));
+      topCanvas.style.width = `${fitW}px`;
+      topCanvas.style.aspectRatio = `${bw} / 192`;
+    } else {
+      topCanvas.style.width = "";
+      topCanvas.style.aspectRatio = "";
+    }
+  }
+
+  function syncStageClasses() {
+    const cls = [screenMode];
+    if (screenMode === "single") {
+      if (lastSubMode === "opaque") cls.push("sub-opaque");
+      else if (lastSubMode === "lobby") cls.push("sub-lobby");
+      else if (lastSubMode === "pso-sub") cls.push("sub-pso-sub");
+      else if (lastSubMode === "dialog") cls.push("sub-dialog");
+      else if (lastSubMode === "overlay") cls.push("sub-overlay");
+      if (frontendActive && lastSubMode !== "opaque") cls.push("fe-active");
+      const inGameplay = lastFeSnap && lastFeSnap.gs === 1 && lastFeSnap.hud_id <= 0;
+      if (!lastSubMode && showHud && inGameplay && !singleSwapped) cls.push("hud-native");
+    }
+    stage.className = cls.join(" ");
+    if (wasmInst && wasmInst.exports.psz_web_set_single_mode) {
+      wasmInst.exports.psz_web_set_single_mode(screenMode === "single" ? 1 : 0, singleSwapped ? 1 : 0);
+    }
+    $("btnLayout").textContent = screenMode === "single"
+      ? "Layout: Single"
+      : (screenMode === "horizontal" ? "Layout: Side-by-Side" : "Layout: Vertical");
+    $("btnAspect").style.display = screenMode === "single" ? "" : "none";
+    $("btnAspect").textContent = aspectMode === "fit" ? "Aspect: Fit" : `Aspect: ${aspectMode}`;
+    $("btnSwap").style.display = screenMode === "single" ? "" : "none";
+    $("btnHud").style.display = screenMode === "single" ? "" : "none";
+    $("btnHud").textContent = showHud ? "HUD: ON" : "HUD: OFF";
+    applySingleCanvasSizing();
+  }
+  syncStageClasses();
+
+  $("selScreenMode").addEventListener("change", (e) => {
+    screenMode = e.target.value;
+    localStorage.setItem("psz_web_screen_mode", screenMode);
+    syncStageClasses();
+    if (onLayoutChanged) onLayoutChanged();
+  });
+  $("selAspect").addEventListener("change", (e) => {
+    aspectMode = e.target.value;
+    localStorage.setItem("psz_web_aspect_mode", aspectMode);
+    syncStageClasses();
+    if (onLayoutChanged) onLayoutChanged();
+  });
+  window.addEventListener("resize", () => {
+    if (screenMode === "single") {
+      applySingleCanvasSizing();
+      if (aspectMode === "fit" && onLayoutChanged) onLayoutChanged();
+    }
+  });
+  $("selPrompts").addEventListener("change", (e) => {
+    promptStyle = e.target.value;
+    localStorage.setItem("psz_web_prompt_style", promptStyle);
+    if (promptStyle === "switch") {
+      confirmSouth = false;
+      $("selCtrl").value = "east";
+      localStorage.setItem("psz_web_confirm", "east");
+    } else if (promptStyle === "playstation" || promptStyle === "xbox") {
+      confirmSouth = true;
+      $("selCtrl").value = "south";
+      localStorage.setItem("psz_web_confirm", "south");
+    }
+    renderPromptStrip();
+  });
+  $("selCtrl").addEventListener("change", (e) => {
+    confirmSouth = e.target.value === "south";
+    localStorage.setItem("psz_web_confirm", confirmSouth ? "south" : "east");
+    renderPromptStrip();
+  });
+  $("selScale").addEventListener("change", (e) => {
+    savedScale = parseInt(e.target.value, 10) || 2;
+    localStorage.setItem("psz_web_res_scale", String(savedScale));
+  });
 
   // Persistent 64 KiB DS save buffer
   const saveBuf = new Uint8Array(SAVE_SIZE);
@@ -317,7 +1042,7 @@
 
   // Input state
   const keysDown = new Set();
-  let touchX = 0, touchY = 0, touchDown = 0, touchLatched = false;
+  let touchX = 0, touchY = 0, touchDown = 0, touchLatched = false, pointerHeld = false;
 
   function updateTouchFromPointer(e) {
     const rect = botCanvas.getBoundingClientRect();
@@ -330,8 +1055,110 @@
       touchDown = 1;
     }
   }
+  function getStartSubmenuBlits(hudId) {
+    // [sx, sy, sw, sh, dx, dy, dw, dh] in 960x544 PS Vita PSO L-Menu space
+    if (hudId === 4 || hudId === 5 || hudId === 6) {
+      // Items (4), Equip (5), Mags (6): Left list card + Middle L/R detail/Use-Discard card (uniform 1.72x!)
+      return [
+        [0, 37, 166, 134,   234, 276, 286, 231],
+        [166, 37, 90, 154,  532, 260, 155, 265],
+      ];
+    }
+    if (hudId === 3) {
+      // Palette (3) — matches psz-godot StartMenu.tsx PaletteView!
+      // Set Actions 6-slot octagon in LEFT column; Action List + Description side-by-side in bottom PSO dock!
+      return [
+        [0, 37, 121, 134,    12, 156, 200, 222],
+        [121, 37, 135, 86,  240, 290, 338, 215],
+        [121, 123, 135, 68, 596, 312, 344, 173],
+      ];
+    }
+    if (hudId === 11) {
+      // Techniques (11): Category/Tech list + Standard->Charged details card
+      return [
+        [0, 37, 85, 114,    236, 282, 162, 217],
+        [85, 37, 171, 154,  410, 262, 280, 252],
+      ];
+    }
+    // Save (12), Quest (8/9), System/Party/Event (13/17/18): Full-width cutout card in bottom dock
+    return [
+      [0, 37, 256, 154,     238, 262, 444, 267],
+    ];
+  }
+  function updateStartSubmenuTouch(e) {
+    if (!lastFeSnap || lastFeSnap.gs !== 1 || lastFeSnap.hud_id < 2 || lastFeSnap.hud_id === 14 || lastFeSnap.hud_id === 15) {
+      return false;
+    }
+    const rect = topCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const vx = ((e.clientX - rect.left) * 960) / rect.width;
+    const vy = ((e.clientY - rect.top) * 544) / rect.height;
+    const blits = getStartSubmenuBlits(lastFeSnap.hud_id);
+    for (const [sx, sy, sw, sh, dx, dy, dw, dh] of blits) {
+      if (vx >= dx && vx < dx + dw && vy >= dy && vy < dy + dh) {
+        touchX = Math.max(0, Math.min(255, Math.floor(sx + ((vx - dx) * sw) / dw)));
+        touchY = Math.max(0, Math.min(191, Math.floor(sy + ((vy - dy) * sh) / dh)));
+        touchDown = 1;
+        return true;
+      }
+    }
+    return false;
+  }
+  function updateFacilityTouchFromTop(e) {
+    const rect = topCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const bx0 = rect.width * 0.312, bx1 = rect.width * 0.796;
+    const by0 = rect.height * 0.08, by1 = rect.height * 0.86;
+    let aw = bx1 - bx0, ah = aw * 192 / 256;
+    if (ah > (by1 - by0)) { ah = by1 - by0; aw = ah * 256 / 192; }
+    const ax0 = rect.left + bx0 + ((bx1 - bx0) - aw) * 0.5;
+    const ay0 = rect.top + by0 + ((by1 - by0) - ah) * 0.5;
+    const x = Math.floor(((e.clientX - ax0) * 256) / aw);
+    const y = Math.floor(((e.clientY - ay0) * 192) / ah);
+    if (x >= 0 && x < 256 && y >= 0 && y < 192) {
+      touchX = x; touchY = y; touchDown = 1;
+      return true;
+    }
+    return false;
+  }
+  topCanvas.addEventListener("pointerdown", (e) => {
+    if (!running || screenMode !== "single" || !wasmInst) return;
+    const gsNow = wasmInst.exports.psz_web_gamestate();
+    if ((gsNow === 8 && updateFacilityTouchFromTop(e)) || (gsNow === 1 && updateStartSubmenuTouch(e))) {
+      topCanvas.setPointerCapture(e.pointerId);
+      pointerHeld = true;
+      touchLatched = true;
+      return;
+    }
+    if (gsNow === 0) {
+      clickStartFrames = 4;
+    }
+  });
+  topCanvas.addEventListener("pointermove", (e) => {
+    if (screenMode === "single" && wasmInst && (e.buttons & 1)) {
+      const gsNow = wasmInst.exports.psz_web_gamestate();
+      if (gsNow === 8) updateFacilityTouchFromTop(e);
+      else if (gsNow === 1) updateStartSubmenuTouch(e);
+    }
+  });
+  topCanvas.addEventListener("pointerup", () => {
+    if (wasmInst) {
+      const gsNow = wasmInst.exports.psz_web_gamestate();
+      if (gsNow === 8 || gsNow === 1) {
+        pointerHeld = false;
+        if (!touchLatched) touchDown = 0;
+      }
+    }
+  });
+  topCanvas.addEventListener("pointercancel", () => {
+    if (wasmInst) {
+      const gsNow = wasmInst.exports.psz_web_gamestate();
+      if (gsNow === 8 || gsNow === 1) { pointerHeld = false; touchDown = 0; touchLatched = false; }
+    }
+  });
   botCanvas.addEventListener("pointerdown", (e) => {
     botCanvas.setPointerCapture(e.pointerId);
+    pointerHeld = true;
     updateTouchFromPointer(e);
     touchLatched = true;
   });
@@ -339,15 +1166,50 @@
     if (e.buttons & 1) updateTouchFromPointer(e);
   });
   botCanvas.addEventListener("pointerup", () => {
+    pointerHeld = false;
     if (!touchLatched) touchDown = 0;
   });
-  botCanvas.addEventListener("pointercancel", () => { touchDown = 0; touchLatched = false; });
+  botCanvas.addEventListener("pointercancel", () => { pointerHeld = false; touchDown = 0; touchLatched = false; });
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "F2") {
       e.preventDefault();
       toggleLayout();
       return;
+    }
+    if (e.code === "F8" && screenMode === "single") {
+      e.preventDefault();
+      cycleAspect();
+      return;
+    }
+    if (e.code === "Tab" && running && screenMode === "single") {
+      e.preventDefault();
+      singleSwapped = !singleSwapped;
+      syncStageClasses();
+      return;
+    }
+    if (e.code === "KeyH" && running && screenMode === "single" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      toggleHud();
+      return;
+    }
+    if (running && screenMode === "single" && lastFeSnap && lastFeSnap.gs === 1 && lastFeSnap.hud_id === 1) {
+      if (e.code === "ArrowLeft" || e.code === "KeyQ") {
+        psoInfoPage = (psoInfoPage + 3) % 4;
+        lastFeSig = "";
+      } else if (e.code === "ArrowRight" || e.code === "KeyE") {
+        psoInfoPage = (psoInfoPage + 1) % 4;
+        lastFeSig = "";
+      }
+    }
+    if (running && screenMode === "single" && lastFeSnap && lastFeSnap.gs === 10) {
+      if (e.code === "KeyZ" || e.code === "ArrowLeft" || e.code === "ArrowRight" || e.code === "Enter") {
+        const cur = lastFeSnap.cursor;
+        if (cur >= 0 && cur <= 4) {
+          const el = frontendUi.querySelector(`[data-opt-row="${cur}"]`);
+          if (el) el.click();
+        }
+      }
     }
     if (e.code === "F11") {
       e.preventDefault();
@@ -365,6 +1227,24 @@
   function sampleInputs() {
     let keyinput = 0x03ff; // active-low bits 0..9
     let keyxy = 0x2c00;    // active-low X=bit10, Y=bit11
+    if (clickStartFrames > 0) {
+      clickStartFrames--;
+      keyinput &= ~(1 << 3); // Click on Title Screen -> Start
+    }
+    if (uiRotHold < 0) keyinput &= ~(1 << 9); // L rotate
+    else if (uiRotHold > 0) keyinput &= ~(1 << 8); // R rotate
+    if (uiPulseQueue.length > 0) {
+      const cur = uiPulseQueue[0];
+      if (cur.hold > 0) {
+        if (cur.xy) keyxy &= ~(1 << cur.bit);
+        else keyinput &= ~(1 << cur.bit);
+        cur.hold--;
+      } else if (cur.gap > 0) {
+        cur.gap--;
+      } else {
+        uiPulseQueue.shift();
+      }
+    }
     if (keysDown.has("KeyZ"))       keyinput &= ~(1 << 0); // A
     if (keysDown.has("KeyX"))       keyinput &= ~(1 << 1); // B
     if (keysDown.has("ShiftRight")) keyinput &= ~(1 << 2); // Select
@@ -378,14 +1258,20 @@
     if (keysDown.has("KeyS"))       keyxy    &= ~(1 << 10); // X
     if (keysDown.has("KeyA"))       keyxy    &= ~(1 << 11); // Y
 
+    let alx = 0, aly = 0, arx = 0;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let activePad = null;
     for (const p of pads) { if (p && p.connected) { activePad = p; break; } }
     if (activePad) {
       padStatus.textContent = `Gamepad: ${activePad.id.slice(0, 32)}`;
       const b = activePad.buttons;
-      if (b[1]?.pressed)  keyinput &= ~(1 << 0); // East -> DS A
-      if (b[0]?.pressed)  keyinput &= ~(1 << 1); // South -> DS B
+      if (confirmSouth) {
+        if (b[0]?.pressed)  keyinput &= ~(1 << 0); // South (PS X / Xbox A) -> DS A
+        if (b[1]?.pressed)  keyinput &= ~(1 << 1); // East  (PS O / Xbox B) -> DS B
+      } else {
+        if (b[1]?.pressed)  keyinput &= ~(1 << 0); // East -> DS A
+        if (b[0]?.pressed)  keyinput &= ~(1 << 1); // South -> DS B
+      }
       if (b[8]?.pressed)  keyinput &= ~(1 << 2); // Back -> Select
       if (b[9]?.pressed)  keyinput &= ~(1 << 3); // Start
       if (b[15]?.pressed) keyinput &= ~(1 << 4); // D-Right
@@ -396,21 +1282,51 @@
       if (b[4]?.pressed)  keyinput &= ~(1 << 9); // LB -> L
       if (b[3]?.pressed)  keyxy    &= ~(1 << 10); // North -> DS X
       if (b[2]?.pressed)  keyxy    &= ~(1 << 11); // West -> DS Y
-      const ax = activePad.axes[0] || 0, ay = activePad.axes[1] || 0;
-      if (ax >  0.35) keyinput &= ~(1 << 4);
-      if (ax < -0.35) keyinput &= ~(1 << 5);
-      if (ay < -0.35) keyinput &= ~(1 << 6);
-      if (ay >  0.35) keyinput &= ~(1 << 7);
+      const lx = Math.max(-127, Math.min(127, Math.round((activePad.axes[0] || 0) * 127)));
+      const ly = Math.max(-127, Math.min(127, Math.round((activePad.axes[1] || 0) * 127)));
+      const rx = Math.max(-127, Math.min(127, Math.round((activePad.axes[2] || 0) * 127)));
+      const inFreeRoam = !!(lastFeSnap && lastFeSnap.gs === 1 && lastFeSnap.hud_id <= 0 && !singleSwapped);
+      const dpadHeld = ((keyinput & 0x00f0) !== 0x00f0);
+      if (inFreeRoam) {
+        if (!dpadHeld && (lx * lx + ly * ly) >= 24 * 24) {
+          alx = lx; aly = ly;
+          keyinput &= ~(1 << 6);
+        }
+        if (Math.abs(rx) >= 18) arx = rx;
+      } else {
+        if (lx >  42) keyinput &= ~(1 << 4);
+        if (lx < -42) keyinput &= ~(1 << 5);
+        if (ly < -42) keyinput &= ~(1 << 6);
+        if (ly >  42) keyinput &= ~(1 << 7);
+      }
     } else {
       padStatus.textContent = "Gamepad: none";
     }
-    return [keyinput, keyxy];
+    return [keyinput, keyxy, alx, aly, arx];
   }
 
   function toggleLayout() {
-    layoutHoriz = !layoutHoriz;
-    stage.className = layoutHoriz ? "horizontal" : "vertical";
-    $("btnLayout").textContent = layoutHoriz ? "Layout: Side-by-Side" : "Layout: Vertical";
+    const order = ["single", "vertical", "horizontal"];
+    screenMode = order[(order.indexOf(screenMode) + 1) % order.length];
+    localStorage.setItem("psz_web_screen_mode", screenMode);
+    $("selScreenMode").value = screenMode;
+    syncStageClasses();
+    if (onLayoutChanged) onLayoutChanged();
+  }
+
+  function cycleAspect() {
+    const order = ["fit", "4:3", "16:10", "16:9", "21:9"];
+    aspectMode = order[(order.indexOf(aspectMode) + 1) % order.length];
+    localStorage.setItem("psz_web_aspect_mode", aspectMode);
+    $("selAspect").value = aspectMode;
+    syncStageClasses();
+    if (onLayoutChanged) onLayoutChanged();
+  }
+
+  function toggleHud() {
+    showHud = !showHud;
+    localStorage.setItem("psz_web_show_hud", showHud ? "1" : "0");
+    syncStageClasses();
   }
 
   function toggleFullscreen() {
@@ -646,24 +1562,770 @@
     const fbEng0V0Ptr = wasmInst.exports.psz_web_fb_eng0_v0_ptr();
     const fbEng1Ptr = wasmInst.exports.psz_web_fb_eng1_ptr();
     const fbEng1V0Ptr = wasmInst.exports.psz_web_fb_eng1_v0_ptr();
+    const fbEng1AlphaPtr = wasmInst.exports.psz_web_fb_eng1_alpha_ptr();
+    const feUiPtr = wasmInst.exports.psz_web_frontend_ui_ptr ? wasmInst.exports.psz_web_frontend_ui_ptr() : 0;
 
-    let resScale = 2; // Default 2x HD (512x384); cycle 1x..4x via button or F6
+    const CLASS_NAMES = ["HUmar","HUmarl","RAmar","RAmarl","FOmar","FOmarl","HUnewm","HUnewearl","FOnewm","FOnewearl","HUcast","HUcaseal","RAcast","RAcaseal"];
+    const CLASS_RACE  = ["Human","Human","Human","Human","Human","Human","Newman","Newman","Newman","Newman","CAST","CAST","CAST","CAST"];
+    const CLASS_ARCH  = ["Male Hunter","Female Hunter","Male Ranger","Female Ranger","Male Force","Female Force","Male Hunter","Female Hunter","Male Force","Female Force","Male Hunter","Female Hunter","Male Ranger","Female Ranger"];
+    const RACE_NAMES  = ["Human","CAST","Newman"];
+    const RACE_DESC   = [
+      "Well-balanced pioneers adaptable to Hunter, Ranger, or Force.",
+      "Artificial life forms with HP auto-recovery and tactical traps.",
+      "Lunar specialists with PP auto-recovery and high Technique power.",
+    ];
+    const RACE_PERK   = [
+      "6 Classes · Material Cap: 100 · Balanced Stats & Techniques",
+      "4 Classes · Material Cap: 80 · HP Regen & Traps, No Techs",
+      "4 Classes · Material Cap: 80 · PP Regen & High EVP / MST",
+    ];
+    const RACE_CLASSES = [[0,1,2,3,4,5],[10,11,12,13],[6,7,8,9]];
+
+    function escHtml(s) {
+      return String(s || "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+    }
+    function readCstr(bytes, off, maxLen) {
+      let s = "";
+      for (let i = 0; i < maxLen; i++) {
+        const ch = bytes[off + i];
+        if (!ch) break;
+        s += String.fromCharCode(ch);
+      }
+      return s;
+    }
+    function readFrontendUi() {
+      if (!feUiPtr) return null;
+      const dv = new DataView(wasmMem.buffer, feUiPtr, 376);
+      const u8 = new Uint8Array(wasmMem.buffer, feUiPtr, 376);
+      const slots = [];
+      for (let i = 0; i < 3; i++) {
+        const o = 80 + i * 36;
+        slots.push({
+          occupied: dv.getInt32(o + 0, true),
+          class_id: dv.getInt32(o + 4, true),
+          level: dv.getInt32(o + 8, true),
+          playtime: dv.getInt32(o + 12, true),
+          meseta: dv.getInt32(o + 16, true),
+          name: readCstr(u8, o + 20, 16),
+        });
+      }
+      const pal_slots = [];
+      for (let i = 0; i < 6; i++) pal_slots.push(dv.getInt32(252 + i * 4, true));
+      const pal_states = [];
+      for (let i = 0; i < 3; i++) pal_states.push(dv.getInt32(276 + i * 4, true));
+      const sm_ids = [], sm_enabled = [];
+      for (let i = 0; i < 9; i++) {
+        sm_ids.push(dv.getInt32(304 + i * 4, true));
+        sm_enabled.push(dv.getInt32(340 + i * 4, true));
+      }
+      return {
+        gs: dv.getInt32(0, true),
+        page_id: dv.getInt32(4, true),
+        cursor: dv.getInt32(8, true),
+        sub_cursor: dv.getInt32(12, true),
+        item_count: dv.getInt32(16, true),
+        active_slot: dv.getInt32(20, true),
+        dressing_room: dv.getInt32(24, true),
+        can_input: dv.getInt32(28, true),
+        cc_class_id: dv.getInt32(32, true),
+        cc_head: dv.getInt32(36, true),
+        cc_hair_col: dv.getInt32(40, true),
+        cc_skin: dv.getInt32(44, true),
+        cc_costume: dv.getInt32(48, true),
+        cc_voice: dv.getInt32(52, true),
+        cc_mag_col: dv.getInt32(56, true),
+        frame_tick: dv.getInt32(60, true),
+        cc_name: readCstr(u8, 64, 16),
+        slots,
+        hud_id: dv.getInt32(188, true),
+        play_lv: dv.getInt32(192, true),
+        play_hp: dv.getInt32(196, true),
+        play_max_hp: dv.getInt32(200, true),
+        play_pp: dv.getInt32(204, true),
+        play_max_pp: dv.getInt32(208, true),
+        play_pb: dv.getInt32(212, true),
+        play_meseta: dv.getInt32(216, true),
+        play_exp: dv.getInt32(220, true),
+        play_next_exp: dv.getInt32(224, true),
+        play_atp: dv.getInt32(228, true),
+        play_mst: dv.getInt32(232, true),
+        play_ata: dv.getInt32(236, true),
+        play_evp: dv.getInt32(240, true),
+        play_dfp: dv.getInt32(244, true),
+        pal_page: dv.getInt32(248, true),
+        pal_slots,
+        pal_states,
+        sm_state: dv.getInt32(288, true),
+        sm_cursor: dv.getInt32(292, true),
+        sm_sub_cursor: dv.getInt32(296, true),
+        sm_count: dv.getInt32(300, true),
+        sm_ids,
+        sm_enabled,
+      };
+    }
+
+    // Native PSZ Action Palette metadata & crisp custom vector SVG glyphs
+    function pszActionMeta(id) {
+      if (id === 0 || id === 4) return { lbl: "DODGE", col: "#38d8ff", kind: "dodge" };
+      if (id === 1) return { lbl: "ATTACK", col: "#58e880", kind: "atk" };
+      if (id === 2) return { lbl: "HEAVY", col: "#ff6448", kind: "heavy" };
+      if (id === 3) return { lbl: "PA", col: "#ffd840", kind: "pa" };
+      if (id === 5 || id === 6) return { lbl: "FOIE", col: "#ff6a28", kind: "fire" };
+      if (id === 7 || id === 8) return { lbl: "BARTA", col: "#4cc8ff", kind: "ice" };
+      if (id === 9 || id === 10) return { lbl: "ZONDE", col: "#ffe038", kind: "bolt" };
+      if (id === 11 || id === 12) return { lbl: "GRANTS", col: "#fff098", kind: "light" };
+      if (id === 13 || id === 14) return { lbl: "MEGID", col: "#b458ff", kind: "dark" };
+      if (id === 15 || id === 16) return { lbl: "RESTA", col: "#48f088", kind: "heal" };
+      if (id === 17 || id === 18) return { lbl: "ANTI", col: "#70e8d0", kind: "anti" };
+      if (id === 19 || id === 20) return { lbl: "SHIFTA", col: "#ff5c5c", kind: "buff" };
+      if (id === 21 || id === 22) return { lbl: "DEBAND", col: "#5c9cff", kind: "shield" };
+      if (id === 23 || id === 24) return { lbl: "JELLEN", col: "#e078c8", kind: "debuff" };
+      if (id === 25 || id === 26) return { lbl: "ZALURE", col: "#a888ff", kind: "debuff" };
+      if (id === 27) return { lbl: "MONOMATE", col: "#48e070", kind: "mate" };
+      if (id === 28) return { lbl: "DIMATE", col: "#a8e840", kind: "mate" };
+      if (id === 29) return { lbl: "TRIMATE", col: "#ffc430", kind: "mate" };
+      if (id === 30) return { lbl: "MONOFLUID", col: "#48b0ff", kind: "fluid" };
+      if (id === 31) return { lbl: "DIFLUID", col: "#6888ff", kind: "fluid" };
+      if (id === 32) return { lbl: "TRIFLUID", col: "#9870ff", kind: "fluid" };
+      if (id >= 33 && id <= 35) return { lbl: "ATOMIZER", col: "#ff88c8", kind: "atom" };
+      if (id === 36) return { lbl: "TELEPIPE", col: "#60f0e8", kind: "pipe" };
+      if (id >= 37 && id <= 41) return { lbl: "TRAP", col: "#ff9038", kind: "trap" };
+      return { lbl: "---", col: "#607898", kind: "empty" };
+    }
+    function pszActionGlyphSvg(kind, col) {
+      switch (kind) {
+        case "atk": return `<path d="M-9,8 L6,-7 M2,-8 L9,-9 L8,-2 M-6,3 L-1,8 M-10,10 L-6,6" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+        case "heavy": return `<path d="M-9,8 L7,-8 M1,-9 L9,-9 L9,-1" stroke="${col}" stroke-width="2.8" stroke-linecap="round" fill="none"/><path d="M-8,-6 L-3,-2 M-10,0 L-5,1 M2,4 L7,8" stroke="#ffd040" stroke-width="1.8" stroke-linecap="round"/>`;
+        case "pa": return `<polygon points="0,-10 3,-3 10,0 3,3 0,10 -3,3 -10,0 -3,-3" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        case "dodge": return `<path d="M-9,0 L2,0 M-2,-6 L5,0 L-2,6 M4,-5 L10,0 L4,5" stroke="${col}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+        case "fire": return `<path d="M0,-10 C4,-5 8,-1 6,5 C4,9 -4,9 -6,5 C-8,0 -3,-4 -1,-6 C-1,-3 1,-2 0,-10 Z" fill="${col}" stroke="#ffe080" stroke-width="1"/>`;
+        case "ice": return `<path d="M0,-10 L0,10 M-8,-5 L8,5 M-8,5 L8,-5 M-3,-8 L0,-5 L3,-8 M-3,8 L0,5 L3,8" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+        case "bolt": return `<polygon points="2,-10 -6,1 0,1 -2,10 7,-2 1,-2" fill="${col}" stroke="#fff" stroke-width="0.9"/>`;
+        case "light": return `<circle r="4.5" fill="#fff" stroke="${col}" stroke-width="1.6"/><path d="M0,-10 L0,-6 M0,6 L0,10 M-10,0 L-6,0 M6,0 L10,0 M-7,-7 L-4,-4 M4,4 L7,7 M-7,7 L-4,4 M4,-4 L7,-7" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`;
+        case "dark": return `<circle r="6" fill="#2a1048" stroke="${col}" stroke-width="2.2"/><circle r="2.4" fill="${col}"/>`;
+        case "heal": return `<path d="M-3,-9 H3 V-3 H9 V3 H3 V9 H-3 V3 H-9 V-3 H-3 Z" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        case "anti": return `<circle r="7.5" fill="none" stroke="${col}" stroke-width="2"/><path d="M-4,0 L-1,3 L5,-4" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+        case "buff": return `<path d="M0,-9 L7,-1 H3 V9 H-3 V-1 H-7 Z" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        case "shield": return `<path d="M0,-9 L8,-5 V1 C8,6 4,9 0,10 C-4,9 -8,6 -8,1 V-5 Z" fill="${col}" stroke="#fff" stroke-width="1.1"/>`;
+        case "debuff": return `<path d="M0,9 L7,1 H3 V-9 H-3 V1 H-7 Z" fill="${col}" stroke="#fff" stroke-width="1"/>`;
+        case "mate": return `<rect x="-5.5" y="-8" width="11" height="16" rx="5" fill="${col}" stroke="#fff" stroke-width="1.2"/><line x1="-5" y1="0" x2="5" y2="0" stroke="#102030" stroke-width="1.6"/><rect x="-3" y="-10" width="6" height="2.5" rx="1" fill="#d8e8f8"/>`;
+        case "fluid": return `<path d="M-3,-9 H3 V-5 L8,5 C9,8 7,9 4,9 H-4 C-7,9 -9,8 -8,5 L-3,-5 Z" fill="${col}" stroke="#fff" stroke-width="1.2"/>`;
+        case "atom": return `<circle r="6.5" fill="${col}" stroke="#fff" stroke-width="1.2"/><circle r="2.2" fill="#fff"/>`;
+        case "pipe": return `<ellipse rx="8" ry="4" fill="none" stroke="${col}" stroke-width="2"/><ellipse rx="4.5" ry="8" fill="none" stroke="#fff" stroke-width="1.2"/>`;
+        case "trap": return `<polygon points="0,-9 9,7 -9,7" fill="${col}" stroke="#fff" stroke-width="1.2"/><circle cy="2" r="2" fill="#182030"/>`;
+        case "pb": return `<circle r="7.5" fill="none" stroke="${col}" stroke-width="2"/><polygon points="0,-6 5,4 -5,4" fill="#fff"/>`;
+        default: return `<circle r="3" fill="${col}" opacity="0.5"/>`;
+      }
+    }
+    function renderPszNativeHudAccents(fe) {
+      const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
+      const pname = (sl && sl.name) ? sl.name : "HUNTER";
+      const pg = fe.pal_page === 1 ? 1 : 0;
+      const clsP2 = pg === 1 ? " p2" : "";
+      const slotBtns = confirmSouth
+        ? (promptStyle === "xbox" ? ["X", "B", "A"] : ["□", "○", "×"])
+        : ["Y", "B", "A"];
+      return `
+        <div class="psz-hud-shelf"><span>${escHtml(pname)}</span><span class="mst">${fe.play_meseta.toLocaleString()} MST</span></div>
+        <div class="psz-hud-menu-hint">START: MENU</div>
+        <div class="psz-hud-btn-tag${clsP2}" style="left:716px;top:472px">${slotBtns[0]}</div>
+        <div class="psz-hud-btn-tag${clsP2}" style="left:782px;top:502px">${slotBtns[1]}</div>
+        <div class="psz-hud-btn-tag${clsP2}" style="left:846px;top:472px">${slotBtns[2]}</div>`;
+    }
+    function blitNativeHudCanvas() {
+      hudSrcCtx.putImageData(eng1AlphaImg, 0, 0);
+      hudCtx.clearRect(0, 0, 960, 544);
+      hudCtx.imageSmoothingEnabled = false;
+      // Top-Left: Official PSZ HP/PP/Lv/PB notched bezel (128x58 @ 2x -> 256x116)
+      hudCtx.drawImage(hudSrcCanvas, 0, 2, 128, 58, 12, 10, 256, 116);
+      // Top-Right: Official PSZ Live Minimap Radar (91x94 @ 1.5x -> 136x141)
+      hudCtx.drawImage(hudSrcCanvas, 128, 98, 91, 94, 960 - 136 - 12, 10, 136, 141);
+      // Bottom-Right: Official PSZ 3-Slot Octagonal Action Palette + R tab (128x58 @ 2x -> 256x116)
+      hudCtx.drawImage(hudSrcCanvas, 128, 2, 128, 58, 960 - 256 - 12, 544 - 116 - 12, 256, 116);
+    }
+    function blitStartSubmenuCanvas(hudId) {
+      hudSrcCtx.putImageData(eng1AlphaImg, 0, 0);
+      hudCtx.clearRect(0, 0, 960, 544);
+      hudCtx.imageSmoothingEnabled = false;
+      for (const [sx, sy, sw, sh, dx, dy, dw, dh] of getStartSubmenuBlits(hudId)) {
+        hudCtx.drawImage(hudSrcCanvas, sx, sy, sw, sh, dx, dy, dw, dh);
+      }
+    }
+
+    const SM_META = {
+      0:  ["Equip",          "Equip weapons, armor, units, and mags."],
+      1:  ["Items",          "Use consumables and manage carried items."],
+      2:  ["Palette",        "Customize the 6-slot Action Palette."],
+      3:  ["Mags",           "Feed and inspect your partner Mag."],
+      4:  ["Techs",          "View learned Photon Techniques."],
+      5:  ["Quest",          "View current quest objectives or abandon."],
+      6:  ["Quest Info",     "Check active quest details and target."],
+      7:  ["Abandon Quest",  "Cancel current quest and return to city."],
+      8:  ["Event",          "View personal story event options."],
+      9:  ["Party",          "Manage party and wireless connections."],
+      10: ["System",         "Save game progress or return to title."],
+      11: ["Save",           "Save your current character progress."],
+      12: ["Return to Title","Save and return to the Title Screen."],
+    };
+    const HUD_SUB_LABELS = {
+      3: "Palette", 4: "Items", 5: "Equip", 6: "Mags", 8: "Quest Info",
+      9: "Quest", 11: "Techniques", 12: "Save", 13: "System", 17: "Party", 18: "Event",
+    };
+    function renderPsoStatusCard(fe) {
+      const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
+      const pname = (sl && sl.name) ? sl.name : "HUNTER";
+      const hp = Math.max(0, Math.min(fe.play_hp, fe.play_max_hp));
+      const pp = Math.max(0, Math.min(fe.play_pp, fe.play_max_pp));
+      const hpPct = fe.play_max_hp > 0 ? Math.round((hp * 100) / fe.play_max_hp) : 100;
+      const ppPct = fe.play_max_pp > 0 ? Math.round((pp * 100) / fe.play_max_pp) : 100;
+      return `
+        <div class="pso-card pso-status">
+          <div class="pso-status-top">
+            <span class="pso-gem"></span>
+            <span class="pso-name">${escHtml(pname)}</span>
+            <span class="pso-lv">Lv${fe.play_lv}</span>
+          </div>
+          <div class="pso-bar">
+            <span class="pso-bar-lbl">HP</span>
+            <div class="pso-bar-bg"><div class="pso-bar-hp${hpPct <= 25 ? " low" : ""}" style="width:${hpPct}%"></div></div>
+            <span class="pso-bar-val">${hp}/${fe.play_max_hp}</span>
+          </div>
+          <div class="pso-bar" style="margin-bottom:0">
+            <span class="pso-bar-lbl">PP</span>
+            <div class="pso-bar-bg"><div class="pso-bar-pp" style="width:${ppPct}%"></div></div>
+            <span class="pso-bar-val">${pp}/${fe.play_max_pp}</span>
+          </div>
+        </div>`;
+    }
+    function renderPsoInfoPanelHtml(fe, pcls, compact) {
+      const p1Names = [0, 1, 2].map(k => pszActionMeta(fe.pal_slots[k]).lbl).join(" / ");
+      const p2Names = [3, 4, 5].map(k => pszActionMeta(fe.pal_slots[k]).lbl).join(" / ");
+      const pages = [
+        [
+          ["Lv", `${fe.play_lv}`],
+          ["Type", pcls],
+          ["Exp Pts", fe.play_exp.toLocaleString()],
+          ["To Next Lv", fe.play_next_exp.toLocaleString()],
+          ["Meseta", fe.play_meseta.toLocaleString()],
+        ],
+        [
+          ["ATP", `${fe.play_atp}`],
+          ["ATA", `${fe.play_ata}`],
+          ["HP", `${fe.play_hp} / ${fe.play_max_hp}`],
+          ["PP", `${fe.play_pp} / ${fe.play_max_pp}`],
+          ["PB Charge", `${Math.max(0, Math.min(100, fe.play_pb))}%`],
+        ],
+        [
+          ["DFP", `${fe.play_dfp}`],
+          ["EVP", `${fe.play_evp}`],
+          ["MST", `${fe.play_mst}`],
+          ["Class", pcls],
+          ["Status", fe.play_hp > 0 ? "Normal" : "KO"],
+        ],
+        [
+          ["Palette P1", p1Names],
+          ["Palette P2", p2Names],
+          ["Meseta", fe.play_meseta.toLocaleString()],
+          ["PB Gauge", `${Math.max(0, Math.min(100, fe.play_pb))}%`],
+          ["Active Pg", `Page ${(fe.pal_page === 1 ? 2 : 1)}`],
+        ],
+      ];
+      const infoRows = pages[psoInfoPage].map(([k, v]) =>
+        `<div class="pso-info-row"><span class="pso-info-k">${escHtml(k)}</span><span class="pso-info-v">${escHtml(v)}</span></div>`
+      ).join("");
+      return `
+        <div class="pso-info-wrap${compact ? " compact" : ""}">
+          <div class="pso-card" style="height:100%;display:flex;flex-direction:column">
+            <div class="pso-info-head">
+              <span class="pso-info-arr" data-pso-info="-1">◀</span>
+              <span class="pso-info-pill">L ${psoInfoPage + 1}/4 R</span>
+              <span class="pso-info-arr" data-pso-info="1">▶</span>
+            </div>
+            <div class="pso-info-body">${infoRows}</div>
+          </div>
+        </div>`;
+    }
+    function renderPsoStartMenuHtml(fe) {
+      const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
+      const pcls = (sl && sl.class_id >= 0 && sl.class_id < CLASS_NAMES.length) ? CLASS_NAMES[sl.class_id] : "Hunter";
+      if (fe.hud_id !== 1) {
+        const lbl = HUD_SUB_LABELS[fe.hud_id] || "Menu";
+        const showInfo = (fe.hud_id !== 3); // Palette uses full bottom bar for Action List + Description!
+        const subHint = fe.hud_id === 3
+          ? `<span>D-Pad: Select Slot / Action</span><span>A: Assign</span><span>B: Back</span><span>Start: Close</span>`
+          : `<span>↑↓ Navigate</span><span>◀▶ Tabs / L·R Detail</span><span>A: Select</span><span>B: Back</span><span>Start: Close</span>`;
+        return `
+          <div class="pso-l-left"></div>
+          <div class="pso-l-bot"></div>
+          <div class="pso-col">
+            ${renderPsoStatusCard(fe)}
+            <div class="pso-sec-lbl">${escHtml(lbl)}</div>
+          </div>
+          ${showInfo ? renderPsoInfoPanelHtml(fe, pcls, true) : ""}
+          <div class="pso-foot-hint">${subHint}</div>`;
+      }
+      const isMain = (fe.sm_state === 2);
+      const cur = isMain ? fe.sm_cursor : fe.sm_sub_cursor;
+      const cnt = Math.max(0, Math.min(9, fe.sm_count));
+      const secTitle = fe.sm_state === 5 ? "Quest" : ((fe.sm_state === 9 || fe.sm_state === 10) ? "System" : "");
+      const rows = [];
+      let curDesc = "Select a menu option.";
+      for (let i = 0; i < cnt; i++) {
+        const id = fe.sm_ids[i];
+        const en = fe.sm_enabled[i] !== 0;
+        const [lbl, desc] = SM_META[id] || [`Menu ${id}`, ""];
+        const sel = (i === cur);
+        if (sel) curDesc = desc || lbl;
+        rows.push(`<div class="pso-menu-row${sel ? " sel" : ""}${en ? "" : " dis"}" data-sm-row="${i}"><span>${escHtml(lbl)}</span>${sel ? "<span>▸</span>" : ""}</div>`);
+      }
+      return `
+        <div class="pso-l-left"></div>
+        <div class="pso-l-bot"></div>
+        <div class="pso-col">
+          ${renderPsoStatusCard(fe)}
+          ${secTitle ? `<div class="pso-sec-lbl">${escHtml(secTitle)}</div>` : ""}
+          <div class="pso-card pso-menu-list">${rows.join("")}</div>
+          <div class="pso-card pso-desc">${escHtml(curDesc)}</div>
+        </div>
+        ${renderPsoInfoPanelHtml(fe, pcls, false)}
+        <div class="pso-foot-hint"><span>↑↓ Navigate</span><span>A: Select</span><span>B / Start: Close</span><span>◀▶ Info Pages</span></div>`;
+    }
+    function hintBarHtml(items) {
+      const p = promptStyle;
+      return `<div class="psz-hintbar">${items.map(([ic, lbl]) =>
+        `<span class="hud-item"><img src="prompts/${p}/${ic}.png" alt="${ic}">${escHtml(lbl)}</span>`
+      ).join("")}</div>`;
+    }
+    function pillHtml(sel, title, tag, sub, rowIdx = -1, confirm = true, arrows = false) {
+      const dataAttr = rowIdx >= 0 ? ` data-row="${rowIdx}" data-confirm="${confirm ? "1" : "0"}"` : "";
+      let tagHtml = "";
+      if (arrows && rowIdx >= 0) {
+        tagHtml = `<span class="tag"><span class="psz-arr" data-act="left" data-row="${rowIdx}">&lsaquo;</span><span>${escHtml(tag)}</span><span class="psz-arr" data-act="right" data-row="${rowIdx}">&rsaquo;</span></span>`;
+      } else if (tag) {
+        tagHtml = `<span class="tag">${escHtml(tag)}</span>`;
+      }
+      return `<div class="psz-pill${sel ? " sel" : ""}"${dataAttr}>
+        <span class="pip"></span>
+        <div class="main"><div>${escHtml(title)}</div>${sub ? `<div class="sub">${escHtml(sub)}</div>` : ""}</div>
+        ${tagHtml}
+      </div>`;
+    }
+    // Returns { active: bool, subMode: "" | "overlay" | "opaque" }
+    function updateFrontendUi(fe) {
+      lastFeSnap = fe;
+      if (!fe || singleSwapped) {
+        if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        return { active: false, subMode: "" };
+      }
+
+      // Multi-Play Lobby (GS 4/5/6): crisp side-by-side Single-Screen layout
+      if (fe.gs === 4 || fe.gs === 5 || fe.gs === 6) {
+        const okIc = confirmSouth ? "south" : "east";
+        const backIc = confirmSouth ? "east" : "south";
+        const sig = `lobby:${fe.gs}:${promptStyle}:${confirmSouth}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          frontendUi.innerHTML = hintBarHtml([[okIc, "SELECT"], [backIc, "BACK"]]);
+        }
+        return { active: true, subMode: "lobby" };
+      }
+
+      // City Shops & Facilities (GS 8): Full-bleed unified single-screen Shop (NO Picture-in-Picture!)
+      // Shopkeeper + stall fill topCanvas edge-to-edge while Shop Menu floats cleanly on the right!
+      if (fe.gs === 8) {
+        const okIc = confirmSouth ? "south" : "east";
+        const backIc = confirmSouth ? "east" : "south";
+        const sig = `8:${promptStyle}:${confirmSouth}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          frontendUi.innerHTML = hintBarHtml([[okIc, "SELECT"], [backIc, "BACK"], ["l", "PREV TAB"], ["r", "NEXT TAB"]]);
+        }
+        return { active: true, subMode: "" };
+      }
+
+      // Story Visual Novel Cutscenes (GS 12): Top screen ONLY + sleek CC0 Skip/Log corner prompts!
+      if (fe.gs === 12) {
+        const sig = `12:${promptStyle}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          frontendUi.innerHTML = `
+            <div class="psz-vn-prompts">
+              <button class="psz-vn-btn" data-act="vn_skip"><img src="prompts/${promptStyle}/north.png" alt="skip">SKIP</button>
+              <button class="psz-vn-btn" data-act="vn_log"><img src="prompts/${promptStyle}/west.png" alt="log">LOG</button>
+            </div>`;
+        }
+        return { active: true, subMode: "" };
+      }
+
+      // Story & Multi-Mode Gameplay (GS 1):
+      // - hud_id == 1: Native psz-godot/start-menu PSO L-shaped Start Menu (ZERO raw DS screen!)
+      // - hud_id == 14/15: Clean bottom NPC Dialog / Info Box
+      // - hud_id >= 2: Interactive submenu docked seamlessly inside PSO L-frame (live 3D visible!)
+      // - hud_id <= 0: Top screen ONLY + Native PSZ Vector SVG Status HUD + Staggered 3-Slot Hex Action Palette!
+      if (fe.gs === 1) {
+        if (fe.hud_id === 14 || fe.hud_id === 15) {
+          if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+          return { active: false, subMode: "dialog" };
+        }
+        if (fe.hud_id === 1) {
+          const sig = `1:sm:${fe.sm_state}:${fe.sm_cursor}:${fe.sm_sub_cursor}:${fe.sm_count}:${fe.sm_ids.join(",")}:${fe.sm_enabled.join(",")}:${psoInfoPage}:${fe.play_lv}:${fe.play_hp}:${fe.play_pp}:${fe.play_meseta}:${fe.play_atp}:${fe.play_dfp}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = renderPsoStartMenuHtml(fe);
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.hud_id >= 2) {
+          const sig = `1:sub:${fe.hud_id}:${psoInfoPage}:${fe.play_lv}:${fe.play_hp}:${fe.play_pp}:${fe.play_meseta}:${fe.play_atp}:${fe.play_dfp}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = renderPsoStartMenuHtml(fe);
+          }
+          return { active: true, subMode: "pso-sub" };
+        }
+        if (showHud && fe.play_max_hp > 0) {
+          const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
+          const pname = (sl && sl.name) ? sl.name : "HUNTER";
+          const sig = `1:native:${pname}:${fe.play_meseta}:${fe.pal_page}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = renderPszNativeHudAccents(fe);
+          }
+          return { active: true, subMode: "" };
+        }
+        if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        return { active: false, subMode: "" };
+      }
+
+      if (fe.gs !== 0 && fe.gs !== 3 && fe.gs !== 9 && fe.gs !== 10) {
+        if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        return { active: false, subMode: "" };
+      }
+      const okIc = confirmSouth ? "south" : "east";
+      const backIc = confirmSouth ? "east" : "south";
+      const blink = ((fe.frame_tick >> 5) & 1) === 0 ? 1 : 0;
+
+      if (fe.gs === 10) {
+        const sig = `10:${fe.cursor}:${resScale}:${fpsMode}:${audioMuted}:${promptStyle}:${confirmSouth}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          const optRows = [
+            ["3D Resolution", resScale > 1 ? `${resScale}x HD` : "1x DS", "Click to cycle 1x–4x internal rendering"],
+            ["Frame Rate", `${fpsMode} FPS`, "30 FPS native (fastest) or 60 FPS interpolated"],
+            ["Audio Output", audioMuted ? "Muted" : "Sound ON", "Toggle live BGM & SE synthesizer"],
+            ["Button Prompts", promptStyle.toUpperCase(), "PlayStation / Xbox / Switch prompt icons"],
+            ["Confirm Button", confirmSouth ? "South (× / A)" : "East (○ / A)", "Swap menu confirm & cancel buttons"],
+            ["Return to Select File", "Back", "Save preferences and return to character select"],
+          ];
+          const listHtml = optRows.map(([t, tag, sub], i) => `
+            <div class="psz-pill${fe.cursor === i ? " sel" : ""}" data-opt-row="${i}">
+              <span class="pip"></span>
+              <div class="main"><div>${escHtml(t)}</div><div class="sub">${escHtml(sub)}</div></div>
+              <span class="tag">${escHtml(tag)}</span>
+            </div>`).join("");
+          frontendUi.innerHTML = `
+            <div class="psz-win">
+              <div class="psz-ribbon">OPTIONS</div>
+              <div class="psz-list">${listHtml}</div>
+            </div>
+            ${hintBarHtml([[okIc, "TOGGLE / SELECT"], [backIc, "BACK"]])}`;
+        }
+        return { active: true, subMode: "" };
+      }
+
+      if (fe.gs === 0) {
+        const sig = `0:${blink}:${promptStyle}`;
+        if (sig !== lastFeSig) {
+          lastFeSig = sig;
+          frontendUi.innerHTML = `
+            <div class="psz-title-emblem">
+              <img class="psz-title-logo" src="https://raw.githubusercontent.com/kion-dgl/psz-godot/main/logo.png" alt="Phantasy Star Zero"
+                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+              <div style="display:none;flex-direction:column;align-items:center">
+                <div class="psz-title-main">PHANTASY STAR</div>
+                <div class="psz-title-rule"></div>
+                <div class="psz-title-zero"><span class="psz-title-orb"></span>ZERO</div>
+              </div>
+            </div>
+            <div class="psz-title-prompt">
+              <div class="psz-start-pill${blink ? "" : " dim"}">
+                <img src="prompts/${promptStyle}/start.png" alt="start">PRESS START
+              </div>
+              <div class="psz-title-ver">PHANTASY STAR ZERO · SINGLE-SCREEN EDITION (CLICK OR PRESS START)</div>
+            </div>`;
+        }
+        return { active: true, subMode: "" };
+      }
+
+      if (fe.gs === 3) {
+        if (fe.page_id === 0) {
+          const sig = `3:0:${fe.cursor}:${promptStyle}:${confirmSouth}:${fe.slots.map(s=>`${s.occupied}|${s.name}|${s.class_id}|${s.level}`).join(",")}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            const rows = [];
+            for (let i = 0; i < 3; i++) {
+              const s = fe.slots[i];
+              if (s.occupied) {
+                const cn = CLASS_NAMES[s.class_id] || "Hunter";
+                const cr = CLASS_RACE[s.class_id] || "Human";
+                const ca = CLASS_ARCH[s.class_id] || "Hunter";
+                rows.push(pillHtml(fe.cursor === i, `${i + 1}. ${s.name || "HUNTER"}`, `LV ${s.level || 1}`, `${cn} (${cr} ${ca})`, i, false));
+              } else {
+                rows.push(pillHtml(fe.cursor === i, `${i + 1}. NEW CHARACTER`, "", "Empty Save Slot — Create a new Hunter", i, true));
+              }
+            }
+            rows.push(pillHtml(fe.cursor === 3, "OPTIONS / VISUAL CHAT", "", "", 3, true));
+            rows.push(pillHtml(fe.cursor === 4, "RETURN TO TITLE", "", "", 4, true));
+            frontendUi.innerHTML = `
+              <div class="psz-win">
+                <div class="psz-ribbon">SELECT FILE</div>
+                <div class="psz-list">${rows.join("")}</div>
+              </div>
+              <div class="psz-rotbar">
+                <button class="psz-rotbtn" data-rot="-1">&lsaquo; Rotate</button>
+                <button class="psz-rotbtn" data-rot="1">Rotate &rsaquo;</button>
+              </div>
+              ${hintBarHtml([[okIc, "SELECT"], [backIc, "TITLE"], ["l", "ROTATE"], ["r", "ROTATE"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.page_id === 2) {
+          const as = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.active_slot : 0;
+          const sl = fe.slots[as] || {};
+          const sig = `3:2:${fe.cursor}:${as}:${sl.name}:${sl.level}:${sl.class_id}:${sl.meseta}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            const cn = CLASS_NAMES[sl.class_id] || "Hunter";
+            const cr = CLASS_RACE[sl.class_id] || "Human";
+            const modes = [
+              ["STORY MODE", "Single Play · Story & Guild Quests"],
+              ["MULTI-PLAY", "Online / Wireless Co-op Lobby"],
+              ["PLAY ALONE / WFC", "Solo Free Field / Wi-Fi Mode"],
+              ["DRESSING ROOM", "Edit Character Appearance & Voice"],
+              ["DELETE CHARACTER", "Erase This Character Save File"],
+            ];
+            frontendUi.innerHTML = `
+              <div class="psz-win">
+                <div class="psz-ribbon">SELECT MODE</div>
+                <div class="psz-inset">
+                  <div style="font-size:15px;font-weight:800;color:#122038">${escHtml(sl.name || "HUNTER")} <span style="color:#2b5082;margin-left:8px">LV ${sl.level || 1}</span></div>
+                  <div style="color:#36557c;margin-top:2px">${escHtml(cn)} (${escHtml(cr)}) · ${sl.meseta || 0} Meseta</div>
+                </div>
+                <div class="psz-list">${modes.map(([t, s], i) => pillHtml(fe.cursor === i, t, "", s, i, true)).join("")}</div>
+              </div>
+              <div class="psz-rotbar">
+                <button class="psz-rotbtn" data-act="back">&lsaquo; Change File</button>
+                <button class="psz-rotbtn" data-rot="-1">&lsaquo; Rotate</button>
+                <button class="psz-rotbtn" data-rot="1">Rotate &rsaquo;</button>
+              </div>
+              ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "CHANGE FILE"], ["l", "ROTATE"], ["r", "ROTATE"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.page_id === 1) {
+          const sig = `3:1:${fe.cursor}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            frontendUi.innerHTML = `
+              <div class="psz-win modal">
+                <div class="psz-ribbon">DELETE CHARACTER?</div>
+                <div class="psz-inset">Erase this character save file permanently?</div>
+                <div class="psz-list">
+                  ${pillHtml(fe.cursor === 0, "YES — DELETE", "", "", 0, true)}
+                  ${pillHtml(fe.cursor !== 0, "NO — CANCEL", "", "", 1, true)}
+                </div>
+              </div>
+              ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "CANCEL"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        return { active: false, subMode: "overlay" };
+      }
+
+      if (fe.gs === 9) {
+        if (fe.page_id === 0) {
+          const sig = `9:0:${fe.sub_cursor}:${fe.cursor}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            if (fe.sub_cursor === 0) {
+              const rSel = Math.max(0, Math.min(2, fe.cursor));
+              frontendUi.innerHTML = `
+                <div class="psz-win">
+                  <div class="psz-ribbon">CREATE CHARACTER · SELECT RACE</div>
+                  <div class="psz-list">${RACE_NAMES.map((rn, r) =>
+                    pillHtml(fe.cursor === r, rn, `${RACE_CLASSES[r].length} CLASSES`, "", r, false)
+                  ).join("")}</div>
+                  <div class="psz-inset">
+                    <div style="font-weight:700;color:#14243e">${escHtml(RACE_DESC[rSel])}</div>
+                    <div style="color:#365886;margin-top:4px;font-weight:600">${escHtml(RACE_PERK[rSel])}</div>
+                  </div>
+                  <div style="display:flex;gap:8px">
+                    <button class="psz-rotbtn" data-act="back" style="flex:1">&lsaquo; File Select</button>
+                    <button class="psz-rotbtn" data-row="${rSel}" data-confirm="1" style="flex:1;background:#d97706;border-color:#92400e">Next: Class &rsaquo;</button>
+                  </div>
+                </div>
+                ${hintBarHtml([[okIc, "NEXT: CLASS"], [backIc, "FILE SELECT"]])}`;
+            } else {
+              const rIdx = Math.max(0, Math.min(2, fe.sub_cursor - 1));
+              const clist = RACE_CLASSES[rIdx];
+              frontendUi.innerHTML = `
+                <div class="psz-win">
+                  <div class="psz-ribbon">SELECT CLASS · ${escHtml(RACE_NAMES[rIdx].toUpperCase())}</div>
+                  <div class="psz-list">${clist.map((cid, i) =>
+                    pillHtml(fe.cursor === i, CLASS_NAMES[cid], CLASS_ARCH[cid], "", i, false)
+                  ).join("")}</div>
+                  <div style="display:flex;gap:8px">
+                    <button class="psz-rotbtn" data-act="back" style="flex:1">&lsaquo; Race Select</button>
+                    <button class="psz-rotbtn" data-row="${fe.cursor}" data-confirm="1" style="flex:1;background:#d97706;border-color:#92400e">Customize &rsaquo;</button>
+                  </div>
+                </div>
+                ${hintBarHtml([[okIc, "NEXT: CUSTOMIZE"], [backIc, "RACE SELECT"]])}`;
+            }
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.page_id === 1) {
+          const sig = `9:1:${fe.cursor}:${fe.cc_class_id}:${fe.cc_head}:${fe.cc_hair_col}:${fe.cc_costume}:${fe.cc_skin}:${fe.cc_voice}:${fe.cc_mag_col}:${fe.dressing_room}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            const cn = CLASS_NAMES[fe.cc_class_id] || "Hunter";
+            const vals = [fe.cc_head, fe.cc_hair_col, fe.cc_costume, fe.cc_skin, fe.cc_voice, fe.cc_mag_col];
+            const maxv = [3, 2, 4, 2, 8, 4];
+            const labels = ["Head / Hair Style", "Hair Color", "Costume Color", "Skin / Sub Color", "Voice Type", "Mag Color", "Next: Enter Name >"];
+            const nrows = fe.dressing_room ? 6 : 7;
+            const rows = [];
+            for (let i = 0; i < nrows; i++) {
+              const isSave = (i === 5 && fe.dressing_room);
+              const isAction = (i === 6 || isSave);
+              const lbl = isSave ? "Save Changes >" : labels[i];
+              const tag = !isAction ? `${(vals[i] % maxv[i]) + 1} / ${maxv[i]}` : "";
+              rows.push(pillHtml(fe.cursor === i, lbl, tag, "", i, isAction, !isAction));
+            }
+            frontendUi.innerHTML = `
+              <div class="psz-win">
+                <div class="psz-ribbon">${fe.dressing_room ? "DRESSING ROOM" : "CUSTOMIZE"} · ${escHtml(cn)}</div>
+                <div class="psz-list">${rows.join("")}</div>
+              </div>
+              <div class="psz-rotbar">
+                <button class="psz-rotbtn" data-act="voice">Test Voice</button>
+                <button class="psz-rotbtn" data-rot="-1">&lsaquo; Rotate</button>
+                <button class="psz-rotbtn" data-rot="1">Rotate &rsaquo;</button>
+              </div>
+              ${hintBarHtml([[okIc, "NEXT"], ["west", "TEST VOICE"], ["l", "ROTATE"], ["r", "ROTATE"], [backIc, "BACK"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+        if (fe.page_id === 2) {
+          const sig = `9:2:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            // Let the DS keyboard's own top name preview box show unobstructed; render only the bottom hint bar!
+            frontendUi.innerHTML = hintBarHtml([[okIc, "TYPE"], [backIc, "BACKSPACE"], ["l", "CHARSET"], ["start", "FINISH"]]);
+          }
+          return { active: true, subMode: "overlay" };
+        }
+        if (fe.page_id === 3) {
+          const sig = `9:3:${fe.cursor}:${fe.cc_name}:${fe.cc_class_id}:${fe.cc_voice}:${fe.cc_mag_col}:${promptStyle}:${confirmSouth}`;
+          if (sig !== lastFeSig) {
+            lastFeSig = sig;
+            const cn = CLASS_NAMES[fe.cc_class_id] || "Hunter";
+            const cr = CLASS_RACE[fe.cc_class_id] || "Human";
+            const ca = CLASS_ARCH[fe.cc_class_id] || "Hunter";
+            frontendUi.innerHTML = `
+              <div class="psz-win">
+                <div class="psz-ribbon">CONFIRM CHARACTER</div>
+                <div class="psz-inset">
+                  <div style="font-size:17px;font-weight:800;color:#122038">${escHtml(fe.cc_name || "HUNTER")}</div>
+                  <div style="color:#2b5082;font-weight:700;margin-top:4px">${escHtml(cn)} (${escHtml(cr)} ${escHtml(ca)})</div>
+                  <div style="color:#47658a;margin-top:4px">Voice ${(fe.cc_voice % 8) + 1}/8 · Mag Color ${(fe.cc_mag_col % 4) + 1}/4</div>
+                  <div style="color:#b86a08;font-weight:700;margin-top:8px">Create this character and save?</div>
+                </div>
+                <div class="psz-list">
+                  ${pillHtml(fe.cursor === 0, "YES — BEGIN ADVENTURE", "", "", 0, true)}
+                  ${pillHtml(fe.cursor !== 0, "NO — EDIT NAME", "", "", 1, true)}
+                </div>
+              </div>
+              ${hintBarHtml([[okIc, "CONFIRM"], [backIc, "BACK"]])}`;
+          }
+          return { active: true, subMode: "" };
+        }
+      }
+      if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+      return { active: false, subMode: "" };
+    }
+
+    let resScale = savedScale;
+    wasmInst.exports.psz_web_set_base_w(computeBaseWidth());
     wasmInst.exports.psz_web_set_scale(resScale);
+    if (wasmInst.exports.psz_web_set_single_mode) {
+      wasmInst.exports.psz_web_set_single_mode(screenMode === "single" ? 1 : 0, singleSwapped ? 1 : 0);
+    }
     let eng0Img = null, eng0ImgV0 = null;
     const eng1Img = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1Ptr, 256 * 192 * 4), 256, 192);
     const eng1ImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1V0Ptr, 256 * 192 * 4), 256, 192);
+    const eng1AlphaImg = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng1AlphaPtr, 256 * 192 * 4), 256, 192);
 
     function rebuildEng0Views() {
-      const w = 256 * resScale, h = 192 * resScale;
+      const w = wasmInst.exports.psz_web_eng0_w();
+      const h = wasmInst.exports.psz_web_eng0_h();
       eng0Img = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng0Ptr, w * h * 4), w, h);
       eng0ImgV0 = new ImageData(new Uint8ClampedArray(wasmMem.buffer, fbEng0V0Ptr, w * h * 4), w, h);
       $("btnRes").textContent = resScale > 1 ? `Res: ${resScale}x HD` : "Res: 1x DS";
     }
+    onLayoutChanged = () => {
+      if (!wasmInst) return;
+      wasmInst.exports.psz_web_set_base_w(computeBaseWidth());
+      rebuildEng0Views();
+    };
     rebuildEng0Views();
 
     function presentScreen(isV0) {
       const swap = wasmInst.exports.psz_web_swap_lcd() !== 0;
-      const w0 = 256 * resScale, h0 = 192 * resScale;
+      const w0 = wasmInst.exports.psz_web_eng0_w();
+      const h0 = wasmInst.exports.psz_web_eng0_h();
+      if (screenMode === "single") {
+        const fe = readFrontendUi();
+        const gs = fe ? fe.gs : wasmInst.exports.psz_web_gamestate();
+        let wantMode = "";
+        let wantFe = false;
+        if (singleSwapped) {
+          wantMode = "opaque";
+          wantFe = false;
+          if (lastFeSig !== "") { lastFeSig = ""; frontendUi.innerHTML = ""; }
+        } else {
+          const res = updateFrontendUi(fe);
+          wantFe = res.active;
+          if (res.subMode) wantMode = res.subMode;
+          else if (!wantFe && gs !== 1 && gs !== 12 && gs !== 14 && swap) wantMode = "overlay";
+        }
+        const inGameplayNow = !!(fe && fe.gs === 1 && fe.hud_id <= 0 && !singleSwapped);
+        if (wantMode !== lastSubMode || wantFe !== frontendActive || inGameplayNow !== lastInGameplay) {
+          lastSubMode = wantMode;
+          frontendActive = wantFe;
+          lastInGameplay = inGameplayNow;
+          syncStageClasses();
+        }
+        if (topCanvas.width !== w0 || topCanvas.height !== h0) { topCanvas.width = w0; topCanvas.height = h0; }
+        topCanvas.classList.toggle("pixelated", resScale === 1);
+        topCtx.putImageData(isV0 ? eng0ImgV0 : eng0Img, 0, 0);
+        if (wantMode === "pso-sub" && fe) {
+          blitStartSubmenuCanvas(fe.hud_id);
+        } else if (wantMode) {
+          if (botCanvas.width !== 256 || botCanvas.height !== 192) { botCanvas.width = 256; botCanvas.height = 192; }
+          const useOpaque = (wantMode === "opaque" || wantMode === "dialog" || wantMode === "lobby");
+          botCtx.putImageData(useOpaque ? (isV0 ? eng1ImgV0 : eng1Img) : eng1AlphaImg, 0, 0);
+        } else if (inGameplayNow && showHud) {
+          blitNativeHudCanvas();
+        }
+        return;
+      }
+      if (frontendActive) {
+        frontendActive = false;
+        lastFeSig = "";
+        frontendUi.innerHTML = "";
+        syncStageClasses();
+      }
       const cMain = swap ? topCanvas : botCanvas;
       const ctxMain = swap ? topCtx : botCtx;
       const cSub = swap ? botCanvas : topCanvas;
@@ -680,8 +2342,9 @@
     let audioCtx = null;
     let audioNode = null;
     let audioMuted = false;
-    let fpsMode = 60;
+    let fpsMode = (resScale >= 2) ? 30 : 60;
     wasmInst.exports.psz_web_set_fps(fpsMode);
+    $("btnFps").textContent = `${fpsMode} FPS`;
     wasmInst.exports.psz_web_set_audio(0, 100);
 
     function ensureWebAudio() {
@@ -760,44 +2423,60 @@
 
     function rafLoop(ts) {
       if (!running) return;
-      const dt = Math.min(ts - lastTs, 100);
-      lastTs = ts;
-      acc += dt;
+      try {
+        const dt = Math.min(ts - lastTs, 100);
+        lastTs = ts;
+        acc += dt;
 
-      if (pendingMidFrame && acc >= VBLANK_MS - 0.5) {
-        acc -= VBLANK_MS;
-        pendingMidFrame = false;
-        presentScreen(false);
-        fpsFrames++;
-      } else if (!pendingMidFrame && acc >= (fpsMode === 60 && stepVblanks === 2 ? VBLANK_MS : stepVblanks * VBLANK_MS) - 0.5) {
-        const stepCost = (fpsMode === 60 && stepVblanks === 2) ? VBLANK_MS : stepVblanks * VBLANK_MS;
-        acc -= stepCost;
-        const [klo, kxy] = sampleInputs();
-        const vblanks = wasmInst.exports.psz_web_step_frame(klo, kxy, touchX, touchY, touchDown);
-        if (touchLatched) {
-          touchLatched = false;
-        }
-        if (!vblanks) {
-          running = false;
-          return;
-        }
-        stepVblanks = vblanks;
-        if (fpsMode === 60 && vblanks === 2) {
-          presentScreen(true);
-          pendingMidFrame = true;
-        } else {
+        if (pendingMidFrame && acc >= VBLANK_MS - 0.5) {
+          acc -= VBLANK_MS;
+          pendingMidFrame = false;
           presentScreen(false);
+          fpsFrames++;
+        } else if (!pendingMidFrame && acc >= (fpsMode === 60 && stepVblanks === 2 ? VBLANK_MS : stepVblanks * VBLANK_MS) - 0.5) {
+          const stepCost = (fpsMode === 60 && stepVblanks === 2) ? VBLANK_MS : stepVblanks * VBLANK_MS;
+          acc -= stepCost;
+          const [klo, kxy, alx, aly, arx] = sampleInputs();
+          if (wasmInst.exports.psz_web_set_analog) {
+            wasmInst.exports.psz_web_set_analog(alx, aly, arx);
+          }
+          const vblanks = wasmInst.exports.psz_web_step_frame(klo, kxy, touchX, touchY, touchDown);
+          if (touchLatched) {
+            touchLatched = false;
+            if (!pointerHeld) touchDown = 0;
+          }
+          if (!vblanks) {
+            running = false;
+            return;
+          }
+          // Clamp pacing to 1..2 VBlanks: synchronous overlay loads (e.g. GS9 Race/Class)
+          // pump 6-9 internal VBlanks inside psz_web_step_frame; waiting vblanks*16.67ms
+          // exceeded maxAcc (4*16.67ms) and froze rafLoop until a random browser stall.
+          stepVblanks = Math.max(1, Math.min(2, vblanks));
+          if (fpsMode === 60 && vblanks === 2) {
+            presentScreen(true);
+            pendingMidFrame = true;
+          } else {
+            presentScreen(false);
+          }
+          fpsFrames++;
         }
-        fpsFrames++;
-      }
-      const maxAcc = VBLANK_MS * 4;
-      if (acc > maxAcc) acc = maxAcc;
+        const maxAcc = VBLANK_MS * 4;
+        if (acc > maxAcc) acc = maxAcc;
 
-      if (ts - fpsT0 >= 500) {
-        const fps = (fpsFrames * 1000) / (ts - fpsT0);
-        fpsEl.textContent = `${fps.toFixed(1)} FPS`;
-        fpsFrames = 0;
-        fpsT0 = ts;
+        if (ts - fpsT0 >= 500) {
+          const fps = (fpsFrames * 1000) / (ts - fpsT0);
+          fpsEl.textContent = `${fps.toFixed(1)} FPS`;
+          fpsFrames = 0;
+          fpsT0 = ts;
+        }
+      } catch (err) {
+        running = false;
+        const msg = `Runtime error: ${err?.message || err}`;
+        appendLog(`[ERROR] ${err?.stack || err}`);
+        showError(msg);
+        dropOverlay.style.display = "block";
+        return;
       }
       requestAnimationFrame(rafLoop);
     }
@@ -834,6 +2513,12 @@
     if (e.target.files?.[0]) handleFile(e.target.files[0]);
   });
   $("btnLayout").addEventListener("click", toggleLayout);
+  $("btnAspect").addEventListener("click", cycleAspect);
+  $("btnSwap").addEventListener("click", () => {
+    singleSwapped = !singleSwapped;
+    syncStageClasses();
+  });
+  $("btnHud").addEventListener("click", toggleHud);
   $("btnFull").addEventListener("click", toggleFullscreen);
   $("btnLogs").addEventListener("click", () => {
     logDrawer.style.display = logDrawer.style.display === "block" ? "none" : "block";
@@ -863,11 +2548,11 @@
   loadSaveFromStorage();
   (async () => {
     try {
-      const resp = await fetch("psz_web.wasm");
+      const resp = await fetch("psz_web.wasm?v=__PSZ_WASM_HASH__", { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching psz_web.wasm`);
       const bytes = await resp.arrayBuffer();
       wasmModule = await WebAssembly.compile(bytes);
-      statusLine.textContent = `Ready! (${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MiB WASM loaded — drop your .nds ROM)`;
+      statusLine.textContent = `Ready! (${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MiB WASM · __PSZ_BUILD_TAG__ — drop your .nds ROM)`;
 
       const cached = await idbGetRom();
       if (cached && cached.length >= 0x100000) {
@@ -877,7 +2562,7 @@
       }
     } catch (e) {
       statusLine.textContent = "";
-      showError(`Failed to load psz_web.wasm: ${e.message}. Serve this folder over HTTP (e.g. python3 -m http.server 8080 --directory port/web).`);
+      showError(`Failed to load psz_web.wasm: ${e.message}. Serve this folder over HTTP (e.g. python3 tools/port/serve_web.py --port 8420).`);
     }
   })();
 })();
