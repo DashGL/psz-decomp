@@ -862,8 +862,11 @@ public class MainActivity extends Activity {
                 return false;
             }
             if (gs == 8 && topRect.width() > 0 && topRect.height() > 0) {
-                float bx0 = topRect.width() * 0.312f, bx1 = topRect.width() * 0.796f;
-                float by0 = topRect.height() * 0.080f, by1 = topRect.height() * 0.860f;
+                boolean isQc = (pg == 0);
+                float bx0 = topRect.width() * (isQc ? 0.475f : 0.312f);
+                float bx1 = topRect.width() * (isQc ? 0.985f : 0.796f);
+                float by0 = topRect.height() * (isQc ? 0.040f : 0.080f);
+                float by1 = topRect.height() * (isQc ? 0.910f : 0.860f);
                 float aw = bx1 - bx0, ah = aw * DS_H / DS_W;
                 if (ah > (by1 - by0)) { ah = by1 - by0; aw = ah * DS_W / DS_H; }
                 float ax0 = topRect.left + bx0 + ((bx1 - bx0) - aw) * 0.5f;
@@ -1468,6 +1471,13 @@ public class MainActivity extends Activity {
                     tmpDst.set(VW - 256f - 12f, VH - 116f - 12f, VW - 12f, VH - 12f);
                     c.drawBitmap(eng1AlphaBmp, tmpSrc, tmpDst, crispPaint);
 
+                    // Bottom-Left: Official PSZ Target Enemy/Object/Item Info panel (ONLY when targeted!)
+                    if (feInts[78] != 0) {
+                        tmpSrc.set(0, 97, 128, 162);
+                        tmpDst.set(12f, VH - 130f - 12f, 12f + 256f, VH - 12f);
+                        c.drawBitmap(eng1AlphaBmp, tmpSrc, tmpDst, crispPaint);
+                    }
+
                     // Character Name + Meseta shelf
                     if (feInts[34] > 0) {
                         int as = feInts[5];
@@ -1682,9 +1692,10 @@ public class MainActivity extends Activity {
 
             if (showFps) {
                 String fstr = String.format(Locale.US, "%.1f FPS · %dx", measuredFps, resScale);
-                drawRoundBox(c, 12f, VH - 66f, 114f, 24f, 6f,
+                float fy = (gs == 1 && hud <= 0 && feInts[78] != 0) ? (VH - 172f) : (VH - 66f);
+                drawRoundBox(c, 12f, fy, 114f, 24f, 6f,
                         Color.argb(180, 10, 20, 38), Color.argb(170, 74, 168, 234), 1.2f);
-                drawTxt(c, fstr, 69f, VH - 49.5f, 12f, Color.rgb(154, 244, 198), Paint.Align.CENTER);
+                drawTxt(c, fstr, 69f, fy + 16.5f, 12f, Color.rgb(154, 244, 198), Paint.Align.CENTER);
             }
             c.restore();
         }

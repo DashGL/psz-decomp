@@ -941,6 +941,12 @@ void *FUN_overlay_4__0212afdc(void) {
     return OV4_PV(0x02197f3cu);
 }
 
+/* Read-only query for Single-Screen HUD[0]: 1 iff bottom-left target info banner is active */
+s32 psz_ov4_target_info_active(void) {
+    u8 *tgt = (u8 *)OV4_PV(0x02197f3cu);
+    return (tgt != (u8 *)0 && *(s32 *)(tgt + 0x0c) != 0) ? 1 : 0;
+}
+
 /* 0x0212b004: Allocate/init Target/Chat HUD singleton and assign sprite handle */
 void FUN_overlay_4__0212b004(s32 handle) {
     if (OV4_PV(0x02197f3cu) == (void *)0) {

@@ -697,10 +697,11 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
                 continue;
             }
             in_tri = 1;
-            if (z < 0.0f || z > 1.0f) continue;
+            if (z < -1e-3f || z > 1.001f) continue;
+            float zc = (z < 0.0f) ? 0.0f : ((z > 1.0f) ? 1.0f : z);
 
             int pidx = row_off + px;
-            if (z > zbuf[pidx]) continue;
+            if (zc > zbuf[pidx]) continue;
 
             if (iw <= 1e-7f) continue;
             float rw = 1.0f / iw;
@@ -751,7 +752,7 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
 
             if (fa >= 250u) {
                 fb_draw[pidx] = 0xff000000u | (fr << 16) | (fg << 8) | fb;
-                if (depth_write) zbuf[pidx] = z;
+                if (depth_write) zbuf[pidx] = zc;
             } else {
                 uint32_t dst = fb_draw[pidx];
                 uint32_t da = dst >> 24;

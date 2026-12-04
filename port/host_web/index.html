@@ -1107,8 +1107,9 @@
   function updateFacilityTouchFromTop(e) {
     const rect = topCanvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return false;
-    const bx0 = rect.width * 0.312, bx1 = rect.width * 0.796;
-    const by0 = rect.height * 0.08, by1 = rect.height * 0.86;
+    const isQc = !!(lastFeSnap && lastFeSnap.gs === 8 && lastFeSnap.page_id === 0);
+    const bx0 = rect.width * (isQc ? 0.475 : 0.312), bx1 = rect.width * (isQc ? 0.985 : 0.796);
+    const by0 = rect.height * (isQc ? 0.04 : 0.08), by1 = rect.height * (isQc ? 0.91 : 0.86);
     let aw = bx1 - bx0, ah = aw * 192 / 256;
     if (ah > (by1 - by0)) { ah = by1 - by0; aw = ah * 256 / 192; }
     const ax0 = rect.left + bx0 + ((bx1 - bx0) - aw) * 0.5;
@@ -1595,8 +1596,8 @@
     }
     function readFrontendUi() {
       if (!feUiPtr) return null;
-      const dv = new DataView(wasmMem.buffer, feUiPtr, 376);
-      const u8 = new Uint8Array(wasmMem.buffer, feUiPtr, 376);
+      const dv = new DataView(wasmMem.buffer, feUiPtr, 380);
+      const u8 = new Uint8Array(wasmMem.buffer, feUiPtr, 380);
       const slots = [];
       for (let i = 0; i < 3; i++) {
         const o = 80 + i * 36;
@@ -1661,6 +1662,7 @@
         sm_count: dv.getInt32(300, true),
         sm_ids,
         sm_enabled,
+        target_active: dv.getInt32(376, true),
       };
     }
 
@@ -1879,7 +1881,7 @@
       }
       ctx.restore();
     }
-    function blitNativeHudCanvas() {
+    function blitNativeHudCanvas(fe) {
       hudSrcCtx.putImageData(eng1AlphaImg, 0, 0);
       hudCtx.clearRect(0, 0, 960, 544);
       hudCtx.imageSmoothingEnabled = false;
@@ -1889,6 +1891,10 @@
       hudCtx.drawImage(hudSrcCanvas, 128, 98, 91, 94, 960 - 136 - 12, 10, 136, 141);
       // Bottom-Right: Official PSZ 3-Slot Octagonal Action Palette + R tab (128x58 @ 2x -> 256x116)
       hudCtx.drawImage(hudSrcCanvas, 128, 2, 128, 58, 960 - 256 - 12, 544 - 116 - 12, 256, 116);
+      // Bottom-Left: Official PSZ Target Enemy/Object/Item Info panel (ONLY when targeted!)
+      if (fe && fe.target_active) {
+        hudCtx.drawImage(hudSrcCanvas, 0, 97, 128, 65, 12, 544 - 130 - 12, 256, 130);
+      }
       const fm = readFieldMap();
       if (fm) drawFieldMapOverlay(hudCtx, 960, 544, fm);
     }
@@ -2465,7 +2471,7 @@
           const useOpaque = (wantMode === "opaque" || wantMode === "dialog" || wantMode === "lobby");
           botCtx.putImageData(useOpaque ? (isV0 ? eng1ImgV0 : eng1Img) : eng1AlphaImg, 0, 0);
         } else if (inGameplayNow && showHud) {
-          blitNativeHudCanvas();
+          blitNativeHudCanvas(fe);
         }
         return;
       }
