@@ -137,6 +137,13 @@ def load_function_inventory():
         # Mode 2 (Local Wireless / Online Play) lobby & session helpers
         0x02073278, 0x020732c4, 0x0207331c, 0x02073328, 0x02074d30,
         0x020b2f48, 0x020bb128, 0x020dd7ec,
+        # Visual Chat / Pictochat button table callbacks & save-complete callbacks (port/shim/visual_chat.c)
+        0x020a5c60, 0x020a5cb8, 0x020a5f2c, 0x020a5f44,
+        0x020a6c70, 0x020a6cc8, 0x020a6ce8, 0x020a6d08,
+        0x020a6d3c, 0x020a6d54, 0x020a6da8, 0x020a6dc0,
+        0x020a6ddc, 0x020a6df8, 0x020a6eb0, 0x020a6ff0,
+        0x020a7250, 0x020a7284, 0x020a72b8, 0x020a72fc,
+        0x020a7360, 0x020a7368,
         # VRAM / palette transfer thunks in D_020ec0ac
         0x02020278, 0x02020284, 0x02020290, 0x0202029c,
         0x020202a8, 0x020202b4, 0x020202c0, 0x020202cc,

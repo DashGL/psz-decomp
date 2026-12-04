@@ -73,6 +73,7 @@ SHIM_FILES = [
     REPO / "port" / "shim" / "snd_shim.c",
     REPO / "port" / "shim" / "fps60_shim.c",
     REPO / "port" / "shim" / "net_wm_shim.c",
+    REPO / "port" / "shim" / "visual_chat.c",
     REPO / "port" / "shim" / "ov013_multiplay.c",
     REPO / "port" / "shim" / "gamestate_entries.c",
     REPO / "port" / "shim" / "ov004_gameplay.c",

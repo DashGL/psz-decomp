@@ -1419,6 +1419,14 @@ static u32 tick_verify_npcs(void) {
  * ============================================================================ */
 static int g_np_city_frames = 0;
 static int g_np_seen_peers = 0;
+static int g_np_picto_sent = 0;
+extern u8    DAT_0211a984[];
+extern u8    DAT_020fc084[];
+extern void  FUN_020a5000(int);
+extern void  FUN_020a521c(void);
+extern void *FUN_020a5240(void);
+extern void  FUN_020a5cdc(void *);
+extern int   FUN_020a9830(void *);
 
 static u32 tick_verify_netplay(int is_host) {
     int gs = get_cur_gs();
@@ -1499,16 +1507,44 @@ static u32 tick_verify_netplay(int is_host) {
         int peers = FUN_0207315c();
         int mode = (int)(s8)DAT_0211a210[4];
         if (peers >= 2 && mode == 2) g_np_seen_peers = 1;
-        int target_frames = is_host ? 260 : 100;
+        int target_frames = is_host ? 260 : 220;
         g_np_city_frames++;
+        /* Live E2E Pictochat test: Host opens Visual Chat, draws, sends via patched button table callback, switches to Log, closes */
+        if (is_host && g_np_seen_peers) {
+            if (g_np_city_frames == 30) {
+                FUN_020a5000(0);
+            } else if (g_np_city_frames >= 45 && !g_np_picto_sent) {
+                u8 *vc = *(u8 **)(DAT_0211a984 + 4);
+                if (vc) {
+                    /* Draw a horizontal stroke on the 128x48 Visual Chat canvas */
+                    for (int px = 20; px < 100; px++) {
+                        vc[0xf8 + 20 * 128 + px] = 1;
+                        vc[0xf8 + 21 * 128 + px] = 1;
+                    }
+                    FUN_020a5cdc(vc);
+                    /* Invoke Send button [1] directly through the ROM button descriptor table (0x020fc084) */
+                    void (*send_cb)(void) = *(void (**)(void))(DAT_020fc084 + 1 * 20 + 16);
+                    if (send_cb) send_cb();
+                    g_np_picto_sent = 1;
+                    vlog("[VERIFY] Netplay Host sent Pictochat via 0x020fc084[1]!");
+                }
+            } else if (g_np_city_frames == 100) {
+                /* Switch to Chat Log via button [9] */
+                void (*log_cb)(void) = *(void (**)(void))(DAT_020fc084 + 9 * 20 + 16);
+                if (log_cb) log_cb();
+            } else if (g_np_city_frames == 140) {
+                FUN_020a521c();
+            }
+        }
         if (g_np_city_frames >= target_frames) {
-            if (!g_np_seen_peers || mode != 2) {
-                vlogf_iii("[VERIFY FAIL] Netplay City sync failed (is_host=%d mode=%d peers=%d)",
-                          is_host, mode, peers);
+            int chat_log_cnt = FUN_020a5240() ? FUN_020a9830(FUN_020a5240()) : 0;
+            if (!g_np_seen_peers || mode != 2 || chat_log_cnt < 1) {
+                vlogf_iii("[VERIFY FAIL] Netplay City/Pictochat sync failed (is_host=%d peers=%d chat_log=%d)",
+                          is_host, peers, chat_log_cnt);
                 return VERIFY_DONE_FAIL;
             }
-            vlogf_iii("[VERIFY PASS] NETPLAY SYNCED IN DAIRON CITY (is_host=%d mode=%d peers=%d)!",
-                      is_host ? 1 : 0, mode, peers);
+            vlogf_iii("[VERIFY PASS] NETPLAY + PICTOCHAT SYNCED IN DAIRON CITY (is_host=%d peers=%d chat_log=%d)!",
+                      is_host ? 1 : 0, peers, chat_log_cnt);
             return VERIFY_DONE_PASS;
         }
         /* Walk around to exercise live position sync packets between Host and Guest! */
