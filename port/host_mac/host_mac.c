@@ -1082,8 +1082,8 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
         if (scene_mode == PSZ_SCENE_QUEST_COUNTER) {
             /* Guild Quest Counter (GS 8 Mode 0): Clean 2-column layout with ZERO overlap:
              *   - Right (47.5..98.5% X, 4..91% Y): Full 4:3 Quest Counter Menu (eng0 cutout)
-             *   - Left  (1.5..46.0% X, 10..88% Y): Intact auto-cropped Area / Quest / Member Card (eng1 fg),
-             *     leaving the Clerk cleanly visible on the left whenever no card is open! */
+             *   - Left  (1.5..46.0% X, bottom-aligned 45..96.5% Y): Intact auto-cropped Area / Quest / Member Card
+             *     (eng1 fg), kept low near the bottom edge so the Clerk's face stays cleanly visible above it! */
             {
                 int box_x0 = (hd_w * 475) / 1000, box_x1 = (hd_w * 985) / 1000;
                 int box_y0 = (hd_h * 40)  / 1000, box_y1 = (hd_h * 910) / 1000;
@@ -1130,13 +1130,13 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
                     int sy1 = (maxy + 2 <= 166) ? (maxy + 2) : 166;
                     int sw = sx1 - sx0 + 1, sh = sy1 - sy0 + 1;
                     int box_x0 = (hd_w * 15)  / 1000, box_x1 = (hd_w * 460) / 1000;
-                    int box_y0 = (hd_h * 100) / 1000, box_y1 = (hd_h * 880) / 1000;
+                    int box_y0 = (hd_h * 450) / 1000, box_y1 = (hd_h * 965) / 1000;
                     int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
                     if (bw_box > 16 && bh_box > 16) {
                         int aw = bw_box, ah = (aw * sh) / sw;
                         if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
                         int ax0 = box_x0 + (bw_box - aw) / 2;
-                        int ay0 = box_y0 + (bh_box - ah) / 2;
+                        int ay0 = box_y1 - ah;
                         for (int dy = 0; dy < ah; dy++) {
                             int hy = ay0 + dy;
                             if (hy < 0 || hy >= hd_h) continue;
