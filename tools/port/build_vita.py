@@ -180,7 +180,7 @@ def main():
     all_units = game_units + host_units
 
     common_flags = [
-        "-mcpu=cortex-a9", "-mfpu=neon", "-mfloat-abi=softfp", "-mthumb",
+        "-mcpu=cortex-a9", "-mfpu=neon", "-mthumb",
         "-DWASM_RT_USE_MMAP=0",
         "-DWASM_RT_MEMCHECK_BOUNDS_CHECK=1",
         "-DWASM_RT_NONCONFORMING_ALLOW_OOB_READ_ELIMINATION=1",
@@ -223,7 +223,7 @@ def main():
     objs = [str(co) for _, _, co, _ in res]
     t_link = time.time()
     run([
-        cc, "-Wl,-q", "-mcpu=cortex-a9", "-mfpu=neon", "-mfloat-abi=softfp", "-mthumb",
+        cc, "-Wl,-q", "-mcpu=cortex-a9", "-mfpu=neon", "-mthumb",
         *objs,
         "-lSceGxm_stub",
         "-lSceDisplay_stub",
