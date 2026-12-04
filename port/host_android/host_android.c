@@ -752,12 +752,12 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
                     int sy1 = (maxy + 2 <= 166) ? (maxy + 2) : 166;
                     int sw = sx1 - sx0 + 1, sh = sy1 - sy0 + 1;
                     int box_x0 = (hd_w * 15)  / 1000, box_x1 = (hd_w * 460) / 1000;
-                    int box_y0 = (hd_h * 100) / 1000, box_y1 = (hd_h * 880) / 1000;
+                    int box_y0 = (hd_h * 450) / 1000, box_y1 = (hd_h * 965) / 1000;
                     int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
                     if (bw_box > 16 && bh_box > 16) {
                         int aw = bw_box, ah = (aw * sh) / sw;
                         if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
-                        int ax0 = box_x0 + (bw_box - aw) / 2, ay0 = box_y0 + (bh_box - ah) / 2;
+                        int ax0 = box_x0 + (bw_box - aw) / 2, ay0 = box_y1 - ah;
                         for (int dy = 0; dy < ah; dy++) {
                             int hy = ay0 + dy;
                             if (hy < 0 || hy >= hd_h) continue;

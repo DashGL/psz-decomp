@@ -1513,11 +1513,11 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
                     int sy1 = (maxy + 2 <= 166) ? (maxy + 2) : 166;
                     int sw = sx1 - sx0 + 1, sh = sy1 - sy0 + 1;
                     int bx0 = (VITA_W * 15)  / 1000, bx1 = (VITA_W * 460) / 1000;
-                    int by0 = (VITA_H * 100) / 1000, by1 = (VITA_H * 880) / 1000;
+                    int by0 = (VITA_H * 450) / 1000, by1 = (VITA_H * 945) / 1000;
                     int bw = bx1 - bx0, bh = by1 - by0;
                     int aw = bw, ah = (aw * sh) / sw;
                     if (ah > bh) { ah = bh; aw = (ah * sw) / sh; }
-                    int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+                    int ax0 = bx0 + (bw - aw) / 2, ay0 = by1 - ah;
                     gxm_blit_256(&g_gxm.shop_f_tex[slot], 1, sx0, sy0, sw, sh, ax0, ay0, aw, ah);
                 }
             }
