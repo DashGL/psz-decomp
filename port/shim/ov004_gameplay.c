@@ -975,10 +975,14 @@ void FUN_overlay_4__0211ec84(void *self) {
         }
     }
     if (FUN_020bbf6c(4) && DAT_02108d04 && !FUN_0203ae60(DAT_02108d04) &&
-        FUN_020c4848() && !FUN_020c2e38() && (s32)DAT_overlay_4__02192cc4[1] >= 20) {
+        FUN_020c4848() && !FUN_020c2e38()) {
         u8 *hud = (u8 *)FUN_02072af0();
         u32 mode = hud ? *(u32 *)(hud + 8) : 0;
-        if (mode == 10) {
+        if (mode == 0) {
+            /* SELECT toggles live translucent Field Grid Map overlay without pausing gameplay! */
+            extern void psz_toggle_field_map_overlay(void);
+            psz_toggle_field_map_overlay();
+        } else if (mode == 10 && (s32)DAT_overlay_4__02192cc4[1] >= 20) {
             FUN_020a5000(0);
             DAT_overlay_4__02192cc4[1] = 0;
         }

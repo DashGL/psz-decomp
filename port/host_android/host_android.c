@@ -21,6 +21,7 @@
 #include "psz_gx3d.h"
 #include "psz_audio.h"
 #include "psz_frontend_state.h"
+#include "psz_field_map.h"
 
 #define LOG_TAG "PSZ"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  LOG_TAG, __VA_ARGS__)
@@ -53,6 +54,7 @@ struct w2c_env {
     uint32_t tmp_behind[DS_W * DS_H];
     uint32_t tmp_front[DS_W * DS_H];
     PszFrontendUiState cur_fe;
+    PszFieldMapState   cur_fmap;
     uint32_t arm9_ptr;
     int single_mode;
     int single_swapped;
@@ -1039,6 +1041,11 @@ static void pump_input_and_render(struct w2c_env *env) {
         if (fe_ptr && (size_t)fe_ptr + sizeof(env->cur_fe) <= m->size) {
             memcpy(&env->cur_fe, m->data + fe_ptr, sizeof(env->cur_fe));
         }
+        memset(&env->cur_fmap, 0, sizeof(env->cur_fmap));
+        u32 fm_ptr = w2c_psz__game_psz_port_query_field_map(env->game);
+        if (fm_ptr && (size_t)fm_ptr + sizeof(env->cur_fmap) <= m->size) {
+            memcpy(&env->cur_fmap, m->data + fm_ptr, sizeof(env->cur_fmap));
+        }
     }
     if (env->cur_fe.gs < 0 && env->arm9_ptr && (size_t)env->arm9_ptr + 0x101dfcu <= m->size) {
         uint32_t gsm = rd32(m->data, env->arm9_ptr + 0x101df8u);
@@ -1669,6 +1676,29 @@ Java_com_dashgl_psz_MainActivity_nativeGetFrontendUi(JNIEnv *jenv, jobject thiz,
     memcpy(names + 32, fe->slots[1].name, 16);
     memcpy(names + 48, fe->slots[2].name, 16);
     (*jenv)->SetByteArrayRegion(jenv, jOutNames, 0, 64, names);
+    return 1;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dashgl_psz_MainActivity_nativeGetFieldMap(JNIEnv *jenv, jobject thiz, jintArray jOutHdr, jbyteArray jOutRooms) {
+    (void)thiz;
+    if (!g_booted || !jOutHdr || !jOutRooms) return 0;
+    const PszFieldMapState *fm = &g_env.cur_fmap;
+    if (!fm->visible) return 0;
+    if ((*jenv)->GetArrayLength(jenv, jOutHdr) < 10 || (*jenv)->GetArrayLength(jenv, jOutRooms) < PSZ_MAP_MAX_ROOMS * 8) return 0;
+    jint h[10] = {
+        fm->visible, fm->is_grid, fm->room_count,
+        fm->cur_col, fm->cur_row,
+        fm->min_col, fm->max_col, fm->min_row, fm->max_row,
+        fm->player_yaw
+    };
+    (*jenv)->SetIntArrayRegion(jenv, jOutHdr, 0, 10, h);
+    int n = fm->room_count;
+    if (n < 0) n = 0;
+    if (n > PSZ_MAP_MAX_ROOMS) n = PSZ_MAP_MAX_ROOMS;
+    if (n > 0) {
+        (*jenv)->SetByteArrayRegion(jenv, jOutRooms, 0, n * 8, (const jbyte *)fm->rooms);
+    }
     return 1;
 }
 

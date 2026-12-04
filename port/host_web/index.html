@@ -1727,10 +1727,157 @@
         : ["Y", "B", "A"];
       return `
         <div class="psz-hud-shelf"><span>${escHtml(pname)}</span><span class="mst">${fe.play_meseta.toLocaleString()} MST</span></div>
-        <div class="psz-hud-menu-hint">START: MENU</div>
+        <div class="psz-hud-menu-hint">START: MENU &nbsp;·&nbsp; SELECT: MAP</div>
         <div class="psz-hud-btn-tag${clsP2}" style="left:716px;top:472px">${slotBtns[0]}</div>
         <div class="psz-hud-btn-tag${clsP2}" style="left:782px;top:502px">${slotBtns[1]}</div>
         <div class="psz-hud-btn-tag${clsP2}" style="left:846px;top:472px">${slotBtns[2]}</div>`;
+    }
+    function readFieldMap() {
+      if (!wasmInst || !wasmInst.exports.psz_web_field_map_ptr) return null;
+      const ptr = wasmInst.exports.psz_web_field_map_ptr();
+      if (!ptr) return null;
+      const dv = new DataView(wasmInst.exports.memory.buffer, ptr, 328);
+      const visible = dv.getInt32(0, true);
+      if (!visible) return null;
+      const is_grid    = dv.getInt32(4, true);
+      const room_count = Math.max(0, Math.min(36, dv.getInt32(8, true)));
+      const cur_col    = dv.getInt32(12, true);
+      const cur_row    = dv.getInt32(16, true);
+      const min_col    = dv.getInt32(20, true);
+      const max_col    = dv.getInt32(24, true);
+      const min_row    = dv.getInt32(28, true);
+      const max_row    = dv.getInt32(32, true);
+      const player_yaw = dv.getInt32(36, true);
+      const rooms = [];
+      for (let i = 0; i < room_count; i++) {
+        const o = 40 + i * 8;
+        rooms.push({
+          col:        dv.getInt8(o),
+          row:        dv.getInt8(o + 1),
+          flags:      dv.getUint8(o + 2),
+          doors:      dv.getUint8(o + 3),
+          arrow_dir:  dv.getUint8(o + 4),
+          party_mask: dv.getUint8(o + 5),
+        });
+      }
+      return { visible, is_grid, room_count, cur_col, cur_row, min_col, max_col, min_row, max_row, player_yaw, rooms };
+    }
+    function drawFieldMapOverlay(ctx, w, h, fm) {
+      if (!fm || !fm.visible) return;
+      const cols = Math.max(1, fm.is_grid ? (fm.max_col - fm.min_col + 1) : 1);
+      const rows = Math.max(1, fm.is_grid ? (fm.max_row - fm.min_row + 1) : 1);
+      const maxPw = Math.floor(w * 0.52);
+      const maxPh = Math.floor(h * 0.66);
+      const padX  = Math.max(10, Math.floor((w * 18) / 960));
+      const hdrH  = Math.max(18, Math.floor((h * 26) / 544));
+      const ftrH  = Math.max(14, Math.floor((h * 18) / 544));
+      let cell    = Math.max(16, Math.floor((h * 42) / 544));
+      let gap     = Math.max(4, Math.floor(cell * 0.24));
+      while (cell > 12) {
+        const gw = cols * cell + (cols - 1) * gap + padX * 2;
+        const gh = rows * cell + (rows - 1) * gap + hdrH + ftrH + padX;
+        if (gw <= maxPw && gh <= maxPh) break;
+        cell -= 2;
+        gap = Math.max(3, Math.floor(cell * 0.24));
+      }
+      const gridW = cols * cell + (cols - 1) * gap;
+      const gridH = rows * cell + (rows - 1) * gap;
+      const pw = Math.max(Math.floor((w * 210) / 960), gridW + padX * 2);
+      const ph = gridH + hdrH + ftrH + padX;
+      const px = Math.floor((w - pw) / 2);
+      const py = Math.floor((h - ph) / 2);
+      const gx0 = px + Math.floor((pw - gridW) / 2);
+      const gy0 = py + hdrH + Math.floor(padX / 2);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 20, 44, 0.52)";
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = "rgba(110, 205, 255, 0.72)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
+      ctx.fillStyle = "rgba(18, 44, 86, 0.62)";
+      ctx.fillRect(px + 1, py + 1, pw - 2, hdrH);
+
+      const fontSz = Math.max(9, Math.floor((h * 12) / 544));
+      ctx.font = `700 ${fontSz}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(224, 244, 255, 0.95)";
+      ctx.textAlign = "left";
+      ctx.fillText(fm.is_grid ? "AREA MAP" : "SINGLE ZONE", px + 10, py + 1 + hdrH / 2);
+      ctx.font = `600 ${Math.max(8, fontSz - 2)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillStyle = "rgba(178, 222, 255, 0.88)";
+      ctx.textAlign = "right";
+      ctx.fillText("SELECT: HIDE", px + pw - 10, py + ph - ftrH / 2);
+
+      const partyCols = ["#ffffff", "#ff78b8", "#ffe45e", "#5cff8d"];
+      for (const rm of fm.rooms) {
+        const rx = gx0 + (rm.col - fm.min_col) * (cell + gap);
+        const ry = gy0 + (rm.row - fm.min_row) * (cell + gap);
+        const isCur = (rm.flags & 0x01) !== 0;
+
+        ctx.fillStyle = isCur ? "rgba(64, 184, 255, 0.74)" : "rgba(34, 108, 184, 0.52)";
+        ctx.fillRect(rx, ry, cell, cell);
+        ctx.strokeStyle = isCur ? "rgba(235, 250, 255, 0.96)" : "rgba(120, 214, 255, 0.82)";
+        ctx.lineWidth = isCur ? 2 : 1.25;
+        ctx.strokeRect(rx + 0.5, ry + 0.5, cell - 1, cell - 1);
+
+        // Doors (N=0, E=1, S=2, W=3)
+        const dw = Math.max(4, Math.floor(cell * 0.30));
+        const dh = Math.max(3, Math.floor(gap / 2) + 2);
+        for (let d = 0; d < 4; d++) {
+          const ds = (rm.doors >> (d * 2)) & 3;
+          if (ds === 0) continue;
+          ctx.fillStyle = ds === 1 ? "rgba(72, 245, 168, 0.92)"
+                        : ds === 2 ? "rgba(255, 76, 92, 0.95)"
+                        : "rgba(255, 210, 76, 0.95)";
+          if (d === 0)      ctx.fillRect(rx + (cell - dw) / 2, ry - dh + 1, dw, dh);
+          else if (d === 1) ctx.fillRect(rx + cell - 1, ry + (cell - dw) / 2, dh, dw);
+          else if (d === 2) ctx.fillRect(rx + (cell - dw) / 2, ry + cell - 1, dw, dh);
+          else              ctx.fillRect(rx - dh + 1, ry + (cell - dw) / 2, dh, dw);
+        }
+
+        // Warp / Boss / Exit / Heal markers
+        const mk = Math.max(4, Math.floor(cell * 0.26));
+        if (rm.flags & 0x02) {
+          ctx.fillStyle = "rgba(255, 186, 66, 0.96)";
+          ctx.fillRect(rx + cell - mk - 3, ry + 3, mk, mk);
+        }
+        if (rm.flags & 0x04) {
+          ctx.strokeStyle = "rgba(88, 255, 178, 0.95)";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(rx + 3, ry + 3, mk, mk);
+        }
+        if (rm.flags & 0x18) {
+          ctx.fillStyle = (rm.flags & 0x08) ? "rgba(255, 118, 56, 0.98)" : "rgba(96, 242, 255, 0.96)";
+          const aw = mk + 2;
+          if (rm.arrow_dir === 0)      ctx.fillRect(rx + (cell - aw) / 2, ry + 2, aw, 4);
+          else if (rm.arrow_dir === 1) ctx.fillRect(rx + cell - 6, ry + (cell - aw) / 2, 4, aw);
+          else if (rm.arrow_dir === 2) ctx.fillRect(rx + (cell - aw) / 2, ry + cell - 6, aw, 4);
+          else                         ctx.fillRect(rx + 2, ry + (cell - aw) / 2, 4, aw);
+        }
+        if (rm.flags & 0x20) {
+          ctx.fillStyle = "rgba(96, 255, 148, 0.95)";
+          ctx.fillRect(rx + 3, ry + cell - mk - 2, mk, mk);
+        }
+
+        const dot = Math.max(4, Math.floor(cell * 0.20));
+        if (isCur) {
+          const cx = rx + cell / 2, cy = ry + cell / 2;
+          const rad = (fm.player_yaw & 0xffff) * (Math.PI * 2 / 65536);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(cx - dot / 2, cy - dot / 2, dot, dot);
+          ctx.fillStyle = "#ffe85c";
+          ctx.fillRect(cx + Math.sin(rad) * (dot + 2) - 2, cy - Math.cos(rad) * (dot + 2) - 2, 4, 4);
+        }
+        let pslot = 0;
+        for (let p = 1; p < 4; p++) {
+          if (!(rm.party_mask & (1 << p))) continue;
+          ctx.fillStyle = partyCols[p];
+          ctx.fillRect(rx + 4 + pslot * (dot + 2), ry + cell - dot - 3, dot, dot);
+          pslot++;
+        }
+      }
+      ctx.restore();
     }
     function blitNativeHudCanvas() {
       hudSrcCtx.putImageData(eng1AlphaImg, 0, 0);
@@ -1742,6 +1889,8 @@
       hudCtx.drawImage(hudSrcCanvas, 128, 98, 91, 94, 960 - 136 - 12, 10, 136, 141);
       // Bottom-Right: Official PSZ 3-Slot Octagonal Action Palette + R tab (128x58 @ 2x -> 256x116)
       hudCtx.drawImage(hudSrcCanvas, 128, 2, 128, 58, 960 - 256 - 12, 544 - 116 - 12, 256, 116);
+      const fm = readFieldMap();
+      if (fm) drawFieldMapOverlay(hudCtx, 960, 544, fm);
     }
     function blitStartSubmenuCanvas(hudId) {
       hudSrcCtx.putImageData(eng1AlphaImg, 0, 0);
@@ -2335,6 +2484,8 @@
       cMain.classList.toggle("pixelated", resScale === 1);
       cSub.classList.remove("pixelated");
       ctxMain.putImageData(isV0 ? eng0ImgV0 : eng0Img, 0, 0);
+      const fmDual = readFieldMap();
+      if (fmDual) drawFieldMapOverlay(ctxMain, w0, h0, fmDual);
       ctxSub.putImageData(isV0 ? eng1ImgV0 : eng1Img, 0, 0);
     }
 

@@ -40,6 +40,7 @@
 void psz_vita_log(const char *msg);
 #define PSZ_VWS_LOG(msg) psz_vita_log(msg)
 #include "vita_ws.h"
+#include "psz_field_map.h"
 
 #define VITA_W      960
 #define VITA_H      544
@@ -110,6 +111,7 @@ static uint32_t g_arm9_ptr  = 0u;
 static int32_t  g_gamestate = -1;
 static int      g_pso_info_page = 0;
 static PszFrontendUiState g_fe;
+static PszFieldMapState   g_fmap;
 
 static uint64_t  g_last_present_us = 0;
 static uint32_t  g_render_us_avg   = 0;
@@ -1606,6 +1608,108 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
         fb_fill_rect(fb, 174, 9, sw, 16, 24, 42, 72, 226);
         fb_draw_rect(fb, 174, 9, sw, 16, 132, 188, 232, 200);
         fb_draw_text(fb, 181, 14, 1, 240, 248, 255, 255, shelf);
+
+        /* Live non-blocking PSO Field Grid Map overlay (toggled via SELECT during gameplay) */
+        if (g_fmap.visible) {
+            int cols = g_fmap.is_grid ? (g_fmap.max_col - g_fmap.min_col + 1) : 1;
+            int rows = g_fmap.is_grid ? (g_fmap.max_row - g_fmap.min_row + 1) : 1;
+            if (cols < 1) cols = 1;
+            if (rows < 1) rows = 1;
+            int pad_x = 18, hdr_h = 24, ftr_h = 18;
+            int cell = 42, gap = 10;
+            while (cell > 16) {
+                int gw = cols * cell + (cols - 1) * gap + pad_x * 2;
+                int gh = rows * cell + (rows - 1) * gap + hdr_h + ftr_h + pad_x;
+                if (gw <= 490 && gh <= 350) break;
+                cell -= 2;
+                gap = (cell * 24) / 100; if (gap < 4) gap = 4;
+            }
+            int grid_w = cols * cell + (cols - 1) * gap;
+            int grid_h = rows * cell + (rows - 1) * gap;
+            int pw = grid_w + pad_x * 2;
+            if (pw < 210) pw = 210;
+            int ph = grid_h + hdr_h + ftr_h + pad_x;
+            int px = (VITA_W - pw) / 2;
+            int py = (VITA_H - ph) / 2;
+            int gx0 = px + (pw - grid_w) / 2;
+            int gy0 = py + hdr_h + pad_x / 2;
+
+            fb_fill_rect(fb, px, py, pw, ph, 8, 20, 44, 135);
+            fb_draw_rect(fb, px, py, pw, ph, 110, 205, 255, 185);
+            fb_fill_rect(fb, px + 1, py + 1, pw - 2, hdr_h, 18, 44, 86, 165);
+            const char *mtitle = g_fmap.is_grid ? "AREA MAP" : "SINGLE ZONE";
+            fb_draw_text(fb, px + 10, py + 8, 1, 224, 244, 255, 250, mtitle);
+            const char *mhint = "SELECT: HIDE";
+            fb_draw_text(fb, px + pw - fb_text_width(mhint, 1) - 10, py + ph - ftr_h + 5, 1,
+                         178, 222, 255, 225, mhint);
+
+            static const uint8_t kPCol[4][3] = {
+                { 255, 255, 255 }, { 255, 120, 184 }, { 255, 228, 94 }, { 92, 255, 141 }
+            };
+            for (int ri = 0; ri < g_fmap.room_count && ri < PSZ_MAP_MAX_ROOMS; ri++) {
+                const PszMapRoom *rm = &g_fmap.rooms[ri];
+                int rx = gx0 + (rm->col - g_fmap.min_col) * (cell + gap);
+                int ry = gy0 + (rm->row - g_fmap.min_row) * (cell + gap);
+                int is_cur = (rm->flags & PSZ_MAP_FLAG_CURRENT) != 0;
+                if (is_cur) {
+                    fb_fill_rect(fb, rx, ry, cell, cell, 64, 184, 255, 190);
+                    fb_draw_rect(fb, rx, ry, cell, cell, 235, 250, 255, 250);
+                    if (cell >= 16) fb_draw_rect(fb, rx + 1, ry + 1, cell - 2, cell - 2, 160, 235, 255, 220);
+                } else {
+                    fb_fill_rect(fb, rx, ry, cell, cell, 34, 108, 184, 138);
+                    fb_draw_rect(fb, rx, ry, cell, cell, 120, 214, 255, 210);
+                }
+                int dw = (cell * 30) / 100; if (dw < 4) dw = 4;
+                int dh = gap / 2 + 2;       if (dh < 3) dh = 3;
+                for (int d = 0; d < 4; d++) {
+                    uint8_t ds = (rm->doors >> (d * 2)) & 3u;
+                    if (ds == PSZ_MAP_DOOR_NONE) continue;
+                    uint8_t cr = 72, cg = 245, cb = 168;
+                    if (ds == PSZ_MAP_DOOR_LOCKED) { cr = 255; cg = 76;  cb = 92; }
+                    else if (ds == PSZ_MAP_DOOR_KEY) { cr = 255; cg = 210; cb = 76; }
+                    if (d == 0)      fb_fill_rect(fb, rx + (cell - dw) / 2, ry - dh + 1, dw, dh, cr, cg, cb, 235);
+                    else if (d == 1) fb_fill_rect(fb, rx + cell - 1, ry + (cell - dw) / 2, dh, dw, cr, cg, cb, 235);
+                    else if (d == 2) fb_fill_rect(fb, rx + (cell - dw) / 2, ry + cell - 1, dw, dh, cr, cg, cb, 235);
+                    else             fb_fill_rect(fb, rx - dh + 1, ry + (cell - dw) / 2, dh, dw, cr, cg, cb, 235);
+                }
+                int mk = (cell * 26) / 100; if (mk < 4) mk = 4;
+                if (rm->flags & PSZ_MAP_FLAG_WARP_NEXT) {
+                    fb_fill_rect(fb, rx + cell - mk - 3, ry + 3, mk, mk, 255, 186, 66, 245);
+                }
+                if (rm->flags & PSZ_MAP_FLAG_WARP_BACK) {
+                    fb_draw_rect(fb, rx + 3, ry + 3, mk, mk, 88, 255, 178, 240);
+                }
+                if (rm->flags & (PSZ_MAP_FLAG_ARROW_BOSS | PSZ_MAP_FLAG_ARROW_EXIT)) {
+                    uint8_t cr = (rm->flags & PSZ_MAP_FLAG_ARROW_BOSS) ? 255 : 96;
+                    uint8_t cg = (rm->flags & PSZ_MAP_FLAG_ARROW_BOSS) ? 118 : 242;
+                    uint8_t cb = (rm->flags & PSZ_MAP_FLAG_ARROW_BOSS) ? 56  : 255;
+                    int aw = mk + 2;
+                    if (rm->arrow_dir == 0)      fb_fill_rect(fb, rx + (cell - aw) / 2, ry + 2, aw, 4, cr, cg, cb, 250);
+                    else if (rm->arrow_dir == 1) fb_fill_rect(fb, rx + cell - 6, ry + (cell - aw) / 2, 4, aw, cr, cg, cb, 250);
+                    else if (rm->arrow_dir == 2) fb_fill_rect(fb, rx + (cell - aw) / 2, ry + cell - 6, aw, 4, cr, cg, cb, 250);
+                    else                         fb_fill_rect(fb, rx + 2, ry + (cell - aw) / 2, 4, aw, cr, cg, cb, 250);
+                }
+                if (rm->flags & PSZ_MAP_FLAG_STATE_HEAL) {
+                    fb_fill_rect(fb, rx + 3, ry + cell - mk - 2, mk, mk, 96, 255, 148, 240);
+                }
+                int dot = (cell * 20) / 100; if (dot < 4) dot = 4;
+                if (is_cur) {
+                    int cx = rx + cell / 2, cy = ry + cell / 2;
+                    fb_fill_rect(fb, cx - dot / 2, cy - dot / 2, dot, dot, 255, 255, 255, 255);
+                    float rad = (float)(g_fmap.player_yaw & 0xffff) * (6.2831853f / 65536.0f);
+                    int fx = cx + (int)(sinf(rad) * (float)(dot + 2));
+                    int fy = cy - (int)(cosf(rad) * (float)(dot + 2));
+                    fb_fill_rect(fb, fx - 2, fy - 2, 4, 4, 255, 232, 92, 255);
+                }
+                int pslot = 0;
+                for (int p = 1; p < 4; p++) {
+                    if (!(rm->party_mask & (1u << p))) continue;
+                    fb_fill_rect(fb, rx + 4 + pslot * (dot + 2), ry + cell - dot - 3, dot, dot,
+                                 kPCol[p][0], kPCol[p][1], kPCol[p][2], 250);
+                    pslot++;
+                }
+            }
+        }
     }
 }
 
@@ -1622,18 +1726,33 @@ static void poll_vita_input(struct w2c_env *env) {
     g_prev_btns = b;
     g_single_swapped = 0u; /* PS Vita is strictly Single-Screen mode! */
 
-    /* System hotkeys: SELECT+START quits, SELECT+UP toggles FPS counter */
+    /* System hotkeys: SELECT+START quits, SELECT+UP toggles FPS counter.
+     * Track solo SELECT taps (released without combo) so SELECT cleanly toggles the Field Grid Map! */
+    static int s_sel_held = 0;
+    static int s_sel_combo = 0;
+    static int s_sel_pulse_frames = 0;
     if ((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_START)) {
+        s_sel_combo = 1;
         g_running = 0;
         return;
     }
     if (((b & SCE_CTRL_SELECT) && (newly & SCE_CTRL_UP)) ||
         ((b & SCE_CTRL_UP) && (newly & SCE_CTRL_SELECT))) {
+        s_sel_combo = 1;
         g_show_fps = !g_show_fps;
         vita_cfg_save();
         snprintf(g_toast_msg, sizeof(g_toast_msg), "FPS COUNTER: %s", g_show_fps ? "SHOW" : "HIDE");
         g_toast_frames = 45;
         return;
+    }
+    if (b & SCE_CTRL_SELECT) {
+        if (!s_sel_held) { s_sel_held = 1; s_sel_combo = 0; }
+    } else {
+        if (s_sel_held && !s_sel_combo) {
+            s_sel_pulse_frames = 2;
+        }
+        s_sel_held = 0;
+        s_sel_combo = 0;
     }
 
     /* Native PS Vita Options menu (GS 10): 3 rows (Accept/Cancel X<->O, FPS Counter, Return) */
@@ -1878,6 +1997,10 @@ static void poll_vita_input(struct w2c_env *env) {
     uint32_t btn_b = (g_swap_xo && !g_autotest_active) ? SCE_CTRL_CROSS  : SCE_CTRL_CIRCLE;
     if (b & btn_a)             ki  &= ~(1u << 0);  /* DS A (Accept) */
     if (b & btn_b)             ki  &= ~(1u << 1);  /* DS B (Cancel) */
+    if (s_sel_pulse_frames > 0) {
+        s_sel_pulse_frames--;
+        ki &= ~(1u << 2);  /* DS SELECT (Field Grid Map toggle, combo-safe) */
+    }
     if (b & SCE_CTRL_START)    ki  &= ~(1u << 3);  /* START */
     if (b & SCE_CTRL_RIGHT)    ki  &= ~(1u << 4);
     if (b & SCE_CTRL_LEFT)     ki  &= ~(1u << 5);
@@ -1997,6 +2120,12 @@ static void present_vita_frame_ex(struct w2c_env *env, int is_midpoint) {
             g_fe.gs = -1;
         }
         g_gamestate = g_fe.gs;
+        u32 fm_ptr = w2c_psz__game_psz_port_query_field_map(env->game);
+        if (fm_ptr && (uint64_t)fm_ptr + sizeof(PszFieldMapState) <= m->size) {
+            memcpy(&g_fmap, m->data + fm_ptr, sizeof(PszFieldMapState));
+        } else {
+            memset(&g_fmap, 0, sizeof(g_fmap));
+        }
     }
 
     int scene_mode = psz_select_single_scene_mode(1, g_single_swapped != 0u, g_fe.gs, g_fe.page_id);
