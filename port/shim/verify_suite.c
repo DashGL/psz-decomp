@@ -1252,6 +1252,12 @@ static u32 tick_verify_charcreate_all(void) {
 /* ============================================================================
  * SUITE 10: SAVE RELOAD CHECK (Verify freshly created .sav reloads cleanly!)
  * ============================================================================ */
+static int g_bc_map_phase = 0;
+static int g_bc_map_timer = 0;
+static s32 g_bc_start_x = 0;
+static s32 g_bc_start_z = 0;
+extern u32 psz_port_query_field_map(void);
+
 static u32 tick_verify_bootcheck(void) {
     int gs = get_cur_gs();
     if (gs == 9) {
@@ -1266,9 +1272,56 @@ static u32 tick_verify_bootcheck(void) {
         vlog("[VERIFY FAIL] bootcheck reached City but save slot 0 reported invalid!");
         return VERIFY_DONE_FAIL;
     }
-    vlogf_ii("[VERIFY PASS] BOOTCHECK COMPLETE: persisted save reloaded directly into Dairon City (boot_frames=%d, valid=%d)!",
-             g_boot_timer, valid);
-    return VERIFY_DONE_PASS;
+    /* Verify SELECT toggles live non-blocking Field Map overlay while gameplay keeps running */
+    g_bc_map_timer++;
+    s32 *fm = (s32 *)(unsigned long)psz_port_query_field_map();
+    if (g_bc_map_phase == 0) {
+        if (g_bc_map_timer == 5) return (1u << 2); /* Press SELECT */
+        if (g_bc_map_timer >= 12) {
+            if (!fm || fm[0] != 1 || fm[2] < 1) {
+                vlogf_ii("[VERIFY FAIL] SELECT did not enable Field Map overlay (vis=%d rooms=%d)",
+                         fm ? fm[0] : -1, fm ? fm[2] : -1);
+                return VERIFY_DONE_FAIL;
+            }
+            u8 *pl = (u8 *)DAT_02108d04;
+            g_bc_start_x = pl ? *(s32 *)(pl + 0x9c) : 0;
+            g_bc_start_z = pl ? *(s32 *)(pl + 0xa4) : 0;
+            g_bc_map_phase = 1;
+            g_bc_map_timer = 0;
+        }
+        return 0u;
+    }
+    if (g_bc_map_phase == 1) {
+        /* Walk while map overlay is open to confirm gameplay is NOT paused! */
+        if (g_bc_map_timer < 25) return BTN_UP;
+        u8 *pl = (u8 *)DAT_02108d04;
+        s32 dx = (pl ? *(s32 *)(pl + 0x9c) : 0) - g_bc_start_x;
+        s32 dz = (pl ? *(s32 *)(pl + 0xa4) : 0) - g_bc_start_z;
+        if (dx < 0) dx = -dx;
+        if (dz < 0) dz = -dz;
+        if (!fm || fm[0] != 1 || (dx + dz) == 0) {
+            vlogf_ii("[VERIFY FAIL] Gameplay stalled while Field Map overlay open (vis=%d moved=%d)",
+                     fm ? fm[0] : -1, dx + dz);
+            return VERIFY_DONE_FAIL;
+        }
+        g_bc_map_phase = 2;
+        g_bc_map_timer = 0;
+        return 0u;
+    }
+    if (g_bc_map_phase == 2) {
+        if (g_bc_map_timer == 3) return (1u << 2); /* Press SELECT again to hide */
+        if (g_bc_map_timer >= 10) {
+            if (!fm || fm[0] != 0) {
+                vlog("[VERIFY FAIL] Second SELECT press did not hide Field Map overlay!");
+                return VERIFY_DONE_FAIL;
+            }
+            vlogf_ii("[VERIFY PASS] BOOTCHECK + LIVE SELECT FIELD MAP OVERLAY PASSED (boot_frames=%d, valid=%d)!",
+                     g_boot_timer, valid);
+            return VERIFY_DONE_PASS;
+        }
+        return 0u;
+    }
+    return 0u;
 }
 
 /* ============================================================================

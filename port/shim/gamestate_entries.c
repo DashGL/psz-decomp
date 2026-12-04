@@ -1348,8 +1348,192 @@ extern void *FUN_overlay_4__0212066c(void);
 extern int   FUN_overlay_4__02121884(void *);
 extern int   FUN_overlay_4__02121abc(void *);
 extern void *DAT_02108d04;
+extern void *DAT_02108c64;
+extern u8   *FUN_020b77e4(void);
+extern u8   *FUN_020b7798(void *, s32);
+extern u8   *FUN_02032ca0(void *, s32);
+extern s32   FUN_02032f00(void *, s32);
+extern s32   FUN_02032f3c(void *, s32, s32);
+extern s32   FUN_02032854(void *);
+extern s32   FUN_02085438(void);
+extern s32   FUN_0208546c(void);
+extern u8   *FUN_0208555c(s32);
+extern u8   *FUN_020856f4(s32);
+extern void  FUN_020c193c(s32, s32, s32, s32, s32);
+
+#include "../host_mac/psz_field_map.h"
 
 static PszFrontendUiState g_psz_frontend_ui;
+static PszFieldMapState   g_psz_field_map;
+static s32                g_psz_field_map_overlay = 0;
+
+void psz_toggle_field_map_overlay(void) {
+    g_psz_field_map_overlay = g_psz_field_map_overlay ? 0 : 1;
+    FUN_020c193c(0, g_psz_field_map_overlay ? 4 : 1, 0, 0, -1);
+}
+
+__attribute__((export_name("psz_port_query_field_map")))
+u32 psz_port_query_field_map(void) {
+    PszFieldMapState *fm = &g_psz_field_map;
+    u8 *gsm = (u8 *)FUN_0200d16c();
+    s32 gs = gsm ? *(s32 *)(gsm + 12) : -1;
+    s32 *hm = (gs == 1) ? (s32 *)FUN_02072af0() : (s32 *)0;
+    s32 hud_id = hm ? hm[2] : -1;
+    int i, j, p;
+
+    if (gs != 1) {
+        g_psz_field_map_overlay = 0;
+    }
+
+    fm->visible = (gs == 1 && hud_id <= 0 && g_psz_field_map_overlay != 0) ? 1 : 0;
+    fm->is_grid = 0;
+    fm->room_count = 0;
+    fm->cur_col = -1;
+    fm->cur_row = -1;
+    fm->min_col = 0;
+    fm->max_col = 0;
+    fm->min_row = 0;
+    fm->max_row = 0;
+    fm->player_yaw = 0;
+
+    if (!fm->visible) {
+        return (u32)(unsigned long)fm;
+    }
+
+    {
+        u8 *mgr = FUN_020b77e4();
+        u8 *stage = (u8 *)DAT_02108c64;
+        s32 party_room[4] = { -1, -1, -1, -1 };
+        u8 active_party_mask = 0u;
+
+        if (DAT_02108d04 && stage) {
+            u16 yaw = *(u16 *)((u8 *)DAT_02108d04 + 0xc0);
+            s32 rrot = FUN_02032854(stage);
+            fm->player_yaw = (s32)((yaw + (u32)rrot) & 0xffffu);
+        }
+        if (FUN_02085438()) {
+            for (p = 0; p < 4; p++) {
+                u8 *actor = FUN_0208555c(p);
+                if (!actor) continue;
+                s32 pid = *(s32 *)(actor + 252);
+                if (pid < 0 || pid >= 4) continue;
+                u8 *pst = FUN_020856f4(pid);
+                if (!pst) continue;
+                party_room[pid] = (s32)(s8)pst[2];
+                active_party_mask |= (u8)(1u << pid);
+            }
+        }
+        if (active_party_mask == 0u) active_party_mask = 1u;
+
+        if (mgr && stage && *(s32 *)(mgr + 8) == 0) {
+            s32 count = (s32)(s8)mgr[0];
+            s32 cur_room_id = (s32)(s8)stage[22];
+            int out_n = 0;
+            fm->is_grid = 1;
+            fm->min_col = 127;
+            fm->max_col = -128;
+            fm->min_row = 127;
+            fm->max_row = -128;
+
+            for (i = 0; i < count && out_n < PSZ_MAP_MAX_ROOMS; i++) {
+                u8 *rec = FUN_020b7798(mgr, i);
+                if (!rec) continue;
+                s32 rid = *(s32 *)rec;
+                u8 *room = FUN_02032ca0(stage, rid);
+                if (!room) continue;
+
+                PszMapRoom *mr = &fm->rooms[out_n];
+                s8 col = (s8)room[46];
+                s8 row = (s8)room[47];
+                u8 flags = 0u;
+                u8 doors = 0u;
+                u8 adir = 0u;
+                u8 pmask = 0u;
+                s32 rstate = FUN_02032f00(stage, rid);
+
+                if (rid == cur_room_id) {
+                    flags |= PSZ_MAP_FLAG_CURRENT;
+                    fm->cur_col = (s32)col;
+                    fm->cur_row = (s32)row;
+                }
+                if (rec[17] & 1u) flags |= PSZ_MAP_FLAG_WARP_NEXT;
+                if (rec[17] & 2u) flags |= PSZ_MAP_FLAG_WARP_BACK;
+                if (rec[17] & 8u) flags |= PSZ_MAP_FLAG_ARROW_BOSS;
+                if (rec[17] & 4u) flags |= PSZ_MAP_FLAG_ARROW_EXIT;
+                if (rstate == 1)  flags |= PSZ_MAP_FLAG_STATE_HEAL;
+                else if (rstate >= 2) flags |= PSZ_MAP_FLAG_STATE_EVENT;
+
+                if (rec[17] & 12u) {
+                    u16 ang = *(u16 *)(rec + 18);
+                    if (ang == 0u) adir = 0u;
+                    else if (ang == 0xc000u) adir = 1u;
+                    else if (ang == 0x8000u) adir = 2u;
+                    else adir = 3u;
+                }
+
+                {
+                    s32 dn = (s32)(s8)rec[16];
+                    for (j = 0; j < dn && j < 4; j++) {
+                        s8 kind = (s8)rec[12 + j];
+                        if (kind == -1) continue;
+                        u16 ang = *(u16 *)(rec + 4 + j * 2);
+                        u32 dir = 0u;
+                        if (ang == 0u) dir = 0u;
+                        else if (ang == 0x4000u) dir = 1u;
+                        else if (ang == 0x8000u) dir = 2u;
+                        else dir = 3u;
+                        s32 ds = FUN_02032f3c(stage, rid, (s32)dir);
+                        u8 code = (ds == 0) ? PSZ_MAP_DOOR_OPEN
+                                : (ds == 1 ? PSZ_MAP_DOOR_LOCKED : PSZ_MAP_DOOR_KEY);
+                        doors = (u8)((doors & ~(3u << (dir * 2u))) | ((u32)code << (dir * 2u)));
+                    }
+                }
+
+                for (p = 0; p < 4; p++) {
+                    if (party_room[p] == rid) pmask |= (u8)(1u << p);
+                }
+
+                mr->col = col;
+                mr->row = row;
+                mr->flags = flags;
+                mr->doors = doors;
+                mr->arrow_dir = adir;
+                mr->party_mask = pmask;
+                mr->pad[0] = 0u;
+                mr->pad[1] = 0u;
+
+                if ((s32)col < fm->min_col) fm->min_col = (s32)col;
+                if ((s32)col > fm->max_col) fm->max_col = (s32)col;
+                if ((s32)row < fm->min_row) fm->min_row = (s32)row;
+                if ((s32)row > fm->max_row) fm->max_row = (s32)row;
+                out_n++;
+            }
+            fm->room_count = out_n;
+            if (out_n == 0) {
+                fm->min_col = fm->max_col = fm->min_row = fm->max_row = 0;
+            }
+        } else {
+            /* Single-room zone (Dairon City, Boss Arena, etc.) */
+            fm->is_grid = 0;
+            fm->room_count = 1;
+            fm->cur_col = 0;
+            fm->cur_row = 0;
+            fm->min_col = 0;
+            fm->max_col = 0;
+            fm->min_row = 0;
+            fm->max_row = 0;
+            fm->rooms[0].col = 0;
+            fm->rooms[0].row = 0;
+            fm->rooms[0].flags = PSZ_MAP_FLAG_CURRENT;
+            fm->rooms[0].doors = 0u;
+            fm->rooms[0].arrow_dir = 0u;
+            fm->rooms[0].party_mask = active_party_mask;
+            fm->rooms[0].pad[0] = 0u;
+            fm->rooms[0].pad[1] = 0u;
+        }
+    }
+    return (u32)(unsigned long)fm;
+}
 
 /* Exact PSZ 16-byte name record decoder (matches src/arm9/FUN_020c4500.c):
  *   rec16[0] == 1 -> single-byte ASCII at rec16 + 2 (up to 14 chars, USA default)

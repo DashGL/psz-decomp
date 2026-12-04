@@ -16,6 +16,7 @@
 #define PSZ_AUDIO_FREESTANDING
 #include "psz_audio.h"
 #include "psz_frontend_state.h"
+#include "psz_field_map.h"
 
 extern void psz_web_scratch_reset(void);
 
@@ -89,6 +90,7 @@ static uint32_t g_web_single_swapped = 0u;  /* 1 = Tab/R3 full DS sub-screen vie
 static uint32_t g_web_arm9_ptr = 0u;
 static int32_t  g_web_gamestate = -1;
 static PszFrontendUiState g_web_frontend_ui;
+static PszFieldMapState   g_web_field_map;
 
 /* Cache SDAT ROM slices in g_aud_pool by NitroFS file_id so re-opening never grows RAM */
 #define WEB_MAX_SDAT_CACHE 16
@@ -1254,6 +1256,11 @@ static void pump_input_and_render(struct w2c_env *env) {
             memcpy(&g_web_frontend_ui, m->data + fe_ptr, sizeof(g_web_frontend_ui));
             g_web_gamestate = g_web_frontend_ui.gs;
         }
+        memset(&g_web_field_map, 0, sizeof(g_web_field_map));
+        u32 fm_ptr = w2c_psz__game_psz_port_query_field_map(env->game);
+        if (fm_ptr && (size_t)fm_ptr + sizeof(g_web_field_map) <= m->size) {
+            memcpy(&g_web_field_map, m->data + fm_ptr, sizeof(g_web_field_map));
+        }
     }
     if (g_web_gamestate < 0 && g_web_arm9_ptr && (size_t)g_web_arm9_ptr + 0x101dfcu <= m->size) {
         uint32_t gsm = rd32(m->data, g_web_arm9_ptr + 0x101df8u);
@@ -1648,6 +1655,9 @@ int32_t psz_web_gamestate(void) { return g_web_gamestate; }
 
 __attribute__((export_name("psz_web_frontend_ui_ptr")))
 uint32_t psz_web_frontend_ui_ptr(void) { return (uint32_t)(uintptr_t)&g_web_frontend_ui; }
+
+__attribute__((export_name("psz_web_field_map_ptr")))
+uint32_t psz_web_field_map_ptr(void) { return (uint32_t)(uintptr_t)&g_web_field_map; }
 
 __attribute__((export_name("psz_web_swap_lcd")))
 uint32_t psz_web_swap_lcd(void) { return g_web_swap_lcd; }
