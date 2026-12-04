@@ -37,6 +37,7 @@
 #include "vita_gxm.h"
 #include "psz_audio.h"
 #include "psz_frontend_state.h"
+#include "vita_ws.h"
 
 #define VITA_W      960
 #define VITA_H      544
@@ -2272,13 +2273,34 @@ u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
 }
 
 /* Netplay stubs (offline-first Vita build) */
-u32  w2c_env_psz_host_net_host(struct w2c_env *e, u32 a, u32 b) { (void)e;(void)a;(void)b; return 0; }
-u32  w2c_env_psz_host_net_scan(struct w2c_env *e) { (void)e; return 0; }
-u32  w2c_env_psz_host_net_join(struct w2c_env *e, u32 a) { (void)e;(void)a; return 0; }
-void w2c_env_psz_host_net_disconnect(struct w2c_env *e) { (void)e; }
-void w2c_env_psz_host_net_set_entry(struct w2c_env *e, u32 a) { (void)e;(void)a; }
-u32  w2c_env_psz_host_net_send(struct w2c_env *e, u32 a, u32 b) { (void)e;(void)a;(void)b; return 0; }
-u32  w2c_env_psz_host_net_poll(struct w2c_env *e, u32 a, u32 b) { (void)e;(void)a;(void)b; return 0; }
+u32  w2c_env_psz_host_net_host(struct w2c_env *e, u32 beacon_ptr, u32 beacon_len) {
+    const uint8_t *b = beacon_ptr ? mem_ptr(e, beacon_ptr) : NULL;
+    return (u32)vita_ws_host(b, beacon_len);
+}
+u32  w2c_env_psz_host_net_scan(struct w2c_env *e) {
+    (void)e;
+    return (u32)vita_ws_scan();
+}
+u32  w2c_env_psz_host_net_join(struct w2c_env *e, u32 room_idx) {
+    (void)e;
+    return (u32)vita_ws_join(room_idx);
+}
+void w2c_env_psz_host_net_disconnect(struct w2c_env *e) {
+    (void)e;
+    vita_ws_disconnect();
+}
+void w2c_env_psz_host_net_set_entry(struct w2c_env *e, u32 allow) {
+    (void)e;
+    vita_ws_set_entry(allow != 0u);
+}
+u32  w2c_env_psz_host_net_send(struct w2c_env *e, u32 buf_ptr, u32 len) {
+    const uint8_t *p = buf_ptr ? mem_ptr(e, buf_ptr) : NULL;
+    return (u32)vita_ws_send_binary(p, len);
+}
+u32  w2c_env_psz_host_net_poll(struct w2c_env *e, u32 out_ptr, u32 max_len) {
+    uint8_t *dst = out_ptr ? mem_ptr(e, out_ptr) : NULL;
+    return (u32)vita_ws_poll_event(dst, max_len);
+}
 
 /* ---- Audio Host Imports (mutex-guarded with Vita SceAudioOut thread) ---- */
 static void aud_lock(void)   { if (g_aud_mtx >= 0) sceKernelLockMutex(g_aud_mtx, 1, NULL); }

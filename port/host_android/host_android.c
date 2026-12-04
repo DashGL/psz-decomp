@@ -74,6 +74,37 @@ static w2c_psz__game *g_game = NULL;
 static int g_booted = 0;
 static pthread_mutex_t g_aud_mtx = PTHREAD_MUTEX_INITIALIZER;
 
+/* Cached JNI handles for com.dashgl.psz.PszNetClient */
+static JNIEnv   *g_step_jenv     = NULL;
+static jclass    g_net_cls       = NULL;
+static jmethodID g_mid_net_host  = NULL;
+static jmethodID g_mid_net_scan  = NULL;
+static jmethodID g_mid_net_join  = NULL;
+static jmethodID g_mid_net_disc  = NULL;
+static jmethodID g_mid_net_entry = NULL;
+static jmethodID g_mid_net_send  = NULL;
+static jmethodID g_mid_net_poll  = NULL;
+
+static void net_jni_bind(JNIEnv *jenv) {
+    if (g_net_cls || !jenv) return;
+    jclass local = (*jenv)->FindClass(jenv, "com/dashgl/psz/PszNetClient");
+    if (!local) { (*jenv)->ExceptionClear(jenv); return; }
+    g_net_cls = (jclass)(*jenv)->NewGlobalRef(jenv, local);
+    (*jenv)->DeleteLocalRef(jenv, local);
+    if (!g_net_cls) return;
+    g_mid_net_host  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "host", "([B)I");
+    g_mid_net_scan  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "scan", "()I");
+    g_mid_net_join  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "join", "(I)I");
+    g_mid_net_disc  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "disconnect", "()V");
+    g_mid_net_entry = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "setEntry", "(I)V");
+    g_mid_net_send  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "sendBinary", "([B)I");
+    g_mid_net_poll  = (*jenv)->GetStaticMethodID(jenv, g_net_cls, "pollEvent", "()[B");
+    if ((*jenv)->ExceptionCheck(jenv)) {
+        (*jenv)->ExceptionClear(jenv);
+        g_mid_net_host = NULL;
+    }
+}
+
 void psz_log_call_indirect_fail(unsigned int idx, unsigned int table_size) {
     LOGE("[CALL_INDIRECT FAIL] idx=%u table_size=%u", idx, table_size);
 }
@@ -1188,13 +1219,65 @@ u32 w2c_env_psz_host_touch_read(struct w2c_env *env, u32 out_ptr) {
     memcpy(p, vals, sizeof(vals));
     return env->touch_down;
 }
-u32  w2c_env_psz_host_net_host(struct w2c_env *env, u32 b, u32 n) { (void)env;(void)b;(void)n; return (u32)-1; }
-u32  w2c_env_psz_host_net_scan(struct w2c_env *env) { (void)env; return (u32)-1; }
-u32  w2c_env_psz_host_net_join(struct w2c_env *env, u32 i) { (void)env;(void)i; return (u32)-1; }
-void w2c_env_psz_host_net_disconnect(struct w2c_env *env) { (void)env; }
-void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 a) { (void)env;(void)a; }
-u32  w2c_env_psz_host_net_send(struct w2c_env *env, u32 p, u32 n) { (void)env;(void)p;(void)n; return (u32)-1; }
-u32  w2c_env_psz_host_net_poll(struct w2c_env *env, u32 o, u32 m) { (void)env;(void)o;(void)m; return 0u; }
+u32 w2c_env_psz_host_net_host(struct w2c_env *env, u32 beacon_ptr, u32 beacon_len) {
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_host) return (u32)-1;
+    uint32_t n = beacon_len > 80u ? 80u : beacon_len;
+    jbyteArray arr = (*jenv)->NewByteArray(jenv, (jsize)n);
+    if (!arr) return (u32)-1;
+    const uint8_t *src = beacon_ptr ? mem_ptr(env, beacon_ptr) : NULL;
+    if (src && n > 0) (*jenv)->SetByteArrayRegion(jenv, arr, 0, (jsize)n, (const jbyte *)src);
+    jint rc = (*jenv)->CallStaticIntMethod(jenv, g_net_cls, g_mid_net_host, arr);
+    (*jenv)->DeleteLocalRef(jenv, arr);
+    return (u32)rc;
+}
+u32 w2c_env_psz_host_net_scan(struct w2c_env *env) {
+    (void)env;
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_scan) return (u32)-1;
+    return (u32)(*jenv)->CallStaticIntMethod(jenv, g_net_cls, g_mid_net_scan);
+}
+u32 w2c_env_psz_host_net_join(struct w2c_env *env, u32 room_idx) {
+    (void)env;
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_join) return (u32)-1;
+    return (u32)(*jenv)->CallStaticIntMethod(jenv, g_net_cls, g_mid_net_join, (jint)room_idx);
+}
+void w2c_env_psz_host_net_disconnect(struct w2c_env *env) {
+    (void)env;
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_disc) return;
+    (*jenv)->CallStaticVoidMethod(jenv, g_net_cls, g_mid_net_disc);
+}
+void w2c_env_psz_host_net_set_entry(struct w2c_env *env, u32 allow) {
+    (void)env;
+    JNIEnv *jenv = g_step_jenv;
+    if (!jenv || !g_net_cls || !g_mid_net_entry) return;
+    (*jenv)->CallStaticVoidMethod(jenv, g_net_cls, g_mid_net_entry, (jint)(allow ? 1 : 0));
+}
+u32 w2c_env_psz_host_net_send(struct w2c_env *env, u32 buf_ptr, u32 len) {
+    JNIEnv *jenv = g_step_jenv;
+    const uint8_t *src = buf_ptr ? mem_ptr(env, buf_ptr) : NULL;
+    if (!jenv || !g_net_cls || !g_mid_net_send || !src || len == 0 || len > 1020u) return (u32)-1;
+    jbyteArray arr = (*jenv)->NewByteArray(jenv, (jsize)len);
+    if (!arr) return (u32)-1;
+    (*jenv)->SetByteArrayRegion(jenv, arr, 0, (jsize)len, (const jbyte *)src);
+    jint rc = (*jenv)->CallStaticIntMethod(jenv, g_net_cls, g_mid_net_send, arr);
+    (*jenv)->DeleteLocalRef(jenv, arr);
+    return (u32)rc;
+}
+u32 w2c_env_psz_host_net_poll(struct w2c_env *env, u32 out_ptr, u32 max_len) {
+    JNIEnv *jenv = g_step_jenv;
+    uint8_t *dst = out_ptr ? mem_ptr(env, out_ptr) : NULL;
+    if (!jenv || !g_net_cls || !g_mid_net_poll || !dst || max_len == 0) return 0u;
+    jbyteArray arr = (jbyteArray)(*jenv)->CallStaticObjectMethod(jenv, g_net_cls, g_mid_net_poll);
+    if (!arr) return 0u;
+    jsize n = (*jenv)->GetArrayLength(jenv, arr);
+    if ((u32)n > max_len) n = (jsize)max_len;
+    if (n > 0) (*jenv)->GetByteArrayRegion(jenv, arr, 0, n, (jbyte *)dst);
+    (*jenv)->DeleteLocalRef(jenv, arr);
+    return (u32)n;
+}
 
 /* ---- DS Audio Engine (SDAT / SSEQ / SSAR / SBNK / SWAR / STRM) & 60 FPS ---- */
 void w2c_env_psz_host_snd_init(struct w2c_env *env) {
@@ -1446,10 +1529,13 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
     m->data[DS_KEYXY_ADDR + 0] = 0x00;
     m->data[DS_KEYXY_ADDR + 1] = 0x2c;
 
+    net_jni_bind(jenv);
+    g_step_jenv = jenv;
     u32 patched = w2c_psz__game_psz_port_apply_relocs(g_game);
     psz_ds_update_entropy(m->data, (uint64_t)time(NULL), now_ns() / 1000ULL, 0u, 1);
     LOGI("Android runtime relocator patched %u pointers; booting PSZ...", patched);
     u32 ok = w2c_psz__game_psz_boot_init(g_game);
+    g_step_jenv = NULL;
     g_booted = (ok == 1u);
     return g_booted ? 0 : -10;
 }
@@ -1624,8 +1710,10 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
     }
     g_env.vblank_pumped_this_frame = 0;
     g_env.has_v0 = 0;
+    g_step_jenv = jenv;
 
     u32 cont = w2c_psz__game_psz_boot_frame(g_game);
+    g_step_jenv = NULL;
     if (!g_env.vblank_pumped_this_frame) {
         pump_input_and_render(&g_env);
     }
@@ -1672,7 +1760,10 @@ Java_com_dashgl_psz_MainActivity_nativeAudioMix(JNIEnv *jenv, jobject thiz, jsho
 
 JNIEXPORT void JNICALL
 Java_com_dashgl_psz_MainActivity_nativeShutdown(JNIEnv *jenv, jobject thiz) {
-    (void)jenv; (void)thiz;
+    (void)thiz;
+    if (g_net_cls && g_mid_net_disc) {
+        (*jenv)->CallStaticVoidMethod(jenv, g_net_cls, g_mid_net_disc);
+    }
     pthread_mutex_lock(&g_aud_mtx);
     g_booted = 0;
     psz_audio_shutdown_state();
