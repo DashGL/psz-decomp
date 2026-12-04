@@ -13,6 +13,7 @@
 #include <psp2/net/net.h>
 #include <psp2/net/netctl.h>
 #include <psp2/sysmodule.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,6 +66,19 @@ static inline uint32_t vws_rand32(void) {
     return g_vws_rng;
 }
 
+#ifndef PSZ_VWS_LOG
+#define PSZ_VWS_LOG(msg) do { (void)(msg); } while (0)
+#endif
+
+static void vws_logf(const char *fmt, ...) {
+    char buf[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    PSZ_VWS_LOG(buf);
+}
+
 static void vws_ensure_init(void) {
     if (!g_vws_mtx_inited) {
         sceKernelCreateLwMutex(&g_vws_mtx, "psz_ws_m", 0, 0, NULL);
@@ -73,14 +87,20 @@ static void vws_ensure_init(void) {
     }
     if (!g_vws_net_inited) {
         if (sceSysmoduleIsLoaded(SCE_SYSMODULE_NET) != SCE_SYSMODULE_LOADED) {
-            sceSysmoduleLoadModule(SCE_SYSMODULE_NET);
+            int lrc = sceSysmoduleLoadModule(SCE_SYSMODULE_NET);
+            vws_logf("[vita/ws] load SCE_SYSMODULE_NET rc=0x%08x\n", (unsigned)lrc);
         }
-        SceNetInitParam param;
-        param.memory = g_vws_net_mem;
-        param.size   = sizeof(g_vws_net_mem);
-        param.flags  = 0;
-        sceNetInit(&param);
-        sceNetCtlInit();
+        int nst = sceNetShowNetstat();
+        if (nst == (int)SCE_NET_ERROR_ENOTINIT) {
+            SceNetInitParam param;
+            param.memory = g_vws_net_mem;
+            param.size   = sizeof(g_vws_net_mem);
+            param.flags  = 0;
+            int irc = sceNetInit(&param);
+            vws_logf("[vita/ws] sceNetInit rc=0x%08x\n", (unsigned)irc);
+        }
+        int crc = sceNetCtlInit();
+        vws_logf("[vita/ws] sceNetCtlInit rc=0x%08x\n", (unsigned)crc);
         g_vws_net_inited = 1;
     }
 }
@@ -157,12 +177,19 @@ static int vws_read_exact(int fd, uint8_t *buf, size_t n) {
         if (r > 0) {
             got += (size_t)r;
         } else if (r == 0) {
+            vws_logf("[vita/ws] recv EOF\n");
             return -1;
         } else {
+            /* On PS Vita libSceNet, sceNetRecv returns SCE_NET_ERROR_* (0x804101xx) directly! */
+            if (r == (int)SCE_NET_ERROR_ETIMEDOUT || r == (int)SCE_NET_ERROR_EAGAIN ||
+                r == (int)SCE_NET_ERROR_EWOULDBLOCK || r == (int)SCE_NET_ERROR_EINTR) {
+                continue;
+            }
             int err = *sceNetErrnoLoc();
             if (err == SCE_NET_ETIMEDOUT || err == SCE_NET_EAGAIN || err == SCE_NET_EINTR) {
                 continue;
             }
+            vws_logf("[vita/ws] recv error r=0x%08x errno=%d\n", (unsigned)r, err);
             return -1;
         }
     }
@@ -256,7 +283,8 @@ static void vws_handle_text(uint32_t my_gen, int fd, const char *json, size_t jl
         memset(ev, 0, sizeof(ev));
         ev[0] = VITA_WS_EV_ROOMS;
         int cnt = 0;
-        const char *arr = strstr(json, "\"rooms\"");
+        const char *arr = strstr(json, "\"rooms\":[");
+        if (!arr) arr = strstr(json, "\"rooms\"");
         if (arr) {
             const char *lb = strchr(arr, '[');
             if (lb && lb < end) {
@@ -286,9 +314,11 @@ static void vws_handle_text(uint32_t my_gen, int fd, const char *json, size_t jl
         g_vws_room_count = cnt;
         ev[1] = (uint8_t)cnt;
         vws_q_push_locked(ev, (uint32_t)(2 + cnt * 80));
+        vws_logf("[vita/ws] rooms update count=%d\n", cnt);
     } else if (strcmp(t, "hosted") == 0) {
         uint8_t ev[2] = { VITA_WS_EV_HOSTED, 0 };
         vws_q_push_locked(ev, 2);
+        vws_logf("[vita/ws] room hosted (sending %uB beacon)\n", g_vws_host_beacon_len);
         if (g_vws_host_beacon_len > 0) {
             char b64[128];
             vws_b64_encode(g_vws_host_beacon, (int)g_vws_host_beacon_len, b64);
@@ -299,17 +329,21 @@ static void vws_handle_text(uint32_t my_gen, int fd, const char *json, size_t jl
         int slot = vws_json_find_int(json, end, "slot", 1);
         uint8_t ev[2] = { VITA_WS_EV_JOINED, (uint8_t)(slot & 0xff) };
         vws_q_push_locked(ev, 2);
+        vws_logf("[vita/ws] joined slot=%d\n", slot);
     } else if (strcmp(t, "peer_join") == 0) {
         int slot = vws_json_find_int(json, end, "slot", 1);
         uint8_t ev[2] = { VITA_WS_EV_PEER_JOIN, (uint8_t)(slot & 0xff) };
         vws_q_push_locked(ev, 2);
+        vws_logf("[vita/ws] peer_join slot=%d\n", slot);
     } else if (strcmp(t, "peer_leave") == 0) {
         int slot = vws_json_find_int(json, end, "slot", 1);
         uint8_t ev[2] = { VITA_WS_EV_PEER_LEAVE, (uint8_t)(slot & 0xff) };
         vws_q_push_locked(ev, 2);
+        vws_logf("[vita/ws] peer_leave slot=%d\n", slot);
     } else if (strcmp(t, "host_left") == 0 || strcmp(t, "error") == 0) {
         uint8_t ev[2] = { VITA_WS_EV_DISCONNECTED, 1 };
         vws_q_push_locked(ev, 2);
+        vws_logf("[vita/ws] relay event=%s\n", t);
     }
     sceKernelUnlockLwMutex(&g_vws_mtx, 1);
 
@@ -328,17 +362,27 @@ static int vws_worker_thread(SceSize args, void *argp) {
     sceKernelUnlockLwMutex(&g_vws_mtx, 1);
 
     int fd = -1;
+    vws_logf("[vita/ws] connecting ws://%s:%d%s\n", VITA_WS_HOST, VITA_WS_PORT, path);
     int rid = sceNetResolverCreate("psz_dns", NULL, 0);
-    if (rid < 0) goto fail;
+    if (rid < 0) {
+        vws_logf("[vita/ws] sceNetResolverCreate failed rc=0x%08x\n", (unsigned)rid);
+        goto fail;
+    }
 
     SceNetInAddr ip;
     memset(&ip, 0, sizeof(ip));
     int rc = sceNetResolverStartNtoa(rid, VITA_WS_HOST, &ip, 0, 0, 0);
     sceNetResolverDestroy(rid);
-    if (rc < 0 || g_vws_stop) goto fail;
+    if (rc < 0 || g_vws_stop) {
+        vws_logf("[vita/ws] DNS resolve failed rc=0x%08x\n", (unsigned)rc);
+        goto fail;
+    }
 
     fd = sceNetSocket("psz_ws", SCE_NET_AF_INET, SCE_NET_SOCK_STREAM, 0);
-    if (fd < 0) goto fail;
+    if (fd < 0) {
+        vws_logf("[vita/ws] sceNetSocket failed rc=0x%08x\n", (unsigned)fd);
+        goto fail;
+    }
 
     int one = 1;
     int rcv_to = 500000; /* 500ms recv poll timeout so disconnect is instant */
@@ -353,7 +397,11 @@ static int vws_worker_thread(SceSize args, void *argp) {
     sa.sin_family = SCE_NET_AF_INET;
     sa.sin_port   = sceNetHtons(VITA_WS_PORT);
     sa.sin_addr   = ip;
-    if (sceNetConnect(fd, (SceNetSockaddr *)&sa, sizeof(sa)) < 0 || g_vws_stop) goto fail;
+    int crc = sceNetConnect(fd, (SceNetSockaddr *)&sa, sizeof(sa));
+    if (crc < 0 || g_vws_stop) {
+        vws_logf("[vita/ws] sceNetConnect failed rc=0x%08x\n", (unsigned)crc);
+        goto fail;
+    }
 
     uint8_t key_raw[16];
     for (int i = 0; i < 4; i++) {
@@ -372,18 +420,28 @@ static int vws_worker_thread(SceSize args, void *argp) {
         "Sec-WebSocket-Key: %s\r\n"
         "Sec-WebSocket-Version: 13\r\n\r\n",
         path, VITA_WS_HOST, key_b64);
-    if (vws_write_all(fd, (const uint8_t *)req, (size_t)rlen) != 0) goto fail;
+    if (vws_write_all(fd, (const uint8_t *)req, (size_t)rlen) != 0) {
+        vws_logf("[vita/ws] handshake send failed\n");
+        goto fail;
+    }
 
     char resp[2048];
     size_t rpos = 0;
     while (rpos + 1 < sizeof(resp)) {
         uint8_t ch = 0;
-        if (vws_read_exact(fd, &ch, 1) != 0) goto fail;
+        if (vws_read_exact(fd, &ch, 1) != 0) {
+            vws_logf("[vita/ws] handshake recv failed\n");
+            goto fail;
+        }
         resp[rpos++] = (char)ch;
         resp[rpos] = '\0';
         if (rpos >= 4 && memcmp(resp + rpos - 4, "\r\n\r\n", 4) == 0) break;
     }
-    if (!strstr(resp, " 101 ")) goto fail;
+    if (!strstr(resp, " 101 ")) {
+        vws_logf("[vita/ws] bad WS upgrade resp: %.60s\n", resp);
+        goto fail;
+    }
+    vws_logf("[vita/ws] upgraded 101 OK (%s)\n", path);
 
     sceKernelLockLwMutex(&g_vws_mtx, 1, NULL);
     if (my_gen != g_vws_gen || g_vws_stop) {

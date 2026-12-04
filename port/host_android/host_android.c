@@ -102,6 +102,9 @@ static void net_jni_bind(JNIEnv *jenv) {
     if ((*jenv)->ExceptionCheck(jenv)) {
         (*jenv)->ExceptionClear(jenv);
         g_mid_net_host = NULL;
+        LOGE("[net/and] JNI bind failed for PszNetClient");
+    } else {
+        LOGI("[net/and] JNI bound to com.dashgl.psz.PszNetClient");
     }
 }
 

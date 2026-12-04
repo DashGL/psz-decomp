@@ -217,9 +217,12 @@ public final class PszNetClient {
 
             Log.i(TAG, "Connecting -> " + trimmed + pathSuffix);
             if (useTls) {
+                Socket raw = new Socket();
+                raw.connect(new InetSocketAddress(host, port), 10000);
+                raw.setTcpNoDelay(true);
                 SSLSocketFactory sf = (SSLSocketFactory) SSLSocketFactory.getDefault();
-                SSLSocket ss = (SSLSocket) sf.createSocket();
-                ss.connect(new InetSocketAddress(host, port), 10000);
+                // IMPORTANT: Pass host to createSocket(raw, host, port, true) so Android Conscrypt sends TLS SNI!
+                SSLSocket ss = (SSLSocket) sf.createSocket(raw, host, port, true);
                 ss.setTcpNoDelay(true);
                 ss.startHandshake();
                 s = ss;
@@ -372,8 +375,10 @@ public final class PszNetClient {
                     byte[] ev = new byte[2 + cnt * 80];
                     System.arraycopy(tmp, 0, ev, 0, ev.length);
                     pushEvLocked(ev);
+                    Log.i(TAG, "rooms update: count=" + cnt);
                 } else if ("hosted".equals(t)) {
                     pushEvLocked(new byte[]{(byte) EV_HOSTED, 0});
+                    Log.i(TAG, "hosted room=" + m.optString("room", "?"));
                     if (hostBeaconLen > 0) {
                         String b64 = Base64.encodeToString(hostBeacon, 0, hostBeaconLen, Base64.NO_WRAP);
                         String msg = "{\"t\":\"beacon\",\"beacon\":\"" + b64 + "\"}";
@@ -382,14 +387,18 @@ public final class PszNetClient {
                 } else if ("joined".equals(t)) {
                     int slot = m.optInt("slot", 1);
                     pushEvLocked(new byte[]{(byte) EV_JOINED, (byte) (slot & 0xff)});
+                    Log.i(TAG, "joined slot=" + slot);
                 } else if ("peer_join".equals(t)) {
                     int slot = m.optInt("slot", 1);
                     pushEvLocked(new byte[]{(byte) EV_PEER_JOIN, (byte) (slot & 0xff)});
+                    Log.i(TAG, "peer_join slot=" + slot);
                 } else if ("peer_leave".equals(t)) {
                     int slot = m.optInt("slot", 1);
                     pushEvLocked(new byte[]{(byte) EV_PEER_LEAVE, (byte) (slot & 0xff)});
+                    Log.i(TAG, "peer_leave slot=" + slot);
                 } else if ("host_left".equals(t) || "error".equals(t)) {
                     pushEvLocked(new byte[]{(byte) EV_DISCONNECTED, 1});
+                    Log.w(TAG, "relay event=" + t + " msg=" + jsonStr);
                 }
             }
             if (sendBeaconPayload != null) {

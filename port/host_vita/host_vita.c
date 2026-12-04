@@ -37,6 +37,8 @@
 #include "vita_gxm.h"
 #include "psz_audio.h"
 #include "psz_frontend_state.h"
+void psz_vita_log(const char *msg);
+#define PSZ_VWS_LOG(msg) psz_vita_log(msg)
 #include "vita_ws.h"
 
 #define VITA_W      960
