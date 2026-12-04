@@ -827,6 +827,7 @@ def _run_w2c_frontend(args, t_total):
         "--export=psz_boot_shutdown",
         "--export=psz_verify_tick",
         "--export=psz_port_query_frontend_ui",
+        "--export=psz_port_set_analog",
         "--export=psz_port_arena_count",
         "--export=psz_port_arena_ptr",
         "--export=psz_port_arena_rom_size",

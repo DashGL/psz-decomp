@@ -1285,6 +1285,7 @@ static void pump_input_and_render(struct w2c_env *env) {
                                 g_web_frontend_ui.hud_id != 14 && g_web_frontend_ui.hud_id != 15);
     int need_eng1 = (!g_web_single_mode || g_web_single_swapped ||
                      (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2) ||
+                     g_web_gamestate == 4 || g_web_gamestate == 5 || g_web_gamestate == 6 ||
                      want_hud0_widgets);
     if (need_eng1) {
         render_ds_screen(m->data, 1, g_fb_eng1_rgba);
@@ -1362,7 +1363,8 @@ void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
         size_t hd_bytes = (size_t)(bw * g_web_res_scale) * (size_t)(DS_H * g_web_res_scale) * sizeof(uint32_t);
         memcpy(g_fb_eng0_hd_v0, g_fb_eng0_hd, hd_bytes);
         if (!g_web_single_mode || g_web_single_swapped ||
-            (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2)) {
+            (g_web_gamestate == 1 && g_web_frontend_ui.hud_id >= 2) ||
+            g_web_gamestate == 4 || g_web_gamestate == 5 || g_web_gamestate == 6) {
             memcpy(g_fb_eng1_v0_rgba, g_fb_eng1_rgba, sizeof(g_fb_eng1_rgba));
         }
     } else if (env->vblank_pumped_this_frame == 1 && g_web_fps_mode == 60u && g_web_gamestate == 1) {
@@ -1846,6 +1848,12 @@ int32_t psz_web_init(uint32_t rom_size) {
     u32 ok = w2c_psz__game_psz_boot_init(&g_game_inst);
     g_booted = (ok == 1u);
     return g_booted ? 1 : -10;
+}
+
+__attribute__((export_name("psz_web_set_analog")))
+void psz_web_set_analog(int32_t lx, int32_t ly, int32_t rx) {
+    if (!g_booted) return;
+    w2c_psz__game_psz_port_set_analog(&g_game_inst, (u32)lx, (u32)ly, (u32)rx);
 }
 
 __attribute__((export_name("psz_web_step_frame")))

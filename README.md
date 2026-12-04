@@ -69,6 +69,19 @@ Play directly in Safari, Chrome, or Firefox via **[GitHub Pages](https://kion-dg
   python3 -m http.server 8420 --directory port/web
   ```
 
+## PlayStation Vita Port (BYO ROM)
+
+Native `arm-vita-eabi` hardware-accelerated (`SceGxm` 960×544 Single-Screen) port with 48 kHz stereo `SceAudioOut`, true 360° analog movement, smooth right-stick camera rotation, and zero `libshacccg.suprx` or DS BIOS dependency:
+
+1. Install `psz-decomp-v*-vita.vpk` via **VitaShell** (Title ID `PSZD00001`).
+2. Copy your legally obtained USA ROM (*Phantasy Star 0 (USA)*, Game Code `C24E`, MD5 `0ef2ab31b0068c0832bd6a5ef901dd0c`) to **`ux0:data/psz/psz-us.nds`** (also auto-detects `ux0:data/psz/Phantasy Star 0 (USA).nds`, `ux0:data/psz/psz.nds`, or any valid `C24E` `.nds` file in `ux0:data/psz/`).
+3. Saves are stored at `ux0:data/psz/psz_save.sav` (64 KiB raw `.sav` compatible with Desktop, Web, and Android). Open **OPTIONS** from the Title menu to swap **X / O** (Accept/Cancel) or toggle the top FPS counter.
+4. To build from source with [VitaSDK](https://vitasdk.org):
+   ```sh
+   python3 tools/port/build_mac.py --w2c-only
+   python3 tools/port/build_vita.py --version 0.6.0
+   ```
+
 ## What "Matching" Means
 
 Source that, compiled with the pinned `mwccarm` version and flags, produces

@@ -1885,20 +1885,34 @@ static void poll_vita_input(struct w2c_env *env) {
     if (b & SCE_CTRL_TRIANGLE) kxy &= ~(1u << 10); /* X */
     if (b & SCE_CTRL_SQUARE)   kxy &= ~(1u << 11); /* Y */
 
-    /* Left Analog Stick -> DS D-Pad (swallowed inside GS 10 Vita Options menu) */
-    if (g_fe.gs != 10 || g_autotest_active) {
-        int lx = (int)pad.lx - 128;
-        int ly = (int)pad.ly - 128;
-        if (lx > 42)  ki &= ~(1u << 4);
-        if (lx < -42) ki &= ~(1u << 5);
-        if (ly < -42) ki &= ~(1u << 6);
-        if (ly > 42)  ki &= ~(1u << 7);
+    /* True 360-degree Left Analog Movement + Smooth Right-Stick Horizontal Camera Orbit */
+    {
+        int alx = 0, aly = 0, arx = 0;
+        if (!g_autotest_active && g_fe.gs != 10) {
+            int lx = (int)pad.lx - 128;
+            int ly = (int)pad.ly - 128;
+            int rx = (int)pad.rx - 128;
+            if (lx < -127) lx = -127; else if (lx > 127) lx = 127;
+            if (ly < -127) ly = -127; else if (ly > 127) ly = 127;
+            if (rx < -127) rx = -127; else if (rx > 127) rx = 127;
+            int in_free_roam = (g_fe.gs == 1 && g_fe.hud_id <= 0 && !g_single_swapped);
+            int dpad_held = (b & (SCE_CTRL_UP | SCE_CTRL_DOWN | SCE_CTRL_LEFT | SCE_CTRL_RIGHT)) != 0;
+            if (in_free_roam) {
+                if (!dpad_held && (lx * lx + ly * ly) >= 24 * 24) {
+                    alx = lx;
+                    aly = ly;
+                    ki &= ~(1u << 6); /* Hold consistent move trigger; FUN_0203d388 uses exact 360 deg (lx, ly) */
+                }
+                if (rx >= 18 || rx <= -18) arx = rx;
+            } else {
+                if (lx > 42)  ki &= ~(1u << 4);
+                if (lx < -42) ki &= ~(1u << 5);
+                if (ly < -42) ki &= ~(1u << 6);
+                if (ly > 42)  ki &= ~(1u << 7);
+            }
+        }
+        w2c_psz__game_psz_port_set_analog(env->game, (u32)alx, (u32)aly, (u32)arx);
     }
-
-    /* Right Analog Stick -> L/R Camera Rotate */
-    int rx = (int)pad.rx - 128;
-    if (rx < -48) ki &= ~(1u << 9);
-    if (rx > 48)  ki &= ~(1u << 8);
 
     env->cur_keyinput = ki;
     env->cur_keyxy    = kxy;

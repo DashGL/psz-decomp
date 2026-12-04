@@ -158,7 +158,9 @@ struct w2c_env {
     int aspect_mode;      /* PSZ_ASPECT_FIT (default), 4_3, 16_10, 16_9, 21_9 */
     int active_base_w;    /* Active 1x Eng0 width (256..448) */
     int hud_prompts;      /* 1 = draw Single-Screen native CC0 button prompt HUD in gameplay */
-    int single_swap;      /* 0 = Normal Single-Screen, 1 = Full Sub-Screen (Map/Menu) overlay */
+    int single_swap;
+    int last_fe_gs;
+    int last_fe_hud_id;      /* 0 = Normal Single-Screen, 1 = Full Sub-Screen (Map/Menu) overlay */
     int controller_style; /* PSZ_CTRL_AUTO / PLAYSTATION / XBOX / SWITCH / KEYBOARD */
     int confirm_south;    /* 1 = South (PS X / Xbox A) -> DS A, 0 = East (PS O / Switch A) -> DS A */
     int setup_complete;   /* 1 once user has confirmed First-Boot Setup */
@@ -1734,6 +1736,7 @@ static void pump_input_and_render(struct w2c_env *env) {
         if (ks[SDL_SCANCODE_Q])      keyinput &= ~(1u << 9); /* L */
         if (ks[SDL_SCANCODE_S])      keyxy    &= ~(1u << 10); /* X */
         if (ks[SDL_SCANCODE_A])      keyxy    &= ~(1u << 11); /* Y */
+        int alx = 0, aly = 0, arx = 0;
         if (env->pad) {
             int btn_south = SDL_GameControllerGetButton(env->pad, SDL_CONTROLLER_BUTTON_A);
             int btn_east  = SDL_GameControllerGetButton(env->pad, SDL_CONTROLLER_BUTTON_B);
@@ -1754,16 +1757,29 @@ static void pump_input_and_render(struct w2c_env *env) {
             if (SDL_GameControllerGetButton(env->pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER))  keyinput &= ~(1u << 9);
             if (SDL_GameControllerGetButton(env->pad, SDL_CONTROLLER_BUTTON_Y))             keyxy    &= ~(1u << 10); /* DS X */
             if (SDL_GameControllerGetButton(env->pad, SDL_CONTROLLER_BUTTON_X))             keyxy    &= ~(1u << 11); /* DS Y */
-            int16_t lx = SDL_GameControllerGetAxis(env->pad, SDL_CONTROLLER_AXIS_LEFTX);
-            int16_t ly = SDL_GameControllerGetAxis(env->pad, SDL_CONTROLLER_AXIS_LEFTY);
-            int16_t rx = SDL_GameControllerGetAxis(env->pad, SDL_CONTROLLER_AXIS_RIGHTX);
-            if (lx >  12000) keyinput &= ~(1u << 4);
-            if (lx < -12000) keyinput &= ~(1u << 5);
-            if (ly < -12000) keyinput &= ~(1u << 6);
-            if (ly >  12000) keyinput &= ~(1u << 7);
-            if (rx < -16000) keyinput &= ~(1u << 9); /* Right-stick left -> L camera */
-            if (rx >  16000) keyinput &= ~(1u << 8); /* Right-stick right -> R camera */
+            int lx = (int)SDL_GameControllerGetAxis(env->pad, SDL_CONTROLLER_AXIS_LEFTX) / 258;
+            int ly = (int)SDL_GameControllerGetAxis(env->pad, SDL_CONTROLLER_AXIS_LEFTY) / 258;
+            int rx = (int)SDL_GameControllerGetAxis(env->pad, SDL_CONTROLLER_AXIS_RIGHTX) / 258;
+            if (lx < -127) lx = -127; else if (lx > 127) lx = 127;
+            if (ly < -127) ly = -127; else if (ly > 127) ly = 127;
+            if (rx < -127) rx = -127; else if (rx > 127) rx = 127;
+            int in_free_roam = (env->last_fe_gs == 1 && env->last_fe_hud_id <= 0 && !env->single_swap);
+            int dpad_held = ((keyinput & 0x00f0u) != 0x00f0u);
+            if (in_free_roam) {
+                if (!dpad_held && (lx * lx + ly * ly) >= 24 * 24) {
+                    alx = lx;
+                    aly = ly;
+                    keyinput &= ~(1u << 6);
+                }
+                if (rx >= 18 || rx <= -18) arx = rx;
+            } else {
+                if (lx > 42)  keyinput &= ~(1u << 4);
+                if (lx < -42) keyinput &= ~(1u << 5);
+                if (ly < -42) keyinput &= ~(1u << 6);
+                if (ly > 42)  keyinput &= ~(1u << 7);
+            }
         }
+        w2c_psz__game_psz_port_set_analog(env->game, (u32)alx, (u32)aly, (u32)arx);
     }
 
     /* Optional automated headless button presses for testing */
@@ -1815,6 +1831,8 @@ static void pump_input_and_render(struct w2c_env *env) {
                 if (fe_ptr && (size_t)fe_ptr + sizeof(fe) <= m->size) {
                     memcpy(&fe, m->data + fe_ptr, sizeof(fe));
                 }
+                env->last_fe_gs = fe.gs;
+                env->last_fe_hud_id = fe.hud_id;
             }
             int scene_mode = psz_select_single_scene_mode(env->screen_mode == PSZ_LAYOUT_SINGLE,
                                                           env->single_swap, fe.gs, fe.page_id);

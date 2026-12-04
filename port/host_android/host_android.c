@@ -20,6 +20,7 @@
 #define GX_MAX_SCALE 4
 #include "psz_gx3d.h"
 #include "psz_audio.h"
+#include "psz_frontend_state.h"
 
 #define LOG_TAG "PSZ"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  LOG_TAG, __VA_ARGS__)
@@ -650,6 +651,11 @@ void w2c_env_psz_host_log_hex(struct w2c_env *env, u32 tag_ptr, u32 a, u32 b) {
 }
 void w2c_env_psz_host_stub_hit(struct w2c_env *env, u32 name_ptr) { (void)env; (void)name_ptr; }
 void w2c_env_psz_host_vblank_wait(struct w2c_env *env) {
+    {
+        wasm_rt_memory_t *em = w2c_psz__game_memory(env->game);
+        psz_ds_update_entropy(em->data, (uint64_t)time(NULL), now_ns() / 1000ULL,
+                              (uint32_t)env->frame_count, 0);
+    }
     if (env->vblank_pumped_this_frame == 0) {
         pump_input_and_render(env);
         if (env->fps_mode == 60) {
@@ -1013,6 +1019,7 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
     m->data[DS_KEYXY_ADDR + 1] = 0x2c;
 
     u32 patched = w2c_psz__game_psz_port_apply_relocs(g_game);
+    psz_ds_update_entropy(m->data, (uint64_t)time(NULL), now_ns() / 1000ULL, 0u, 1);
     LOGI("Android runtime relocator patched %u pointers; booting PSZ...", patched);
     u32 ok = w2c_psz__game_psz_boot_init(g_game);
     g_booted = (ok == 1u);
@@ -1058,6 +1065,25 @@ JNIEXPORT jint JNICALL
 Java_com_dashgl_psz_MainActivity_nativeGetSwapLcd(JNIEnv *jenv, jobject thiz) {
     (void)jenv; (void)thiz;
     return (jint)g_env.swap_lcd;
+}
+
+JNIEXPORT void JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetAnalog(JNIEnv *jenv, jobject thiz, jint lx, jint ly, jint rx) {
+    (void)jenv; (void)thiz;
+    if (!g_booted || !g_game) return;
+    int in_free_roam = 0;
+    wasm_rt_memory_t *m = w2c_psz__game_memory(g_game);
+    u32 fe_ptr = w2c_psz__game_psz_port_query_frontend_ui(g_game);
+    if (fe_ptr && (size_t)fe_ptr + sizeof(PszFrontendUiState) <= m->size) {
+        PszFrontendUiState fe;
+        memcpy(&fe, m->data + fe_ptr, sizeof(fe));
+        in_free_roam = (fe.gs == 1 && fe.hud_id <= 0);
+    }
+    if (in_free_roam) {
+        w2c_psz__game_psz_port_set_analog(g_game, (u32)lx, (u32)ly, (u32)rx);
+    } else {
+        w2c_psz__game_psz_port_set_analog(g_game, 0u, 0u, 0u);
+    }
 }
 
 JNIEXPORT jint JNICALL

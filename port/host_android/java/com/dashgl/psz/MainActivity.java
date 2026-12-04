@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private native void nativeSetBaseWidth(int baseW);
     private native void nativeSetWidescreen(int ws);
     private native int nativeGetSwapLcd();
+    private native void nativeSetAnalog(int lx, int ly, int rx);
     private native int nativeStepFrame(int keyLo, int keyXy, int touchX, int touchY, int touchDown,
                                        Bitmap eng0Bmp, Bitmap eng1Bmp);
     private native int nativeCopyMidpoint(Bitmap eng0Bmp, Bitmap eng1Bmp);
@@ -67,6 +68,9 @@ public class MainActivity extends Activity {
     private volatile int padXyMask = 0;   // bits 10..11: X,Y
     private volatile int vpadLoMask = 0;
     private volatile int vpadXyMask = 0;
+    private volatile int analogLx = 0;
+    private volatile int analogLy = 0;
+    private volatile int analogRx = 0;
     private volatile int touchX = 0;
     private volatile int touchY = 0;
     private volatile int touchDown = 0;
@@ -304,13 +308,23 @@ public class MainActivity extends Activity {
             showOverlay = false;
             float lx = event.getAxisValue(MotionEvent.AXIS_X);
             float ly = event.getAxisValue(MotionEvent.AXIS_Y);
+            float rx = event.getAxisValue(MotionEvent.AXIS_Z);
+            if (Math.abs(rx) < 0.05f) rx = event.getAxisValue(MotionEvent.AXIS_RX);
             float hx = event.getAxisValue(MotionEvent.AXIS_HAT_X);
             float hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
+            int ilx = Math.max(-127, Math.min(127, Math.round(lx * 127.0f)));
+            int ily = Math.max(-127, Math.min(127, Math.round(ly * 127.0f)));
+            int irx = Math.max(-127, Math.min(127, Math.round(rx * 127.0f)));
+            boolean hatActive = (Math.abs(hx) > 0.5f || Math.abs(hy) > 0.5f);
+            analogLx = (!hatActive && (ilx * ilx + ily * ily) >= 24 * 24) ? ilx : 0;
+            analogLy = (!hatActive && (ilx * ilx + ily * ily) >= 24 * 24) ? ily : 0;
+            analogRx = (Math.abs(irx) >= 18) ? irx : 0;
             int dpad = 0;
             if (lx > 0.35f || hx > 0.5f)  dpad |= (1 << 4);
             if (lx < -0.35f || hx < -0.5f) dpad |= (1 << 5);
             if (ly < -0.35f || hy < -0.5f) dpad |= (1 << 6);
             if (ly > 0.35f || hy > 0.5f)  dpad |= (1 << 7);
+            if (dpad == 0 && (ilx * ilx + ily * ily) >= 24 * 24) dpad = (1 << 6);
             padLoMask = (padLoMask & ~0x00f0) | dpad;
             return true;
         }
@@ -695,6 +709,7 @@ public class MainActivity extends Activity {
                 }
                 int klo = 0x03ff & ~(padLoMask | vpadLoMask);
                 int kxy = 0x2c00 & ~(padXyMask | vpadXyMask);
+                nativeSetAnalog(analogLx, analogLy, analogRx);
                 int vblanks = nativeStepFrame(klo, kxy, touchX, touchY, touchDown, eng0Bmp, eng1Bmp);
                 if (vblanks == 0) break;
 

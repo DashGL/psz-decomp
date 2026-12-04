@@ -1616,3 +1616,206 @@ u32 psz_port_query_frontend_ui(void) {
 
     return (u32)(unsigned long)st;
 }
+
+/* ============================================================================
+ * Native Dual-Stick Controls: True 360-Degree Analog Movement + Smooth
+ * Right-Stick Horizontal Camera Orbit (shared across PS Vita, Desktop, Web, Android)
+ * ============================================================================ */
+static s32 g_analog_lx = 0;   /* -127..+127 (left..right) */
+static s32 g_analog_ly = 0;   /* -127..+127 (up..down) */
+static s32 g_analog_rx = 0;   /* -127..+127 (left..right) */
+static int g_cam_manual_cooldown = 0;
+
+__attribute__((export_name("psz_port_set_analog")))
+void psz_port_set_analog(s32 lx, s32 ly, s32 rx) {
+    if (lx < -127) lx = -127; else if (lx > 127) lx = 127;
+    if (ly < -127) ly = -127; else if (ly > 127) ly = 127;
+    if (rx < -127) rx = -127; else if (rx > 127) rx = 127;
+    g_analog_lx = lx;
+    g_analog_ly = ly;
+    g_analog_rx = rx;
+}
+
+static int analog_isqrt(int n) {
+    int r = 0, bit = 1 << 14;
+    if (n <= 0) return 0;
+    while (bit > n) bit >>= 2;
+    while (bit != 0) {
+        if (n >= r + bit) { n -= r + bit; r = (r >> 1) + bit; }
+        else              { r >>= 1; }
+        bit >>= 2;
+    }
+    return r;
+}
+
+extern int  FUN_020bbfa8(unsigned int);
+extern u16  FUN_0205c9e4(int y, int x);
+extern int  FUN_020390f4(void *);
+extern int  FUN_02039140(void *, int, unsigned int, int);
+extern void FUN_020712e8(void *);
+
+/* Override 0x0203d388: Player movement heading from camera yaw + input.
+ * Uses true 360-degree FX_Atan2Idx(lx, ly) when left stick exceeds deadzone,
+ * falling back to authentic 8-way D-pad angles when using D-pad / keyboard. */
+u16 FUN_0203d388(void *unused, int direction) {
+    char *m = *(char **)DAT_02108c84;
+    (void)unused;
+    if (m != 0) {
+        char *o = ((char **)(m + 64))[*(u32 *)(m + 100)];
+        if (o != 0) {
+            u32 angle = ((u32 (*)(void *))(*(void ***)o)[4])(o);
+            int lx = g_analog_lx;
+            int ly = g_analog_ly;
+            if (lx * lx + ly * ly >= 24 * 24) {
+                return (u16)(angle + (u32)FUN_0205c9e4(lx, ly));
+            }
+            switch (direction) {
+            case 16: {
+                u32 res;
+                if (FUN_020bbfa8(64)) res = angle - 0xa000u;
+                else if (FUN_020bbfa8(128)) res = angle - 0xe000u;
+                else res = angle - 0xc000u;
+                return (u16)res;
+            }
+            case 32: {
+                u32 res;
+                if (FUN_020bbfa8(64)) res = angle - 0x6000u;
+                else if (FUN_020bbfa8(128)) res = angle - 0x2000u;
+                else res = angle - 0x4000u;
+                return (u16)res;
+            }
+            case 64:
+                return (u16)(angle - 0x8000u);
+            case 128:
+                return (u16)angle;
+            }
+        }
+    }
+    return 0u;
+}
+
+/* Override 0x0206f0dc: Player locomotion speed & run state.
+ * Smoothly scales local player's movement velocity by left-stick deflection
+ * (35% gentle walk at deadzone edge -> 100% full run at >=82% deflection),
+ * while preserving 100% native speed for D-pad / keyboard and NPCs. */
+void FUN_0206f0dc(u8 *self, u32 value, int speed) {
+    if (self && self == (u8 *)DAT_02108d04) {
+        int lx = g_analog_lx;
+        int ly = g_analog_ly;
+        int r2 = lx * lx + ly * ly;
+        if (r2 >= 24 * 24) {
+            int mag = analog_isqrt(r2);
+            if (mag < 104) {
+                int scale256 = 90 + ((mag - 24) * 166) / 80;
+                if (scale256 < 90) scale256 = 90;
+                if (scale256 > 256) scale256 = 256;
+                speed = (speed * scale256) >> 8;
+            }
+        }
+    }
+    *(int *)(self + 0x100) = speed;
+    if ((*(u32 *)(self + 0xf8) & 0x4000u) != 0u) {
+        *(int *)(self + 0x100) >>= 1;
+    }
+    *(u16 *)(self + 0xc2) = (u16)value;
+    if (*(u32 *)(self + 0x240) != 3u && !FUN_020390f4(self)) {
+        if (FUN_02039140(self, 2, *(u32 *)(self + 0xd4), 4)) {
+            *(u32 *)(self + 0x240) = 3u;
+            self[0x245] = 1;
+            self[0x246] = 1;
+        }
+    }
+    ((s8 *)self)[0x1ff] = -1;
+}
+
+/* Override 0x0207137c: Main 3D Gameplay Camera (Dairon City & Fields).
+ * Preserves authentic L-snap & X+L/R camera controls while adding smooth
+ * proportional right-stick horizontal orbit (left/right). */
+void FUN_0207137c(u8 *self) {
+    u32 *flags_p     = (u32 *)(self + 120);
+    u16 *yaw_p       = (u16 *)(self + 130);
+    u16 *refYaw_p    = (u16 *)(self + 134);
+    s32 *state_p     = (s32 *)(self + 136);
+    u32 *timer_p     = (u32 *)(self + 140);
+    u16 *targetYaw_p = (u16 *)(self + 144);
+    s32 *limit_p     = (s32 *)(self + 148);
+    void (**vt)(void *) = *(void (***)(void *))self;
+    int rx = g_analog_rx;
+    int manual_cam = 0;
+
+    FUN_020712e8(self);
+
+    if (!((*flags_p) & 2u) && (rx >= 18 || rx <= -18)) {
+        int mag = (rx > 0) ? (rx - 18) : (-rx - 18);
+        int max_step = (psz_host_fps_mode() == 60u) ? 512 : 1024;
+        int step = (mag * max_step) / 109;
+        if (step < 64) step = 64;
+        *state_p = 0;
+        *timer_p = 0u;
+        if (rx > 0) *yaw_p = (u16)(*yaw_p - (u16)step);
+        else        *yaw_p = (u16)(*yaw_p + (u16)step);
+        *targetYaw_p = *yaw_p;
+        g_cam_manual_cooldown = (psz_host_fps_mode() == 60u) ? 60 : 30;
+        manual_cam = 1;
+    } else if (g_cam_manual_cooldown > 0) {
+        g_cam_manual_cooldown--;
+    }
+
+    switch (*state_p) {
+    case 1: {
+        if (*timer_p > 10u && !((*flags_p) & 2u)) {
+            if (!FUN_020bbfa8(512)) {
+                if (FUN_020bbfa8(16) || FUN_020bbfa8(32) || FUN_020bbfa8(64) || FUN_020bbfa8(128) || FUN_020bbfa8(1024))
+                    vt[20](self);
+            } else if (FUN_020bbfa8(1024)) {
+                vt[20](self);
+            }
+        }
+        {
+            int delta = (int)(*targetYaw_p) - (int)(*yaw_p);
+            if (delta > 32768) delta = -(65536 - delta);
+            else if (delta < -32768) delta += 65536;
+            if (delta > 256 || delta < -256) {
+                *yaw_p = (u16)(*yaw_p + (delta >> 3));
+            } else {
+                *yaw_p = *targetYaw_p;
+                *state_p = 0;
+            }
+        }
+        (*timer_p)++;
+        break;
+    }
+    case 0:
+        if (!((*flags_p) & 2u)) {
+            if (!FUN_020bbfa8(256) && !FUN_020bbfa8(512)) {
+                if (((*flags_p) & 1u) && !manual_cam && g_cam_manual_cooldown == 0) {
+                    int target = (int)(*refYaw_p) + 32768;
+                    int delta = target - (int)(*yaw_p);
+                    if (delta > 32768) delta = -(65536 - delta);
+                    else if (delta < -32768) delta += 65536;
+                    if ((u16)delta != 32768u) {
+                        int lim = *limit_p;
+                        if (delta > lim) *yaw_p = (u16)(*yaw_p + (int)(((u32)lim << 15) >> 16));
+                        else if (delta < -lim) *yaw_p = (u16)(*yaw_p - (int)(((u32)lim << 15) >> 16));
+                        else *yaw_p = (u16)target;
+                    }
+                }
+            } else if (!FUN_020bbfa8(1024) && FUN_020bbfa8(512)) {
+                int delta = (int)(*targetYaw_p) - (int)(*yaw_p);
+                if (delta > 32768) delta = -(65536 - delta);
+                else if (delta < -32768) delta += 65536;
+                if (delta > 256 || delta < -256) {
+                    *yaw_p = (u16)(*yaw_p + (delta >> 3));
+                } else {
+                    *yaw_p = *targetYaw_p;
+                }
+            }
+        }
+        *timer_p = 0u;
+        break;
+    default:
+        *timer_p = 0u;
+        break;
+    }
+    vt[30](self);
+}
