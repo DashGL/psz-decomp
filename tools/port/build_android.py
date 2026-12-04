@@ -120,7 +120,7 @@ def main():
     def compile_one(cf: pathlib.Path):
         co = AND_OBJ / (cf.stem + ".o")
         extra = ["-DWASM_RT_TRAP_HANDLER=psz_trap_handler"] if cf.name == "wasm-rt-impl.c" else []
-        opt_flags = ["-O2"] if cf.name.startswith("psz_game") else ["-O3", "-ffast-math"]
+        opt_flags = ["-O2"] if cf.name.startswith("psz_game") else ["-O3"]
         r = subprocess.run([
             ndk_cc, "-fPIC", "-c", *opt_flags,
             f"-I{wabt_inc}", f"-I{wabt_rt}", f"-I{W2C_DIR}",

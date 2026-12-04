@@ -77,7 +77,9 @@ typedef struct {
     psz_i32_t sm_count;      /* Visible menu entry count (0..9) */
     psz_i32_t sm_ids[9];     /* Live StartMenuEntry.id values */
     psz_i32_t sm_enabled[9]; /* 1=enabled, 0=disabled */
-} PszFrontendUiState;        /* 376 bytes */
+    /* Live Field Target Info banner state (GS == 1 HUD[0]) — offset 376 */
+    psz_i32_t target_active; /* 1 when an enemy/object/item/NPC is currently targeted */
+} PszFrontendUiState;        /* 380 bytes */
 
 /* Class ID 0..13 metadata (exact NTR-C24E retail ROM ordering) */
 static const char *const k_psz_class_names[14] = {
@@ -141,8 +143,9 @@ enum {
     PSZ_SCENE_TITLE      = 2, /* GS0 Title: psz-godot celestial cosmos, nebulae, crescent moon + 3D clouds */
     PSZ_SCENE_STUDIO_3D  = 3, /* GS3/GS9 3D showcase: psz-godot icy-blue scanline studio + right-shifted 3D char */
     PSZ_SCENE_STUDIO_ART = 4, /* GS9 p0 Race/Class: psz-godot icy-blue studio + right-framed race art */
-    PSZ_SCENE_VN         = 5, /* GS12 Story Events / VN Cutscenes: widescreen letterbox + full-bleed VN bg */
-    PSZ_SCENE_FACILITY   = 6  /* GS8 City Shops & Facilities: SideStage split (Menu left, Shopkeeper right) */
+    PSZ_SCENE_VN            = 5, /* GS12 Story Events / VN Cutscenes: widescreen letterbox + full-bleed VN bg */
+    PSZ_SCENE_FACILITY      = 6, /* GS8 City Shops & Storage: 3-zone Shop layout (Clerk + Menu + Desc/Stats) */
+    PSZ_SCENE_QUEST_COUNTER = 7  /* GS8 Mode 0 Guild Quest Counter: 2-column (Intact Area/Quest Card left, Menu right) */
 };
 
 static inline int psz_is_ds_magenta_key(psz_u32_t argb) {
@@ -157,7 +160,7 @@ static inline int psz_select_single_scene_mode(int single_mode, int single_swapp
     if (!single_mode || single_swapped) return PSZ_SCENE_NORMAL;
     if (gs == 14) return PSZ_SCENE_SPLASH;
     if (gs == 0)  return PSZ_SCENE_TITLE;
-    if (gs == 8)  return PSZ_SCENE_FACILITY;
+    if (gs == 8)  return (page_id == 0) ? PSZ_SCENE_QUEST_COUNTER : PSZ_SCENE_FACILITY;
     if (gs == 12) return PSZ_SCENE_VN;
     if (gs == 10) return PSZ_SCENE_STUDIO_3D;
     if (gs == 3 && (page_id == 0 || page_id == 1 || page_id == 2)) return PSZ_SCENE_STUDIO_3D;
@@ -360,6 +363,17 @@ static inline int psz_eng1_hud_pixel_inside(int x, int y) {
             return 1;
         }
     }
+    if (y >= 97 && y <= 161 && x >= 0 && x <= 127) {
+        /* Widget 4 (Target Enemy/Object/Item Info panel): x=0..127, y=97..161 (128x65) */
+        int x_min = (y <= 105) ? (9 - (y - 97))
+                  : (y <= 153) ? 1
+                  : (1 + (y - 153));
+        int x_max = (y <= 105) ? (118 + (y - 97))
+                  : (y <= 145) ? 126
+                  : (y <= 153) ? (126 - (y - 145))
+                  : (85 - (y - 154));
+        return (x >= x_min && x <= x_max);
+    }
     if (y >= 98 && y <= 191 && x >= 128 && x <= 218) {
         int lx = x - 128; /* 0..90 */
         int ly = y - 98;  /* 0..93 */
@@ -378,7 +392,7 @@ static inline void psz_extract_eng1_hud_widgets(const psz_u32_t *src256x192, psz
     for (y = 0; y < 192; y++) {
         psz_u32_t *drow = dst256x192 + y * 256;
         const psz_u32_t *srow = src256x192 + y * 256;
-        if ((y >= 2 && y <= 59) || (y >= 98 && y <= 191)) {
+        if ((y >= 2 && y <= 59) || (y >= 97 && y <= 191)) {
             for (x = 0; x < 256; x++) {
                 drow[x] = psz_eng1_hud_pixel_inside(x, y) ? srow[x] : 0u;
             }

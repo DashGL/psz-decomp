@@ -977,7 +977,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
      * Separate DS PPU layers (BG3 vs BG0..2 + OAM) on BOTH engines so Shopkeeper+Stall fills full-bleed,
      * Shop Menu cutout floats cleanly in the Center, Item Description floats Bottom-Left, and
      * L/R Stats + Capacity + Rarity card floats cleanly on the Right — zero PiP and zero overlap! */
-    if (scene_mode == PSZ_SCENE_FACILITY) {
+    if (scene_mode == PSZ_SCENE_FACILITY || scene_mode == PSZ_SCENE_QUEST_COUNTER) {
         static uint32_t tmp_shop_fg[DS_W * DS_H];
         static uint32_t tmp_shop_e0full[DS_W * DS_H];
         static uint8_t  tmp_shop_sky[DS_W * DS_H];
@@ -1077,6 +1077,84 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
                 }
                 dst[hx] = p;
             }
+        }
+
+        if (scene_mode == PSZ_SCENE_QUEST_COUNTER) {
+            /* Guild Quest Counter (GS 8 Mode 0): Clean 2-column layout with ZERO overlap:
+             *   - Right (47.5..98.5% X, 4..91% Y): Full 4:3 Quest Counter Menu (eng0 cutout)
+             *   - Left  (1.5..46.0% X, 10..88% Y): Intact auto-cropped Area / Quest / Member Card (eng1 fg),
+             *     leaving the Clerk cleanly visible on the left whenever no card is open! */
+            {
+                int box_x0 = (hd_w * 475) / 1000, box_x1 = (hd_w * 985) / 1000;
+                int box_y0 = (hd_h * 40)  / 1000, box_y1 = (hd_h * 910) / 1000;
+                int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+                if (bw_box > 16 && bh_box > 16) {
+                    int aw = bw_box, ah = (aw * DS_H) / DS_W;
+                    if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+                    int ax0 = box_x0 + (bw_box - aw) / 2;
+                    int ay0 = box_y0 + (bh_box - ah) / 2;
+                    for (int dy = 0; dy < ah; dy++) {
+                        int hy = ay0 + dy;
+                        if (hy < 0 || hy >= hd_h) continue;
+                        int sy = (dy * DS_H) / ah;
+                        uint32_t *dst = out_hd + hy * hd_w;
+                        const uint32_t *srow = tmp_behind + sy * DS_W;
+                        for (int dx = 0; dx < aw; dx++) {
+                            int hx = ax0 + dx;
+                            if (hx < 0 || hx >= hd_w) continue;
+                            uint32_t p = srow[(dx * DS_W) / aw];
+                            if ((p >> 24) == 0u || psz_is_ds_magenta_key(p)) continue;
+                            dst[hx] = p;
+                        }
+                    }
+                }
+            }
+            {
+                int minx = DS_W, maxx = -1, miny = 167, maxy = -1, cnt = 0;
+                for (int y = 4; y <= 166; y++) {
+                    const uint32_t *srow = tmp_shop_fg + y * DS_W;
+                    for (int x = 4; x <= 251; x++) {
+                        uint32_t p = srow[x];
+                        if ((p >> 24) == 0u || psz_is_ds_magenta_key(p)) continue;
+                        if (x < minx) minx = x;
+                        if (x > maxx) maxx = x;
+                        if (y < miny) miny = y;
+                        if (y > maxy) maxy = y;
+                        cnt++;
+                    }
+                }
+                if (cnt >= 150 && (maxx - minx) >= 32 && (maxy - miny) >= 24) {
+                    int sx0 = (minx > 2) ? (minx - 2) : 0;
+                    int sy0 = (miny > 2) ? (miny - 2) : 0;
+                    int sx1 = (maxx + 2 < DS_W) ? (maxx + 2) : (DS_W - 1);
+                    int sy1 = (maxy + 2 <= 166) ? (maxy + 2) : 166;
+                    int sw = sx1 - sx0 + 1, sh = sy1 - sy0 + 1;
+                    int box_x0 = (hd_w * 15)  / 1000, box_x1 = (hd_w * 460) / 1000;
+                    int box_y0 = (hd_h * 100) / 1000, box_y1 = (hd_h * 880) / 1000;
+                    int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+                    if (bw_box > 16 && bh_box > 16) {
+                        int aw = bw_box, ah = (aw * sh) / sw;
+                        if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
+                        int ax0 = box_x0 + (bw_box - aw) / 2;
+                        int ay0 = box_y0 + (bh_box - ah) / 2;
+                        for (int dy = 0; dy < ah; dy++) {
+                            int hy = ay0 + dy;
+                            if (hy < 0 || hy >= hd_h) continue;
+                            int sy = sy0 + (dy * sh) / ah;
+                            uint32_t *dst = out_hd + hy * hd_w;
+                            const uint32_t *srow = tmp_shop_fg + sy * DS_W;
+                            for (int dx = 0; dx < aw; dx++) {
+                                int hx = ax0 + dx;
+                                if (hx < 0 || hx >= hd_w) continue;
+                                uint32_t p = srow[sx0 + (dx * sw) / aw];
+                                if ((p >> 24) == 0u || psz_is_ds_magenta_key(p)) continue;
+                                dst[hx] = p;
+                            }
+                        }
+                    }
+                }
+            }
+            return;
         }
 
         /* Center Shop Menu (eng0 cutout, 4:3 inside 31.2..79.6% X, 8..86% Y) */
@@ -1933,9 +2011,10 @@ static void pump_input_and_render(struct w2c_env *env) {
                     SDL_RenderFillRect(env->ren, &full);
                     SDL_RenderCopy(env->ren, env->tex_eng1, NULL, &r_sub);
                 } else if (cur_gs == 8) {
-                    /* Unified seamless City Shop (GS 8): Center Shop Menu cutout (31.2..79.6% X, 8..86% Y) */
-                    int bx0 = (r_main.w * 312) / 1000, bx1 = (r_main.w * 796) / 1000;
-                    int by0 = (r_main.h * 80)  / 1000, by1 = (r_main.h * 860) / 1000;
+                    /* Unified seamless City Shop / Quest Counter (GS 8): map touch to active Menu cutout */
+                    int is_qc = (fe.page_id == 0);
+                    int bx0 = (r_main.w * (is_qc ? 475 : 312)) / 1000, bx1 = (r_main.w * (is_qc ? 985 : 796)) / 1000;
+                    int by0 = (r_main.h * (is_qc ? 40  : 80))  / 1000, by1 = (r_main.h * (is_qc ? 910 : 860)) / 1000;
                     int mw = bx1 - bx0, mh = (mw * DS_H) / DS_W;
                     if (mh > (by1 - by0)) { mh = by1 - by0; mw = (mh * DS_W) / DS_H; }
                     SDL_Rect r_menu = {
@@ -2015,6 +2094,12 @@ static void pump_input_and_render(struct w2c_env *env) {
                             SDL_RenderCopy(env->ren, env->tex_eng1_alpha, &src_hp,  &dst_hp);
                             SDL_RenderCopy(env->ren, env->tex_eng1_alpha, &src_pal, &dst_pal);
                             SDL_RenderCopy(env->ren, env->tex_eng1_alpha, &src_rad, &dst_rad);
+                            if (fe.target_active) {
+                                int tgt_h = (bw_w * 65) / 128;
+                                SDL_Rect src_tgt = { 0, 97, 128, 65 };
+                                SDL_Rect dst_tgt = { r_main.x + pad, r_main.y + r_main.h - tgt_h - pad, bw_w, tgt_h };
+                                SDL_RenderCopy(env->ren, env->tex_eng1_alpha, &src_tgt, &dst_tgt);
+                            }
                         }
                     }
                 }
@@ -2197,7 +2282,16 @@ static void pump_input_and_render(struct w2c_env *env) {
                 if (env->screen_mode == PSZ_LAYOUT_SINGLE && bw > DS_W) {
                     int sw = bw * sc;
                     int sh = DS_H * sc;
-                    render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw, PSZ_SCENE_NORMAL);
+                    int sm = psz_select_single_scene_mode(1, env->single_swap, env->last_fe_gs, -1);
+                    if (env->game) {
+                        u32 fep = w2c_psz__game_psz_port_query_frontend_ui(env->game);
+                        if (fep && (size_t)fep + sizeof(PszFrontendUiState) <= m->size) {
+                            PszFrontendUiState sfe;
+                            memcpy(&sfe, m->data + fep, sizeof(sfe));
+                            sm = psz_select_single_scene_mode(1, env->single_swap, sfe.gs, sfe.page_id);
+                        }
+                    }
+                    render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw, sm);
                     fprintf(pf, "P6\n%d %d\n255\n", sw, sh);
                     for (int i = 0; i < sw * sh; i++) {
                         uint32_t p = env->fb_eng0_hd[i];

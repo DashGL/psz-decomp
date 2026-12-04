@@ -1569,6 +1569,9 @@ static void fe_decode_psz_name(char *dst, int cap, const u8 *rec16) {
     dst[out] = '\0';
 }
 
+extern u32 DAT_0211a3c0;
+extern s32 psz_ov4_target_info_active(void);
+
 __attribute__((export_name("psz_port_query_frontend_ui")))
 u32 psz_port_query_frontend_ui(void) {
     PszFrontendUiState *st = &g_psz_frontend_ui;
@@ -1613,6 +1616,7 @@ u32 psz_port_query_frontend_ui(void) {
         int si;
         for (si = 0; si < 9; si++) { st->sm_ids[si] = -1; st->sm_enabled[si] = 0; }
     }
+    st->target_active = 0;
     st->frame_tick++;
 
     if (sm && FUN_02087138(sm) != 0) {
@@ -1624,6 +1628,7 @@ u32 psz_port_query_frontend_ui(void) {
         s32 *hm = (s32 *)FUN_02072af0();
         void *hud_src = FUN_02077930();
         if (hm) st->hud_id = hm[2];
+        st->target_active = (st->hud_id <= 0) ? psz_ov4_target_info_active() : 0;
         if (DAT_02108d04 && hud_src) {
             u32 stats_buf[10];
             const u8 *sb = (const u8 *)stats_buf;
@@ -1703,6 +1708,8 @@ u32 psz_port_query_frontend_ui(void) {
                 fe_decode_psz_name(sl->name, (int)sizeof(sl->name), src);
             }
         }
+    } else if (gs == 8) {
+        st->page_id = (s32)DAT_0211a3c0; /* 0 = Guild Quest Counter, 1..9 = Trunk/Shops/Collectors */
     } else if (gs == 10) {
         st->page_id = 0;
         st->cursor = g_ov10_opt_cursor;

@@ -604,7 +604,7 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
         return;
     }
 
-    if (scene_mode == PSZ_SCENE_FACILITY) {
+    if (scene_mode == PSZ_SCENE_FACILITY || scene_mode == PSZ_SCENE_QUEST_COUNTER) {
         static uint32_t g_tmp_shop_fg[DS_W * DS_H];
         static uint32_t g_tmp_shop_e0full[DS_W * DS_H];
         static uint8_t  g_tmp_shop_sky[DS_W * DS_H];
@@ -702,6 +702,80 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
                 }
                 dst[hx] = p;
             }
+        }
+        if (scene_mode == PSZ_SCENE_QUEST_COUNTER) {
+            /* Guild Quest Counter (GS 8 Mode 0): 2-column layout with ZERO overlap:
+             *   - Right (47.5..98.5% X, 4..91% Y): Quest Counter Menu (eng0 cutout)
+             *   - Left  (1.5..46.0% X, 10..88% Y): Intact auto-cropped Area / Quest / Member Card (eng1 fg) */
+            {
+                int box_x0 = (hd_w * 475) / 1000, box_x1 = (hd_w * 985) / 1000;
+                int box_y0 = (hd_h * 40)  / 1000, box_y1 = (hd_h * 910) / 1000;
+                int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+                if (bw_box > 16 && bh_box > 16) {
+                    int aw = bw_box, ah = (aw * DS_H) / DS_W;
+                    if (ah > bh_box) { ah = bh_box; aw = (ah * DS_W) / DS_H; }
+                    int ax0 = box_x0 + (bw_box - aw) / 2, ay0 = box_y0 + (bh_box - ah) / 2;
+                    for (int dy = 0; dy < ah; dy++) {
+                        int hy = ay0 + dy;
+                        if (hy < 0 || hy >= hd_h) continue;
+                        int sy = (dy * DS_H) / ah;
+                        uint32_t *dst = out_hd + hy * hd_w;
+                        const uint32_t *srow = env->tmp_behind + sy * DS_W;
+                        for (int dx = 0; dx < aw; dx++) {
+                            int hx = ax0 + dx;
+                            if (hx < 0 || hx >= hd_w) continue;
+                            uint32_t p_rgba = srow[(dx * DS_W) / aw];
+                            if ((p_rgba >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                            dst[hx] = p_rgba;
+                        }
+                    }
+                }
+            }
+            {
+                int minx = DS_W, maxx = -1, miny = 167, maxy = -1, cnt = 0;
+                for (int y = 4; y <= 166; y++) {
+                    const uint32_t *srow = g_tmp_shop_fg + y * DS_W;
+                    for (int x = 4; x <= 251; x++) {
+                        uint32_t p_rgba = srow[x];
+                        if ((p_rgba >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                        if (x < minx) minx = x;
+                        if (x > maxx) maxx = x;
+                        if (y < miny) miny = y;
+                        if (y > maxy) maxy = y;
+                        cnt++;
+                    }
+                }
+                if (cnt >= 150 && (maxx - minx) >= 32 && (maxy - miny) >= 24) {
+                    int sx0 = (minx > 2) ? (minx - 2) : 0;
+                    int sy0 = (miny > 2) ? (miny - 2) : 0;
+                    int sx1 = (maxx + 2 < DS_W) ? (maxx + 2) : (DS_W - 1);
+                    int sy1 = (maxy + 2 <= 166) ? (maxy + 2) : 166;
+                    int sw = sx1 - sx0 + 1, sh = sy1 - sy0 + 1;
+                    int box_x0 = (hd_w * 15)  / 1000, box_x1 = (hd_w * 460) / 1000;
+                    int box_y0 = (hd_h * 100) / 1000, box_y1 = (hd_h * 880) / 1000;
+                    int bw_box = box_x1 - box_x0, bh_box = box_y1 - box_y0;
+                    if (bw_box > 16 && bh_box > 16) {
+                        int aw = bw_box, ah = (aw * sh) / sw;
+                        if (ah > bh_box) { ah = bh_box; aw = (ah * sw) / sh; }
+                        int ax0 = box_x0 + (bw_box - aw) / 2, ay0 = box_y0 + (bh_box - ah) / 2;
+                        for (int dy = 0; dy < ah; dy++) {
+                            int hy = ay0 + dy;
+                            if (hy < 0 || hy >= hd_h) continue;
+                            int sy = sy0 + (dy * sh) / ah;
+                            uint32_t *dst = out_hd + hy * hd_w;
+                            const uint32_t *srow = g_tmp_shop_fg + sy * DS_W;
+                            for (int dx = 0; dx < aw; dx++) {
+                                int hx = ax0 + dx;
+                                if (hx < 0 || hx >= hd_w) continue;
+                                uint32_t p_rgba = srow[sx0 + (dx * sw) / aw];
+                                if ((p_rgba >> 24) == 0u || psz_is_ds_magenta_key(argb_to_rgba(p_rgba))) continue;
+                                dst[hx] = p_rgba;
+                            }
+                        }
+                    }
+                }
+            }
+            return;
         }
         {
             int box_x0 = (hd_w * 312) / 1000, box_x1 = (hd_w * 796) / 1000;
@@ -1617,9 +1691,9 @@ JNIEXPORT jint JNICALL
 Java_com_dashgl_psz_MainActivity_nativeGetFrontendUi(JNIEnv *jenv, jobject thiz, jintArray jOutInts, jbyteArray jOutNames) {
     (void)thiz;
     if (!g_booted || !jOutInts || !jOutNames) return 0;
-    if ((*jenv)->GetArrayLength(jenv, jOutInts) < 78 || (*jenv)->GetArrayLength(jenv, jOutNames) < 64) return 0;
+    if ((*jenv)->GetArrayLength(jenv, jOutInts) < 79 || (*jenv)->GetArrayLength(jenv, jOutNames) < 64) return 0;
     const PszFrontendUiState *fe = &g_env.cur_fe;
-    jint v[78];
+    jint v[79];
     v[0]  = fe->gs;
     v[1]  = fe->page_id;
     v[2]  = fe->cursor;
@@ -1668,7 +1742,8 @@ Java_com_dashgl_psz_MainActivity_nativeGetFrontendUi(JNIEnv *jenv, jobject thiz,
     v[59] = fe->sm_count;
     for (int i = 0; i < 9; i++) v[60 + i] = fe->sm_ids[i];
     for (int i = 0; i < 9; i++) v[69 + i] = fe->sm_enabled[i];
-    (*jenv)->SetIntArrayRegion(jenv, jOutInts, 0, 78, v);
+    v[78] = fe->target_active;
+    (*jenv)->SetIntArrayRegion(jenv, jOutInts, 0, 79, v);
 
     jbyte names[64];
     memcpy(names +  0, fe->cc_name, 16);

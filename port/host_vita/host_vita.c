@@ -840,7 +840,7 @@ static void render_vita_scene_gxm(const uint8_t *mem, int scene_mode, uint32_t s
         return;
     }
 
-    if (scene_mode == PSZ_SCENE_FACILITY) {
+    if (scene_mode == PSZ_SCENE_FACILITY || scene_mode == PSZ_SCENE_QUEST_COUNTER) {
         /* Unified Seamless Single-Screen City Shop / Facility (GS 8) */
         static uint32_t tmp_shop_e0full[DS_W * DS_H];
         static uint8_t  tmp_shop_sky[DS_W * DS_H];
@@ -1481,6 +1481,49 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
     }
 
     if (fe->gs == 8) {
+        if (fe->page_id == 0) {
+            /* Guild Quest Counter (GS 8 Mode 0): Clean 2-column layout (Card left, Menu right) */
+            {
+                int bx0 = (VITA_W * 475) / 1000, bx1 = (VITA_W * 985) / 1000;
+                int by0 = (VITA_H * 40)  / 1000, by1 = (VITA_H * 910) / 1000;
+                int bw = bx1 - bx0, bh = by1 - by0;
+                int aw = bw, ah = (aw * DS_H) / DS_W;
+                if (ah > bh) { ah = bh; aw = (ah * DS_W) / DS_H; }
+                int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+                gxm_blit_256(&g_gxm.shop_m_tex[slot], 1, 0, 0, DS_W, DS_H, ax0, ay0, aw, ah);
+            }
+            {
+                const uint32_t *sf = g_gxm.shop_f_px[slot];
+                int minx = DS_W, maxx = -1, miny = 167, maxy = -1, cnt = 0;
+                for (int y = 4; y <= 166; y++) {
+                    const uint32_t *srow = sf + y * DS_W;
+                    for (int x = 4; x <= 251; x++) {
+                        if ((srow[x] >> 24) == 0u) continue;
+                        if (x < minx) minx = x;
+                        if (x > maxx) maxx = x;
+                        if (y < miny) miny = y;
+                        if (y > maxy) maxy = y;
+                        cnt++;
+                    }
+                }
+                if (cnt >= 150 && (maxx - minx) >= 32 && (maxy - miny) >= 24) {
+                    int sx0 = (minx > 2) ? (minx - 2) : 0;
+                    int sy0 = (miny > 2) ? (miny - 2) : 0;
+                    int sx1 = (maxx + 2 < DS_W) ? (maxx + 2) : (DS_W - 1);
+                    int sy1 = (maxy + 2 <= 166) ? (maxy + 2) : 166;
+                    int sw = sx1 - sx0 + 1, sh = sy1 - sy0 + 1;
+                    int bx0 = (VITA_W * 15)  / 1000, bx1 = (VITA_W * 460) / 1000;
+                    int by0 = (VITA_H * 100) / 1000, by1 = (VITA_H * 880) / 1000;
+                    int bw = bx1 - bx0, bh = by1 - by0;
+                    int aw = bw, ah = (aw * sh) / sw;
+                    if (ah > bh) { ah = bh; aw = (ah * sw) / sh; }
+                    int ax0 = bx0 + (bw - aw) / 2, ay0 = by0 + (bh - ah) / 2;
+                    gxm_blit_256(&g_gxm.shop_f_tex[slot], 1, sx0, sy0, sw, sh, ax0, ay0, aw, ah);
+                }
+            }
+            draw_hint_bar(fb, "X: SELECT   O: BACK   TOUCH RIGHT MENU");
+            return;
+        }
         /* Composite crisp full-res Shop cards directly via SceGxm at native 960x544 */
         {
             int bx0 = (VITA_W * 312) / 1000, bx1 = (VITA_W * 796) / 1000;
@@ -1600,6 +1643,9 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
         gxm_blit_256(&g_gxm.e1_tex[slot], 1, 0, 2, 128, 58, 12, 10, 256, 116);
         gxm_blit_256(&g_gxm.e1_tex[slot], 1, 128, 98, 91, 94, VITA_W - 136 - 12, 10, 136, 141);
         gxm_blit_256(&g_gxm.e1_tex[slot], 1, 128, 2, 128, 58, VITA_W - 256 - 12, VITA_H - 116 - 12, 256, 116);
+        if (fe->target_active) {
+            gxm_blit_256(&g_gxm.e1_tex[slot], 1, 0, 97, 128, 65, 12, VITA_H - 130 - 12, 256, 130);
+        }
         const char *pname = (fe->active_slot >= 0 && fe->active_slot < 3 && fe->slots[fe->active_slot].name[0])
                           ? fe->slots[fe->active_slot].name : "HUNTER";
         char shelf[48];
@@ -2059,8 +2105,9 @@ static void poll_vita_input(struct w2c_env *env) {
                 env->touch_down = 1;
             }
         } else if (g_fe.gs == 8) {
-            int bx0 = (VITA_W * 312) / 1000, bx1 = (VITA_W * 796) / 1000;
-            int by0 = (VITA_H * 80) / 1000,  by1 = (VITA_H * 860) / 1000;
+            int is_qc = (g_fe.page_id == 0);
+            int bx0 = (VITA_W * (is_qc ? 475 : 312)) / 1000, bx1 = (VITA_W * (is_qc ? 985 : 796)) / 1000;
+            int by0 = (VITA_H * (is_qc ? 40  : 80))  / 1000, by1 = (VITA_H * (is_qc ? 910 : 860)) / 1000;
             int bw = bx1 - bx0, bh = by1 - by0;
             int aw = bw, ah = (aw * DS_H) / DS_W;
             if (ah > bh) { ah = bh; aw = (ah * DS_W) / DS_H; }

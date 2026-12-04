@@ -166,6 +166,11 @@ static void stock_test_character(void) {
     *(s32 *)(glob + 1600) = 50000;
     /* Unlock all story chapters, side missions, Eternal Tower, Custom Shop, Sewer Collectors */
     *(s32 *)(slot + 0xd38) = 8000;
+    {
+        int fi;
+        for (fi = 0; fi < 12; fi++) slot[0xd40 + fi] = 1;
+        for (fi = 0; fi < 8; fi++) *(u32 *)(slot + 0xd4c + fi * 4) = 0xffffffffu;
+    }
 
     /* Put a copy of existing bag items into Personal Trunk and Joint Trunk so
      * BOTH Deposit and Withdraw have genuine valid item records to test! */
@@ -405,8 +410,20 @@ static u32 tick_verify_facilities(void) {
                 g_step = 3;
                 g_timer = 0;
             }
+        } else if (mode == 0) {
+            /* Mode 0 (Guild Quest Counter): A -> "Access field" -> A (Difficulty) -> browse Field List */
+            if (g_timer == 25) key = BTN_A;
+            else if (g_timer == 60) key = BTN_A;
+            else if (g_timer == 95) key = BTN_DOWN;
+            else if (g_timer == 130) key = BTN_DOWN;
+            else if (g_timer == 165) key = BTN_B;
+            else if (g_timer == 195) key = BTN_B;
+            else if (g_timer >= 225) {
+                g_step = 3;
+                g_timer = 0;
+            }
         } else {
-            /* Mode 0 (Guild Counter) / Mode 2 (Storehouse): browse & enter list */
+            /* Mode 2 (Storehouse): browse & enter list */
             if (g_timer == 30) key = BTN_A;
             else if (g_timer == 70) key = BTN_DOWN;
             else if (g_timer == 100) key = BTN_A;
