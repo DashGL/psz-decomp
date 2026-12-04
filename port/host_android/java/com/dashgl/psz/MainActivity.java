@@ -15,6 +15,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.view.Gravity;
@@ -1577,7 +1578,9 @@ public class MainActivity extends Activity {
         }
 
         private void drawFrame() {
-            Canvas c = getHolder().lockCanvas();
+            Canvas c = (Build.VERSION.SDK_INT >= 26)
+                    ? getHolder().lockHardwareCanvas()
+                    : getHolder().lockCanvas();
             if (c != null) {
                 try {
                     layoutRects(c.getWidth(), c.getHeight());

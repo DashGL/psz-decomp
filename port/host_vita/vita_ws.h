@@ -164,8 +164,15 @@ static int vws_write_all(int fd, const uint8_t *buf, size_t n) {
     size_t sent = 0;
     while (sent < n) {
         int r = sceNetSend(fd, buf + sent, (unsigned int)(n - sent), 0);
-        if (r > 0) sent += (size_t)r;
-        else return -1;
+        if (r > 0) {
+            sent += (size_t)r;
+        } else if (r == (int)SCE_NET_ERROR_EAGAIN || r == (int)SCE_NET_ERROR_EINTR ||
+                   r == (int)SCE_NET_ERROR_ETIMEDOUT) {
+            continue;
+        } else {
+            vws_logf("[vita/ws] send error r=0x%08x sent=%u/%u\n", (unsigned)r, (unsigned)sent, (unsigned)n);
+            return -1;
+        }
     }
     return 0;
 }
@@ -348,7 +355,8 @@ static void vws_handle_text(uint32_t my_gen, int fd, const char *json, size_t jl
     sceKernelUnlockLwMutex(&g_vws_mtx, 1);
 
     if (send_beacon_msg[0]) {
-        vws_send_frame(fd, 0x1, (const uint8_t *)send_beacon_msg, strlen(send_beacon_msg));
+        int src = vws_send_frame(fd, 0x1, (const uint8_t *)send_beacon_msg, strlen(send_beacon_msg));
+        vws_logf("[vita/ws] beacon frame sent rc=%d len=%u\n", src, (unsigned)strlen(send_beacon_msg));
     }
 }
 
@@ -478,6 +486,7 @@ static int vws_worker_thread(SceSize args, void *argp) {
             }
             if (opcode == 0x1) {
                 msg[plen] = '\0';
+                vws_logf("[vita/ws] rx text (%uB): %.96s\n", (unsigned)plen, (const char *)msg);
                 vws_handle_text(my_gen, fd, (const char *)msg, (size_t)plen);
             } else if (opcode == 0x2) {
                 if (plen >= 2 && plen <= 1020) {
@@ -603,7 +612,8 @@ static void vita_ws_set_entry(int allow) {
     sceKernelUnlockLwMutex(&g_vws_mtx, 1);
     if (fd >= 0) {
         const char *msg = allow ? "{\"t\":\"entry\",\"allow\":true}" : "{\"t\":\"entry\",\"allow\":false}";
-        vws_send_frame(fd, 0x1, (const uint8_t *)msg, strlen(msg));
+        int rc = vws_send_frame(fd, 0x1, (const uint8_t *)msg, strlen(msg));
+        vws_logf("[vita/ws] set_entry allow=%d rc=%d\n", allow, rc);
     }
 }
 

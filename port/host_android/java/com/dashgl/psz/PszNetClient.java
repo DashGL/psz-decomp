@@ -39,11 +39,13 @@ public final class PszNetClient {
     private static final Object LOCK = new Object();
     private static final Object WRITE_LOCK = new Object();
     private static final ArrayDeque<byte[]> EV_QUEUE = new ArrayDeque<>();
+    private static final ArrayDeque<byte[]> TX_QUEUE = new ArrayDeque<>();
     private static final SecureRandom RNG = new SecureRandom();
 
     private static String serverBase = DEFAULT_SERVER;
     private static Socket sock = null;
     private static OutputStream outStream = null;
+    private static boolean txWorkerStarted = false;
     private static long genCounter = 0;
     private static int role = 0; // 0=idle, 1=scan, 2=host, 3=client
     private static byte[] hostBeacon = new byte[80];
@@ -64,6 +66,46 @@ public final class PszNetClient {
         }
     }
 
+    private static void ensureTxWorkerLocked() {
+        if (txWorkerStarted) return;
+        txWorkerStarted = true;
+        Thread tx = new Thread(() -> {
+            while (true) {
+                byte[] pkt;
+                OutputStream os;
+                synchronized (TX_QUEUE) {
+                    while (TX_QUEUE.isEmpty()) {
+                        try { TX_QUEUE.wait(); } catch (InterruptedException ignored) {}
+                    }
+                    pkt = TX_QUEUE.pollFirst();
+                }
+                if (pkt == null || pkt.length < 2) continue;
+                int opcode = pkt[0] & 0x0f;
+                byte[] payload = new byte[pkt.length - 1];
+                System.arraycopy(pkt, 1, payload, 0, payload.length);
+                synchronized (LOCK) {
+                    os = outStream;
+                }
+                if (os != null) {
+                    sendFrameSync(os, opcode, payload);
+                }
+            }
+        }, "PSZ-NetTx");
+        tx.setDaemon(true);
+        tx.start();
+    }
+
+    private static void enqueueFrame(int opcode, byte[] payload) {
+        byte[] item = new byte[1 + payload.length];
+        item[0] = (byte) (opcode & 0x0f);
+        System.arraycopy(payload, 0, item, 1, payload.length);
+        synchronized (TX_QUEUE) {
+            if (TX_QUEUE.size() >= 64) TX_QUEUE.removeFirst();
+            TX_QUEUE.addLast(item);
+            TX_QUEUE.notifyAll();
+        }
+    }
+
     public static void disconnect() {
         Socket toClose;
         synchronized (LOCK) {
@@ -73,6 +115,9 @@ public final class PszNetClient {
             sock = null;
             outStream = null;
             EV_QUEUE.clear();
+        }
+        synchronized (TX_QUEUE) {
+            TX_QUEUE.clear();
         }
         closeSocketQuiet(toClose);
     }
@@ -106,34 +151,30 @@ public final class PszNetClient {
     }
 
     public static void setEntry(int allow) {
-        OutputStream os;
         synchronized (LOCK) {
-            os = (role == 2) ? outStream : null;
+            if (role != 2 || outStream == null) return;
+            ensureTxWorkerLocked();
         }
-        if (os != null) {
-            String msg = allow != 0 ? "{\"t\":\"entry\",\"allow\":true}" : "{\"t\":\"entry\",\"allow\":false}";
-            sendFrameAsync(os, 0x1, msg.getBytes(StandardCharsets.UTF_8));
-        }
+        String msg = allow != 0 ? "{\"t\":\"entry\",\"allow\":true}" : "{\"t\":\"entry\",\"allow\":false}";
+        Log.i(TAG, "setEntry allow=" + (allow != 0));
+        enqueueFrame(0x1, msg.getBytes(StandardCharsets.UTF_8));
     }
 
     public static int sendBinary(byte[] data) {
         if (data == null || data.length == 0 || data.length > 1020) return -1;
-        OutputStream os;
         synchronized (LOCK) {
-            os = outStream;
+            if (outStream == null) return -1;
+            ensureTxWorkerLocked();
         }
-        if (os == null) return -1;
-        return sendFrameSync(os, 0x2, data) ? data.length : -1;
+        // Strictly non-blocking so the 30/60 FPS render thread NEVER stalls on TLS/Wi-Fi I/O!
+        enqueueFrame(0x2, data);
+        return data.length;
     }
 
     public static byte[] pollEvent() {
         synchronized (LOCK) {
             return EV_QUEUE.pollFirst();
         }
-    }
-
-    private static void sendFrameAsync(final OutputStream os, final int opcode, final byte[] payload) {
-        new Thread(() -> sendFrameSync(os, opcode, payload), "PSZ-NetTx").start();
     }
 
     private static boolean sendFrameSync(OutputStream os, int opcode, byte[] payload) {

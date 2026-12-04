@@ -1726,7 +1726,12 @@ Java_com_dashgl_psz_MainActivity_nativeStepFrame(
     const uint32_t *src0 = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_eng0_hd_v0 : g_env.fb_eng0_hd;
     const uint32_t *src1 = (g_env.has_v0 && g_env.vblank_pumped_this_frame >= 2) ? g_env.fb_eng1_v0    : g_env.fb_eng1;
     copy_bitmap_checked(jenv, eng0Bmp, src0, bw * (uint32_t)sc, (uint32_t)(DS_H * sc));
-    copy_bitmap_checked(jenv, eng1Bmp, src1, DS_W, DS_H);
+    if (!g_env.single_mode || g_env.single_swapped ||
+        (g_env.cur_fe.gs == 1 && (g_env.cur_fe.hud_id == 14 || g_env.cur_fe.hud_id == 15)) ||
+        g_env.cur_fe.gs == 4 || g_env.cur_fe.gs == 5 || g_env.cur_fe.gs == 6 ||
+        (g_env.cur_fe.gs == 9 && g_env.cur_fe.page_id == 2)) {
+        copy_bitmap_checked(jenv, eng1Bmp, src1, DS_W, DS_H);
+    }
     if (!cont) return 0;
     return (jint)(g_env.vblank_pumped_this_frame > 0 ? g_env.vblank_pumped_this_frame : 1);
 }
@@ -1738,7 +1743,12 @@ Java_com_dashgl_psz_MainActivity_nativeCopyMidpoint(JNIEnv *jenv, jobject thiz, 
     int sc = (g_env.res_scale >= 1 && g_env.res_scale <= GX_MAX_SCALE) ? g_env.res_scale : 1;
     uint32_t bw = (uint32_t)gx_clamp_base_w(g_env.base_w);
     copy_bitmap_checked(jenv, eng0Bmp, g_env.fb_eng0_hd, bw * (uint32_t)sc, (uint32_t)(DS_H * sc));
-    copy_bitmap_checked(jenv, eng1Bmp, g_env.fb_eng1, DS_W, DS_H);
+    if (!g_env.single_mode || g_env.single_swapped ||
+        (g_env.cur_fe.gs == 1 && (g_env.cur_fe.hud_id == 14 || g_env.cur_fe.hud_id == 15)) ||
+        g_env.cur_fe.gs == 4 || g_env.cur_fe.gs == 5 || g_env.cur_fe.gs == 6 ||
+        (g_env.cur_fe.gs == 9 && g_env.cur_fe.page_id == 2)) {
+        copy_bitmap_checked(jenv, eng1Bmp, g_env.fb_eng1, DS_W, DS_H);
+    }
     return 1;
 }
 
