@@ -600,18 +600,26 @@ def main():
         REPO / "port" / "host_mac" / "host_mac.c",
         REPO / "port" / "host_mac" / "host_mac_dialog.m",
         REPO / "port" / "host_mac" / "host_mac_ws.m",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_metal.m",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_gl.c",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_vk.c",
     ] + rl_ach_srcs
 
     def compile_host_one(cf):
         co = HOST_OBJ_DIR / (cf.stem + ".o")
-        extra = list(sdl_cflags) if cf.name == "host_mac.c" else []
+        extra = list(sdl_cflags) if cf.name in ("host_mac.c", "psz_gpu_gl.c") else []
         if cf.name == "host_mac.c" or rl_ach_dir in cf.parents:
             extra.extend(rl_ach_inc)
         if cf.name == "wasm-rt-impl.c":
             extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
         if cf.suffix == ".m":
             extra.append("-fobjc-arc")
-        opt = "-O1" if cf.name.startswith("psz_game") else "-O2"
+        if cf.name == "host_mac.c" or cf.parent.name == "gpu":
+            opt = "-O3"
+        elif cf.name.startswith("psz_game"):
+            opt = "-O1"
+        else:
+            opt = "-O2"
         r = subprocess.run([
             HOST_CLANG, "-arch", "arm64", "-g", "-c", opt,
             f"-I{wabt_inc}", f"-I{wabt_rt}", f"-I{W2C_DIR}",
@@ -636,7 +644,8 @@ def main():
     run_step("link native macOS arm64 executable -> port/build/psz-mac", [
         HOST_CLANG, "-arch", "arm64", "-O2",
         *host_objs, *sdl_libs,
-        "-framework", "AppKit", "-framework", "Foundation", "-framework", "UniformTypeIdentifiers",
+        "-framework", "AppKit", "-framework", "Foundation", "-framework", "Metal",
+        "-framework", "UniformTypeIdentifiers",
         "-o", str(exe_out),
     ])
     print(f"\nSUCCESS! Built native Apple Silicon macOS binary: {exe_out} ({exe_out.stat().st_size / (1024*1024):.2f} MiB) in {time.time() - t_total:.1f}s")

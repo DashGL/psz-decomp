@@ -44,6 +44,7 @@ Optional Flags
   --layout vertical|horizontal   Dual-screen layout (toggle live: F2)
   --scale <1..4>                 Internal 3D resolution scale (cycle live: F6)
   --fps 30|60                    60 FPS interpolated or 30 FPS classic (toggle: F7)
+  --renderer auto|vulkan|opengl|software  3D GPU backend (also in F1 Setup)
   --volume <0..100>              Master audio volume percentage
   --mute                         Start muted (toggle live: M)
   --fullscreen / --windowed      Toggle fullscreen (F11)
@@ -106,18 +107,25 @@ def main():
         wabt_rt / "wasm-rt-impl.c",
         wabt_rt / "wasm-rt-mem-impl.c",
         REPO / "port" / "host_mac" / "host_mac.c",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_vk.c",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_gl.c",
         REPO / "port" / "host_linux" / "host_linux_dialog.c",
         REPO / "port" / "host_linux" / "host_linux_ws.c",
     ] + rl_ach_srcs
 
     def compile_one(cf: pathlib.Path):
         co = LINUX_OBJ_DIR / (cf.stem + ".o")
-        extra = list(sdl_cflags) if cf.name in ("host_mac.c", "host_linux_dialog.c") else []
+        extra = list(sdl_cflags) if cf.name in ("host_mac.c", "host_linux_dialog.c", "psz_gpu_gl.c") else []
         if cf.name in ("host_mac.c", "host_linux_ws.c") or rl_ach_dir in cf.parents:
             extra.extend(rl_ach_inc)
         if cf.name == "wasm-rt-impl.c":
             extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
-        opt = "-O1" if cf.name.startswith("psz_game") else "-O2"
+        if cf.name == "host_mac.c" or cf.parent.name == "gpu":
+            opt = "-O3"
+        elif cf.name.startswith("psz_game"):
+            opt = "-O1"
+        else:
+            opt = "-O2"
         r = subprocess.run([
             args.cc, "-c", opt,
             f"-I{wabt_inc}", f"-I{wabt_rt}", f"-I{W2C_DIR}",

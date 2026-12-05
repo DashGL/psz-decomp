@@ -60,6 +60,7 @@ Controls
   Touchscreen     Left Mouse Click & Drag on the Bottom Screen
   Layout Toggle   F2 (switches between Vertical and Side-by-Side live)
   3D Resolution   F6 or F3 (cycles 1x Native / 2x HD / 3x Full HD / 4x Ultra)
+  Graphics API    F1 Setup Menu or --renderer auto|d3d11|d3d12|vulkan|opengl|software
   Fullscreen      F11 / Alt+Enter
 """
 
@@ -185,18 +186,29 @@ def main():
         wabt_rt / "wasm-rt-impl.c",
         wabt_rt / "wasm-rt-mem-impl.c",
         REPO / "port" / "host_mac" / "host_mac.c",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_d3d11.c",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_d3d12.cpp",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_vk.c",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_gl.c",
         REPO / "port" / "host_win" / "host_win_dialog.c",
         REPO / "port" / "host_win" / "host_win_ws.c",
     ] + rl_ach_srcs
 
     def compile_one(cf: pathlib.Path):
         co = WIN_OBJ_DIR / (cf.stem + ".o")
-        extra = list(sdl_cflags) if cf.name == "host_mac.c" else []
+        extra = list(sdl_cflags) if cf.name in ("host_mac.c", "psz_gpu_gl.c") else []
         if cf.name in ("host_mac.c", "host_win_ws.c") or rl_ach_dir in cf.parents:
             extra.extend(rl_ach_inc)
         if cf.name == "wasm-rt-impl.c":
             extra.append("-DWASM_RT_TRAP_HANDLER=psz_trap_handler")
-        opt = "-O1" if cf.name.startswith("psz_game") else "-O2"
+        if cf.suffix == ".cpp":
+            extra.extend(["-x", "c++", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"])
+        if cf.name == "host_mac.c" or cf.parent.name == "gpu":
+            opt = "-O3"
+        elif cf.name.startswith("psz_game"):
+            opt = "-O1"
+        else:
+            opt = "-O2"
         r = subprocess.run([
             args.cc, "-c", opt,
             f"-I{wabt_inc}", f"-I{wabt_rt}", f"-I{W2C_DIR}",
@@ -222,7 +234,7 @@ def main():
         args.cc, "-O2", "-mwindows",
         "-Wl,--stack,8388608",
         *objs, *sdl_libs,
-        "-lcomdlg32", "-lshell32", "-luser32", "-lwinhttp", "-lm",
+        "-lcomdlg32", "-lshell32", "-luser32", "-lwinhttp", "-lwinmm", "-lm",
         "-o", str(BUILD_EXE),
     ], check=True)
     print(f"[OK] Linked {BUILD_EXE} ({BUILD_EXE.stat().st_size / (1024*1024):.2f} MiB)")

@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "psz_prompts.h"
+#include "gpu/psz_gpu_types.h"
 
 /* Screen layout modes (persisted in settings.ini) */
 #define PSZ_LAYOUT_SINGLE     0
@@ -136,6 +137,7 @@ typedef struct {
     int confirm_south;     /* 1 = South (PS X / Xbox A), 0 = East (PS O / Switch A) */
     int res_scale;         /* 1..GX_MAX_SCALE */
     int fps_mode;          /* 60 or 30 */
+    int gpu_backend;       /* PSZ_GPU_AUTO / D3D11 / D3D12 / VULKAN / OPENGL / METAL / SOFTWARE */
     int rom_ready;         /* 1 if a valid ROM is already configured */
     int in_game_overlay;   /* 1 if opened via F1 while game is running */
     char rom_display[256]; /* basename or status string */
@@ -166,6 +168,44 @@ static const char *psz_ctrl_label(int c) {
     if (c == PSZ_CTRL_SWITCH) return "NINTENDO SWITCH (CC0)";
     if (c == PSZ_CTRL_KEYBOARD) return "KEYBOARD (CC0)";
     return "AUTO-DETECT (CC0)";
+}
+
+static const char *psz_gpu_label(int b) {
+    if (b == PSZ_GPU_D3D11)    return "DIRECTX 11 (GPU)";
+    if (b == PSZ_GPU_D3D12)    return "DIRECTX 12 (GPU)";
+    if (b == PSZ_GPU_VULKAN)   return "VULKAN (GPU)";
+    if (b == PSZ_GPU_OPENGL)   return "OPENGL (GPU)";
+    if (b == PSZ_GPU_METAL)    return "METAL (GPU)";
+    if (b == PSZ_GPU_SOFTWARE) return "SOFTWARE (CPU)";
+#ifdef _WIN32
+    return "AUTO (DIRECTX 11)";
+#elif defined(__APPLE__)
+    return "AUTO (METAL)";
+#else
+    return "AUTO (VULKAN)";
+#endif
+}
+
+static int psz_gpu_cycle_option(int cur, int dir) {
+#ifdef _WIN32
+    static const int k_opts[] = {
+        PSZ_GPU_AUTO, PSZ_GPU_D3D11, PSZ_GPU_D3D12, PSZ_GPU_VULKAN, PSZ_GPU_OPENGL, PSZ_GPU_SOFTWARE
+    };
+#elif defined(__APPLE__)
+    static const int k_opts[] = {
+        PSZ_GPU_AUTO, PSZ_GPU_METAL, PSZ_GPU_OPENGL, PSZ_GPU_VULKAN, PSZ_GPU_SOFTWARE
+    };
+#else
+    static const int k_opts[] = {
+        PSZ_GPU_AUTO, PSZ_GPU_VULKAN, PSZ_GPU_OPENGL, PSZ_GPU_SOFTWARE
+    };
+#endif
+    int n = (int)(sizeof(k_opts) / sizeof(k_opts[0]));
+    int idx = 0;
+    for (int i = 0; i < n; i++) {
+        if (k_opts[i] == cur) { idx = i; break; }
+    }
+    return k_opts[(idx + dir + n) % n];
 }
 
 static int psz_resolve_prompt_platform(int ctrl_style, SDL_GameController *pad) {
@@ -218,6 +258,7 @@ static int psz_run_setup_screen(SDL_Window *win, SDL_Renderer *ren, SDL_GameCont
         ROW_CONFIRM_BTN,
         ROW_RES_SCALE,
         ROW_FPS,
+        ROW_GRAPHICS_API,
         ROW_LAUNCH,
         ROW_COUNT
     };
@@ -359,6 +400,9 @@ static int psz_run_setup_screen(SDL_Window *win, SDL_Renderer *ren, SDL_GameCont
             case ROW_FPS:
                 st->fps_mode = (st->fps_mode == 60) ? 30 : 60;
                 break;
+            case ROW_GRAPHICS_API:
+                st->gpu_backend = psz_gpu_cycle_option(st->gpu_backend, dir);
+                break;
             default:
                 break;
             }
@@ -488,6 +532,10 @@ static int psz_run_setup_screen(SDL_Window *win, SDL_Renderer *ren, SDL_GameCont
             case ROW_FPS:
                 lbl = "FRAME RATE";
                 snprintf(val_buf, sizeof(val_buf), "< %d FPS >", st->fps_mode == 60 ? 60 : 30);
+                break;
+            case ROW_GRAPHICS_API:
+                lbl = "GRAPHICS API";
+                snprintf(val_buf, sizeof(val_buf), "< %s >", psz_gpu_label(st->gpu_backend));
                 break;
             default:
                 break;

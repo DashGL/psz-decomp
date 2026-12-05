@@ -115,6 +115,8 @@ def main():
         wabt_rt / "wasm-rt-impl.c",
         wabt_rt / "wasm-rt-mem-impl.c",
         HOST_AND / "host_android.c",
+        HOST_AND / "psz_gpu_gles.c",
+        REPO / "port" / "host_mac" / "gpu" / "psz_gpu_vk.c",
     ]
 
     def compile_one(cf: pathlib.Path):
@@ -145,7 +147,7 @@ def main():
     run([
         ndk_cc, "-shared", "-O2",
         *objs,
-        "-landroid", "-ljnigraphics", "-llog", "-lm",
+        "-landroid", "-ljnigraphics", "-lEGL", "-lGLESv3", "-llog", "-ldl", "-lm",
         "-o", str(lib_so),
     ])
     print(f"[OK] Linked {lib_so} ({lib_so.stat().st_size / (1024*1024):.2f} MiB)")
