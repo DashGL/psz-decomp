@@ -121,6 +121,8 @@ typedef struct {
     GxTransTri trans_tris[GX_MAX_TRANS_TRIS];
     int        trans_cnt;
     int        vn_wide_bg; /* 1 during GS12 Visual Novel scenes: expand Z=500 VN backdrop to full widescreen */
+    int        hw_enabled; /* 1 when runtime desktop GPU 3D backend is active */
+    int        fb_premul;  /* 1 when fb_front holds premultiplied ARGB8888 from GPU backend */
 } GxState;
 
 static GxState g_gx;
@@ -562,7 +564,7 @@ static inline GxVert gx_lerp_vert(const GxVert *a, const GxVert *b, float t) {
     return o;
 }
 
-#ifdef PSZ_GX_HW_BACKEND
+#if defined(PSZ_GX_HW_BACKEND) || defined(PSZ_GX_RUNTIME_HW)
 static void psz_gx_hw_submit_tri(const uint8_t *ram, const GxVert *v0, const GxVert *v1, const GxVert *v2,
                                  uint32_t poly_attr, uint32_t texparam, uint32_t pltt_base,
                                  int vp_x0, int vp_y0, int vp_x1, int vp_y1, float scene_shift_x);
@@ -572,7 +574,10 @@ static void psz_gx_hw_swap_buffers(uint32_t clear_argb);
 static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const GxVert *v1, const GxVert *v2) {
     if (v0->w <= 1e-5f || v1->w <= 1e-5f || v2->w <= 1e-5f) { g_gx.dbg_clipped_out++; return; }
 
-#ifdef PSZ_GX_HW_BACKEND
+#if defined(PSZ_GX_HW_BACKEND) || defined(PSZ_GX_RUNTIME_HW)
+#ifdef PSZ_GX_RUNTIME_HW
+    if (g_gx.hw_enabled) {
+#endif
     /* Division-free homogeneous 2D signed area check (identical sign to Y-down screen area since w0,w1,w2 > 0) */
     float dx1 = v1->x * v0->w - v0->x * v1->w;
     float dy1 = v1->y * v0->w - v0->y * v1->w;
@@ -588,7 +593,11 @@ static void gx_raster_tri_clipped(const uint8_t *ram, const GxVert *v0, const Gx
                          g_gx.vp_x0, g_gx.vp_y0, g_gx.vp_x1, g_gx.vp_y1, g_gx.scene_shift_x);
     g_gx.tri_drawn_frame++;
     return;
-#else
+#ifdef PSZ_GX_RUNTIME_HW
+    }
+#endif
+#endif
+#ifndef PSZ_GX_HW_BACKEND
     int gx_w = g_gx.w > 0 ? g_gx.w : GX_W;
     int gx_h = g_gx.h > 0 ? g_gx.h : GX_H;
     float sf = (float)(g_gx.scale > 0 ? g_gx.scale : 1);
@@ -1302,8 +1311,19 @@ static void gx_exec_cmd(uint8_t *ram, uint8_t cmd, const uint32_t *p) {
         g_gx.swap_count++;
         psz_gx_hw_swap_buffers(clear_px);
 #else
+#ifdef PSZ_GX_RUNTIME_HW
+        if (g_gx.hw_enabled) {
+            g_gx.has_front = 1;
+            g_gx.tri_drawn_last = g_gx.tri_drawn_frame;
+            g_gx.tri_drawn_frame = 0;
+            g_gx.swap_count++;
+            psz_gx_hw_swap_buffers(clear_px);
+            break;
+        }
+#endif
         int npix = (g_gx.w > 0 && g_gx.h > 0) ? (g_gx.w * g_gx.h) : (GX_W * GX_H);
         memcpy(g_gx.fb_front, g_gx.fb_draw, (size_t)npix * sizeof(uint32_t));
+        g_gx.fb_premul = 0;
         g_gx.has_front = 1;
         g_gx.tri_drawn_last = g_gx.tri_drawn_frame;
         g_gx.tri_drawn_frame = 0;

@@ -18,7 +18,9 @@
 #include "wasm-rt.h"
 #include "psz_game.h"
 #define GX_MAX_SCALE 4
+#define PSZ_GX_RUNTIME_HW
 #include "psz_gx3d.h"
+#include "psz_gpu_3d.h"
 #include "psz_audio.h"
 #include "psz_frontend_state.h"
 #include "psz_field_map.h"
@@ -63,6 +65,7 @@ struct w2c_env {
     int swap_lcd;   /* 1 = Main 3D on Top, 0 = Main 3D on Bottom */
     int has_v0;
     int fps_mode; /* 60 = 3D midpoint interpolation, 30 = authentic DS */
+    int gpu_backend; /* PSZ_GPU_AUTO / GLES3 / VULKAN / SOFTWARE */
     uint64_t frame_count;
     uint64_t t0_ns;
     int vblank_pumped_this_frame;
@@ -373,6 +376,27 @@ static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, in
     }
 }
 
+static inline uint32_t and_composite_3d_over_bg(uint32_t px3, uint32_t bg, int premul) {
+    uint32_t a = px3 >> 24;
+    if (a == 0u) return bg;
+    if (a >= 250u) return 0xff000000u | (px3 & 0x00ffffffu);
+    uint32_t ia = 255u - a;
+    uint32_t r, g, b;
+    if (premul) {
+        r = ((px3 >> 16) & 0xffu) + gx_div255(((bg >> 16) & 0xffu) * ia);
+        g = ((px3 >> 8) & 0xffu)  + gx_div255(((bg >> 8) & 0xffu) * ia);
+        b = (px3 & 0xffu)         + gx_div255((bg & 0xffu) * ia);
+        if (r > 255u) r = 255u;
+        if (g > 255u) g = 255u;
+        if (b > 255u) b = 255u;
+    } else {
+        r = gx_div255(((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia);
+        g = gx_div255(((px3 >> 8) & 0xffu) * a  + ((bg >> 8) & 0xffu) * ia);
+        b = gx_div255((px3 & 0xffu) * a         + (bg & 0xffu) * ia);
+    }
+    return 0xff000000u | (r << 16) | (g << 8) | b;
+}
+
 static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                                     uint32_t bg_mask, int with_oam, int with_backdrop,
                                     uint32_t max_white_evy) {
@@ -408,6 +432,7 @@ static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                     if (g_gx.has_front && g_gx.w > 0 && g_gx.h > 0) {
                         int gs_s = (g_gx.scale > 0) ? g_gx.scale : 1;
                         int gx_x0 = (g_gx.w - DS_W * gs_s) / 2;
+                        int premul = g_gx.fb_premul;
                         for (int y = 0; y < DS_H; y++) {
                             int gy = y * gs_s + (gs_s >> 1);
                             if (gy < 0 || gy >= g_gx.h) continue;
@@ -416,18 +441,9 @@ static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                                 int gx = gx_x0 + x * gs_s + (gs_s >> 1);
                                 if (gx < 0 || gx >= g_gx.w) continue;
                                 uint32_t px3 = gxr[gx];
-                                uint32_t a = px3 >> 24;
-                                if (a == 0) continue;
+                                if ((px3 >> 24) == 0u) continue;
                                 int idx = y * DS_W + x;
-                                if (a >= 250u || (out[idx] >> 24) == 0u) {
-                                    out[idx] = 0xff000000u | (px3 & 0x00ffffffu);
-                                } else {
-                                    uint32_t dst = out[idx], ia = 255u - a;
-                                    uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
-                                    uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
-                                    uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
-                                    out[idx] = 0xff000000u | (r << 16) | (g << 8) | b;
-                                }
+                                out[idx] = and_composite_3d_over_bg(px3, (out[idx] >> 24) == 0u ? 0xff000000u : out[idx], premul);
                             }
                         }
                     }
@@ -559,6 +575,7 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
         if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
         ensure_studio_cache(hd_w, hd_h, starry);
         int do_fade = ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u);
+        int premul = g_gx.fb_premul;
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
             const uint32_t *bg_a = g_studio_cache_argb + hy * hd_w;
@@ -571,16 +588,8 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
                 if (gxr) {
                     int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
                     uint32_t px3 = gxr[sx3];
-                    uint32_t a = px3 >> 24;
-                    if (a >= 250u) {
-                        p = 0xff000000u | (px3 & 0x00ffffffu);
-                        touched = 1;
-                    } else if (a > 0u) {
-                        uint32_t ia = 255u - a;
-                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((p >> 16) & 0xffu) * ia) / 255u;
-                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((p >> 8) & 0xffu) * ia) / 255u;
-                        uint32_t b = ((px3 & 0xffu) * a + (p & 0xffu) * ia) / 255u;
-                        p = 0xff000000u | (r << 16) | (g << 8) | b;
+                    if ((px3 >> 24) > 0u) {
+                        p = and_composite_3d_over_bg(px3, p, premul);
                         touched = 1;
                     }
                 }
@@ -1015,6 +1024,7 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
         }
     }
 
+    int premul = g_gx.fb_premul;
     if (x_off > 0) {
         int bad_bg = psz_is_ds_magenta_key(backdrop);
         for (int hy = 0; hy < hd_h; hy++) {
@@ -1032,48 +1042,29 @@ static void render_ds_eng0_hd(struct w2c_env *env, const uint8_t *mem, uint32_t 
                     wbg = psz_is_ds_magenta_key(edge) ? 0xff0a1020u : edge;
                 }
                 for (int hx = x0; hx < x1; hx++) {
-                    uint32_t px3 = gxr[hx];
-                    uint32_t a = px3 >> 24;
-                    if (a == 0u) dst[hx] = wbg;
-                    else if (a >= 250u) dst[hx] = 0xff000000u | (px3 & 0x00ffffffu);
-                    else {
-                        uint32_t ia = 255u - a;
-                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((wbg >> 16) & 0xffu) * ia) / 255u;
-                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((wbg >> 8) & 0xffu) * ia) / 255u;
-                        uint32_t b = ((px3 & 0xffu) * a + (wbg & 0xffu) * ia) / 255u;
-                        dst[hx] = 0xff000000u | (r << 16) | (g << 8) | b;
-                    }
+                    dst[hx] = and_composite_3d_over_bg(gxr[hx], wbg, premul);
                 }
             }
         }
     }
 
     for (int sy = 0; sy < DS_H; sy++) {
-        for (int sx = 0; sx < DS_W; sx++) {
-            uint32_t fg = env->tmp_front[sy * DS_W + sx];
-            if (fg != 0u) {
-                for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
+        const uint32_t *fg_row = env->tmp_front + sy * DS_W;
+        const uint32_t *bg_row = env->tmp_behind + sy * DS_W;
+        for (int dy = 0; dy < scale; dy++) {
+            int hy = sy * scale + dy;
+            uint32_t *dst_line = out_hd + hy * hd_w + x_off;
+            const uint32_t *gx_line = g_gx.fb_front + hy * hd_w + x_off;
+            for (int sx = 0; sx < DS_W; sx++) {
+                uint32_t fg = fg_row[sx];
+                uint32_t *row = dst_line + sx * scale;
+                if (fg != 0u) {
                     for (int dx = 0; dx < scale; dx++) row[dx] = fg;
-                }
-            } else {
-                uint32_t bg = env->tmp_behind[sy * DS_W + sx];
-                for (int dy = 0; dy < scale; dy++) {
-                    int hy = sy * scale + dy;
-                    uint32_t *row = out_hd + hy * hd_w + x_off + sx * scale;
-                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + x_off + sx * scale;
+                } else {
+                    uint32_t bg = bg_row[sx];
+                    const uint32_t *gxr = gx_line + sx * scale;
                     for (int dx = 0; dx < scale; dx++) {
-                        uint32_t px3 = gxr[dx];
-                        uint32_t a = px3 >> 24;
-                        if (a == 0u) row[dx] = bg;
-                        else if (a >= 250u) row[dx] = 0xff000000u | (px3 & 0x00ffffffu);
-                        else {
-                            uint32_t ia = 255u - a;
-                            uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
-                            uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
-                            uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
-                            row[dx] = 0xff000000u | (r << 16) | (g << 8) | b;
-                        }
+                        row[dx] = and_composite_3d_over_bg(gxr[dx], bg, premul);
                     }
                 }
             }
@@ -1136,6 +1127,7 @@ static void pump_input_and_render(struct w2c_env *env) {
     gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
 
     int sc = (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 1;
+    psz_gpu_present_if_dirty();
     render_ds_eng0_hd(env, m->data, env->fb_eng0_hd, sc, env->base_w, scene_mode);
 
     int gs = env->cur_fe.gs;
@@ -1533,6 +1525,9 @@ Java_com_dashgl_psz_MainActivity_nativeInit(JNIEnv *jenv, jobject thiz, jstring 
 
     if (!wasm_rt_is_initialized()) wasm_rt_init();
     gx_init();
+    psz_gpu_init_backend(g_env.gpu_backend, 0);
+    LOGI("Android 3D Renderer initialized: requested=%s -> active=%s",
+         psz_gpu_id_to_ini(g_env.gpu_backend), psz_gpu_active_tag());
     gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
     g_game = (w2c_psz__game *)calloc(1, sizeof(w2c_psz__game));
     g_env.game = g_game;
@@ -1643,6 +1638,8 @@ Java_com_dashgl_psz_MainActivity_nativeSetScale(JNIEnv *jenv, jobject thiz, jint
     if (scale > GX_MAX_SCALE) scale = GX_MAX_SCALE;
     g_env.res_scale = (int)scale;
     gx_set_viewport_mode((int)scale, g_env.base_w);
+    g_gpu.front_dirty = 1;
+    g_gpu.vp_cache_valid = 0;
 }
 
 JNIEXPORT void JNICALL
@@ -1650,6 +1647,8 @@ Java_com_dashgl_psz_MainActivity_nativeSetBaseWidth(JNIEnv *jenv, jobject thiz, 
     (void)jenv; (void)thiz;
     g_env.base_w = gx_clamp_base_w((int)baseW);
     gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
+    g_gpu.front_dirty = 1;
+    g_gpu.vp_cache_valid = 0;
 }
 
 JNIEXPORT void JNICALL
@@ -1657,6 +1656,24 @@ Java_com_dashgl_psz_MainActivity_nativeSetWidescreen(JNIEnv *jenv, jobject thiz,
     (void)jenv; (void)thiz;
     g_env.base_w = ws ? GX_WIDE_W : DS_W;
     gx_set_viewport_mode(g_env.res_scale, g_env.base_w);
+    g_gpu.front_dirty = 1;
+    g_gpu.vp_cache_valid = 0;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dashgl_psz_MainActivity_nativeSetRenderer(JNIEnv *jenv, jobject thiz, jint backendId) {
+    (void)jenv; (void)thiz;
+    g_env.gpu_backend = (int)backendId;
+    int active = psz_gpu_init_backend(g_env.gpu_backend, 0);
+    LOGI("Android 3D Renderer switched: requested=%s -> active=%s",
+         psz_gpu_id_to_ini(g_env.gpu_backend), psz_gpu_active_tag());
+    return (jint)active;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dashgl_psz_MainActivity_nativeGetActiveRenderer(JNIEnv *jenv, jobject thiz) {
+    (void)jenv; (void)thiz;
+    return (jint)g_gpu.active_id;
 }
 
 JNIEXPORT jint JNICALL
@@ -1886,6 +1903,7 @@ Java_com_dashgl_psz_MainActivity_nativeShutdown(JNIEnv *jenv, jobject thiz) {
     g_booted = 0;
     psz_audio_shutdown_state();
     pthread_mutex_unlock(&g_aud_mtx);
+    psz_gpu_shutdown();
     if (g_game) {
         wasm2c_psz__game_free(g_game);
         free(g_game);

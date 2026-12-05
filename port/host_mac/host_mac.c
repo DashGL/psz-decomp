@@ -12,6 +12,7 @@
 #define SDL_MAIN_HANDLED
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <mmsystem.h>
 #include <direct.h>
 #include <io.h>
 #define strcasecmp _stricmp
@@ -50,9 +51,11 @@
 #include <sys/stat.h>
 
 #define GX_MAX_SCALE 4
+#define PSZ_GX_RUNTIME_HW
 #include "wasm-rt.h"
 #include "psz_game.h"
 #include "psz_gx3d.h"
+#include "psz_gpu_3d.h"
 #include "psz_audio.h"
 #include "psz_setup_ui.h"
 #include "psz_frontend_ui.h"
@@ -170,6 +173,7 @@ struct w2c_env {
     int fullscreen;
     int res_scale;        /* 1..4 internal 3D resolution scale (default 2 = HD) */
     int fps_mode;         /* 30 (classic DS) or 60 (interpolated 60 FPS at 1.0x speed) */
+    int gpu_backend;      /* PSZ_GPU_AUTO / D3D11 / D3D12 / VULKAN / OPENGL / METAL / SOFTWARE */
     int audio_muted;      /* 0 = sound on, 1 = muted */
     int audio_vol_pct;    /* 0..100 user volume percentage */
     int debug_hotkeys;
@@ -527,6 +531,27 @@ static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, in
 }
 
 /* Composite one Nintendo DS 2D engine screen (eng=0 Main, eng=1 Sub) */
+static inline uint32_t composite_3d_over_bg(uint32_t px3, uint32_t bg, int premul) {
+    uint32_t a = px3 >> 24;
+    if (a == 0u) return bg;
+    if (a >= 250u) return 0xff000000u | (px3 & 0x00ffffffu);
+    uint32_t ia = 255u - a;
+    uint32_t r, g, b;
+    if (premul) {
+        r = ((px3 >> 16) & 0xffu) + gx_div255(((bg >> 16) & 0xffu) * ia);
+        g = ((px3 >> 8) & 0xffu)  + gx_div255(((bg >> 8) & 0xffu) * ia);
+        b = (px3 & 0xffu)         + gx_div255((bg & 0xffu) * ia);
+        if (r > 255u) r = 255u;
+        if (g > 255u) g = 255u;
+        if (b > 255u) b = 255u;
+    } else {
+        r = gx_div255(((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia);
+        g = gx_div255(((px3 >> 8) & 0xffu) * a  + ((bg >> 8) & 0xffu) * ia);
+        b = gx_div255((px3 & 0xffu) * a         + (bg & 0xffu) * ia);
+    }
+    return 0xff000000u | (r << 16) | (g << 8) | b;
+}
+
 static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                                     uint32_t bg_mask, int with_oam, int opaque_backdrop,
                                     uint32_t max_white_evy) {
@@ -566,6 +591,7 @@ static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                     if (g_gx.has_front && g_gx.w > 0 && g_gx.h > 0) {
                         int gs_s = (g_gx.scale > 0) ? g_gx.scale : 1;
                         int gx_x0 = (g_gx.w - DS_W * gs_s) / 2;
+                        int premul = g_gx.fb_premul;
                         for (int y = 0; y < DS_H; y++) {
                             int gy = y * gs_s + (gs_s >> 1);
                             if (gy < 0 || gy >= g_gx.h) continue;
@@ -574,18 +600,12 @@ static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                                 int gx = gx_x0 + x * gs_s + (gs_s >> 1);
                                 if (gx < 0 || gx >= g_gx.w) continue;
                                 uint32_t px3 = gxr[gx];
-                                uint32_t a = px3 >> 24;
-                                if (a == 0) continue;
+                                if ((px3 >> 24) == 0u) continue;
                                 int idx = y * DS_W + x;
-                                if (a >= 250u || (out[idx] >> 24) == 0u) {
-                                    out[idx] = 0xff000000u | (px3 & 0x00ffffffu);
+                                if ((out[idx] >> 24) == 0u) {
+                                    out[idx] = composite_3d_over_bg(px3, 0xff000000u, premul);
                                 } else {
-                                    uint32_t dst = out[idx];
-                                    uint32_t ia = 255u - a;
-                                    uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
-                                    uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
-                                    uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
-                                    out[idx] = 0xff000000u | (r << 16) | (g << 8) | b;
+                                    out[idx] = composite_3d_over_bg(px3, out[idx], premul);
                                 }
                             }
                         }
@@ -933,6 +953,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
         int title_src_h = (hd_h * 90) / 100;
         uint32_t use_evy = evy;
         if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
+        int premul = g_gx.fb_premul;
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
             int sy3 = cover_title ? ((hy * title_src_h) / hd_h) : hy;
@@ -942,17 +963,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
                 uint32_t p = bg;
                 if (gxr) {
                     int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
-                    uint32_t px3 = gxr[sx3];
-                    uint32_t a = px3 >> 24;
-                    if (a >= 250u) {
-                        p = 0xff000000u | (px3 & 0x00ffffffu);
-                    } else if (a > 0u) {
-                        uint32_t ia = 255u - a;
-                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
-                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
-                        uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
-                        p = 0xff000000u | (r << 16) | (g << 8) | b;
-                    }
+                    p = composite_3d_over_bg(gxr[sx3], bg, premul);
                 }
                 if ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u) {
                     uint32_t r = (p >> 16) & 0xffu, g = (p >> 8) & 0xffu, b = p & 0xffu;
@@ -1397,6 +1408,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
     }
 
     /* Left & right widescreen 3D wings (when x_off > 0): composite 3D over clean non-magenta wing backdrop */
+    int premul = g_gx.fb_premul;
     if (x_off > 0) {
         int bad_bg = psz_is_ds_magenta_key(backdrop);
         for (int hy = 0; hy < hd_h; hy++) {
@@ -1414,52 +1426,29 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd,
                     wbg = psz_is_ds_magenta_key(edge) ? 0xff0a1020u : edge;
                 }
                 for (int hx = x0; hx < x1; hx++) {
-                    uint32_t px3 = gxr[hx];
-                    uint32_t a = px3 >> 24;
-                    if (a == 0u) {
-                        dst[hx] = wbg;
-                    } else if (a >= 250u) {
-                        dst[hx] = 0xff000000u | (px3 & 0x00ffffffu);
-                    } else {
-                        uint32_t ia = 255u - a;
-                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((wbg >> 16) & 0xffu) * ia) / 255u;
-                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((wbg >> 8) & 0xffu) * ia) / 255u;
-                        uint32_t b = ((px3 & 0xffu) * a + (wbg & 0xffu) * ia) / 255u;
-                        dst[hx] = 0xff000000u | (r << 16) | (g << 8) | b;
-                    }
+                    dst[hx] = composite_3d_over_bg(gxr[hx], wbg, premul);
                 }
             }
         }
     }
 
     for (int sy = 0; sy < DS_H; sy++) {
-        for (int sx = 0; sx < DS_W; sx++) {
-            uint32_t fg = tmp_front[sy * DS_W + sx];
-            if (fg != 0u) {
-                for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
+        const uint32_t *fg_row = tmp_front + sy * DS_W;
+        const uint32_t *bg_row = tmp_behind + sy * DS_W;
+        for (int dy = 0; dy < scale; dy++) {
+            int hy = sy * scale + dy;
+            uint32_t *dst_line = out_hd + hy * hd_w + x_off;
+            const uint32_t *gx_line = g_gx.fb_front + hy * hd_w + x_off;
+            for (int sx = 0; sx < DS_W; sx++) {
+                uint32_t fg = fg_row[sx];
+                uint32_t *row = dst_line + sx * scale;
+                if (fg != 0u) {
                     for (int dx = 0; dx < scale; dx++) row[dx] = fg;
-                }
-            } else {
-                uint32_t bg = tmp_behind[sy * DS_W + sx];
-                for (int dy = 0; dy < scale; dy++) {
-                    int hy = sy * scale + dy;
-                    uint32_t *row = out_hd + hy * hd_w + x_off + sx * scale;
-                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + x_off + sx * scale;
+                } else {
+                    uint32_t bg = bg_row[sx];
+                    const uint32_t *gxr = gx_line + sx * scale;
                     for (int dx = 0; dx < scale; dx++) {
-                        uint32_t px3 = gxr[dx];
-                        uint32_t a = px3 >> 24;
-                        if (a == 0u) {
-                            row[dx] = bg;
-                        } else if (a >= 250u) {
-                            row[dx] = 0xff000000u | (px3 & 0x00ffffffu);
-                        } else {
-                            uint32_t ia = 255u - a;
-                            uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
-                            uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
-                            uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
-                            row[dx] = 0xff000000u | (r << 16) | (g << 8) | b;
-                        }
+                        row[dx] = composite_3d_over_bg(gxr[dx], bg, premul);
                     }
                 }
             }
@@ -1526,6 +1515,8 @@ static void sync_gx_and_textures(struct w2c_env *env) {
     int bw = env_compute_base_w(env);
     env->active_base_w = bw;
     gx_set_viewport_mode(env->res_scale, bw);
+    g_gpu.front_dirty = 1;
+    g_gpu.vp_cache_valid = 0;
     recreate_eng0_texture(env);
 }
 
@@ -1581,13 +1572,13 @@ static void update_window_title(struct w2c_env *env) {
                              : "Single Fit")
                            : (env->screen_mode == PSZ_LAYOUT_DUAL_HORIZ ? "Dual Side" : "Dual Vert");
     if (!env->debug_hotkeys) {
-        snprintf(title, sizeof(title), "Phantasy Star Zero [%s · %dx HD · %d FPS]%s (F1:Setup F2:Layout F8:Aspect Tab:Swap)",
-                 mode_tag, env->res_scale, env->fps_mode == 60 ? 60 : 30, mute_tag);
+        snprintf(title, sizeof(title), "Phantasy Star Zero [%s · %dx HD · %d FPS · %s]%s (F1:Setup F2:Layout F8:Aspect Tab:Swap)",
+                 mode_tag, env->res_scale, env->fps_mode == 60 ? 60 : 30, psz_gpu_active_tag(), mute_tag);
         SDL_SetWindowTitle(env->win, title);
         return;
     }
-    snprintf(title, sizeof(title), "Phantasy Star Zero [%s · %dx · %d FPS]%s (F1:Setup F2:Layout F8:Aspect Tab:Swap F6:Scale F7:FPS M:Mute)%s%s",
-             mode_tag, env->res_scale, env->fps_mode == 60 ? 60 : 30, mute_tag,
+    snprintf(title, sizeof(title), "Phantasy Star Zero [%s · %dx · %d FPS · %s]%s (F1:Setup F2:Layout F8:Aspect Tab:Swap F6:Scale F7:FPS M:Mute)%s%s",
+             mode_tag, env->res_scale, env->fps_mode == 60 ? 60 : 30, psz_gpu_active_tag(), mute_tag,
              env->dbg_one_hit ? " [1-HIT]" : "", env->dbg_turbo ? " [3x]" : "");
     SDL_SetWindowTitle(env->win, title);
 }
@@ -1619,6 +1610,7 @@ static void open_ingame_setup_overlay(struct w2c_env *env) {
     st.confirm_south = env->confirm_south;
     st.res_scale = env->res_scale;
     st.fps_mode = env->fps_mode;
+    st.gpu_backend = env->gpu_backend;
     st.rom_ready = 1;
     st.in_game_overlay = 1;
     const char *bn = strrchr(env->rom_path, '/');
@@ -1629,6 +1621,7 @@ static void open_ingame_setup_overlay(struct w2c_env *env) {
     int old_mode = env->screen_mode;
     int old_asp = env->aspect_mode;
     int old_scale = env->res_scale;
+    int old_gpu = env->gpu_backend;
 
     int rc = psz_run_setup_screen(env->win, env->ren, env->pad, &st, GX_MAX_SCALE, NULL, NULL, NULL);
     if (rc == 0) {
@@ -1642,7 +1635,14 @@ static void open_ingame_setup_overlay(struct w2c_env *env) {
     env->confirm_south = st.confirm_south;
     env->res_scale = st.res_scale;
     env->fps_mode = st.fps_mode;
+    env->gpu_backend = st.gpu_backend;
     env->setup_complete = 1;
+    if (env->gpu_backend != old_gpu) {
+        int active = psz_gpu_init_backend(env->gpu_backend, 0);
+        HOST_LOG("[host] Switched 3D backend (requested=%s) -> active=%s\n",
+                 psz_gpu_id_to_ini(env->gpu_backend), psz_gpu_active_tag());
+        (void)active;
+    }
     if (env->screen_mode != old_mode || env->aspect_mode != old_asp || env->res_scale != old_scale) {
         if (env->screen_mode != old_mode || env->aspect_mode != old_asp) {
             apply_window_layout(env);
@@ -1921,6 +1921,7 @@ static void pump_input_and_render(struct w2c_env *env) {
             gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
 
             int eng0_w = bw * sc;
+            psz_gpu_present_if_dirty();
             render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw, scene_mode);
             render_ds_screen(m->data, 1, env->fb_bot);
             int ww = 0, wh = 0;
@@ -2099,6 +2100,24 @@ static void pump_input_and_render(struct w2c_env *env) {
                                 SDL_Rect src_tgt = { 0, 97, 128, 65 };
                                 SDL_Rect dst_tgt = { r_main.x + pad, r_main.y + r_main.h - tgt_h - pad, bw_w, tgt_h };
                                 SDL_RenderCopy(env->ren, env->tex_eng1_alpha, &src_tgt, &dst_tgt);
+                            }
+                            if (fe.play_max_hp > 0) {
+                                const char *pname = (fe.active_slot >= 0 && fe.active_slot < 3 && fe.slots[fe.active_slot].name[0])
+                                                  ? fe.slots[fe.active_slot].name : "HUNTER";
+                                int ts = (r_main.w >= 1400) ? 2 : 1;
+                                int sx = r_main.x + (r_main.w * 174) / 960;
+                                int sy = r_main.y + (r_main.w * 9) / 960;
+                                if (sy < r_main.y + 4) sy = r_main.y + 4;
+                                int pad_x = 7 * ts;
+                                int sh = 7 * ts + 8 * ts;
+                                int sw = psz_ui_text_width(pname, ts) + pad_x * 2;
+                                SDL_SetRenderDrawBlendMode(env->ren, SDL_BLENDMODE_BLEND);
+                                SDL_Rect sbg = { sx, sy, sw, sh };
+                                SDL_SetRenderDrawColor(env->ren, 24, 42, 72, 226);
+                                SDL_RenderFillRect(env->ren, &sbg);
+                                SDL_SetRenderDrawColor(env->ren, 132, 188, 232, 200);
+                                SDL_RenderDrawRect(env->ren, &sbg);
+                                psz_ui_draw_text(env->ren, sx + pad_x, sy + (sh - 7 * ts) / 2, ts, 240, 248, 255, 255, pname);
                             }
                         }
                     }
@@ -2291,6 +2310,7 @@ static void pump_input_and_render(struct w2c_env *env) {
                             sm = psz_select_single_scene_mode(1, env->single_swap, sfe.gs, sfe.page_id);
                         }
                     }
+                    psz_gpu_present_if_dirty();
                     render_ds_eng0_hd(m->data, env->fb_eng0_hd, env->fb_top, env->fb_2d_front, sc, bw, sm);
                     fprintf(pf, "P6\n%d %d\n255\n", sw, sh);
                     for (int i = 0; i < sw * sh; i++) {
@@ -2321,7 +2341,8 @@ static void pump_input_and_render(struct w2c_env *env) {
     }
 
     env->frame_count++;
-    if (env->verify_mode == 0 && (env->frame_count == 1 || (env->frame_count % 30) == 0)) {
+    if (env->verify_mode == 0 && (env->debug_hotkeys || !env->win) &&
+        (env->frame_count == 1 || (env->frame_count % 30) == 0)) {
         uint32_t dc_a = rd32(m->data, DS_IO_BASE + 0x0000);
         uint32_t dc_b = rd32(m->data, DS_IO_BASE + 0x1000);
         uint32_t pal_nz = 0, vram_a_nz = 0, vram_b_nz = 0, ext_nz = 0;
@@ -3042,6 +3063,8 @@ static void load_settings_ini(struct w2c_env *env) {
         } else if (strcasecmp(k, "fps") == 0) {
             int f = atoi(v);
             env->fps_mode = (f >= 60) ? 60 : 30;
+        } else if (strcasecmp(k, "renderer") == 0 || strcasecmp(k, "graphics_api") == 0) {
+            env->gpu_backend = psz_gpu_id_from_str(v);
         } else if (strcasecmp(k, "volume") == 0) {
             int vol = atoi(v);
             if (vol < 0) vol = 0;
@@ -3080,6 +3103,7 @@ static void save_settings_ini(const struct w2c_env *env) {
     fprintf(f, "fullscreen = %s\n", env->fullscreen ? "true" : "false");
     fprintf(f, "res_scale = %d\n", (env->res_scale >= 1 && env->res_scale <= GX_MAX_SCALE) ? env->res_scale : 2);
     fprintf(f, "fps = %d\n", (env->fps_mode == 60) ? 60 : 30);
+    fprintf(f, "renderer = %s\n", psz_gpu_id_to_ini(env->gpu_backend));
     fprintf(f, "volume = %d\n", (env->audio_vol_pct >= 0 && env->audio_vol_pct <= 100) ? env->audio_vol_pct : 100);
     fprintf(f, "mute = %s\n", env->audio_muted ? "true" : "false");
     fprintf(f, "net_server = %s\n", psz_ws_get_server());
@@ -3482,6 +3506,7 @@ static void print_usage(const char *prog) {
            "  --setup                       Open the Setup & Settings screen on startup (or press F1 in-game)\n"
            "  --scale <1..4>                Internal 3D resolution scale: 1x..4x (cycle live with F6)\n"
            "  --fps 30|60                   Frame rate mode: 60 FPS interpolated or 30 FPS classic (toggle F7)\n"
+           "  --renderer <api>              3D graphics backend: auto|d3d11|d3d12|vulkan|opengl|metal|software\n"
            "  --volume <0..100>             Master audio volume percentage (default: 100)\n"
            "  --mute                        Start with audio muted (toggle live with M)\n"
            "  --server <ws/wss url>         Online Multi-Play relay server URL\n"
@@ -3546,6 +3571,7 @@ int psz_app_main(int argc, char **argv) {
     int cli_fullscreen = -1;
     int cli_scale = -1;
     int cli_fps = -1;
+    int cli_gpu = -1;
     int cli_vol = -1;
     int cli_mute = -1;
     env.screen_mode = PSZ_LAYOUT_SINGLE; /* Default Single-Screen on Desktop (F2 cycles Dual) */
@@ -3557,6 +3583,7 @@ int psz_app_main(int argc, char **argv) {
     env.setup_complete = 0;
     env.res_scale = 2;    /* Default 2x HD 3D resolution on desktop (F6 cycles 1x..4x) */
     env.fps_mode = 60;    /* Default 60 FPS interpolated at 1.0x speed */
+    env.gpu_backend = PSZ_GPU_AUTO;
     env.audio_vol_pct = 100;
     env.audio_muted = 0;
     char cli_data_dir[1024];
@@ -3629,6 +3656,8 @@ int psz_app_main(int argc, char **argv) {
             int f = atoi(argv[++i]);
             cli_fps = (f >= 60) ? 60 : 30;
             if (cli_fps == 60) env.verify_fps60 = 1;
+        } else if ((strcmp(argv[i], "--renderer") == 0 || strcmp(argv[i], "--gpu") == 0) && i + 1 < argc) {
+            cli_gpu = psz_gpu_id_from_str(argv[++i]);
         } else if (strcmp(argv[i], "--volume") == 0 && i + 1 < argc) {
             int v = atoi(argv[++i]);
             if (v < 0) v = 0;
@@ -3704,6 +3733,7 @@ int psz_app_main(int argc, char **argv) {
     if (cli_scale >= 1) env.res_scale = cli_scale;
     else if (headless) env.res_scale = 1;
     if (cli_fps > 0) env.fps_mode = cli_fps;
+    if (cli_gpu >= 0) env.gpu_backend = cli_gpu;
     if (cli_vol >= 0) env.audio_vol_pct = cli_vol;
     if (cli_mute >= 0) env.audio_muted = cli_mute;
 
@@ -3750,6 +3780,7 @@ int psz_app_main(int argc, char **argv) {
 
 #ifdef _WIN32
     QueryPerformanceFrequency(&env.qpc_freq);
+    if (!headless) timeBeginPeriod(1);
 #elif defined(__APPLE__)
     mach_timebase_info(&env.tb);
 #endif
@@ -3796,7 +3827,17 @@ int psz_app_main(int argc, char **argv) {
             host_log_close();
             return 1;
         }
+        {
+            const char *pref_drv = psz_gpu_preferred_sdl_driver(env.gpu_backend);
+            if (pref_drv) SDL_SetHint(SDL_HINT_RENDER_DRIVER, pref_drv);
+        }
         env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+        if (!env.ren) {
+            /* Clear driver hint in case the preferred 2D driver isn't supported on this system */
+            SDL_SetHint(SDL_HINT_RENDER_DRIVER, "");
+            HOST_LOG("[host] Preferred VSync renderer failed (%s); retrying default accelerated VSync...\n", SDL_GetError());
+            env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+        }
         if (!env.ren) {
             HOST_LOG("[host] Accelerated VSync renderer failed (%s); retrying accelerated without VSync...\n", SDL_GetError());
             env.ren = SDL_CreateRenderer(env.win, -1, SDL_RENDERER_ACCELERATED);
@@ -3831,6 +3872,7 @@ int psz_app_main(int argc, char **argv) {
             st.confirm_south = env.confirm_south;
             st.res_scale = env.res_scale;
             st.fps_mode = env.fps_mode;
+            st.gpu_backend = env.gpu_backend;
             st.rom_ready = rom_ready;
             st.in_game_overlay = 0;
             if (rom_ready) {
@@ -3852,6 +3894,9 @@ int psz_app_main(int argc, char **argv) {
                 if (env.ren) SDL_DestroyRenderer(env.ren);
                 if (env.win) SDL_DestroyWindow(env.win);
                 SDL_Quit();
+#ifdef _WIN32
+                timeEndPeriod(1);
+#endif
                 host_log_close();
                 return PSZ_EXIT_NO_ROM;
             }
@@ -3862,6 +3907,7 @@ int psz_app_main(int argc, char **argv) {
             env.confirm_south = st.confirm_south;
             env.res_scale = st.res_scale;
             env.fps_mode = st.fps_mode;
+            env.gpu_backend = st.gpu_backend;
             env.setup_complete = 1;
             save_settings_ini(&env);
             apply_window_layout(&env);
@@ -3872,7 +3918,6 @@ int psz_app_main(int argc, char **argv) {
             }
         }
 
-        update_window_title(&env);
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
         recreate_eng0_texture(&env);
         env.tex_eng1 = SDL_CreateTexture(env.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, DS_W, DS_H);
@@ -3887,6 +3932,18 @@ int psz_app_main(int argc, char **argv) {
 
     wasm_rt_init();
     gx_init();
+    {
+        const char *vdrv = headless ? "dummy" : SDL_GetCurrentVideoDriver();
+        int is_dummy = (vdrv && strcmp(vdrv, "dummy") == 0);
+        psz_gpu_init_backend(env.gpu_backend, headless || is_dummy);
+        if (!headless) {
+            SDL_RendererInfo rinfo;
+            const char *sdl_name = (env.ren && SDL_GetRendererInfo(env.ren, &rinfo) == 0 && rinfo.name) ? rinfo.name : "unknown";
+            HOST_LOG("[host] 3D Renderer: requested=%s -> active=%s (SDL 2D presenter=%s)\n",
+                     psz_gpu_id_to_ini(env.gpu_backend), psz_gpu_active_tag(), sdl_name);
+            update_window_title(&env);
+        }
+    }
     gx_set_viewport_mode(env.res_scale, env_compute_base_w(&env));
     w2c_psz__game *game = (w2c_psz__game *)calloc(1, sizeof(w2c_psz__game));
     env.game = game;
@@ -3904,11 +3961,13 @@ int psz_app_main(int argc, char **argv) {
                 SDL_RenderPresent(env.ren);
             }
         }
-        HOST_LOG("[self-test] mem=%llu MiB arenas=%u sdl_win=%d sdl_ren=%d tex0=%d tex1=%d -> %s\n",
+        HOST_LOG("[self-test] mem=%llu MiB arenas=%u sdl_win=%d sdl_ren=%d tex0=%d tex1=%d gpu=%s -> %s\n",
                  m ? (unsigned long long)(m->size >> 20) : 0ULL,
                  arenas, env.win != NULL, env.ren != NULL,
                  env.tex_eng0 != NULL, env.tex_eng1 != NULL,
+                 psz_gpu_active_tag(),
                  ok_self ? "PASS" : "FAIL");
+        psz_gpu_shutdown();
         wasm2c_psz__game_free(game);
         free(game);
         wasm_rt_free();
@@ -3922,7 +3981,12 @@ int psz_app_main(int argc, char **argv) {
         if (env.tex_eng1) SDL_DestroyTexture(env.tex_eng1);
         if (env.ren) SDL_DestroyRenderer(env.ren);
         if (env.win) SDL_DestroyWindow(env.win);
-        if (!headless) SDL_Quit();
+        if (!headless) {
+            SDL_Quit();
+#ifdef _WIN32
+            timeEndPeriod(1);
+#endif
+        }
         host_log_close();
         return ok_self ? 0 : 1;
     }
@@ -3941,7 +4005,7 @@ int psz_app_main(int argc, char **argv) {
     HOST_LOG("[host] Runtime relocator patched %u internal data/vtable/dispatch pointers.\n", patched);
     env.arm9_arena_ptr = w2c_psz__game_psz_port_arena_ptr(game, 0);
 
-    rl_ach_set_info("psz-decomp", "0.6.0");
+    rl_ach_set_info("psz-decomp", "0.7.0");
     if (rl_ach_init("nds", psz_ach_read_ds_ram, &env)) {
         HOST_LOG("[ach] Connected to RecompLauncher Achievements.\n");
     }
@@ -3975,6 +4039,7 @@ int psz_app_main(int argc, char **argv) {
 
     psz_ws_disconnect();
     rl_ach_shutdown();
+    psz_gpu_shutdown();
     HOST_LOG("[host] Shutting down after %llu frames (audio: seq=%u se=%u strm=%u mix=%llu; stubs=%d, gx_swaps=%u, tris=%u)\n",
              (unsigned long long)env.frame_count,
              g_audio.dbg_seq_starts, g_audio.dbg_se_starts, g_audio.dbg_strm_starts,
@@ -4001,7 +4066,12 @@ int psz_app_main(int argc, char **argv) {
     if (env.tex_eng1_alpha) SDL_DestroyTexture(env.tex_eng1_alpha);
     if (env.ren) SDL_DestroyRenderer(env.ren);
     if (env.win) SDL_DestroyWindow(env.win);
-    if (!headless) SDL_Quit();
+    if (!headless) {
+        SDL_Quit();
+#ifdef _WIN32
+        timeEndPeriod(1);
+#endif
+    }
     host_log_close();
     return env.verify_rc;
 }

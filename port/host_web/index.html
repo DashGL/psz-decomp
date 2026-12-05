@@ -543,7 +543,8 @@
     </div>
     <div class="controls">
       <button id="btnRes" title="Cycle 3D Resolution 1x–4x (F6)">Res: 2x HD</button>
-      <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">30 FPS</button>
+      <button id="btnFps" title="Toggle 60 FPS / 30 FPS (F7)">60 FPS</button>
+      <button id="btnGpu" title="Toggle WebGL GPU / CPU 3D Renderer">GPU: WebGL</button>
       <button id="btnMute" title="Toggle Audio Mute (M)">Sound: ON</button>
       <button id="btnLayout" title="Cycle Single / Vertical / Side-by-Side (F2)">Layout: Single</button>
       <button id="btnAspect" title="Cycle Aspect Ratio: Fit / 4:3 / 16:10 / 16:9 / 21:9 (F8)">Aspect: Fit</button>
@@ -763,16 +764,15 @@
       const r = parseInt(optRow.dataset.optRow, 10);
       if (r === 0) $("btnRes").click();
       else if (r === 1) $("btnFps").click();
-      else if (r === 2) $("btnMute").click();
-      else if (r === 3) {
+      else if (r === 2) $("btnGpu").click();
+      else if (r === 3) $("btnMute").click();
+      else if (r === 4) {
         const order = ["playstation", "xbox", "switch"];
         promptStyle = order[(order.indexOf(promptStyle) + 1) % order.length];
+        confirmSouth = (promptStyle !== "switch");
         localStorage.setItem("psz_web_prompt_style", promptStyle);
-        $("selPrompts").value = promptStyle;
-        renderPromptStrip();
-      } else if (r === 4) {
-        confirmSouth = !confirmSouth;
         localStorage.setItem("psz_web_confirm", confirmSouth ? "south" : "east");
+        $("selPrompts").value = promptStyle;
         $("selCtrl").value = confirmSouth ? "south" : "east";
         renderPromptStrip();
       } else if (r === 5) {
@@ -1467,8 +1467,244 @@
       }
     }
 
+    /* ---- Headless WebGL2/WebGL1 Hardware 3D Engine (offloads DS 3D GX rasterization to GPU) ---- */
+    const gpu3d = {
+      canvas: null, gl: null, isGL2: false,
+      prog: null, vbo: null, fbo: null, colorTex: null, depthRb: null,
+      whiteTex: null, texSlots: new Array(1024).fill(null),
+      locPos: -1, locUv: -1, locCol: -1,
+      rtW: 0, rtH: 0,
+      wrapMode(gl, a) {
+        if (a === 1) return gl.REPEAT;
+        if (a === 2) return gl.MIRRORED_REPEAT;
+        return gl.CLAMP_TO_EDGE;
+      },
+      init() {
+        if (this.gl) return 1;
+        try {
+          const cv = document.createElement("canvas");
+          cv.width = 16; cv.height = 16;
+          const opts = { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: "high-performance" };
+          let gl = cv.getContext("webgl2", opts);
+          let isGL2 = !!gl;
+          if (!gl) gl = cv.getContext("webgl", opts) || cv.getContext("experimental-webgl", opts);
+          if (!gl) return 0;
+
+          const vsSrc =
+            "attribute vec4 a_pos;\n" +
+            "attribute vec2 a_uv;\n" +
+            "attribute vec4 a_col;\n" +
+            "varying vec2 v_uv;\n" +
+            "varying vec4 v_col;\n" +
+            "void main() {\n" +
+            "  gl_Position = vec4(a_pos.x, -a_pos.y, a_pos.z, a_pos.w);\n" +
+            "  v_uv = a_uv;\n" +
+            "  v_col = a_col;\n" +
+            "}\n";
+          const fsSrc =
+            "precision mediump float;\n" +
+            "uniform sampler2D u_tex;\n" +
+            "varying vec2 v_uv;\n" +
+            "varying vec4 v_col;\n" +
+            "void main() {\n" +
+            "  vec4 c = texture2D(u_tex, v_uv) * v_col;\n" +
+            "  if (c.a < 0.004) discard;\n" +
+            "  gl_FragColor = vec4(c.b * c.a, c.g * c.a, c.r * c.a, c.a);\n" +
+            "}\n";
+
+          const compile = (type, src) => {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { gl.deleteShader(sh); return null; }
+            return sh;
+          };
+          const vs = compile(gl.VERTEX_SHADER, vsSrc);
+          const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+          if (!vs || !fs) return 0;
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          gl.deleteShader(vs); gl.deleteShader(fs);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.deleteProgram(prog); return 0; }
+
+          gl.useProgram(prog);
+          gl.uniform1i(gl.getUniformLocation(prog, "u_tex"), 0);
+          this.locPos = gl.getAttribLocation(prog, "a_pos");
+          this.locUv  = gl.getAttribLocation(prog, "a_uv");
+          this.locCol = gl.getAttribLocation(prog, "a_col");
+
+          const vbo = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.enableVertexAttribArray(this.locPos);
+          gl.vertexAttribPointer(this.locPos, 4, gl.FLOAT, false, 28, 0);
+          gl.enableVertexAttribArray(this.locUv);
+          gl.vertexAttribPointer(this.locUv, 2, gl.FLOAT, false, 28, 16);
+          gl.enableVertexAttribArray(this.locCol);
+          gl.vertexAttribPointer(this.locCol, 4, gl.UNSIGNED_BYTE, true, 28, 24);
+
+          const wtex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, wtex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+          gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
+
+          this.canvas = cv; this.gl = gl; this.isGL2 = isGL2;
+          this.prog = prog; this.vbo = vbo; this.whiteTex = wtex;
+          this.fbo = gl.createFramebuffer();
+          this.rtW = 0; this.rtH = 0;
+          appendLog(`[gpu] WebGL${isGL2 ? "2" : "1"} 3D hardware renderer initialized`);
+          return 1;
+        } catch (e) {
+          appendLog(`[gpu] WebGL init failed: ${e}`);
+          this.shutdown();
+          return 0;
+        }
+      },
+      ensureFbo(w, h) {
+        const gl = this.gl;
+        if (this.colorTex && this.rtW === w && this.rtH === h) return true;
+        if (this.colorTex) { gl.deleteTexture(this.colorTex); this.colorTex = null; }
+        if (this.depthRb)  { gl.deleteRenderbuffer(this.depthRb); this.depthRb = null; }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+        const ctex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, ctex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ctex, 0);
+
+        const drb = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, drb);
+        if (this.isGL2) {
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, drb);
+        } else {
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, drb);
+        }
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          gl.deleteTexture(ctex); gl.deleteRenderbuffer(drb);
+          return false;
+        }
+        this.colorTex = ctex; this.depthRb = drb; this.rtW = w; this.rtH = h;
+        return true;
+      },
+      uploadTex(slot, w, h, rgbaPtr, addrU, addrV) {
+        const gl = this.gl;
+        if (!gl || slot < 0 || slot >= 1024) return;
+        let tex = this.texSlots[slot];
+        if (!tex) { tex = gl.createTexture(); this.texSlots[slot] = tex; }
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        const px = new Uint8Array(wasmMem.buffer, rgbaPtr >>> 0, w * h * 4);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, this.wrapMode(gl, addrU));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, this.wrapMode(gl, addrV));
+      },
+      clearTex() {
+        const gl = this.gl;
+        if (!gl) return;
+        for (let i = 0; i < 1024; i++) {
+          if (this.texSlots[i]) { gl.deleteTexture(this.texSlots[i]); this.texSlots[i] = null; }
+        }
+      },
+      render(w, h, clearArgb, vertsPtr, vertCnt, batchesPtr, batchCnt, outPtr) {
+        const gl = this.gl;
+        if (!gl || w <= 0 || h <= 0) return 0;
+        if (!this.ensureFbo(w, h)) return 0;
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+        gl.viewport(0, 0, w, h);
+
+        const ca = ((clearArgb >>> 24) & 0xff) / 255.0;
+        const cr = ((clearArgb >>> 16) & 0xff) / 255.0 * ca;
+        const cg = ((clearArgb >>> 8) & 0xff)  / 255.0 * ca;
+        const cb = (clearArgb & 0xff)          / 255.0 * ca;
+        gl.depthMask(true);
+        gl.clearColor(cb, cg, cr, ca);
+        gl.clearDepth(1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        if (vertCnt > 0 && batchCnt > 0) {
+          gl.disable(gl.CULL_FACE);
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+          gl.blendEquation(gl.FUNC_ADD);
+          gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.useProgram(this.prog);
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+          const vbytes = new Uint8Array(wasmMem.buffer, vertsPtr >>> 0, vertCnt * 28);
+          gl.bufferData(gl.ARRAY_BUFFER, vbytes, gl.STREAM_DRAW);
+          gl.activeTexture(gl.TEXTURE0);
+
+          const dv = new DataView(wasmMem.buffer, batchesPtr >>> 0, batchCnt * 12);
+          let curPass = -1, curDw = -1, curTex = null;
+          for (let bi = 0; bi < batchCnt; bi++) {
+            const off = bi * 12;
+            const vc = dv.getUint32(off + 8, true);
+            if (vc === 0) continue;
+            const tslot = dv.getInt16(off + 0, true);
+            const pass = dv.getUint8(off + 2);
+            const dw = dv.getUint8(off + 3);
+            const fv = dv.getUint32(off + 4, true);
+            if (pass !== curPass) {
+              curPass = pass;
+              if (pass === 0) gl.disable(gl.BLEND);
+              else            gl.enable(gl.BLEND);
+            }
+            if (dw !== curDw) {
+              curDw = dw;
+              gl.depthMask(dw !== 0);
+            }
+            const tex = (tslot >= 0 && tslot < 1024 && this.texSlots[tslot]) ? this.texSlots[tslot] : this.whiteTex;
+            if (tex !== curTex) {
+              curTex = tex;
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+            }
+            gl.drawArrays(gl.TRIANGLES, fv, vc);
+          }
+        }
+
+        const outView = new Uint8Array(wasmMem.buffer, outPtr >>> 0, w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, outView);
+        return 1;
+      },
+      shutdown() {
+        const gl = this.gl;
+        if (gl) {
+          this.clearTex();
+          if (this.whiteTex) gl.deleteTexture(this.whiteTex);
+          if (this.colorTex) gl.deleteTexture(this.colorTex);
+          if (this.depthRb)  gl.deleteRenderbuffer(this.depthRb);
+          if (this.fbo)      gl.deleteFramebuffer(this.fbo);
+          if (this.vbo)      gl.deleteBuffer(this.vbo);
+          if (this.prog)     gl.deleteProgram(this.prog);
+        }
+        this.gl = null; this.canvas = null; this.prog = null; this.vbo = null;
+        this.fbo = null; this.colorTex = null; this.depthRb = null; this.whiteTex = null;
+        this.rtW = 0; this.rtH = 0;
+      },
+    };
+
     const imports = {
       env: {
+        js_gpu_init() { return gpu3d.init(); },
+        js_gpu_shutdown() { gpu3d.shutdown(); },
+        js_gpu_upload_tex(slot, w, h, rgbaPtr, addrU, addrV) { gpu3d.uploadTex(slot, w, h, rgbaPtr, addrU, addrV); },
+        js_gpu_clear_tex() { gpu3d.clearTex(); },
+        js_gpu_render(w, h, clearArgb, vertsPtr, vertCnt, batchesPtr, batchCnt, outPtr) {
+          return gpu3d.render(w, h, clearArgb >>> 0, vertsPtr, vertCnt >>> 0, batchesPtr, batchCnt >>> 0, outPtr);
+        },
         js_rom_read(romOff, dstPtr, len) {
           const u8 = new Uint8Array(wasmMem.buffer, dstPtr, len);
           u8.set(romBytes.subarray(romOff, romOff + len));
@@ -1728,7 +1964,7 @@
         ? (promptStyle === "xbox" ? ["X", "B", "A"] : ["□", "○", "×"])
         : ["Y", "B", "A"];
       return `
-        <div class="psz-hud-shelf"><span>${escHtml(pname)}</span><span class="mst">${fe.play_meseta.toLocaleString()} MST</span></div>
+        <div class="psz-hud-shelf"><span>${escHtml(pname)}</span></div>
         <div class="psz-hud-menu-hint">START: MENU &nbsp;·&nbsp; SELECT: MAP</div>
         <div class="psz-hud-btn-tag${clsP2}" style="left:716px;top:472px">${slotBtns[0]}</div>
         <div class="psz-hud-btn-tag${clsP2}" style="left:782px;top:502px">${slotBtns[1]}</div>
@@ -2141,7 +2377,7 @@
         if (showHud && fe.play_max_hp > 0) {
           const sl = (fe.active_slot >= 0 && fe.active_slot < 3) ? fe.slots[fe.active_slot] : null;
           const pname = (sl && sl.name) ? sl.name : "HUNTER";
-          const sig = `1:native:${pname}:${fe.play_meseta}:${fe.pal_page}:${promptStyle}:${confirmSouth}`;
+          const sig = `1:native:${pname}:${fe.pal_page}:${promptStyle}:${confirmSouth}`;
           if (sig !== lastFeSig) {
             lastFeSig = sig;
             frontendUi.innerHTML = renderPszNativeHudAccents(fe);
@@ -2161,15 +2397,15 @@
       const blink = ((fe.frame_tick >> 5) & 1) === 0 ? 1 : 0;
 
       if (fe.gs === 10) {
-        const sig = `10:${fe.cursor}:${resScale}:${fpsMode}:${audioMuted}:${promptStyle}:${confirmSouth}`;
+        const sig = `10:${fe.cursor}:${resScale}:${fpsMode}:${gpuActive}:${audioMuted}:${promptStyle}:${confirmSouth}`;
         if (sig !== lastFeSig) {
           lastFeSig = sig;
           const optRows = [
             ["3D Resolution", resScale > 1 ? `${resScale}x HD` : "1x DS", "Click to cycle 1x–4x internal rendering"],
-            ["Frame Rate", `${fpsMode} FPS`, "30 FPS native (fastest) or 60 FPS interpolated"],
+            ["Frame Rate", `${fpsMode} FPS`, "60 FPS interpolated or 30 FPS native"],
+            ["Graphics API", gpuActive ? "WebGL (GPU)" : "Software (CPU)", "Toggle WebGL GPU hardware 3D vs CPU fallback"],
             ["Audio Output", audioMuted ? "Muted" : "Sound ON", "Toggle live BGM & SE synthesizer"],
-            ["Button Prompts", promptStyle.toUpperCase(), "PlayStation / Xbox / Switch prompt icons"],
-            ["Confirm Button", confirmSouth ? "South (× / A)" : "East (○ / A)", "Swap menu confirm & cancel buttons"],
+            ["Controller Style", `${promptStyle.toUpperCase()} (${confirmSouth ? "×/A" : "○/A"})`, "Cycle PlayStation / Xbox / Switch prompts & confirm"],
             ["Return to Select File", "Back", "Save preferences and return to character select"],
           ];
           const listHtml = optRows.map(([t, tag, sub], i) => `
@@ -2499,7 +2735,11 @@
     let audioCtx = null;
     let audioNode = null;
     let audioMuted = false;
-    let fpsMode = (resScale >= 2) ? 30 : 60;
+    const savedGpu = localStorage.getItem("psz_web_gpu");
+    let gpuWant = (savedGpu === "cpu") ? 0 : 1;
+    let gpuActive = wasmInst.exports.psz_web_set_renderer ? (wasmInst.exports.psz_web_set_renderer(gpuWant) !== 0) : false;
+    $("btnGpu").textContent = gpuActive ? "GPU: WebGL" : "GPU: CPU";
+    let fpsMode = (gpuActive || resScale <= 1) ? 60 : 30;
     wasmInst.exports.psz_web_set_fps(fpsMode);
     $("btnFps").textContent = `${fpsMode} FPS`;
     wasmInst.exports.psz_web_set_audio(0, 100);
@@ -2557,9 +2797,17 @@
       wasmInst.exports.psz_web_set_scale(resScale);
       rebuildEng0Views();
     }
+    function toggleGpu() {
+      gpuWant = gpuActive ? 0 : 1;
+      localStorage.setItem("psz_web_gpu", gpuWant ? "webgl" : "cpu");
+      gpuActive = wasmInst.exports.psz_web_set_renderer ? (wasmInst.exports.psz_web_set_renderer(gpuWant) !== 0) : false;
+      $("btnGpu").textContent = gpuActive ? "GPU: WebGL" : "GPU: CPU";
+      lastFeSig = "";
+    }
     $("btnRes").onclick = cycleRes;
     $("btnMute").onclick = toggleMute;
     $("btnFps").onclick = toggleFps;
+    $("btnGpu").onclick = toggleGpu;
     window.addEventListener("keydown", (e) => {
       if (!running) return;
       if (e.code === "F6") { e.preventDefault(); cycleRes(); }

@@ -1649,7 +1649,7 @@ static void render_vita_overlays(uint32_t *fb, const PszFrontendUiState *fe, uin
         const char *pname = (fe->active_slot >= 0 && fe->active_slot < 3 && fe->slots[fe->active_slot].name[0])
                           ? fe->slots[fe->active_slot].name : "HUNTER";
         char shelf[48];
-        snprintf(shelf, sizeof(shelf), "%s %d MST", pname, fe->play_meseta);
+        snprintf(shelf, sizeof(shelf), "%s", pname);
         int sw = fb_text_width(shelf, 1) + 14;
         fb_fill_rect(fb, 174, 9, sw, 16, 24, 42, 72, 226);
         fb_draw_rect(fb, 174, 9, sw, 16, 132, 188, 232, 200);

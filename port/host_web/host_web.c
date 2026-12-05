@@ -12,7 +12,60 @@
 #include "wasm-rt.h"
 #include "psz_game.h"
 #define GX_MAX_SCALE 4
+#define PSZ_GX_RUNTIME_HW
 #include "psz_gx3d.h"
+
+/* ---- WebGL2 GPU 3D JS Bridge Imports ---- */
+__attribute__((import_module("env"), import_name("js_gpu_init")))
+extern int32_t js_gpu_init(void);
+
+__attribute__((import_module("env"), import_name("js_gpu_shutdown")))
+extern void js_gpu_shutdown(void);
+
+__attribute__((import_module("env"), import_name("js_gpu_upload_tex")))
+extern void js_gpu_upload_tex(int32_t slot, int32_t w, int32_t h, uint32_t rgba_ptr,
+                              int32_t addr_u, int32_t addr_v);
+
+__attribute__((import_module("env"), import_name("js_gpu_clear_tex")))
+extern void js_gpu_clear_tex(void);
+
+__attribute__((import_module("env"), import_name("js_gpu_render")))
+extern int32_t js_gpu_render(int32_t w, int32_t h, uint32_t clear_argb,
+                             uint32_t verts_ptr, uint32_t vert_cnt,
+                             uint32_t batches_ptr, uint32_t batch_cnt,
+                             uint32_t out_argb_ptr);
+
+#include "gpu/psz_gpu_types.h"
+
+static int webgl_init(void) { return js_gpu_init() != 0; }
+static void webgl_shutdown(void) { js_gpu_shutdown(); }
+static void webgl_upload_tex(int slot, int w, int h, const uint32_t *rgba, int addr_u, int addr_v) {
+    js_gpu_upload_tex(slot, w, h, (uint32_t)(uintptr_t)rgba, addr_u, addr_v);
+}
+static void webgl_clear_tex(void) { js_gpu_clear_tex(); }
+static int webgl_render(int w, int h, uint32_t clear_argb,
+                        const PszGpuVert *verts, uint32_t vert_cnt,
+                        const PszGpuBatch *batches, uint32_t batch_cnt,
+                        uint32_t *out_argb) {
+    return js_gpu_render(w, h, clear_argb,
+                         (uint32_t)(uintptr_t)verts, vert_cnt,
+                         (uint32_t)(uintptr_t)batches, batch_cnt,
+                         (uint32_t)(uintptr_t)out_argb) != 0;
+}
+
+const PszGpuOps g_psz_gpu_webgl = {
+    PSZ_GPU_WEBGL,
+    "WEBGL",
+    "WEBGL",
+    NULL,
+    webgl_init,
+    webgl_shutdown,
+    webgl_upload_tex,
+    webgl_clear_tex,
+    webgl_render,
+};
+
+#include "psz_gpu_3d.h"
 #define PSZ_AUDIO_FREESTANDING
 #include "psz_audio.h"
 #include "psz_frontend_state.h"
@@ -82,6 +135,7 @@ static uint32_t g_tmp_behind[DS_W * DS_H];
 static uint32_t g_tmp_front[DS_W * DS_H];
 static int16_t  g_web_audio_buf[4096 * 2];
 static uint32_t g_web_fps_mode = 60u;
+static uint32_t g_web_want_gpu = 1u;        /* 1 = WebGL GPU 3D (default), 0 = Software CPU */
 static uint32_t g_web_res_scale = 2u;       /* Default 2x HD, supports 1..4 */
 static uint32_t g_web_base_w = GX_WIDE_W;   /* 256 (4:3), 308 (16:10), 342 (16:9), 448 (21:9), or Fit-to-Device */
 static uint32_t g_web_swap_lcd = 1u;        /* 1 = Main 3D on Top screen, 0 = Main 3D on Bottom screen */
@@ -419,6 +473,27 @@ static void render_ds_oam_prio(const uint8_t *mem, int eng, uint32_t dispcnt, in
     }
 }
 
+static inline uint32_t web_composite_3d_over_bg(uint32_t px3, uint32_t bg, int premul) {
+    uint32_t a = px3 >> 24;
+    if (a == 0u) return bg;
+    if (a >= 250u) return 0xff000000u | (px3 & 0x00ffffffu);
+    uint32_t ia = 255u - a;
+    uint32_t r, g, b;
+    if (premul) {
+        r = ((px3 >> 16) & 0xffu) + gx_div255(((bg >> 16) & 0xffu) * ia);
+        g = ((px3 >> 8) & 0xffu)  + gx_div255(((bg >> 8) & 0xffu) * ia);
+        b = (px3 & 0xffu)         + gx_div255((bg & 0xffu) * ia);
+        if (r > 255u) r = 255u;
+        if (g > 255u) g = 255u;
+        if (b > 255u) b = 255u;
+    } else {
+        r = gx_div255(((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia);
+        g = gx_div255(((px3 >> 8) & 0xffu) * a  + ((bg >> 8) & 0xffu) * ia);
+        b = gx_div255((px3 & 0xffu) * a         + (bg & 0xffu) * ia);
+    }
+    return 0xff000000u | (r << 16) | (g << 8) | b;
+}
+
 static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                                     uint32_t bg_mask, int with_oam, int opaque_backdrop,
                                     uint32_t max_white_evy) {
@@ -458,6 +533,7 @@ static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                     if (g_gx.has_front && g_gx.w > 0 && g_gx.h > 0) {
                         int gs_s = (g_gx.scale > 0) ? g_gx.scale : 1;
                         int gx_x0 = (g_gx.w - DS_W * gs_s) / 2;
+                        int premul = g_gx.fb_premul;
                         for (int y = 0; y < DS_H; y++) {
                             int gy = y * gs_s + (gs_s >> 1);
                             if (gy < 0 || gy >= g_gx.h) continue;
@@ -466,19 +542,9 @@ static void render_ds_screen_layers(const uint8_t *mem, int eng, uint32_t *out,
                                 int gx = gx_x0 + x * gs_s + (gs_s >> 1);
                                 if (gx < 0 || gx >= g_gx.w) continue;
                                 uint32_t px3 = gxr[gx];
-                                uint32_t a = px3 >> 24;
-                                if (a == 0) continue;
+                                if ((px3 >> 24) == 0u) continue;
                                 int idx = y * DS_W + x;
-                                if (a >= 250u || (out[idx] >> 24) == 0u) {
-                                    out[idx] = 0xff000000u | (px3 & 0x00ffffffu);
-                                } else {
-                                    uint32_t dst = out[idx];
-                                    uint32_t ia = 255u - a;
-                                    uint32_t r = (((px3 >> 16) & 0xffu) * a + ((dst >> 16) & 0xffu) * ia) / 255u;
-                                    uint32_t g = (((px3 >> 8) & 0xffu) * a + ((dst >> 8) & 0xffu) * ia) / 255u;
-                                    uint32_t b = ((px3 & 0xffu) * a + (dst & 0xffu) * ia) / 255u;
-                                    out[idx] = 0xff000000u | (r << 16) | (g << 8) | b;
-                                }
+                                out[idx] = web_composite_3d_over_bg(px3, (out[idx] >> 24) == 0u ? 0xff000000u : out[idx], premul);
                             }
                         }
                     }
@@ -627,6 +693,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
         if (scene_mode == PSZ_SCENE_STUDIO_3D && mb_mode == 1 && use_evy > 4u) use_evy = 4u;
         ensure_studio_cache(hd_w, hd_h, starry);
         int do_fade = ((mb_mode == 1 || mb_mode == 2) && use_evy > 0u);
+        int premul = g_gx.fb_premul;
         for (int hy = 0; hy < hd_h; hy++) {
             uint32_t *dst = out_hd + hy * hd_w;
             const uint32_t *bg_a = g_studio_cache_argb + hy * hd_w;
@@ -639,16 +706,8 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
                 if (gxr) {
                     int sx3 = cover_title ? (x_off + (hx * title_src_w) / hd_w) : hx;
                     uint32_t px3 = gxr[sx3];
-                    uint32_t a = px3 >> 24;
-                    if (a >= 250u) {
-                        p = 0xff000000u | (px3 & 0x00ffffffu);
-                        touched = 1;
-                    } else if (a > 0u) {
-                        uint32_t ia = 255u - a;
-                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((p >> 16) & 0xffu) * ia) / 255u;
-                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((p >> 8) & 0xffu) * ia) / 255u;
-                        uint32_t b = ((px3 & 0xffu) * a + (p & 0xffu) * ia) / 255u;
-                        p = 0xff000000u | (r << 16) | (g << 8) | b;
+                    if ((px3 >> 24) > 0u) {
+                        p = web_composite_3d_over_bg(px3, p, premul);
                         touched = 1;
                     }
                 }
@@ -1142,6 +1201,7 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
         }
     }
 
+    int premul = g_gx.fb_premul;
     if (x_off > 0) {
         int bad_bg = psz_is_ds_magenta_key(backdrop);
         for (int hy = 0; hy < hd_h; hy++) {
@@ -1159,52 +1219,29 @@ static void render_ds_eng0_hd(const uint8_t *mem, uint32_t *out_hd, int scale, i
                     wbg = psz_is_ds_magenta_key(edge) ? 0xff0a1020u : edge;
                 }
                 for (int hx = x0; hx < x1; hx++) {
-                    uint32_t px3 = gxr[hx];
-                    uint32_t a = px3 >> 24;
-                    if (a == 0u) {
-                        dst[hx] = wbg;
-                    } else if (a >= 250u) {
-                        dst[hx] = 0xff000000u | (px3 & 0x00ffffffu);
-                    } else {
-                        uint32_t ia = 255u - a;
-                        uint32_t r = (((px3 >> 16) & 0xffu) * a + ((wbg >> 16) & 0xffu) * ia) / 255u;
-                        uint32_t g = (((px3 >> 8) & 0xffu) * a + ((wbg >> 8) & 0xffu) * ia) / 255u;
-                        uint32_t b = ((px3 & 0xffu) * a + (wbg & 0xffu) * ia) / 255u;
-                        dst[hx] = 0xff000000u | (r << 16) | (g << 8) | b;
-                    }
+                    dst[hx] = web_composite_3d_over_bg(gxr[hx], wbg, premul);
                 }
             }
         }
     }
 
     for (int sy = 0; sy < DS_H; sy++) {
-        for (int sx = 0; sx < DS_W; sx++) {
-            uint32_t fg = g_tmp_front[sy * DS_W + sx];
-            if (fg != 0u) {
-                for (int dy = 0; dy < scale; dy++) {
-                    uint32_t *row = out_hd + (sy * scale + dy) * hd_w + x_off + sx * scale;
+        const uint32_t *fg_row = g_tmp_front + sy * DS_W;
+        const uint32_t *bg_row = g_tmp_behind + sy * DS_W;
+        for (int dy = 0; dy < scale; dy++) {
+            int hy = sy * scale + dy;
+            uint32_t *dst_line = out_hd + hy * hd_w + x_off;
+            const uint32_t *gx_line = g_gx.fb_front + hy * hd_w + x_off;
+            for (int sx = 0; sx < DS_W; sx++) {
+                uint32_t fg = fg_row[sx];
+                uint32_t *row = dst_line + sx * scale;
+                if (fg != 0u) {
                     for (int dx = 0; dx < scale; dx++) row[dx] = fg;
-                }
-            } else {
-                uint32_t bg = g_tmp_behind[sy * DS_W + sx];
-                for (int dy = 0; dy < scale; dy++) {
-                    int hy = sy * scale + dy;
-                    uint32_t *row = out_hd + hy * hd_w + x_off + sx * scale;
-                    const uint32_t *gxr = g_gx.fb_front + hy * hd_w + x_off + sx * scale;
+                } else {
+                    uint32_t bg = bg_row[sx];
+                    const uint32_t *gxr = gx_line + sx * scale;
                     for (int dx = 0; dx < scale; dx++) {
-                        uint32_t px3 = gxr[dx];
-                        uint32_t a = px3 >> 24;
-                        if (a == 0u) {
-                            row[dx] = bg;
-                        } else if (a >= 250u) {
-                            row[dx] = 0xff000000u | (px3 & 0x00ffffffu);
-                        } else {
-                            uint32_t ia = 255u - a;
-                            uint32_t r = (((px3 >> 16) & 0xffu) * a + ((bg >> 16) & 0xffu) * ia) / 255u;
-                            uint32_t g = (((px3 >> 8) & 0xffu) * a + ((bg >> 8) & 0xffu) * ia) / 255u;
-                            uint32_t b = ((px3 & 0xffu) * a + (bg & 0xffu) * ia) / 255u;
-                            row[dx] = 0xff000000u | (r << 16) | (g << 8) | b;
-                        }
+                        row[dx] = web_composite_3d_over_bg(gxr[dx], bg, premul);
                     }
                 }
             }
@@ -1354,6 +1391,7 @@ static void pump_input_and_render(struct w2c_env *env) {
     gx_set_vn_wide_bg(scene_mode == PSZ_SCENE_VN ? 1 : 0);
 
     int sc = (g_web_res_scale >= 1u && g_web_res_scale <= (uint32_t)GX_MAX_SCALE) ? (int)g_web_res_scale : 1;
+    psz_gpu_present_if_dirty();
     render_ds_eng0_hd(m->data, g_fb_eng0_hd, sc, (int)g_web_base_w, scene_mode);
     /* Only render Engine B (bottom screen) when actually visible:
      * - In Single-Screen GS1 HUD[0] (live Gameplay), render eng1 ONCE per logic tick (VBlank 0)
@@ -1748,12 +1786,28 @@ void psz_web_set_scale(uint32_t scale) {
     if (scale > (uint32_t)GX_MAX_SCALE) scale = (uint32_t)GX_MAX_SCALE;
     g_web_res_scale = scale;
     gx_set_viewport_mode((int)scale, (int)g_web_base_w);
+    g_gpu.front_dirty = 1;
+    g_gpu.vp_cache_valid = 0;
 }
 
 __attribute__((export_name("psz_web_set_base_w")))
 void psz_web_set_base_w(uint32_t base_w) {
     g_web_base_w = (uint32_t)gx_clamp_base_w((int)base_w);
     gx_set_viewport_mode((int)g_web_res_scale, (int)g_web_base_w);
+    g_gpu.front_dirty = 1;
+    g_gpu.vp_cache_valid = 0;
+}
+
+__attribute__((export_name("psz_web_set_renderer")))
+uint32_t psz_web_set_renderer(uint32_t use_gpu) {
+    g_web_want_gpu = use_gpu ? 1u : 0u;
+    psz_gpu_init_backend(g_web_want_gpu ? PSZ_GPU_WEBGL : PSZ_GPU_SOFTWARE, 0);
+    return (uint32_t)(g_gx.hw_enabled ? 1u : 0u);
+}
+
+__attribute__((export_name("psz_web_get_renderer")))
+uint32_t psz_web_get_renderer(void) {
+    return (uint32_t)(g_gx.hw_enabled ? 1u : 0u);
 }
 
 __attribute__((export_name("psz_web_set_single_mode")))
@@ -1826,6 +1880,7 @@ int32_t psz_web_init(uint32_t rom_size) {
 
     wasm_rt_init();
     gx_init();
+    psz_gpu_init_backend(g_web_want_gpu ? PSZ_GPU_WEBGL : PSZ_GPU_SOFTWARE, 0);
     gx_set_viewport_mode((int)g_web_res_scale, (int)g_web_base_w);
     wasm2c_psz__game_instantiate(&g_game_inst, &g_env);
     wasm_rt_memory_t *m = w2c_psz__game_memory(&g_game_inst);

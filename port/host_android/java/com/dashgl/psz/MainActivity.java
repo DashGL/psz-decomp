@@ -104,6 +104,8 @@ public class MainActivity extends Activity {
     private native void nativeSetWidescreen(int ws);
     private native void nativeSetSingleMode(int singleMode, int singleSwapped);
     private native void nativeSetFpsMode(int fps);
+    private native int nativeSetRenderer(int backendId);
+    private native int nativeGetActiveRenderer();
     private native int nativeGetSwapLcd();
     private native void nativeSetAnalog(int lx, int ly, int rx);
     private native int nativeStepFrame(int keyLo, int keyXy, int touchX, int touchY, int touchDown,
@@ -140,6 +142,9 @@ public class MainActivity extends Activity {
     private volatile boolean confirmSouth = false; // false = East/B confirms (DS/Nintendo), true = South/A confirms (Xbox)
     private volatile boolean showFps = false;
     private volatile int fpsMode = 60;
+    private volatile int gpuBackend = 0;       // 0=Auto, 7=GLES3, 3=Vulkan, 6=Software
+    private volatile int pendingGpuBackend = 0;
+    private volatile int activeGpuBackend = 7; // Updated from nativeSetRenderer() on game thread
     private volatile int psoInfoPage = 0;
     private volatile int optCursor = 0;
     private volatile int optExitFrames = 0;
@@ -176,6 +181,8 @@ public class MainActivity extends Activity {
         confirmSouth = prefs.getBoolean("confirm_south", false);
         showFps = prefs.getBoolean("show_fps", false);
         fpsMode = prefs.getInt("fps_mode", 60);
+        gpuBackend = prefs.getInt("gpu_backend", 0);
+        pendingGpuBackend = gpuBackend;
         hasPhysicalGamepad = detectPhysicalGamepad();
         showOverlay = !hasPhysicalGamepad;
 
@@ -209,6 +216,7 @@ public class MainActivity extends Activity {
                 .putBoolean("confirm_south", confirmSouth)
                 .putBoolean("show_fps", showFps)
                 .putInt("fps_mode", fpsMode)
+                .putInt("gpu_backend", gpuBackend)
                 .apply();
     }
 
@@ -377,6 +385,19 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private static String gpuBackendLabel(int b) {
+        if (b == 7) return "OpenGL ES 3.0";
+        if (b == 3) return "Vulkan";
+        if (b == 6) return "Software (CPU)";
+        return "Auto (GLES 3.0)";
+    }
+
+    private static String gpuActiveTag(int b) {
+        if (b == 3) return "VK";
+        if (b == 7) return "GLES3";
+        return "CPU";
+    }
+
     private void triggerOptionRow(int row, boolean isAccept) {
         if (row == 0) {
             if (gameView != null) gameView.cycleResScale();
@@ -385,14 +406,21 @@ public class MainActivity extends Activity {
             nativeSetFpsMode(fpsMode);
             savePrefs();
         } else if (row == 2) {
-            confirmSouth = !confirmSouth;
+            final int[] opts = {0, 7, 3, 6};
+            int idx = 0;
+            for (int i = 0; i < opts.length; i++) if (opts[i] == gpuBackend) { idx = i; break; }
+            gpuBackend = opts[(idx + 1) % opts.length];
+            pendingGpuBackend = gpuBackend;
             savePrefs();
         } else if (row == 3) {
-            showFps = !showFps;
+            confirmSouth = !confirmSouth;
             savePrefs();
         } else if (row == 4) {
+            showFps = !showFps;
+            savePrefs();
+        } else if (row == 5) {
             showOverlay = !showOverlay;
-        } else if (row == 5 && isAccept) {
+        } else if (row == 6 && isAccept) {
             optExitFrames = 6;
         }
     }
@@ -408,8 +436,8 @@ public class MainActivity extends Activity {
                 boolean isCancel = confirmSouth
                         ? (keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_X || keyCode == KeyEvent.KEYCODE_BACK)
                         : (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_X || keyCode == KeyEvent.KEYCODE_BACK);
-                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) { optCursor = (optCursor + 5) % 6; return true; }
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) { optCursor = (optCursor + 1) % 6; return true; }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) { optCursor = (optCursor + 6) % 7; return true; }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) { optCursor = (optCursor + 1) % 7; return true; }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || isAccept) {
                     triggerOptionRow(optCursor, isAccept);
                     return true;
@@ -514,8 +542,8 @@ public class MainActivity extends Activity {
                 if (lx >  0.5f || hx >  0.5f) sdir |= 8;
                 int snew = sdir & ~optStickPrev;
                 optStickPrev = sdir;
-                if ((snew & 1) != 0) optCursor = (optCursor + 5) % 6;
-                if ((snew & 2) != 0) optCursor = (optCursor + 1) % 6;
+                if ((snew & 1) != 0) optCursor = (optCursor + 6) % 7;
+                if ((snew & 2) != 0) optCursor = (optCursor + 1) % 7;
                 if ((snew & (4 | 8)) != 0) triggerOptionRow(optCursor, false);
                 analogLx = 0; analogLy = 0; analogRx = 0;
                 padLoMask &= ~0x00f0;
@@ -946,9 +974,9 @@ public class MainActivity extends Activity {
                             return true;
                         }
                     }
-                    if (gs == 10 && vx >= 28f && vx <= 410f && vy >= 96f && vy <= 450f) {
-                        int row = (int) ((vy - 96f) / 56f);
-                        if (row >= 0 && row < 6) {
+                    if (gs == 10 && vx >= 28f && vx <= 440f && vy >= 90f && vy <= 476f) {
+                        int row = (int) ((vy - 90f) / 54f);
+                        if (row >= 0 && row < 7) {
                             optCursor = row;
                             triggerOptionRow(row, true);
                             return true;
@@ -1432,17 +1460,18 @@ public class MainActivity extends Activity {
                     drawHintBar(c, okLbl + ": CONFIRM   ·   " + backLbl + ": BACK");
                 }
             } else if (gs == 10) {
-                drawGlassWindow(c, 28f, 42f, 412f, 444f, "OPTIONS · ANDROID");
+                drawGlassWindow(c, 28f, 38f, 412f, 452f, "OPTIONS · ANDROID");
                 String[][] rows = {
                         {"3D Resolution", resScale > 1 ? (resScale + "x HD") : "1x DS", "Cycle 1x–4x internal rendering"},
                         {"Frame Rate", fpsMode + " FPS", "60 FPS interpolated or 30 FPS native"},
+                        {"Graphics API", gpuBackendLabel(gpuBackend), "Active: " + gpuActiveTag(activeGpuBackend) + " (GLES 3.0 / Vulkan / CPU)"},
                         {"Confirm Button", confirmSouth ? "South (A)" : "East (B)", "Swap accept & cancel buttons"},
                         {"FPS Counter", showFps ? "SHOW" : "HIDE", "Display live FPS overlay"},
                         {"Touch Controls", showOverlay ? "SHOW" : "AUTO/HIDE", "Toggle on-screen virtual gamepad"},
                         {"Return to Select File", "BACK", "Save preferences and return"}
                 };
                 for (int i = 0; i < rows.length; i++) {
-                    drawGlassPill(c, 40f, 94f + i * 62f, 388f, 54f, optCursor == i, rows[i][0], rows[i][1], rows[i][2]);
+                    drawGlassPill(c, 40f, 90f + i * 54f, 388f, 48f, optCursor == i, rows[i][0], rows[i][1], rows[i][2]);
                 }
                 drawHintBar(c, "↑↓: SELECT   ·   ◀▶ / " + okLbl + ": TOGGLE   ·   " + backLbl + ": RETURN");
             } else if (gs == 8) {
@@ -1478,12 +1507,12 @@ public class MainActivity extends Activity {
                         c.drawBitmap(eng1AlphaBmp, tmpSrc, tmpDst, crispPaint);
                     }
 
-                    // Character Name + Meseta shelf
+                    // Character Name shelf
                     if (feInts[34] > 0) {
                         int as = feInts[5];
                         String pname = (as >= 0 && as < 3) ? readCstr(feNames, 16 + as * 16, 16) : "";
                         if (pname.isEmpty()) pname = "HUNTER";
-                        String shelf = pname + "   " + String.format(Locale.US, "%,d", feInts[38]) + " MST";
+                        String shelf = pname;
                         pText.setTextSize(12.5f);
                         float sw = pText.measureText(shelf) + 20f;
                         drawRoundBox(c, 174f, 9f, sw, 22f, 6f,
@@ -1691,11 +1720,11 @@ public class MainActivity extends Activity {
             }
 
             if (showFps) {
-                String fstr = String.format(Locale.US, "%.1f FPS · %dx", measuredFps, resScale);
+                String fstr = String.format(Locale.US, "%.1f FPS · %dx · %s", measuredFps, resScale, gpuActiveTag(activeGpuBackend));
                 float fy = (gs == 1 && hud <= 0 && feInts[78] != 0) ? (VH - 172f) : (VH - 66f);
-                drawRoundBox(c, 12f, fy, 114f, 24f, 6f,
+                drawRoundBox(c, 12f, fy, 152f, 24f, 6f,
                         Color.argb(180, 10, 20, 38), Color.argb(170, 74, 168, 234), 1.2f);
-                drawTxt(c, fstr, 69f, fy + 16.5f, 12f, Color.rgb(154, 244, 198), Paint.Align.CENTER);
+                drawTxt(c, fstr, 88f, fy + 16.5f, 11.5f, Color.rgb(154, 244, 198), Paint.Align.CENTER);
             }
             c.restore();
         }
@@ -1795,6 +1824,8 @@ public class MainActivity extends Activity {
             nativeSetScale(resScale);
             nativeSetSingleMode(singleScreen ? 1 : 0, singleSwapped ? 1 : 0);
             nativeSetFpsMode(fpsMode);
+            int appliedGpu = pendingGpuBackend;
+            activeGpuBackend = nativeSetRenderer(appliedGpu);
             startAudioThread();
 
             final long vblankNs = 16666667L;
@@ -1803,6 +1834,10 @@ public class MainActivity extends Activity {
             int fpsFrames = 0;
 
             while (running) {
+                if (pendingGpuBackend != appliedGpu) {
+                    appliedGpu = pendingGpuBackend;
+                    activeGpuBackend = nativeSetRenderer(appliedGpu);
+                }
                 int wantScale = pendingScale;
                 int wantBaseW = computeBaseW(surfaceW, surfaceH);
                 if (wantScale != resScale || wantBaseW != activeBaseW) {
